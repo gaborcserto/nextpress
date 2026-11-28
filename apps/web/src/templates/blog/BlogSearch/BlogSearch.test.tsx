@@ -1,7 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
+vi.mock("@/lib/i18n/server", () => ({ getLocale: vi.fn(async () => "en") }));
+
+import { getLocale } from "@/lib/i18n/server";
 
 import { BlogSearch } from "./BlogSearch";
 
@@ -64,4 +66,21 @@ it("distinguishes empty input and no matching results", async () => {
   unmount();
   render(await BlogSearch({ query, data }));
   expect(screen.getByText("No matching results.")).toBeInTheDocument();
+});
+
+it("formats a Hungarian result count and localized search controls", async () => {
+  vi.mocked(getLocale).mockResolvedValueOnce("hu");
+  render(
+    await BlogSearch({
+      query,
+      data: { total: 1234, results: [], taxonomies: [] },
+    }),
+  );
+
+  expect(
+    screen.getByRole("searchbox", { name: "Keresés" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(`${new Intl.NumberFormat("hu").format(1234)} találat`),
+  ).toBeVisible();
 });

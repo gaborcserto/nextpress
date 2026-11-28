@@ -1,5 +1,6 @@
 import { serviceUnavailableDigest } from "@nextpress/shared/service-unavailable";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -7,6 +8,51 @@ import PublicError from "./error";
 import GlobalError from "./global-error";
 
 describe("Public error recovery", () => {
+  it.each([
+    ["en", "This page could not be loaded", "/en/posts"],
+    ["hu", "Az oldalt nem sikerült betölteni", "/hu/posts"],
+  ])(
+    "hydrates the global error for %s without a mismatch",
+    async (locale, heading, href) => {
+      window.history.replaceState(null, "", `/${locale}/posts`);
+      onTestFinished(() => window.history.replaceState(null, "", "/"));
+      const frame = document.body.appendChild(document.createElement("iframe"));
+      onTestFinished(() => frame.remove());
+      const errorDocument = frame.contentDocument;
+
+      if (!errorDocument) {
+        throw new Error("Expected a document for the global error page");
+      }
+
+      const fallback = (
+        <GlobalError error={new Error("private")} retry={vi.fn()} />
+      );
+      const markup = renderToStaticMarkup(fallback);
+      errorDocument.open();
+      errorDocument.write(`<!DOCTYPE html>${markup}`);
+      errorDocument.close();
+      expect(errorDocument.documentElement.lang).toBe("en");
+      expect(errorDocument.body.textContent).toContain(
+        "This page could not be loaded",
+      );
+
+      const recoverableErrors: unknown[] = [];
+      let root: ReturnType<typeof hydrateRoot>;
+      await act(async () => {
+        root = hydrateRoot(errorDocument, fallback, {
+          onRecoverableError: (error) => recoverableErrors.push(error),
+        });
+      });
+      onTestFinished(() => act(() => root.unmount()));
+
+      expect(recoverableErrors).toEqual([]);
+      expect(errorDocument.documentElement.lang).toBe(locale);
+      expect(errorDocument.querySelector("h1")?.textContent).toBe(heading);
+      expect(errorDocument.querySelector(`a[href="${href}"]`)).not.toBeNull();
+      expect(errorDocument.body.textContent).not.toContain("private");
+    },
+  );
+
   it("shows an outage using the production-safe error digest", () => {
     const error = Object.assign(new Error("redacted by Next.js"), {
       digest: serviceUnavailableDigest(),
@@ -88,5 +134,31 @@ describe("Public error recovery", () => {
     fireEvent.click(page.getByRole("button", { name: "Try again" }));
 
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it("uses the URL locale when the root layout fails", () => {
+    window.history.replaceState(null, "", "/hu/posts");
+    onTestFinished(() => window.history.replaceState(null, "", "/"));
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    onTestFinished(() => frame.remove());
+    const errorDocument = frame.contentDocument;
+
+    if (!errorDocument) {
+      throw new Error("Expected a document for the global error page");
+    }
+
+    const page = render(<GlobalError error={new Error()} retry={vi.fn()} />, {
+      container: errorDocument,
+      baseElement: errorDocument,
+    });
+
+    expect(errorDocument.documentElement).toHaveAttribute("lang", "hu");
+    expect(
+      page.getByRole("heading", { name: "Az oldalt nem sikerült betölteni" }),
+    ).toBeVisible();
+    expect(page.getByRole("link", { name: "Bejegyzések" })).toHaveAttribute(
+      "href",
+      "/hu/posts",
+    );
   });
 });

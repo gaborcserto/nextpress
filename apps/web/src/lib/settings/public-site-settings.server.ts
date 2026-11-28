@@ -4,6 +4,7 @@ import { PublicSiteSettingsSchema } from "@nextpress/shared/api-contracts";
 import { cache } from "react";
 
 import { fetchPublic, PublicApiError } from "../content/public-api.server";
+import { getTranslations } from "../i18n/server";
 
 import type { z } from "zod";
 
@@ -19,9 +20,11 @@ export async function getPublicSiteSettingsForLayout(): Promise<PublicSiteSettin
     return await getPublicSiteSettings();
   } catch (error) {
     if (error instanceof PublicApiError && error.status === 503) {
+      const text = await getTranslations();
+
       return {
         siteName: "NextPress",
-        siteDescription: "A publication powered by NextPress.",
+        siteDescription: text("site.fallbackDescription"),
         postListingMode: "PAGINATION",
         postsPerPage: 10,
       };

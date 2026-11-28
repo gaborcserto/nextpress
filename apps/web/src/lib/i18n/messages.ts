@@ -67,14 +67,13 @@ export function isColorMode(
 }
 
 export function loadedMessage(locale: Locale, count: number, page: number) {
-  const template = getMessage(
-    locale,
+  const text = createTranslations(locale);
+  const format = new Intl.NumberFormat(locale);
+
+  return text(
     pluralCategory(locale, count) === "one"
       ? "posts.loadedOne"
       : "posts.loadedMany",
+    { count: format.format(count), page: format.format(page) },
   );
-
-  return template
-    .replaceAll("{count}", String(count))
-    .replaceAll("{page}", String(page));
 }

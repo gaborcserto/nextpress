@@ -7,7 +7,7 @@ import { PreviewMediaContext } from "@/components/public-content/ContentMediaIma
 import { PostCover } from "@/components/public-content/PostCover";
 import { RichContent } from "@/components/RichContent";
 import { parsePublicRichContent } from "@/lib/content/rich-content";
-import { LocalizedDate } from "@/lib/i18n/client";
+import { LocalizedDate, UiText } from "@/lib/i18n/client";
 
 import { usePreviewSnapshot } from "./Preview.hooks";
 import {
@@ -32,7 +32,7 @@ export function Preview({ adminOrigin, appearance }: PreviewProps) {
   if (!snapshot) {
     return (
       <p role="status">
-        Waiting for authenticated preview. Open Live Preview from the editor.
+        <UiText id="preview.waiting" />
       </p>
     );
   }

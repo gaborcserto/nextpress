@@ -5,10 +5,32 @@ import {
   getPublicSiteSettingsForLayout,
 } from "./public-site-settings.server";
 
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+const { requestHeaders } = vi.hoisted(() => ({
+  requestHeaders: vi.fn(async () => new Headers()),
+}));
+vi.mock("next/headers", () => ({ headers: requestHeaders }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  requestHeaders.mockReset();
+  requestHeaders.mockResolvedValue(new Headers());
+});
+
+it("localizes the layout fallback description without translating saved settings", async () => {
+  requestHeaders.mockResolvedValue(new Headers({ "x-nextpress-locale": "hu" }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      new Response(null, {
+        status: 500,
+        headers: { "x-nextpress-service-unavailable": "1" },
+      }),
+    ),
+  );
+
+  expect((await getPublicSiteSettingsForLayout()).siteDescription).toBe(
+    "NextPress alapú kiadvány.",
+  );
 });
 it("consumes validated public settings with API-owned defaults", async () => {
   const settings = {

@@ -75,6 +75,19 @@ it("renders a group as a non-navigating submenu trigger", async () => {
   );
 });
 
+it("uses the translated fallback title in a submenu's accessible name", async () => {
+  render(
+    await MenuTree({
+      items: [
+        { parent: null, href: "/posts", label: "/posts", newTab: false },
+        { parent: 0, href: "/posts/example", label: "Example", newTab: false },
+      ],
+    }),
+  );
+
+  expect(screen.getByLabelText("Open submenu for Posts")).toBeInTheDocument();
+});
+
 it("keeps linked parents navigable with an independent chevron only when children exist", async () => {
   render(
     await MenuTree({

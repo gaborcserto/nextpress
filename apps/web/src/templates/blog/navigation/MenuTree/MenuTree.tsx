@@ -1,6 +1,5 @@
 import dropdownStyles from "@/components/public-ui/PublicDropdown.module.css";
-import { UiText } from "@/lib/i18n/client";
-import { getMessage } from "@/lib/i18n/messages";
+import { createTranslations } from "@/lib/i18n/messages";
 import { getLocale } from "@/lib/i18n/server";
 
 import styles from "../../BlogShell/BlogShell.module.css";
@@ -17,6 +16,7 @@ export async function MenuTree({
   dropdown?: boolean;
 }) {
   const locale = await getLocale();
+  const text = createTranslations(locale, "navigation");
   const branches = new Map<number | null, number[]>();
 
   items.forEach(({ parent }, index) => {
@@ -43,13 +43,11 @@ export async function MenuTree({
 
           const { label, href, newTab } = item;
           const title =
-            label === href && href === "/" ? (
-              <UiText id="navigation.home" />
-            ) : label === href && href === "/posts" ? (
-              <UiText id="navigation.posts" />
-            ) : (
-              label
-            );
+            label === href && href === "/"
+              ? text("home")
+              : label === href && href === "/posts"
+                ? text("posts")
+                : label;
 
           const nested = branches.has(index);
           const target = newTab ? "_blank" : undefined;
@@ -78,7 +76,7 @@ export async function MenuTree({
               )}
               {nested && (
                 <MenuDisclosure
-                  label={`${getMessage(locale, "navigation.openSubmenu")} ${label}`}
+                  label={text("openSubmenu", { label: title })}
                   title={href ? null : title}
                   showChevron={Boolean(href)}
                 >

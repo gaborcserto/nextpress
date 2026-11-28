@@ -84,10 +84,14 @@ export async function BlogSearch({ query, data }: SearchProps) {
       </form>
       <p>
         {query.q
-          ? (pluralCategory(locale, data.total) === "one"
-              ? search("countOne")
-              : search("count")
-            ).replace("{count}", String(data.total))
+          ? search(
+              pluralCategory(locale, data.total) === "one"
+                ? "countOne"
+                : "count",
+              {
+                count: new Intl.NumberFormat(locale).format(data.total),
+              },
+            )
           : search("empty")}
       </p>
       {query.q && data.results.length === 0 && <p>{search("noResults")}</p>}

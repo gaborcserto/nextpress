@@ -99,6 +99,25 @@ it("ignores a delayed listing response after switching the tag", async () => {
 });
 
 describe("preview boundary", () => {
+  it.each([
+    [
+      "en",
+      "Waiting for authenticated preview. Open Live Preview from the editor.",
+    ],
+    [
+      "hu",
+      "Várakozás a hitelesített előnézetre. Nyisd meg az élő előnézetet a szerkesztőből.",
+    ],
+  ] as const)("localizes the waiting status in %s", (locale, message) => {
+    render(
+      <LocaleProvider locale={locale}>
+        <Preview adminOrigin={origin} appearance={appearance} />
+      </LocaleProvider>,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent(message);
+  });
+
   it("accepts only the configured host, session and validated snapshot", () => {
     vi.stubGlobal("opener", window);
     window.location.hash = session;

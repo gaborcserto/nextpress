@@ -119,5 +119,8 @@ describe("visitor preferences", () => {
     expect(loadedMessage("en", 1, 2)).toBe("Loaded 1 more post. Page 2.");
     expect(loadedMessage("en", 2, 3)).toBe("Loaded 2 more posts. Page 3.");
     expect(loadedMessage("en", 0, 1)).toBe("Loaded 0 more posts. Page 1.");
+    expect(loadedMessage("en", 1234, 2000)).toBe(
+      "Loaded 1,234 more posts. Page 2,000.",
+    );
   });
 });

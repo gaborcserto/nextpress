@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 
+import { LocaleProvider } from "@/lib/i18n/client";
+
 import { resolveWebsiteTemplate } from "../../registry";
 
 import type { PublicPostSummary } from "@/lib/content/public-content.server";
@@ -22,6 +24,31 @@ const posts: PublicPostSummary[] = [
 }));
 
 for (const preset of ["classic", "modern", "minimal"]) {
+  it(`${preset} renders Hungarian interface text while preserving editorial titles`, () => {
+    const { Home } = resolveWebsiteTemplate("blog", preset).views;
+    render(
+      <LocaleProvider locale="hu">
+        <Home
+          siteName="Journal"
+          siteDescription=""
+          posts={posts.slice(0, 1)}
+          listVariant="default"
+        />
+      </LocaleProvider>,
+    );
+
+    expect(
+      screen.getByRole("region", { name: "Legújabb bejegyzés" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Newest story" })).toHaveAttribute(
+      "href",
+      "/hu/posts/story-0",
+    );
+    expect(
+      screen.getByRole("link", { name: /Összes bejegyzés/ }),
+    ).toHaveAttribute("href", "/hu/posts");
+  });
+
   for (const variant of ["default", "compact"] as const) {
     it(`${preset}/${variant} separates the chronological lead from supporting posts`, () => {
       const { Home } = resolveWebsiteTemplate("blog", preset).views;
