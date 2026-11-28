@@ -7,11 +7,19 @@ description: Add, update, diagnose, or review NextPress tests and coverage using
 
 ## Design and review standard
 
-Every test must protect an identifiable regression within one cohesive behavior
-or scenario. Several related assertions can establish that scenario. Review
-unrelated responsibilities, unclear action sequences, branching, setup noise,
-runtime cost, and failure diagnostics. Keep a cohesive integration journey
-together when splitting it would repeat expensive setup with no diagnostic gain.
+Every test must protect an identifiable regression within one independently
+diagnosable behavior or cohesive user journey. Several related assertions can
+establish that scenario. Do not combine unrelated feature areas merely to reuse
+expensive setup. Keep a cohesive integration journey together when splitting it
+would repeat expensive setup with no diagnostic gain.
+
+Treat unusually long test bodies, deeply nested scenario loops, multiple unrelated
+workflows, and recurring timeouts as mandatory review signals. Review cases over
+approximately 100 lines for cohesion, duplication, fixture isolation, and
+decomposition opportunities; this is a review threshold, not a hard limit. Also
+review unclear action sequences, branching, setup noise, and failure diagnostics. Split
+oversized scenarios when a failure prevents verification of unrelated behavior.
+Prefer parameterized tests to manually nested loops when cases can run independently.
 
 Name tests for the observable behavior and relevant condition. A reader should
 be able to identify the failed scenario from the test name and assertion. Keep
@@ -59,7 +67,9 @@ the behavior under test. Restore mocks, timers, globals, environment, and shared
 state and clean up rendered UI and resources. Register cleanup as soon as a
 resource is acquired, before additional fixture setup can fail. Restore original
 property descriptors and environment values when replacing existing state. Share
-setup only when mutable state is reset and each case can run independently.
+expensive infrastructure lifecycle through appropriate suite setup and teardown,
+while isolating mutable scenario state. Each case must run independently without
+depending on another case's order or resulting state.
 
 Use fixed instants, explicit timezones and locales, and literal expected values
 when those inputs affect the contract. Control only the clock needed for the
@@ -85,13 +95,15 @@ timing, cancellation, cleanup, and async lifecycle coverage.
 Use coverage reports to find potentially missing paths and inspect the
 assertions that exercise them. Judge value by the behavior protected. Test
 counts, assertion counts, source length, and coverage percentages are supporting
-information. Measure comparable runs before and after runtime changes and
-separate test time from setup, environment, worker contention, and instrumentation
-where relevant. Preserve meaningful assertions and isolation. When reproducing
+information. Measure per-test and total suite runtime in comparable runs before
+and after performance-related refactoring, including whole-file cost when splitting
+an expensive test. Separate test time from setup, environment, worker contention,
+and instrumentation where relevant. Preserve meaningful assertions and isolation. When reproducing
 a flake, record the runner, seed or order, load, and failure diagnostics.
 Fix the observed cause and preserve existing gates, timeout, and retry policies.
-Distinguish assertion, probe, and overall test or startup deadlines. Measure both
-per-case and whole-file cost when splitting an expensive test. Use
+Do not increase timeouts or retries to compensate for oversized scenarios,
+unreliable fixtures, or incorrect synchronization. Distinguish assertion, probe,
+and overall test or startup deadlines. Use
 [verification guidance](../nextpress-verification/SKILL.md) to report historical
 failures that remain unresolved.
 

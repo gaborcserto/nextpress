@@ -13,6 +13,20 @@ For small refactors, use focused lint, affected application typechecks and relev
 
 Read root and owning workspace scripts before selecting commands. Do not claim a check passed unless it ran successfully; report skipped checks and concrete environmental reasons.
 
+Track long-running verification until it completes, fails, or reaches a justified
+execution deadline. An active, responsive process is not a technical blocker; do
+not issue a final verification report while a required test is progressing normally.
+Retrieve the actual exit status, complete test summary, and relevant failure
+diagnostics. After success, failure, or interruption, confirm cleanup of owned
+disposable resources using the repository's ownership safeguards.
+
+Reproduce failures with the smallest relevant scope. Distinguish application
+defects, incorrect assertions, fixture failures, test-order contamination, resource
+contention, and infrastructure failures. Diagnose recurring timeouts before retrying
+or changing limits. Preserve successful evidence and avoid repeating unaffected
+verification. Report BLOCKED only for a concrete technical obstacle preventing safe
+execution, after completing independent, unblocked work.
+
 - For behavior changes, run focused tests in the owning workspace, then relevant lint and typecheck. Follow [NextPress testing](../nextpress-testing/SKILL.md) for test design.
 - For OpenAPI contract changes, run `npm run openapi:validate`. For database schema changes, follow the repository's Prisma workflow and do not edit generated artifacts.
 - For validation/error changes, cover valid and invalid boundary values, stable status/error/field mapping, and authorization independently. For shared schema changes, verify affected API, Shared, Admin and Web consumers; for OpenAPI changes, check documented methods, inputs and responses against runtime behavior. Scale the checks to the consumers and security sensitivity actually changed.
