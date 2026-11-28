@@ -23,6 +23,7 @@ export type ShellProps = {
 };
 
 export type HomeProps = {
+  children?: ReactNode;
   tagBatch?: PublicTagBatch;
   siteName: string;
   siteDescription: string;

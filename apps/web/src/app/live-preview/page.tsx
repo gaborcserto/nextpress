@@ -1,4 +1,8 @@
 import { PublicWebsiteShell } from "@/components/public-shell/PublicWebsiteShell";
+import {
+  getPublishedPosts,
+  getPublishedTags,
+} from "@/lib/content/public-content.server";
 import { previewAdminOrigin } from "@/lib/security/headers";
 import { getPublicSiteSettings } from "@/lib/settings/public-site-settings.server";
 import { resolveWebsiteAppearance } from "@/lib/website-appearance";
@@ -11,6 +15,11 @@ export default async function PreviewPage() {
   const settings = await getPublicSiteSettings();
   const { listVariant } = resolveWebsiteAppearance(settings.appearance);
 
+  const [latest, tagBatch] = await Promise.all([
+    getPublishedPosts({ limit: 5 }),
+    getPublishedTags({ limit: 12 }),
+  ]);
+
   return (
     <PublicWebsiteShell>
       <Preview
@@ -19,6 +28,10 @@ export default async function PreviewPage() {
           listVariant,
           postsPerPage: settings.postsPerPage,
           listingMode: settings.postListingMode,
+          siteName: settings.siteName,
+          siteDescription: settings.siteDescription,
+          posts: latest.posts,
+          tagBatch,
         }}
       />
     </PublicWebsiteShell>

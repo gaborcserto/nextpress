@@ -8,11 +8,13 @@ import {
   DocumentListingItems,
   PageDocumentView,
 } from "@/components/PageDocument/PageDocumentView";
+import { HomeEditorialContent } from "@/components/public-content/HomeEditorialContent";
 import { MediaGallery } from "@/components/public-content/MediaGallery";
 import { PostCover } from "@/components/public-content/PostCover";
 import { RichContent } from "@/components/RichContent";
 import { LocalizedDate, UiText } from "@/lib/i18n/client";
 import { BlogArchive } from "@/templates/blog/BlogArchive";
+import { BlogHome } from "@/templates/blog/BlogHome";
 import { BlogPage } from "@/templates/blog/BlogPage";
 
 import { getPreviewDocumentListing, getPreviewPosts } from "../actions";
@@ -22,12 +24,13 @@ import type { LivePreviewSnapshot } from "@nextpress/shared/revisions";
 import type { ReactNode } from "react";
 
 import type { DocumentListingProps } from "@/components/PageDocument/PageDocumentView";
-import type { ArchiveProps } from "@/templates/types";
+import type { ArchiveProps, HomeProps } from "@/templates/types";
 
 export type PreviewAppearance = Pick<
   ArchiveProps,
   "postsPerPage" | "listingMode" | "listVariant"
->;
+> &
+  Pick<HomeProps, "siteName" | "siteDescription" | "posts" | "tagBatch">;
 
 function PreviewDocumentListing({
   kind,
@@ -179,6 +182,18 @@ export function PreviewPageContent({
     );
   }
 
+  if (type === "home") {
+    return (
+      <BlogHome {...appearance}>
+        <HomeEditorialContent
+          content={snapshot.content}
+          mediaOrigin={adminOrigin}
+        />
+        {blocks}
+      </BlogHome>
+    );
+  }
+
   return (
     <BlogPage content={{ ...snapshot, cover: previewCover(snapshot.cover) }}>
       {blocks}
@@ -208,7 +223,7 @@ export function PreviewDocumentBlocks({
 }) {
   const document = useMemo(() => (raw ? readPageDocument(raw) : null), [raw]);
 
-  return document?.supported ? (
+  return document?.supported && document.document.blocks.length > 0 ? (
     <PageDocumentView
       key={raw}
       document={document.document}

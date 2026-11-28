@@ -50,12 +50,35 @@ test("edits page types and routes only the eligible homepage", async ({
 
   await page.goto(`/admin/pages/${record.id}`);
   await expect(page.getByLabel("Page type")).toHaveValue(pageLayouts.home);
+  await page.getByRole("button", { name: "Live Preview", exact: true }).click();
+  const preview = page.frameLocator('iframe[title="Public frontend preview"]');
+  await expect(preview.locator("[data-blog-home]")).toBeVisible();
+  await expect(preview.getByRole("heading", { name: home.title })).toHaveCount(
+    0,
+  );
+  await page.getByLabel("Preview language").selectOption("hu");
+  await expect(preview.locator("html")).toHaveAttribute("lang", "hu");
+  await expect(preview.locator("[data-blog-home]")).toBeVisible();
+  await page.getByRole("button", { name: "Close Live Preview" }).click();
   await page.getByLabel("Status", { exact: true }).selectOption("PUBLISHED");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Page updated.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Admin language: English" }).click();
+  await page.getByRole("menuitemradio", { name: "Magyar" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "hu");
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Admin nyelve: Magyar" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Admin nyelve: Magyar" }).click();
+  await page.getByRole("menuitemradio", { name: "English" }).click();
 
   await page.goto(`${web}/en`);
-  await expect(page.getByRole("heading", { name: home.title })).toBeVisible();
+  await expect(page.locator("[data-blog-home]")).toBeVisible();
+  await expect(page.getByRole("heading", { name: home.title })).toHaveCount(0);
+  await page.goto(`${web}/hu`);
+  await expect(page.locator("[data-blog-home]")).toBeVisible();
+  await expect(page.getByRole("heading", { name: home.title })).toHaveCount(0);
   await page.goto(`${web}/en/pages/${home.slug}`);
   await expect(page.getByRole("heading", { name: home.title })).toBeVisible();
 
@@ -71,7 +94,8 @@ test("edits page types and routes only the eligible homepage", async ({
   });
   expect(conflict.status()).toBe(409);
   expect(await conflict.json()).toEqual({
-    error: expect.stringContaining("Home page already exists"),
+    error:
+      "A Homepage page already exists. Edit the existing Homepage instead.",
   });
 
   const withdrawal = await page.request.put(`/api/pages/${record.id}`, {
@@ -90,10 +114,41 @@ test("edits page types and routes only the eligible homepage", async ({
       publishedAt: "2099-11-20T12:00:00Z",
     },
   });
-  expect(scheduled.status()).toBe(201);
+  expect(scheduled.status()).toBe(409);
   expect((await request.get(`${api}/api/public/home`)).status()).toBe(404);
 
-  await page.goto(`/admin/pages/${record.id}`);
+  const withdrawn = ContentRecordSchema.parse(await withdrawal.json());
+
+  const protectedConversion = await page.request.put(
+    `/api/pages/${record.id}`,
+    {
+      headers,
+      data: {
+        layout: pageLayouts.gallery,
+        expectedVersion: withdrawn.workingVersion,
+      },
+    },
+  );
+  expect(protectedConversion.status()).toBe(409);
+  expect(await protectedConversion.json()).toEqual({
+    error:
+      "Protected system pages cannot change their page type or canonical slug.",
+  });
+
+  const regular = await page.request.post("/api/pages", {
+    headers,
+    data: {
+      type: "PAGE",
+      title: "Browser Gallery",
+      slug: "browser-gallery",
+      layout: pageLayouts.standard,
+      status: "DRAFT",
+    },
+  });
+  expect(regular.status()).toBe(201);
+  const regularPage = ContentRecordSchema.parse(await regular.json());
+
+  await page.goto(`/admin/pages/${regularPage.id}`);
   await page.getByLabel("Page type").selectOption(pageLayouts.gallery);
   await page.getByLabel("Status", { exact: true }).selectOption("PUBLISHED");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -101,7 +156,7 @@ test("edits page types and routes only the eligible homepage", async ({
   await page.reload();
   await expect(page.getByLabel("Page type")).toHaveValue(pageLayouts.gallery);
 
-  await page.goto(`${web}/en/pages/${home.slug}`);
+  await page.goto(`${web}/en/pages/${regularPage.slug}`);
   await expect(page.getByText("This gallery is empty.")).toBeVisible();
 });
 
@@ -196,7 +251,7 @@ test("saves a Posts page tag filter and paginates matching published posts", asy
     .getByRole("link", { name: /Matching entry/ })
     .getAttribute("href");
   await page.getByRole("link", { name: "Next page" }).click();
-  await expect(page).toHaveURL(/\/en\/pages\/browser-posts-listing\?page=2$/);
+  await expect(page).toHaveURL(/\/en\/browser-posts-listing\?page=2$/);
   await expect(page.getByRole("link", { name: /Matching entry/ })).toHaveCount(
     1,
   );

@@ -30,8 +30,8 @@ export default async function RootLayout({
       <body suppressHydrationWarning>
         <AdminLocaleProvider locale={locale}>
           <Providers>{children}</Providers>
+          <ToastHost />
         </AdminLocaleProvider>
-        <ToastHost />
       </body>
     </html>
   );

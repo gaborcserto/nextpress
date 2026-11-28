@@ -10,6 +10,7 @@ import styles from "./BlogHome.module.css";
 import type { HomeProps } from "../../types";
 
 export function BlogHome({
+  children,
   posts,
   listVariant,
   tagBatch = { tags: [], hasMore: false },
@@ -18,6 +19,7 @@ export function BlogHome({
 
   return (
     <Container className={styles.home} data-blog-home>
+      {children}
       <h1 className={styles.pageTitle}>
         <UiText id="posts.latestHeading" />
       </h1>

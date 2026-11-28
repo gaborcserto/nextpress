@@ -1,4 +1,5 @@
-import { PublishedPage } from "@/components/public-content/PublishedPage";
+import { PageDocument } from "@/components/PageDocument";
+import { HomeEditorialContent } from "@/components/public-content/HomeEditorialContent";
 import { PublicWebsiteShell } from "@/components/public-shell/PublicWebsiteShell";
 import {
   getPublishedHome,
@@ -33,10 +34,6 @@ export default async function Home() {
     getPublishedHome(),
   ]);
 
-  if (home) {
-    return <PublishedPage page={home} settings={settings} />;
-  }
-
   const [latest, tagBatch] = await Promise.all([
     getPublishedPosts({ limit: 5 }),
     getPublishedTags({ limit: 12 }),
@@ -53,7 +50,19 @@ export default async function Home() {
         posts={latest.posts}
         tagBatch={tagBatch}
         listVariant={appearance.listVariant}
-      />
+      >
+        {home && (
+          <>
+            <HomeEditorialContent content={home.content} />
+            {home.pageDocument && home.pageDocument.blocks.length > 0 && (
+              <PageDocument
+                document={home.pageDocument}
+                gifMediaIds={home.gifMediaIds}
+              />
+            )}
+          </>
+        )}
+      </Home>
     </PublicWebsiteShell>
   );
 }

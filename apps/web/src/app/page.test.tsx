@@ -24,18 +24,13 @@ vi.mock("@/lib/settings/public-site-settings.server", () => ({
 vi.mock("@/components/public-shell/PublicWebsiteShell", () => ({
   PublicWebsiteShell: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@/components/public-content/PublishedPage", () => ({
-  PublishedPage: ({ page }: { page: { title: string } }) => (
-    <h1>{page.title}</h1>
-  ),
-}));
 
 import Home from "./page";
 
 import type { ReactNode } from "react";
 
 describe("Home", () => {
-  it("renders the published CMS homepage instead of the blog feed", async () => {
+  it("renders HOME editorial content without page metadata", async () => {
     getPublicSiteSettings.mockResolvedValueOnce({ siteName: "Field Notes" });
     getPublishedHome.mockResolvedValueOnce({
       title: "Welcome to Field Notes",
@@ -48,10 +43,30 @@ describe("Home", () => {
     render(await Home());
 
     expect(
-      screen.getByRole("heading", { name: "Welcome to Field Notes" }),
-    ).toBeVisible();
-    expect(screen.queryByText("Welcome body")).not.toBeInTheDocument();
-    expect(getPublishedPosts).not.toHaveBeenCalled();
+      screen.queryByText("Welcome to Field Notes"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Welcome body")).toBeVisible();
+    expect(document.querySelector("article header")).not.toBeInTheDocument();
+    expect(getPublishedPosts).toHaveBeenCalledWith({ limit: 5 });
+  });
+
+  it("adds no editorial wrapper for an empty HOME document", async () => {
+    getPublicSiteSettings.mockResolvedValueOnce({ siteName: "Field Notes" });
+    getPublishedHome.mockResolvedValueOnce({
+      title: "Hidden title",
+      content: {
+        version: 1,
+        blocks: [{ type: "paragraph", children: [{ text: "" }] }],
+      },
+      pageDocument: { version: 1, blocks: [] },
+    });
+
+    const { container } = render(await Home());
+
+    expect(screen.queryByText("Hidden title")).not.toBeInTheDocument();
+    expect(
+      container.querySelector("[data-blog-home]")?.firstElementChild?.tagName,
+    ).toBe("H1");
   });
 
   it("renders the configured publication and latest published post summaries", async () => {

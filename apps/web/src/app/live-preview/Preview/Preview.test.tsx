@@ -6,6 +6,9 @@ import { getMessages } from "@/lib/i18n/messages";
 
 import { getPreviewPosts } from "../actions";
 import { Preview } from "./Preview";
+import { PreviewPageContent } from "./PreviewPageContent";
+
+import type { PreviewAppearance } from "./PreviewPageContent";
 
 vi.mock("../actions", () => ({
   getPreviewPosts: vi.fn(),
@@ -16,11 +19,14 @@ vi.mock("next/link", () => ({
   default: (props: React.ComponentProps<"a">) => <a {...props} />,
 }));
 
-const appearance = {
+const appearance: PreviewAppearance = {
+  siteName: "Site",
+  siteDescription: "",
+  posts: [],
   listVariant: "compact",
   postsPerPage: 1,
   listingMode: "PAGINATION",
-} as const;
+};
 
 const session = "11111111-1111-4111-8111-111111111111";
 const origin = "http://localhost:49101";
@@ -99,6 +105,70 @@ it("ignores a delayed listing response after switching the tag", async () => {
 });
 
 describe("preview boundary", () => {
+  it("renders HOME rich text without its title or publication date", () => {
+    const { container } = render(
+      <PreviewPageContent
+        adminOrigin={origin}
+        appearance={appearance}
+        snapshot={{
+          ...message.snapshot,
+          layout: "HOME",
+          publishedAt: "2026-01-01T00:00:00Z",
+          content: JSON.stringify({
+            version: 1,
+            blocks: [
+              { type: "paragraph", children: [{ text: "Preview body" }] },
+            ],
+          }),
+          pageDocument: null,
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Preview body")).toBeVisible();
+    expect(screen.queryByText(message.snapshot.title)).not.toBeInTheDocument();
+    expect(
+      container.querySelector("time, article header"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("omits empty HOME content and page metadata", () => {
+    const { container } = render(
+      <PreviewPageContent
+        adminOrigin={origin}
+        appearance={appearance}
+        snapshot={{
+          ...message.snapshot,
+          layout: "HOME",
+          publishedAt: "2026-01-01T00:00:00Z",
+          pageDocument: JSON.stringify({ version: 1, blocks: [] }),
+        }}
+      />,
+    );
+
+    expect(screen.queryByText(message.snapshot.title)).not.toBeInTheDocument();
+    expect(container.querySelector("time")).not.toBeInTheDocument();
+    expect(
+      container.querySelector("[data-blog-home]")?.firstElementChild?.tagName,
+    ).toBe("H1");
+  });
+  it.each(["en", "hu"] as const)(
+    "renders HOME editorial content in the homepage for %s",
+    (locale) => {
+      vi.stubGlobal("opener", window);
+      window.location.hash = session;
+      const { container } = render(
+        <LocaleProvider locale={locale}>
+          <Preview adminOrigin={origin} appearance={appearance} />
+        </LocaleProvider>,
+      );
+      sendLayout("HOME");
+      expect(container.querySelector("[data-blog-home]")).not.toHaveTextContent(
+        "Exact old revision",
+      );
+      expect(screen.getByText("Structured page heading")).toBeVisible();
+    },
+  );
   it.each([
     [
       "en",
@@ -177,8 +247,8 @@ it("switches between managed Home and the localized Gallery empty state", () => 
 
   sendLayout("HOME");
   expect(
-    screen.getByRole("heading", { name: message.snapshot.title }),
-  ).toBeVisible();
+    screen.queryByRole("heading", { name: message.snapshot.title }),
+  ).not.toBeInTheDocument();
   const emptyGallery = getMessages("hu")["pages.galleryEmpty"];
   expect(screen.queryByText(emptyGallery)).not.toBeInTheDocument();
 
