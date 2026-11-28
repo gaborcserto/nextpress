@@ -19,42 +19,40 @@ function placeholders(value: string) {
   return [...new Set(value.match(/\{[a-zA-Z]\w*\}/g) ?? [])].sort().join(",");
 }
 
-function translationIssues(
-  reference: unknown,
-  candidate: unknown,
-  path = "",
-): string[] {
-  if (typeof reference === "string") {
-    if (typeof candidate !== "string" || !candidate.trim()) {
-      return [`Invalid message: ${path}`];
-    }
-
-    if (placeholders(reference) !== placeholders(candidate)) {
-      return [`Mismatched placeholders: ${path}`];
-    }
-
-    return [];
-  }
-
+function translationIssues(reference: unknown, candidate: unknown): string[] {
   if (!isRecord(reference) || !isRecord(candidate)) {
-    return [`Mismatched structure: ${path}`];
+    return ["Mismatched structure"];
   }
 
   const issues: string[] = [];
 
   for (const [key, value] of Object.entries(reference)) {
-    const messagePath = path ? `${path}.${key}` : key;
-
     if (!Object.hasOwn(candidate, key)) {
-      issues.push(`Missing key: ${messagePath}`);
-    } else {
-      issues.push(...translationIssues(value, candidate[key], messagePath));
+      issues.push(`Missing key: ${key}`);
+      continue;
+    }
+
+    if (
+      typeof value !== "string" ||
+      typeof candidate[key] !== "string" ||
+      !(candidate[key] as string).trim()
+    ) {
+      issues.push(`Invalid message: ${key}`);
+      continue;
+    }
+
+    if (placeholders(value) !== placeholders(candidate[key] as string)) {
+      issues.push(`Mismatched placeholders: ${key}`);
+    }
+
+    if (!/^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/.test(key)) {
+      issues.push(`Invalid key: ${key}`);
     }
   }
 
   for (const key of Object.keys(candidate)) {
     if (!Object.hasOwn(reference, key)) {
-      issues.push(`Extra key: ${path ? `${path}.` : ""}${key}`);
+      issues.push(`Extra key: ${key}`);
     }
   }
 
@@ -68,34 +66,34 @@ describe("JSON translation catalogs", () => {
       expect(translationIssues(en, catalog)).toEqual([]);
     },
   );
-  it("reports missing and extra nested keys", () => {
+  it("rejects missing keys, non-flat values, and mismatched placeholders", () => {
     expect(
       translationIssues(
-        { posts: { all: "All posts" } },
-        { posts: { unexpected: "Extra" } },
+        { "posts.all": "{count} posts" },
+        { "posts.extra": "Extra" },
       ),
-    ).toEqual(["Missing key: posts.all", "Extra key: posts.unexpected"]);
-  });
-  it.each([null, [], 3, "Posts"])(
-    "rejects a mismatched feature structure: %j",
-    (posts) => {
-      expect(
-        translationIssues({ posts: { all: "All posts" } }, { posts }),
-      ).toEqual(["Mismatched structure: posts"]);
-    },
-  );
-  it.each([null, [], 3, ""])("rejects an invalid message leaf: %j", (all) => {
+    ).toEqual(["Missing key: posts.all", "Extra key: posts.extra"]);
     expect(
-      translationIssues({ posts: { all: "All posts" } }, { posts: { all } }),
+      translationIssues({ "posts.all": "{count} posts" }, { "posts.all": {} }),
     ).toEqual(["Invalid message: posts.all"]);
-  });
-  it("rejects mismatched interpolation placeholders", () => {
     expect(
       translationIssues(
-        { loaded: "{count} posts. Page {page}." },
-        { loaded: "{total} posts." },
+        { "posts.all": "{count} posts" },
+        { "posts.all": "{total} posts" },
       ),
-    ).toEqual(["Mismatched placeholders: loaded"]);
+    ).toEqual(["Mismatched placeholders: posts.all"]);
+  });
+  it("requires both plural variants in both catalogs", () => {
+    for (const catalog of Object.values(messages)) {
+      for (const key of [
+        "posts.loadedOne",
+        "posts.loadedMany",
+        "search.countOne",
+        "search.count",
+      ] as const) {
+        expect(catalog[key]).toBeTruthy();
+      }
+    }
   });
   it("uses English as the default and unsupported-locale fallback", () => {
     expect(getMessages()).toBe(en);
@@ -103,7 +101,7 @@ describe("JSON translation catalogs", () => {
     expect(getMessage(undefined, "navigation.home")).toBe("Home");
     expect(getMessage("../hu", "appearance.dark")).toBe("Dark");
     expect(getMessages("hu")).toBe(hu);
-    expect(getMessage("hu", "navigation.home")).toBe(hu.navigation.home);
+    expect(getMessage("hu", "navigation.home")).toBe(hu["navigation.home"]);
   });
 });
 

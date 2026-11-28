@@ -1,10 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 
 import { jsonFetcher } from "@/lib/api";
+import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { localizedValidationIssue } from "@/lib/i18n/errors";
 import { showToast } from "@/ui/utils";
 
 import {
@@ -46,8 +48,14 @@ export function useLegacyEditor<T extends LegacyEditorValues>({
   update,
 }: LegacyEditorOptions<T>) {
   const router = useRouter();
+  const locale = useAdminLocale();
+  const localeRef = useRef(locale);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+
+  useEffect(() => {
+    localeRef.current = locale;
+  }, [locale]);
 
   const isEdit = !!id;
 
@@ -89,7 +97,12 @@ export function useLegacyEditor<T extends LegacyEditorValues>({
         );
 
         if (!result.ok) {
-          reportLegacySaveFailure(result.status, true, result.message);
+          reportLegacySaveFailure(
+            result.status,
+            true,
+            result.message,
+            localizedValidationIssue(localeRef.current, result.issueCode),
+          );
 
           return false;
         }

@@ -8,12 +8,17 @@ import {
 import Link from "next/link";
 import { createContext, useContext, useState } from "react";
 
-import { getMessage, getMessages } from "./messages";
+import { createTranslations, getMessage, getMessages } from "./messages";
 import { localizedHref, pathLocale } from "./routing";
 
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 
-import type { Locale, MessageKey } from "./messages";
+import type {
+  Locale,
+  MessageKey,
+  MessageNamespace,
+  NamespaceMessageKey,
+} from "./messages";
 
 const ModeContext = createContext({
   mode: "system",
@@ -72,6 +77,35 @@ export function SiteDateTimeProvider({
 
 export function useLocale() {
   return useContext(LocaleContext);
+}
+
+export function useTranslations(): (
+  key: MessageKey,
+  values?: Readonly<Record<string, string | number>>,
+) => string;
+export function useTranslations<Namespace extends MessageNamespace>(
+  namespace: Namespace,
+): (
+  key: NamespaceMessageKey<Namespace>,
+  values?: Readonly<Record<string, string | number>>,
+) => string;
+export function useTranslations(namespace?: MessageNamespace) {
+  const locale = useLocale();
+
+  return namespace
+    ? createTranslations(locale, namespace)
+    : createTranslations(locale);
+}
+
+export function useFormatter() {
+  const locale = useLocale();
+
+  return {
+    number: (value: number, options?: Intl.NumberFormatOptions) =>
+      new Intl.NumberFormat(locale, options).format(value),
+    date: (value: Date | number, options?: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat(locale, options).format(value),
+  };
 }
 
 export function useMessages() {

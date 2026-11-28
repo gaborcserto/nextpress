@@ -17,7 +17,7 @@ export async function generateMetadata({ searchParams }: TagsPageProps) {
   const page = parsePostsPage((await searchParams).page, TAGS_PER_PAGE);
 
   return contentMetadata(
-    messages[await getLocale()].taxonomy.tags,
+    messages[await getLocale()]["taxonomy.tags"],
     page > 1 ? `/tags?page=${page}` : "/tags",
     undefined,
     await getLocale(),

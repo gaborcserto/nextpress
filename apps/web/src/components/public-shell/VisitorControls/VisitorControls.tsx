@@ -65,20 +65,20 @@ export function VisitorControls() {
   return (
     <div className={styles.controls}>
       <PreferenceChoice
-        label={text.language.label}
+        label={text["language.label"]}
         value={locale}
         onChange={changeLanguage}
         icon={<IoGlobeOutline aria-hidden="true" />}
         options={[
           {
             value: "en",
-            label: text.language.english,
+            label: text["language.english"],
             mobileLabel: "EN",
             lang: "en",
           },
           {
             value: "hu",
-            label: text.language.hungarian,
+            label: text["language.hungarian"],
             mobileLabel: "HU",
             lang: "hu",
           },
@@ -97,18 +97,18 @@ export function VisitorControls() {
         </span>
         <span id={themeLabelId} className="visually-hidden">
           <span className={styles.whenLight}>
-            {text.appearance.switchToDark}
+            {text["appearance.switchToDark"]}
           </span>
           <span className={styles.whenDark}>
-            {text.appearance.switchToLight}
+            {text["appearance.switchToLight"]}
           </span>
         </span>
         <span className={styles.themeLabel} aria-hidden="true">
-          {text.appearance.label}
+          {text["appearance.label"]}
         </span>
         <span className={styles.themeState} aria-hidden="true">
-          <span className={styles.whenLight}>{text.appearance.light}</span>
-          <span className={styles.whenDark}>{text.appearance.dark}</span>
+          <span className={styles.whenLight}>{text["appearance.light"]}</span>
+          <span className={styles.whenDark}>{text["appearance.dark"]}</span>
         </span>
       </button>
     </div>

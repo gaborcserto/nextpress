@@ -74,7 +74,11 @@ export const PageDocumentSchema = z
   })
   .superRefine((document, ctx) => {
     if (JSON.stringify(document).length > 1_000_000) {
-      ctx.addIssue({ code: "custom", message: "Page document is too large" });
+      ctx.addIssue({
+        code: "custom",
+        message: "Page document is too large",
+        params: { publicCode: "validation.pageDocumentTooLarge" },
+      });
     }
 
     const ids = new Set<string>();
@@ -83,7 +87,11 @@ export const PageDocumentSchema = z
       block.type === "columns" ? [block, ...block.regions.flat()] : [block],
     )) {
       if (ids.has(block.id)) {
-        ctx.addIssue({ code: "custom", message: "Block IDs must be unique" });
+        ctx.addIssue({
+          code: "custom",
+          message: "Block IDs must be unique",
+          params: { publicCode: "validation.duplicateBlockId" },
+        });
       }
 
       ids.add(block.id);

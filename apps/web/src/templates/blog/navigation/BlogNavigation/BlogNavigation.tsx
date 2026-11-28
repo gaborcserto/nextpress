@@ -229,8 +229,8 @@ export function BlogNavigation({ children }: { children: ReactNode }) {
         hidden={desktop}
         aria-label={
           open
-            ? text.accessibility.closeNavigation
-            : text.accessibility.openNavigation
+            ? text["accessibility.closeNavigation"]
+            : text["accessibility.openNavigation"]
         }
         aria-expanded={open}
         aria-controls={id}
@@ -252,7 +252,7 @@ export function BlogNavigation({ children }: { children: ReactNode }) {
         ref={navigation}
         id={id}
         className={styles.panel}
-        aria-label={text.accessibility.primaryNavigation}
+        aria-label={text["accessibility.primaryNavigation"]}
         inert={!desktop && !open}
         aria-hidden={!desktop && !open ? true : undefined}
         onClick={handleNavigation}

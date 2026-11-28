@@ -102,10 +102,27 @@ export const PageUpdateSchema = z.object({
 
 export type PageUpdateInput = Omit<z.infer<typeof PageUpdateSchema>, "tagIds">;
 
+export const ValidationIssueCodeSchema = z.enum([
+  "validation.invalidType",
+  "validation.invalidFormat",
+  "validation.invalidValue",
+  "validation.tooSmall",
+  "validation.tooBig",
+  "validation.unrecognizedFields",
+  "validation.pageDocumentTooLarge",
+  "validation.duplicateBlockId",
+]);
+
 export const ApiErrorSchema = z.object({
   error: z.string(),
   issues: z
-    .array(z.object({ path: z.string().nullable(), message: z.string() }))
+    .array(
+      z.object({
+        path: z.string().nullable(),
+        message: z.string(),
+        code: z.string().optional(),
+      }),
+    )
     .optional(),
 });
 export const TagSchema = z.object({

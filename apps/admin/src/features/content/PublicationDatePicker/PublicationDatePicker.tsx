@@ -47,7 +47,10 @@ function parseDate(
     input,
   );
   const monthFirst =
-    locale === "en-US" && /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(input);
+    format === "localized" &&
+    locale === "en-US" &&
+    /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(input);
+
   const separated = /^([\d]{1,4})[./-]([\d]{1,2})[./-]([\d]{1,4})\.?$/.exec(
     input,
   );

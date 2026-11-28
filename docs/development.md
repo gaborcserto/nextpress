@@ -108,6 +108,16 @@ See workspace READMEs for API-only integration guidance and API reference behavi
 
 Prefer the installed framework, runtime, or browser capability when it fits the requirements. Follow the [native-first development principle](../AGENTS.md#native-first-development) when choosing an implementation or dependency.
 
+### Interface translations
+
+Admin and Web own separate `locales/en.json` and `locales/hu.json` catalogs. Use flat, dot-separated camelCase keys and keep English and Hungarian keys and named interpolation parameters aligned. Catalog tests run with each application's Vitest suite. Add both variants when a message uses a singular and plural form, and select the variant with `Intl.PluralRules` through the Shared i18n utilities.
+
+Use `useTranslations()` or `useTranslations("namespace")` in client components. Server components can use `getTranslations()` or `getNamespaceTranslations("namespace")` from the owning application's server i18n module. Pass named values such as `{ count: 2 }` for placeholders. Use native `Intl` formatting and retain the site's configured time zone for editorial timestamps.
+
+Admin resolves the initial language from its explicit cookie, then the supported request language, then English. `AdminLocaleProvider` owns the client language and updates the cookie and document language on selection. Standalone Admin components must be wrapped in that provider; tests retain a provider-free compatibility fallback. Web takes its locale from the validated URL and trusted request header. Editorial content and authored menu labels are not interface translations.
+
+API validation issues preserve their path and message and may add an application-owned code. Only allowlisted identifiers are emitted; custom refinements opt in through an allowlisted identifier. Consumers should use localized mappings and a generic fallback for absent or unknown identifiers, rather than matching or displaying internal validation text. Future interface work should add user-facing strings to the owning catalogs and update the corresponding tests.
+
 ### Disposable Docker cleanup
 
 The Chromium and guarded PostgreSQL runners keep databases in run-owned containers with temporary data on dedicated networks. The database outage runner uses an explicitly labeled volume. Each runner checks the local Docker endpoint and verifies ownership before removing its resources on success or failure. Interrupt handling reaches cleanup at the next checkpoint, which can be delayed while a subprocess is running. Forced process termination or loss of the Docker daemon can leave resources behind. Use the run ID and inspect the container, network, and any volume before recovering them. Preserve anything whose ownership cannot be established.

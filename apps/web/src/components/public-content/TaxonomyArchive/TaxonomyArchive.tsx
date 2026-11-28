@@ -42,7 +42,7 @@ async function readArchive({
 
   const basePath = publicTaxonomyPath(type, slug);
   const text = messages[await getLocale()];
-  const title = `${type === "CATEGORY" ? text.taxonomy.category : text.taxonomy.tag}: ${batch.taxonomy.name}`;
+  const title = `${type === "CATEGORY" ? text["taxonomy.category"] : text["taxonomy.tag"]}: ${batch.taxonomy.name}`;
 
   return { batch, page, settings, basePath, title };
 }

@@ -5,7 +5,7 @@ import { FaBars } from "react-icons/fa";
 import { FiCheck, FiGlobe } from "react-icons/fi";
 
 import { useSession } from "@/lib/auth/auth-client";
-import { setAdminLocale, useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useLanguage } from "@/lib/i18n/admin-locale";
 import { ThemeToggle } from "@/ui/components/ThemeToggle";
 import { useStickyScrolled } from "@/ui/hooks/useStickyScrolled";
 import {
@@ -38,7 +38,7 @@ export default function Topbar({
   const { data } = useSession();
   const scrolled = useStickyScrolled();
   const user = data?.user as UserWithRole | undefined;
-  const locale = useAdminLocale();
+  const { locale, setLocale } = useLanguage();
 
   const headerRef = useRef<HTMLElement>(null);
 
@@ -112,7 +112,7 @@ export default function Topbar({
                 role="menuitemradio"
                 aria-checked={locale === "en"}
                 endIcon={locale === "en" ? <FiCheck /> : undefined}
-                onClick={() => setAdminLocale("en")}
+                onClick={() => setLocale("en")}
               >
                 English
               </DropdownItem>
@@ -121,7 +121,7 @@ export default function Topbar({
                 role="menuitemradio"
                 aria-checked={locale === "hu"}
                 endIcon={locale === "hu" ? <FiCheck /> : undefined}
-                onClick={() => setAdminLocale("hu")}
+                onClick={() => setLocale("hu")}
               >
                 Magyar
               </DropdownItem>

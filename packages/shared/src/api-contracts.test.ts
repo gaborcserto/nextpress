@@ -120,6 +120,38 @@ describe("portable CMS contracts", () => {
       error: "Unauthorized",
     });
   });
+
+  it("accepts additive stable issue codes and legacy issues", () => {
+    expect(
+      ApiErrorSchema.parse({
+        error: "Validation failed",
+        issues: [
+          {
+            path: "email",
+            message: "Invalid email",
+            code: "validation.invalidFormat",
+          },
+          { path: null, message: "Required" },
+        ],
+      }).issues,
+    ).toEqual([
+      {
+        path: "email",
+        message: "Invalid email",
+        code: "validation.invalidFormat",
+      },
+      { path: null, message: "Required" },
+    ]);
+  });
+
+  it("preserves an unrecognized identifier from a newer server", () => {
+    const parsed = ApiErrorSchema.parse({
+      error: "Validation failed",
+      issues: [{ path: null, message: "Invalid", code: "validation.future" }],
+    });
+
+    expect(parsed.issues?.[0].code).toBe("validation.future");
+  });
 });
 
 describe("summary cover compatibility", () => {

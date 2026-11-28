@@ -23,7 +23,7 @@ export async function generateMetadata({ searchParams }: PostsPageProps) {
   const page = parsePostsPage(query.page, settings.postsPerPage);
 
   return contentMetadata(
-    messages[locale].navigation.posts,
+    messages[locale]["navigation.posts"],
     page > 1 ? `/posts?page=${page}` : "/posts",
     undefined,
     locale,

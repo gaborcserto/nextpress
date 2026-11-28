@@ -126,7 +126,7 @@ export function LoadMorePostList({
 
       setMessage(loadedMessage(locale, batch.posts.length, nextPage));
     } catch {
-      setError(text.posts.loadError);
+      setError(text["posts.loadError"]);
     } finally {
       setLoading(false);
     }
@@ -160,7 +160,7 @@ export function LoadMorePostList({
               aria-busy={loading}
               onClick={() => void loadMore()}
             >
-              {loading ? text.posts.loading : text.posts.loadMore}
+              {loading ? text["posts.loading"] : text["posts.loadMore"]}
               <EditorialArrow />
             </button>
           )}

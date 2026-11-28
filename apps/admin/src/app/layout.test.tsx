@@ -5,7 +5,10 @@ const { cookies, getCookie } = vi.hoisted(() => ({
   cookies: vi.fn(),
   getCookie: vi.fn(),
 }));
-vi.mock("next/headers", () => ({ cookies }));
+vi.mock("next/headers", () => ({
+  cookies,
+  headers: async () => new Headers(),
+}));
 vi.mock("./globals.css", () => ({}));
 vi.mock("@/ui/primitives/ToastHost", () => ({ ToastHost: () => null }));
 

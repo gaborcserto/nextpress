@@ -92,7 +92,7 @@ it("ignores a delayed listing response after switching the tag", async () => {
   });
 
   expect(load).toHaveBeenLastCalledWith(1, "updated");
-  expect(screen.getByText(getMessages("en").posts.empty)).toBeVisible();
+  expect(screen.getByText(getMessages("en")["posts.empty"])).toBeVisible();
   expect(
     screen.queryByRole("link", { name: "Stale archive article" }),
   ).not.toBeInTheDocument();
@@ -160,7 +160,7 @@ it("switches between managed Home and the localized Gallery empty state", () => 
   expect(
     screen.getByRole("heading", { name: message.snapshot.title }),
   ).toBeVisible();
-  const emptyGallery = getMessages("hu").pages.galleryEmpty;
+  const emptyGallery = getMessages("hu")["pages.galleryEmpty"];
   expect(screen.queryByText(emptyGallery)).not.toBeInTheDocument();
 
   sendLayout("GALLERY");

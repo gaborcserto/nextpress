@@ -65,10 +65,18 @@ export function prepareLegacyUpdate<T extends PublicationFields & MediaFields>(
 
 export async function readLegacyUpdateResponse(response: Response) {
   if (!response.ok) {
+    const parsed = ApiErrorSchema.safeParse(
+      await response.json().catch(() => null),
+    );
+
     return {
       ok: false as const,
       status: response.status,
-      message: await readContentConflict(response),
+      message:
+        response.status === 409 && parsed.success
+          ? parsed.data.error
+          : undefined,
+      issueCode: parsed.success ? parsed.data.issues?.[0]?.code : undefined,
     };
   }
 
@@ -95,6 +103,7 @@ export function reportLegacySaveFailure(
   status: number,
   isEdit: boolean,
   message?: string,
+  validationMessage?: string,
 ): void {
   if (status === 401 || status === 403) {
     showToast("You are not authorized to save this content.", "error");
@@ -114,7 +123,8 @@ export function reportLegacySaveFailure(
 
   if (status === 400 || status === 422) {
     showToast(
-      "Please correct the content errors and try saving again.",
+      validationMessage ??
+        "Please correct the content errors and try saving again.",
       "warning",
     );
 

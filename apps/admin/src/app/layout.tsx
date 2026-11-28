@@ -2,6 +2,8 @@ import "./globals.css";
 import { resolveSkin } from "@nextpress/shared";
 import { cookies } from "next/headers";
 
+import { AdminLocaleProvider } from "@/lib/i18n/admin-locale";
+import { getAdminLocale } from "@/lib/i18n/server";
 import { adminSkinId } from "@/lib/skin";
 import { normalizeThemeCookie } from "@/lib/theme";
 import { ToastHost } from "@/ui/primitives/ToastHost";
@@ -21,12 +23,14 @@ export default async function RootLayout({
   const cookieStore = await cookies();
   const skin = resolveSkin(adminSkinId);
   const theme = normalizeThemeCookie(cookieStore.get("theme")?.value);
-  const locale = cookieStore.get("admin-locale")?.value === "hu" ? "hu" : "en";
+  const locale = await getAdminLocale();
 
   return (
     <html lang={locale} data-skin={skin.id} data-theme={theme}>
       <body suppressHydrationWarning>
-        <Providers>{children}</Providers>
+        <AdminLocaleProvider locale={locale}>
+          <Providers>{children}</Providers>
+        </AdminLocaleProvider>
         <ToastHost />
       </body>
     </html>

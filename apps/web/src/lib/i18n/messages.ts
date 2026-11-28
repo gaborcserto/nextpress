@@ -1,32 +1,25 @@
+import { interpolate, pluralCategory } from "@nextpress/shared/i18n";
+
 import english from "../../../locales/en.json";
 import hungarian from "../../../locales/hu.json";
 
 export type Locale = "en" | "hu";
 export const defaultLocale = "en";
 export type MessageCatalog = typeof english;
-export type MessageKey = {
-  [
-    Feature in keyof MessageCatalog
-  ]: `${Feature}.${Extract<keyof MessageCatalog[Feature], string>}`;
-}[keyof MessageCatalog];
+export type MessageKey = keyof MessageCatalog;
+export type MessageNamespace = MessageKey extends `${infer Namespace}.${string}`
+  ? Namespace
+  : never;
+export type NamespaceMessageKey<Namespace extends MessageNamespace> =
+  MessageKey extends infer Key
+    ? Key extends `${Namespace}.${infer Suffix}`
+      ? Suffix
+      : never
+    : never;
 
 export const en = english;
 export const hu: MessageCatalog = hungarian;
 export const messages = { en, hu };
-
-function indexMessages(catalog: MessageCatalog): Map<string, string> {
-  const index = new Map<string, string>();
-
-  for (const [feature, entries] of Object.entries(catalog)) {
-    for (const [key, value] of Object.entries(entries)) {
-      index.set(`${feature}.${key}`, value);
-    }
-  }
-
-  return index;
-}
-
-const messageIndexes = { en: indexMessages(en), hu: indexMessages(hu) };
 
 export function isLocale(value: unknown): value is Locale {
   return value === "en" || value === "hu";
@@ -37,9 +30,34 @@ export function getMessages(locale: unknown = defaultLocale): MessageCatalog {
 }
 
 export function getMessage(locale: unknown, key: MessageKey): string {
-  const index = messageIndexes[isLocale(locale) ? locale : defaultLocale];
+  return getMessages(locale)[key] || en[key] || key;
+}
 
-  return index.get(key) || messageIndexes.en.get(key) || key;
+export function createTranslations(
+  locale: Locale,
+): (
+  key: MessageKey,
+  values?: Readonly<Record<string, string | number>>,
+) => string;
+export function createTranslations<Namespace extends MessageNamespace>(
+  locale: Locale,
+  namespace: Namespace,
+): (
+  key: NamespaceMessageKey<Namespace>,
+  values?: Readonly<Record<string, string | number>>,
+) => string;
+export function createTranslations(
+  locale: Locale,
+  namespace?: MessageNamespace,
+) {
+  return (key: string, values?: Readonly<Record<string, string | number>>) =>
+    interpolate(
+      getMessage(
+        locale,
+        (namespace ? `${namespace}.${key}` : key) as MessageKey,
+      ),
+      values,
+    );
 }
 
 export function isColorMode(
@@ -51,7 +69,9 @@ export function isColorMode(
 export function loadedMessage(locale: Locale, count: number, page: number) {
   const template = getMessage(
     locale,
-    count === 1 ? "posts.loadedOne" : "posts.loadedMany",
+    pluralCategory(locale, count) === "one"
+      ? "posts.loadedOne"
+      : "posts.loadedMany",
   );
 
   return template

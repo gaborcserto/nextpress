@@ -1,0 +1,23 @@
+{
+  "general.actions.save": "Mentés",
+  "general.actions.cancel": "Mégse",
+  "general.actions.retry": "Újra",
+  "general.navigation.dashboard": "Vezérlőpult",
+  "general.navigation.posts": "Bejegyzések",
+  "general.navigation.pages": "Oldalak",
+  "general.navigation.media": "Média",
+  "general.navigation.settings": "Beállítások",
+  "general.language.label": "Nyelv",
+  "general.language.english": "Angol",
+  "general.language.hungarian": "Magyar",
+  "errors.generic": "Hiba történt. Kérjük, próbálja újra.",
+  "errors.network": "Nem sikerült kapcsolódni. Ellenőrizze a kapcsolatot, majd próbálja újra.",
+  "validation.invalidType": "Az érték típusa érvénytelen.",
+  "validation.invalidFormat": "Az érték formátuma érvénytelen.",
+  "validation.tooSmall": "Az érték kisebb a megengedett minimumnál.",
+  "validation.tooBig": "Az érték nagyobb a megengedett maximumnál.",
+  "validation.unrecognizedFields": "A kérés nem támogatott mezőket tartalmaz.",
+  "validation.pageDocumentTooLarge": "Az oldaldokumentum t?l nagy.",
+  "validation.duplicateBlockId": "A blokkok azonos?t?inak egyedinek kell lenni?k.",
+  "validation.invalidValue": "V?lasszon ?rv?nyes ?rt?ket."
+}

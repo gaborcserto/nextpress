@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { IoClose, IoSearchOutline } from "react-icons/io5";
 
-import { useLocale, useMessages } from "@/lib/i18n/client";
+import { useLocale, useTranslations } from "@/lib/i18n/client";
 import { localizedHref } from "@/lib/i18n/routing";
 
 import styles from "./HeaderSearch.module.css";
@@ -12,7 +12,7 @@ import styles from "./HeaderSearch.module.css";
 import type { FocusEvent, FormEvent, KeyboardEvent } from "react";
 
 export function HeaderSearch() {
-  const text = useMessages().search;
+  const text = useTranslations("search");
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -122,7 +122,7 @@ export function HeaderSearch() {
         ref={trigger}
         className={styles.trigger}
         type="button"
-        aria-label={text.label}
+        aria-label={text("label")}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
@@ -132,7 +132,7 @@ export function HeaderSearch() {
       <form
         id={id}
         role="search"
-        aria-label={text.label}
+        aria-label={text("label")}
         className={styles.field}
         inert={desktop && !open}
         aria-hidden={desktop && !open ? true : undefined}
@@ -144,8 +144,8 @@ export function HeaderSearch() {
           ref={input}
           name="q"
           type="search"
-          aria-label={text.label}
-          placeholder={text.placeholder}
+          aria-label={text("label")}
+          placeholder={text("placeholder")}
           maxLength={200}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -154,7 +154,7 @@ export function HeaderSearch() {
           <button
             type="button"
             className={styles.clear}
-            aria-label={text.clear}
+            aria-label={text("clear")}
             onClick={clearQuery}
           >
             <IoClose aria-hidden="true" />

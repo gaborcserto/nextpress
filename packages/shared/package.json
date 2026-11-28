@@ -22,7 +22,8 @@
     "./working-aggregate": "./src/editorial/working-aggregate.ts",
     "./request-correlation": "./src/request-correlation.ts",
     "./server-logging": "./src/server-logging.ts",
-    "./service-unavailable": "./src/service-unavailable.ts"
+    "./service-unavailable": "./src/service-unavailable.ts",
+    "./i18n": "./src/i18n.ts"
   },
   "scripts": {
     "lint": "node ../../scripts/readability.mjs --verbose && eslint . --max-warnings 0",

@@ -1,0 +1,23 @@
+{
+  "general.actions.save": "Save",
+  "general.actions.cancel": "Cancel",
+  "general.actions.retry": "Retry",
+  "general.navigation.dashboard": "Dashboard",
+  "general.navigation.posts": "Posts",
+  "general.navigation.pages": "Pages",
+  "general.navigation.media": "Media",
+  "general.navigation.settings": "Settings",
+  "general.language.label": "Language",
+  "general.language.english": "English",
+  "general.language.hungarian": "Hungarian",
+  "errors.generic": "Something went wrong. Please try again.",
+  "errors.network": "Unable to connect. Check your connection and try again.",
+  "validation.invalidType": "The value has an invalid type.",
+  "validation.invalidFormat": "The value has an invalid format.",
+  "validation.tooSmall": "The value is below the allowed minimum.",
+  "validation.tooBig": "The value exceeds the allowed maximum.",
+  "validation.unrecognizedFields": "The request contains unsupported fields.",
+  "validation.pageDocumentTooLarge": "The page document is too large.",
+  "validation.duplicateBlockId": "Block identifiers must be unique.",
+  "validation.invalidValue": "Choose a valid value."
+}

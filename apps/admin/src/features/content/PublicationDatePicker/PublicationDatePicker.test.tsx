@@ -307,7 +307,7 @@ describe("PublicationDatePicker", () => {
       {
         dateFormat: "dmy",
         display: "01/12/2026 12:30",
-        edit: "02.12.2026 13:45",
+        edit: "02/12/2026 13:45",
       },
       {
         dateFormat: "ymd-dots",

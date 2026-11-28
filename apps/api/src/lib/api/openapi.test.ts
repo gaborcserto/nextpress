@@ -9,6 +9,26 @@ const methods = ["get", "post", "put", "patch", "delete"] as const;
 const apiRoot = new URL("../../app/api/", import.meta.url);
 
 describe("OpenAPI contract", () => {
+  it("documents compatible validation issues with an optional string identifier", () => {
+    expect(openApiDocument.components?.schemas?.Error).toMatchObject({
+      type: "object",
+      properties: {
+        issues: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              path: { type: "string", nullable: true },
+              message: { type: "string" },
+              code: { type: "string" },
+            },
+            required: ["path", "message"],
+          },
+        },
+      },
+      required: ["error"],
+    });
+  });
   it("validates the complete specification without external reference resolution", async () => {
     const validated = await SwaggerParser.validate(
       structuredClone(openApiDocument),

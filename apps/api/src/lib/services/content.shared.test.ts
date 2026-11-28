@@ -53,8 +53,19 @@ describe("content service validation", () => {
       expect((error as PageValidationError).issues).toEqual(
         expect.arrayContaining([
           {
+            path: "expectedVersion",
+            message: "Invalid input: expected number, received undefined",
+            code: "validation.invalidType",
+          },
+          {
             path: "slug",
             message: "Too small: expected string to have >=1 characters",
+            code: "validation.tooSmall",
+          },
+          {
+            path: "slug",
+            message: "Use lowercase words separated by single hyphens",
+            code: "validation.invalidFormat",
           },
         ]),
       );

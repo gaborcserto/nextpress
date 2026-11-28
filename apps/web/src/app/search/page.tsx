@@ -10,7 +10,7 @@ import { resolveWebsiteAppearance } from "@/lib/website-appearance";
 
 export async function generateMetadata() {
   return {
-    title: getMessages(await getLocale()).search.results,
+    title: getMessages(await getLocale())["search.results"],
     robots: { index: false, follow: true },
   };
 }
