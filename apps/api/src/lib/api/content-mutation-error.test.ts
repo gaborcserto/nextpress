@@ -64,6 +64,18 @@ describe("legacy content mutation responses", () => {
       body: { error: "Content changed; reload before saving" },
     },
     {
+      operation: "update",
+      failure: new PageConflictError(
+        "Protected identity",
+        "PROTECTED_SYSTEM_PAGE_IDENTITY",
+      ),
+      status: 409,
+      body: {
+        error: "Protected identity",
+        code: "PROTECTED_SYSTEM_PAGE_IDENTITY",
+      },
+    },
+    {
       operation: "delete",
       failure: new Error("Internal detail"),
       status: 500,

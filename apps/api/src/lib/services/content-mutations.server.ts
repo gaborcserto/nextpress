@@ -1,4 +1,5 @@
 import { prisma } from "@nextpress/db";
+import { protectedSystemPageConflict } from "@nextpress/shared/api-contracts";
 import { pageLayouts } from "@nextpress/shared/content";
 
 import {
@@ -109,6 +110,7 @@ export async function updateContentService(
   ) {
     throw new PageConflictError(
       "Protected system pages cannot change their page type or canonical slug.",
+      protectedSystemPageConflict,
     );
   }
 

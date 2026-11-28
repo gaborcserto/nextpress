@@ -116,9 +116,9 @@ Use `useTranslations()` or `useTranslations("namespace")` in client components. 
 
 Admin resolves the initial language from its explicit cookie, then the supported request language, then English. `AdminLocaleProvider` owns the client language and updates the cookie and document language on selection. Standalone Admin components must be wrapped in that provider; tests retain a provider-free compatibility fallback. Web takes its locale from the validated URL and trusted request header. Editorial content and authored menu labels are not interface translations.
 
-The Web root-layout failure screen is an approved exception: its initial emergency render may use English when the request locale cannot be reliably resolved. Next.js renders the global error boundary in place of the root layout, so the normal locale provider is unavailable; Proxy rewrites also make the initial pathname unsuitable as a reliable locale source. After hydration, the screen uses the URL locale, or the validated preview locale on the live-preview route. Keep internal error details hidden. This exception does not apply to normal pages or ordinary route error boundaries. Error-boundary tests cover the English server snapshot, hydration without recoverable errors, localized recovery links, and error redaction for English and Hungarian URLs.
+The Web root-layout failure screen is an approved exception: its initial emergency render may use English when the request locale cannot be reliably resolved. Next.js renders the global error boundary in place of the root layout, so the normal locale provider is unavailable; Proxy rewrites also make the initial pathname unsuitable as a reliable locale source. After hydration, the screen uses the URL locale, or the validated preview locale on the live-preview route. Keep internal error details hidden. This exception does not apply to normal pages or ordinary route error boundaries. Error-boundary tests cover the English server snapshot, hydration without recoverable errors, localized recovery links, and error redaction for English and Hungarian URLs and the Hungarian preview locale.
 
-API validation issues preserve their path and message and may add an application-owned code. Only allowlisted identifiers are emitted; custom refinements opt in through an allowlisted identifier. Consumers should use localized mappings and a generic fallback for absent or unknown identifiers, rather than matching or displaying internal validation text. Future interface work should add user-facing strings to the owning catalogs and update the corresponding tests.
+API validation issues preserve their path and message and may add an application-owned code. Only allowlisted identifiers are emitted; custom refinements opt in through an allowlisted identifier. Consumers should use localized mappings and a generic fallback for absent or unknown identifiers, rather than matching or displaying internal validation text. Protected system page identity conflicts also include the stable `PROTECTED_SYSTEM_PAGE_IDENTITY` code with the existing HTTP 409 error message; clients localize the code and retain a safe fallback for other conflicts. Future interface work should add user-facing strings to the owning catalogs and update the corresponding tests.
 
 ### Disposable Docker cleanup
 
@@ -127,7 +127,7 @@ The Chromium and guarded PostgreSQL runners keep databases in run-owned containe
 For a focused Chromium run that provisions a disposable database, applies migrations, verifies the legacy upgrade, and runs the requested browser tests separately from the B04 database suites, use:
 
 ```sh
-npm run test:e2e -- --browser-only e2e/navigation.spec.ts
+node scripts/e2e.mjs --browser-only e2e/navigation.spec.ts
 ```
 
 ### Admin media, navigation, and preview

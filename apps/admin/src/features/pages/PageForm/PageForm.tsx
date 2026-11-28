@@ -120,6 +120,14 @@ export default function PageForm({
     onSubmitAction,
   });
   const entityId = contentId ?? getEntityId(initial);
+  const protectedType =
+    Boolean(entityId) &&
+    (initial.type === pageLayouts.home ||
+      (initial.type === pageLayouts.posts && initial.slug === "posts"));
+  const protectedSlug =
+    Boolean(entityId) &&
+    initial.type === pageLayouts.posts &&
+    initial.slug === "posts";
 
   if (privateDraft?.recovering) {
     return (
@@ -318,6 +326,7 @@ export default function PageForm({
                   >
                     <Input
                       id="page-slug"
+                      disabled={protectedSlug}
                       fullWidth
                       value={form.slug}
                       onChange={(e) => {
@@ -337,6 +346,7 @@ export default function PageForm({
                   >
                     <PageTypeField
                       id="page-type"
+                      disabled={protectedType}
                       value={form.type}
                       pageId={contentId}
                       onChange={(v) => setField("type", v)}

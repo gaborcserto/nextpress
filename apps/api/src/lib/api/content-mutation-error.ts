@@ -1,4 +1,6 @@
-﻿import {
+import { NextResponse } from "next/server";
+
+import {
   ContentForbiddenError,
   ContentNotFoundError,
 } from "@/lib/auth/content-access";
@@ -37,6 +39,13 @@ export function contentMutationError(
     }
 
     if (error instanceof PageConflictError) {
+      if (error.code) {
+        return NextResponse.json(
+          { error: error.message, code: error.code },
+          { status: 409 },
+        );
+      }
+
       return conflict(error.message);
     }
   }

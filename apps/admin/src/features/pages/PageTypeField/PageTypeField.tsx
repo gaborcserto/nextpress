@@ -31,6 +31,7 @@ const LEGACY_PAGE_TYPES = [
  */
 export default function PageTypeField({
   id,
+  disabled,
   value,
   onChange,
   pageId,
@@ -61,6 +62,7 @@ export default function PageTypeField({
   return (
     <Select
       id={id}
+      disabled={disabled}
       fullWidth
       value={value}
       hint={

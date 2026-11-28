@@ -18,7 +18,10 @@ export class PageValidationError extends Error {
 }
 
 export class PageConflictError extends Error {
-  constructor(message = "Slug already exists") {
+  constructor(
+    message = "Slug already exists",
+    public code?: string,
+  ) {
     super(message);
     this.name = "PageConflictError";
   }

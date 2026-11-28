@@ -895,5 +895,6 @@
   "content.publicationState.published": "Published",
   "content.publicationState.scheduled": "Scheduled",
   "content.publicationState.missingDate": "Publication date missing",
-  "validation.unsupportedMediaAnimation": "Use GIF for animated images."
+  "validation.unsupportedMediaAnimation": "Use GIF for animated images.",
+  "content.protectedSystemPageConflict": "Protected system pages cannot change their page type or canonical slug."
 }

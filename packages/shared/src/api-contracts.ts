@@ -117,7 +117,10 @@ export const ValidationIssueCodeSchema = z.enum([
   unsupportedMediaAnimationIssue,
 ]);
 
+export const protectedSystemPageConflict = "PROTECTED_SYSTEM_PAGE_IDENTITY";
+
 export const ApiErrorSchema = z.object({
+  code: z.string().optional(),
   error: z.string(),
   issues: z
     .array(

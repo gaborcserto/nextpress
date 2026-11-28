@@ -111,6 +111,24 @@ function mockCalendarDialog() {
 }
 
 describe("PageForm", () => {
+  it.each([
+    ["HOME", "home", true, false],
+    ["POSTS", "posts", true, true],
+    ["STANDARD", "regular", false, false],
+  ] as const)(
+    "protects identity controls for %s",
+    (type, slug, typeDisabled, slugDisabled) => {
+      renderPageForm({ ...initial, type, slug }, { contentId: "page-id" });
+      expect(screen.getByLabelText("Page type")).toHaveProperty(
+        "disabled",
+        typeDisabled,
+      );
+      expect(screen.getByLabelText("Slug")).toHaveProperty(
+        "disabled",
+        slugDisabled,
+      );
+    },
+  );
   it("keeps controls visually enabled and shows an in-button saving state", () => {
     renderPageForm(
       { ...initial, title: "A page", slug: "a-page" },

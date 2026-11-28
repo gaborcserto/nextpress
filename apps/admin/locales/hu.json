@@ -895,5 +895,6 @@
   "content.publicationState.published": "Közzétéve",
   "content.publicationState.scheduled": "Ütemezve",
   "content.publicationState.missingDate": "Hiányzik a közzétételi dátum",
-  "validation.unsupportedMediaAnimation": "Animált képekhez használjon GIF formátumot."
+  "validation.unsupportedMediaAnimation": "Animált képekhez használjon GIF formátumot.",
+  "content.protectedSystemPageConflict": "A v?dett rendszeroldalak t?pusa ?s kanonikus keres?bar?t neve nem m?dos?that?."
 }

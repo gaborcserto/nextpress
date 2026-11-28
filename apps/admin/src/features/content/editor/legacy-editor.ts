@@ -1,5 +1,6 @@
 import {
   ApiErrorSchema,
+  protectedSystemPageConflict,
   ContentRecordSchema,
 } from "@nextpress/shared/api-contracts";
 
@@ -86,7 +87,9 @@ async function readContentIssueCode(response: Response) {
     await response.json().catch(() => null),
   );
 
-  return parsed.success ? parsed.data.issues?.[0]?.code : undefined;
+  return parsed.success
+    ? (parsed.data.code ?? parsed.data.issues?.[0]?.code)
+    : undefined;
 }
 
 export async function readLegacyCreateResponse(response: Response) {
@@ -112,7 +115,16 @@ export function reportLegacySaveFailure(
   }
 
   if (status === 409) {
-    showToast(translate("saveConflict"), "warning");
+    showToast(
+      translate(
+        issueCode === protectedSystemPageConflict
+          ? "protectedSystemPageConflict"
+          : issueCode === "VERSION_CONFLICT"
+            ? "saveConflict"
+            : "saveFailed",
+      ),
+      "warning",
+    );
 
     return;
   }

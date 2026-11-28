@@ -131,6 +131,7 @@ test("edits page types and routes only the eligible homepage", async ({
   );
   expect(protectedConversion.status()).toBe(409);
   expect(await protectedConversion.json()).toEqual({
+    code: "PROTECTED_SYSTEM_PAGE_IDENTITY",
     error:
       "Protected system pages cannot change their page type or canonical slug.",
   });

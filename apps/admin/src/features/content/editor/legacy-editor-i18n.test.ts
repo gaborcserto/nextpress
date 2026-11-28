@@ -11,6 +11,41 @@ import {
 } from "./legacy-editor";
 
 describe("content editor validation feedback", () => {
+  it("distinguishes protected identity from version and unknown conflicts", async () => {
+    const response = new Response(
+      JSON.stringify({
+        error: "private",
+        code: "PROTECTED_SYSTEM_PAGE_IDENTITY",
+      }),
+      { status: 409 },
+    );
+    const result = await readLegacyUpdateResponse(response);
+
+    if (result.ok) {
+      throw new Error("Expected conflict");
+    }
+
+    reportLegacySaveFailure("en", result.status, true, result.issueCode);
+    expect(showToast).toHaveBeenLastCalledWith(
+      "Protected system pages cannot change their page type or canonical slug.",
+      "warning",
+    );
+    reportLegacySaveFailure("hu", result.status, true, result.issueCode);
+    expect(showToast).toHaveBeenLastCalledWith(
+      "A v?dett rendszeroldalak t?pusa ?s kanonikus keres?bar?t neve nem m?dos?that?.",
+      "warning",
+    );
+    reportLegacySaveFailure("en", 409, true);
+    expect(showToast).toHaveBeenLastCalledWith(
+      "Save failed. Your edits are retained. Retry saving.",
+      "warning",
+    );
+    reportLegacySaveFailure("en", 409, true, "UNKNOWN");
+    expect(showToast).toHaveBeenLastCalledWith(
+      "Save failed. Your edits are retained. Retry saving.",
+      "warning",
+    );
+  });
   it.each(["validation.invalidType", undefined, "validation.future"])(
     "presents issue %s in the current locale",
     async (code) => {

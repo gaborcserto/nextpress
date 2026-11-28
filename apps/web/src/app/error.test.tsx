@@ -9,12 +9,18 @@ import GlobalError from "./global-error";
 
 describe("Public error recovery", () => {
   it.each([
-    ["en", "This page could not be loaded", "/en/posts"],
-    ["hu", "Az oldalt nem sikerült betölteni", "/hu/posts"],
+    ["en", "This page could not be loaded", "/en/posts", "/en/posts"],
+    ["hu", "Az oldalt nem sikerült betölteni", "/hu/posts", "/hu/posts"],
+    [
+      "hu",
+      "Az oldalt nem sikerült betölteni",
+      "/hu/posts",
+      "/live-preview?locale=hu",
+    ],
   ])(
     "hydrates the global error for %s without a mismatch",
-    async (locale, heading, href) => {
-      window.history.replaceState(null, "", `/${locale}/posts`);
+    async (locale, heading, href, location) => {
+      window.history.replaceState(null, "", location);
       onTestFinished(() => window.history.replaceState(null, "", "/"));
       const frame = document.body.appendChild(document.createElement("iframe"));
       onTestFinished(() => frame.remove());

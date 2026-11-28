@@ -608,7 +608,7 @@ for (const [path, kind, detail] of [
       `Update ${kind.toLowerCase()}`,
       ref("ContentRecord"),
       [400, ...mutationCodes, 404, 409, 500],
-      `${writeScope} Partial update despite PUT; expectedVersion from editorial GET workingVersion is required. Missing versions return 400; stale versions return 409 without writing. Content type cannot change. Explicit publication validates the merged title and slug. Omitted status/date preserve publication state and schedule. PUBLISHED with a future publishedAt is scheduled; public delivery starts at that instant without a worker. Provide publishedAt as an ISO 8601 instant with Z or an explicit offset. Explicit null publishedAt means now for PUBLISHED, null for DRAFT. Unpublishing retains the historical date unless explicitly cleared. Saving published content updates live content. Unknown fields are stripped.${pageTypes}`,
+      `${writeScope} Partial update despite PUT; expectedVersion from editorial GET workingVersion is required. Missing versions return 400; stale versions return 409 without writing. Content type cannot change. Protected system page identity changes return 409 with code PROTECTED_SYSTEM_PAGE_IDENTITY. Explicit publication validates the merged title and slug. Omitted status/date preserve publication state and schedule. PUBLISHED with a future publishedAt is scheduled; public delivery starts at that instant without a worker. Provide publishedAt as an ISO 8601 instant with Z or an explicit offset. Explicit null publishedAt means now for PUBLISHED, null for DRAFT. Unpublishing retains the historical date unless explicitly cleared. Saving published content updates live content. Unknown fields are stripped.${pageTypes}`,
       "protected",
       `${kind}Update`,
     ),

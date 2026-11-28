@@ -403,7 +403,10 @@ it("retains compatible errors and bounded revision cursors", () => {
     versions: { contentVersion: 2, draftVersion: 8 },
   };
   expect(VersionConflictSchema.parse(conflict)).toEqual(conflict);
-  expect(ApiErrorSchema.parse(conflict)).toEqual({ error: "Content changed" });
+  expect(ApiErrorSchema.parse(conflict)).toEqual({
+    error: "Content changed",
+    code: "VERSION_CONFLICT",
+  });
   expect(RevisionPageQuerySchema.parse({})).toEqual({ limit: 25 });
 
   for (const query of [
