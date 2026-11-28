@@ -1,6 +1,8 @@
 import { maxImageUploadRequestBytes } from "@nextpress/shared/media";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { UnsupportedMediaAnimationError } from "@/lib/services/media-image.server";
+
 const { uploadMedia, writeServerLog } = vi.hoisted(() => ({
   uploadMedia: vi.fn(),
   writeServerLog: vi.fn(),
@@ -103,6 +105,27 @@ describe("POST /api/media request body", () => {
     expect(uploadMedia).toHaveBeenCalledWith(payload, {
       id: "editor",
       role: "EDITOR",
+    });
+  });
+
+  it("preserves the upload rejection and identifies unsupported animations", async () => {
+    uploadMedia.mockRejectedValueOnce(new UnsupportedMediaAnimationError());
+
+    const response = await POST(
+      request(jsonStream({ data: "aGVsbG8=", mime: "image/png", alt: null })),
+      { params: Promise.resolve({}) },
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "Unsupported image animation",
+      issues: [
+        {
+          path: "data",
+          code: "validation.unsupportedMediaAnimation",
+          message: "Use GIF for animated images.",
+        },
+      ],
     });
   });
 

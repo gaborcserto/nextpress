@@ -29,9 +29,9 @@ describe("content editor validation feedback", () => {
 
       const english = localizedValidationIssue("en", result.issueCode);
       const hungarian = localizedValidationIssue("hu", result.issueCode);
-      reportLegacySaveFailure(result.status, true, result.message, english);
+      reportLegacySaveFailure("en", result.status, true, result.issueCode);
       expect(showToast).toHaveBeenLastCalledWith(english, "warning");
-      reportLegacySaveFailure(result.status, true, result.message, hungarian);
+      reportLegacySaveFailure("hu", result.status, true, result.issueCode);
       expect(showToast).toHaveBeenLastCalledWith(hungarian, "warning");
       expect(hungarian).not.toBe(english);
     },

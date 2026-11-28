@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { Field, FormGrid12, Input } from "@/ui/primitives";
 
 import type { ChangeEvent } from "react";
@@ -16,6 +17,8 @@ export default function EventFields({
   values,
   onChangeAction,
 }: EventFieldsProps) {
+  const translate = useTranslations();
+
   const handleChange =
     (key: "eventStart" | "eventEnd" | "eventLocation" | "registrationUrl") =>
     (e: ChangeEvent<HTMLInputElement>) => {
@@ -25,7 +28,11 @@ export default function EventFields({
 
   return (
     <FormGrid12>
-      <Field label="Start date/time" htmlFor="event-start" span={4}>
+      <Field
+        label={translate("pages.eventStart")}
+        htmlFor="event-start"
+        span={4}
+      >
         <Input
           id="event-start"
           type="datetime-local"
@@ -35,7 +42,7 @@ export default function EventFields({
         />
       </Field>
 
-      <Field label="End date/time" htmlFor="event-end" span={4}>
+      <Field label={translate("pages.eventEnd")} htmlFor="event-end" span={4}>
         <Input
           id="event-end"
           type="datetime-local"
@@ -45,11 +52,15 @@ export default function EventFields({
         />
       </Field>
 
-      <Field label="Location" htmlFor="event-location" span={4}>
+      <Field
+        label={translate("pages.location")}
+        htmlFor="event-location"
+        span={4}
+      >
         <Input
           id="event-location"
           fullWidth
-          placeholder="Location / venue"
+          placeholder={translate("pages.venue")}
           value={values.eventLocation ?? ""}
           onChange={handleChange("eventLocation")}
           clearable
@@ -57,7 +68,7 @@ export default function EventFields({
       </Field>
 
       <Field
-        label="Registration URL"
+        label={translate("pages.registrationUrl")}
         htmlFor="event-registration-url"
         span={12}
       >

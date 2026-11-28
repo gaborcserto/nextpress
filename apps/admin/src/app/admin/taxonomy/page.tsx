@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 
-import TaxonomyScreen from "@/features/taxonomy/TaxonomyScreen";
+import TaxonomyScreen, {
+  TaxonomyAccessDenied,
+} from "@/features/taxonomy/TaxonomyScreen";
 import { getSessionWithRole, hasAnyRole } from "@/lib/auth/session.server";
 
 export default async function AdminTaxonomyRoute() {
@@ -11,7 +13,7 @@ export default async function AdminTaxonomyRoute() {
   }
 
   if (!hasAnyRole(session.user.role, ["ADMIN", "EDITOR", "AUTHOR"])) {
-    return <div role="alert">You do not have permission to manage tags.</div>;
+    return <TaxonomyAccessDenied />;
   }
 
   return <TaxonomyScreen />;

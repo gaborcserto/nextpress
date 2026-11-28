@@ -1,6 +1,6 @@
 "use client";
 
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { Badge } from "@/ui/primitives/Badge";
 
 import type { RoleName } from "@/lib/auth/roles";
@@ -12,16 +12,18 @@ const roleStyles: Record<RoleName, string> = {
   SUBSCRIBER: "admin-role-badge--subscriber",
 };
 
-const roleLabels: Record<RoleName, { en: string; hu: string }> = {
-  ADMIN: { en: "Admin", hu: "Adminisztrátor" },
-  EDITOR: { en: "Editor", hu: "Szerkesztő" },
-  AUTHOR: { en: "Author", hu: "Szerző" },
-  SUBSCRIBER: { en: "Subscriber", hu: "Feliratkozó" },
-};
+const roleLabels = {
+  ADMIN: "roles.admin",
+  EDITOR: "roles.editor",
+  AUTHOR: "roles.author",
+  SUBSCRIBER: "roles.subscriber",
+} as const;
 
 export function RoleBadge({ role }: { role: string }) {
-  const locale = useAdminLocale();
-  const supportedRole = role in roleStyles ? (role as RoleName) : null;
+  const translate = useTranslations();
+  const supportedRole = Object.hasOwn(roleStyles, role)
+    ? (role as RoleName)
+    : null;
 
   return (
     <Badge
@@ -29,7 +31,7 @@ export function RoleBadge({ role }: { role: string }) {
         supportedRole ? roleStyles[supportedRole] : "admin-role-badge--unknown"
       }
     >
-      {supportedRole ? roleLabels[supportedRole][locale] : role}
+      {supportedRole ? translate(roleLabels[supportedRole]) : role}
     </Badge>
   );
 }

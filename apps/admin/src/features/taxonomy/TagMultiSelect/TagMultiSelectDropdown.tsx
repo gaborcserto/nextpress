@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
+
 import type { TagMultiSelectDropdownProps } from "./TagMultiSelect.types";
 
 /**
@@ -49,6 +51,8 @@ export function TagMultiSelectDropdown({
   onSelectOptionAction,
   onCreateOptionAction,
 }: TagMultiSelectDropdownProps) {
+  const translate = useTranslations();
+
   if (!open || (!loading && options.length === 0 && !showCreate)) {
     return null;
   }
@@ -57,11 +61,13 @@ export function TagMultiSelectDropdown({
     <div
       id={listboxId}
       role="group"
-      aria-label="Available tags"
+      aria-label={translate("taxonomy.availableTags")}
       className="absolute left-0 top-full mt-1 w-full rounded-xl border border-base-300 bg-base-100 shadow z-50 max-h-64 overflow-auto"
     >
       {loading && (
-        <div className="px-3 py-2 text-sm text-base-content/60">Searching…</div>
+        <div className="px-3 py-2 text-sm text-base-content/60">
+          {translate("taxonomy.searching")}
+        </div>
       )}
 
       {options.map((option) => (

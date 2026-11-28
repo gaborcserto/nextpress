@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminLocaleProvider } from "@/lib/i18n/admin-locale";
 import { adminSkinId } from "@/lib/skin";
 
 import AdminError from "./error";
@@ -12,7 +13,9 @@ export default function GlobalError(props: {
   return (
     <html lang="en" data-skin={adminSkinId} data-theme="light">
       <body>
-        <AdminError {...props} />
+        <AdminLocaleProvider locale="en">
+          <AdminError {...props} />
+        </AdminLocaleProvider>
       </body>
     </html>
   );

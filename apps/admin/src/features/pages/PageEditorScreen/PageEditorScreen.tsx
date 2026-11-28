@@ -8,6 +8,7 @@ import {
   updateEntityTagsAction,
 } from "@/features/taxonomy/tag.client";
 import { ApiRequestError } from "@/lib/api/client";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { Alert } from "@/ui/primitives";
 import { AdminPageLayout } from "@/ui/shell/AdminPageLayout";
 
@@ -27,22 +28,26 @@ export default function PageEditorScreen({ id }: PageEditorScreenProps) {
 }
 
 function LegacyPageEditorScreen({ id }: PageEditorScreenProps) {
+  const translate = useTranslations();
+
   const { isEdit, item, isLoading, notFound, error, saving, handleSubmit } =
     usePageEditor(id);
 
-  const title = isEdit ? "Edit Page" : "Create Page";
+  const title = isEdit
+    ? translate("pages.editTitle")
+    : translate("pages.createTitle");
   const subtitle = isEdit
-    ? "Update your page details."
-    : "Add a new page to your site.";
-  const submitLabel = isEdit ? "Save" : "Create";
+    ? translate("pages.editDescription")
+    : translate("pages.createDescription");
+
+  const submitLabel = translate(
+    isEdit ? "general.actions.save" : "general.actions.create",
+  );
 
   if (error && !(error instanceof ApiRequestError && error.status === 404)) {
     return (
       <AdminPageLayout title={title} description={subtitle}>
-        <Alert
-          status="error"
-          message="Unable to load page. Please try again."
-        />
+        <Alert status="error" message={translate("pages.loadError")} />
       </AdminPageLayout>
     );
   }
@@ -52,7 +57,7 @@ function LegacyPageEditorScreen({ id }: PageEditorScreenProps) {
       <AdminPageLayout title={title} description={subtitle}>
         <div className="flex items-center gap-2" role="status">
           <span className="loading loading-spinner" />
-          <span>Loading page…</span>
+          <span>{translate("pages.loading")}</span>
         </div>
       </AdminPageLayout>
     );
@@ -62,7 +67,7 @@ function LegacyPageEditorScreen({ id }: PageEditorScreenProps) {
     return (
       <AdminPageLayout title={title} description={subtitle}>
         <div className="py-10 text-center text-base-content/70">
-          Page not found.
+          {translate("pages.notFound")}
         </div>
       </AdminPageLayout>
     );

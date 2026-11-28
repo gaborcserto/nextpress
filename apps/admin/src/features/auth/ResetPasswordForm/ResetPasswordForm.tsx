@@ -9,24 +9,32 @@ import { useRef, useState, type FormEvent } from "react";
 import { FaUserAlt } from "react-icons/fa";
 
 import { resetPassword } from "@/lib/auth/auth-client";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { PasswordField } from "@/ui/components";
 import { Alert } from "@/ui/primitives";
 import { AuthShell } from "@/ui/shell";
 
 import { AuthSubmitButton } from "../AuthSubmitButton";
 import { resetPasswordSchema } from "./ResetPasswordForm.validation";
-import { fieldErrorsFromIssues } from "../utils/fieldErrors";
+import {
+  fieldErrorsFromIssues,
+  type AuthFieldIssue,
+} from "../utils/fieldErrors";
+
+import type { AdminMessageKey } from "@/lib/i18n/messages";
 
 export function ResetPasswordForm({ token }: { token: string }) {
+  const translate = useTranslations();
+
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{
-    password?: string;
-    confirm?: string;
+    password?: AuthFieldIssue;
+    confirm?: AuthFieldIssue;
   }>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<AdminMessageKey | null>(null);
   const submissionLock = useRef(false);
 
   const onSubmitAction = async (e?: FormEvent<HTMLFormElement>) => {
@@ -42,7 +50,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
     const parsed = resetPasswordSchema.safeParse({ token, password, confirm });
 
     if (!parsed.success) {
-      setFieldErrors(fieldErrorsFromIssues(parsed.error.issues));
+      setFieldErrors(
+        fieldErrorsFromIssues(parsed.error.issues, { password, confirm }),
+      );
 
       return;
     }
@@ -57,15 +67,14 @@ export function ResetPasswordForm({ token }: { token: string }) {
       });
 
       if (error) {
-        setFormError(error.message || "Reset failed");
+        setFormError("auth.resetFailed");
 
         return;
       }
 
       setDone(true);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Reset failed";
-      setFormError(msg);
+    } catch {
+      setFormError("errors.network");
     } finally {
       submissionLock.current = false;
       setLoading(false);
@@ -75,13 +84,13 @@ export function ResetPasswordForm({ token }: { token: string }) {
   if (!token) {
     return (
       <AuthShell
-        title="Invalid reset link"
-        description="Missing token. Please request a new reset link."
+        title={translate("auth.invalidResetLink")}
+        description={translate("auth.missingToken")}
         icon={<FaUserAlt size={20} />}
       >
         <div className="mt-4 text-center">
           <Link className="link link-hover" href="/auth/forgot-password">
-            Request new link
+            {translate("auth.requestNewLink")}
           </Link>
         </div>
       </AuthShell>
@@ -90,20 +99,20 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   return (
     <AuthShell
-      title="Reset password"
-      description="Password recovery is currently unavailable. Contact an administrator."
+      title={translate("auth.resetPassword")}
+      description={translate("auth.contactAdmin")}
       icon={<FaUserAlt size={20} />}
       asForm
       onSubmitAction={onSubmitAction}
     >
-      <Alert status="error" message={formError} />
+      <Alert status="error" message={formError ? translate(formError) : null} />
 
       <div className="space-y-4">
         <fieldset disabled={loading || done} className="contents">
           <PasswordField
             id="reset-password"
             name="password"
-            label="New password"
+            label={translate("auth.newPassword")}
             value={password}
             onChangeAction={(value) => {
               setPassword(value);
@@ -111,7 +120,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
                 ...current,
                 password: undefined,
                 confirm:
-                  current.confirm === "Passwords do not match"
+                  current.confirm?.key === "auth.passwordMismatch"
                     ? undefined
                     : current.confirm,
               }));
@@ -124,13 +133,16 @@ export function ResetPasswordForm({ token }: { token: string }) {
             required
             minLength={MIN_PASSWORD_LENGTH}
             maxLength={MAX_PASSWORD_LENGTH}
-            error={fieldErrors.password}
+            error={
+              fieldErrors.password &&
+              translate(fieldErrors.password.key, fieldErrors.password.values)
+            }
           />
 
           <PasswordField
             id="reset-password-confirm"
             name="confirm"
-            label="Confirm password"
+            label={translate("auth.confirmPassword")}
             value={confirm}
             onChangeAction={(value) => {
               setConfirm(value);
@@ -144,7 +156,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
             required
             minLength={MIN_PASSWORD_LENGTH}
             maxLength={MAX_PASSWORD_LENGTH}
-            error={fieldErrors.confirm}
+            error={
+              fieldErrors.confirm &&
+              translate(fieldErrors.confirm.key, fieldErrors.confirm.values)
+            }
           />
 
           <AuthSubmitButton
@@ -152,18 +167,18 @@ export function ResetPasswordForm({ token }: { token: string }) {
             loading={loading}
             disabled={loading || done}
           >
-            Update password
+            {translate("auth.updatePassword")}
           </AuthSubmitButton>
 
           {done && (
             <div className="alert alert-success" role="status">
-              <span>Password updated successfully.</span>
+              <span>{translate("auth.passwordUpdated")}</span>
             </div>
           )}
 
           <p className="text-sm text-center">
             <Link className="link link-hover" href="/auth/sign-in">
-              Back to sign in
+              {translate("auth.backToSignIn")}
             </Link>
           </p>
         </fieldset>

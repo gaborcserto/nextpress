@@ -20,7 +20,7 @@ import {
   loadPreviewMedia,
   previewMediaIds,
 } from "@/features/media/preview-media";
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminIconButton } from "@/ui/primitives";
 import { Select } from "@/ui/primitives/Select";
 
@@ -72,60 +72,7 @@ export default function LivePreview({
   privateSnapshot,
   savedContent,
 }: LivePreviewProps) {
-  const hu = useAdminLocale() === "hu";
-  const text = hu
-    ? {
-        title: "Élő előnézet",
-        close: "Élő előnézet bezárása",
-        newTab: "Előnézet megnyitása új lapon",
-        fullscreen: "Teljes képernyős előnézet",
-        exitFullscreen: "Kilépés a teljes képernyős nézetből",
-        showEditor: "Szerkesztés megjelenítése",
-        showPreview: "Előnézet megjelenítése",
-        viewport: "Nézetméret",
-        desktop: "Asztali",
-        tablet: "Táblagép",
-        mobile: "Mobil",
-        language: "Előnézet nyelve",
-        live: "Mentetlen módosítások élő követése",
-        savedError:
-          "A mentett előnézet nem érhető el. Ellenőrizze a munkamenetet, majd nyissa meg újra az előnézetet.",
-        missingOrigin:
-          "Az előnézethez állítsa be a NEXT_PUBLIC_PREVIEW_ORIGIN változót.",
-        retry: "Előnézet újrapróbálása",
-        frame: "A nyilvános webhely előnézete",
-        loading: "Előnézet betöltése…",
-        unavailable:
-          "Az előnézet nem érhető el. Ellenőrizze a webhely címét és a beágyazási beállításokat.",
-        expired: "Az előnézet lejárt. Zárja be, majd nyissa meg újra.",
-        ready: "",
-      }
-    : {
-        title: "Live Preview",
-        close: "Close Live Preview",
-        newTab: "Open preview in new tab",
-        fullscreen: "Fullscreen preview",
-        exitFullscreen: "Exit fullscreen",
-        showEditor: "Show editing",
-        showPreview: "Show preview",
-        viewport: "Viewport",
-        desktop: "Desktop",
-        tablet: "Tablet",
-        mobile: "Mobile",
-        language: "Preview language",
-        live: "Unsaved live updates",
-        savedError:
-          "Saved preview unavailable. Check your session and reopen Live Preview to retry.",
-        missingOrigin:
-          "Preview unavailable. Configure NEXT_PUBLIC_PREVIEW_ORIGIN.",
-        retry: "Retry preview",
-        frame: "Public frontend preview",
-        loading: "Loading preview...",
-        unavailable:
-          "Preview unavailable. Check the frontend URL and framing configuration.",
-        expired: "Preview expired. Close and reopen Live Preview.",
-        ready: "",
-      };
+  const text = useTranslations("preview");
 
   const [open, setOpen] = useState(Boolean(snapshot));
   const [frontendAvailability, setFrontendAvailability] =
@@ -520,7 +467,7 @@ export default function LivePreview({
       }}
     >
       {open ? <FaEyeSlash aria-hidden="true" /> : <FaEye aria-hidden="true" />}
-      {open ? text.close : text.title}
+      {open ? text("close") : text("title")}
     </button>
   );
 
@@ -542,21 +489,21 @@ export default function LivePreview({
           <section
             ref={previewPanel}
             className={`${styles.preview} ${fullscreen ? styles.fullscreen : ""}`}
-            aria-label={text.title}
+            aria-label={text("title")}
             aria-modal={fullscreen ? true : undefined}
             role={fullscreen ? "dialog" : undefined}
             aria-labelledby="live-preview-heading"
           >
             <header className={styles.previewHeader}>
-              <h2 id="live-preview-heading">{text.title}</h2>
+              <h2 id="live-preview-heading">{text("title")}</h2>
               <div className={styles.previewHeaderActions}>
                 {origin && (
                   <AdminIconButton
                     icon={FaExternalLinkAlt}
                     variant="ghost"
                     size="sm"
-                    title={text.newTab}
-                    aria-label={text.newTab}
+                    title={text("newTab")}
+                    aria-label={text("newTab")}
                     onClick={openPreviewTab}
                   />
                 )}
@@ -564,9 +511,11 @@ export default function LivePreview({
                   ref={fullscreenTrigger}
                   type="button"
                   className="btn btn-ghost btn-sm btn-square"
-                  title={fullscreen ? text.exitFullscreen : text.fullscreen}
+                  title={
+                    fullscreen ? text("exitFullscreen") : text("fullscreen")
+                  }
                   aria-label={
-                    fullscreen ? text.exitFullscreen : text.fullscreen
+                    fullscreen ? text("exitFullscreen") : text("fullscreen")
                   }
                   onClick={() => void toggleFullscreen()}
                 >
@@ -585,21 +534,21 @@ export default function LivePreview({
                   className="btn btn-ghost min-[75rem]:hidden"
                   onClick={() => setMobilePreview(!mobilePreview)}
                 >
-                  {mobilePreview ? text.showEditor : text.showPreview}
+                  {mobilePreview ? text("showEditor") : text("showPreview")}
                 </button>
               )}
               <Select
-                label={text.viewport}
+                label={text("viewport")}
                 value={width}
                 options={[
-                  { value: "100%", label: text.desktop },
-                  { value: "768px", label: text.tablet },
-                  { value: "375px", label: text.mobile },
+                  { value: "100%", label: text("desktop") },
+                  { value: "768px", label: text("tablet") },
+                  { value: "375px", label: text("mobile") },
                 ]}
                 onChangeAction={setWidth}
               />
               <Select
-                label={text.language}
+                label={text("language")}
                 value={locale}
                 options={[
                   { value: "en", label: "English" },
@@ -620,13 +569,17 @@ export default function LivePreview({
                     disabled={!saved}
                     onChange={(event) => setLive(event.target.checked)}
                   />
-                  {text.live}
+                  {text("live")}
                 </label>
               )}
             </div>
-            {savedUnavailable && <p role="status">{text.savedError}</p>}
+            {savedUnavailable && <p role="status">{text("savedError")}</p>}
             <p role="status" aria-live="polite">
-              {origin ? text[status] : text.missingOrigin}
+              {origin
+                ? status === "ready"
+                  ? ""
+                  : text(status)
+                : text("missingOrigin")}
             </p>
             {previewUnavailable && (
               <button
@@ -634,7 +587,7 @@ export default function LivePreview({
                 className="btn btn-ghost"
                 onClick={retryPreview}
               >
-                {text.retry}
+                {text("retry")}
               </button>
             )}
             {origin && !previewUnavailable && (!values || live || saved) && (
@@ -642,7 +595,7 @@ export default function LivePreview({
                 key={retryKey}
                 ref={previewFrame}
                 src={url}
-                title={text.frame}
+                title={text("frame")}
                 className={styles.previewFrame}
                 style={{ width }}
               />

@@ -102,6 +102,9 @@ export const PageUpdateSchema = z.object({
 
 export type PageUpdateInput = Omit<z.infer<typeof PageUpdateSchema>, "tagIds">;
 
+export const unsupportedMediaAnimationIssue =
+  "validation.unsupportedMediaAnimation";
+
 export const ValidationIssueCodeSchema = z.enum([
   "validation.invalidType",
   "validation.invalidFormat",
@@ -111,6 +114,7 @@ export const ValidationIssueCodeSchema = z.enum([
   "validation.unrecognizedFields",
   "validation.pageDocumentTooLarge",
   "validation.duplicateBlockId",
+  unsupportedMediaAnimationIssue,
 ]);
 
 export const ApiErrorSchema = z.object({

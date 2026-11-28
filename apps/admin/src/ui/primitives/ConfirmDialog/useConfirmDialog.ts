@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
+
 /** Async actions must reject on failure. Selection is locked until they settle. */
 export function useConfirmDialog<TPayload = unknown>() {
+  const translate = useTranslations("general");
   const [open, setOpen] = useState(false);
   const [payload, setPayload] = useState<TPayload | null>(null);
   const [pending, setPending] = useState(false);
@@ -58,9 +61,7 @@ export function useConfirmDialog<TPayload = unknown>() {
     } catch (caught) {
       if (mounted.current) {
         setError(
-          caught instanceof Error
-            ? caught.message
-            : "Unable to delete. Please try again.",
+          caught instanceof Error ? caught.message : translate("deleteFailed"),
         );
       }
     } finally {

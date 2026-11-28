@@ -2,6 +2,7 @@
 
 import { type DragEvent, useRef, useState } from "react";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { safeImageUrl } from "@/lib/security/image-url";
 import { AdminButton, Alert } from "@/ui/primitives";
 
@@ -18,9 +19,13 @@ export default function ImageUploader({
   disabled,
   className,
 }: ImageUploaderProps) {
+  const translate = useTranslations();
+
   const [dragOver, setDragOver] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<
+    "media.imageOnly" | "media.imageUploadError" | null
+  >(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const uploadAvailable = Boolean(uploaderAction);
   const imageURL = value ? safeImageUrl(value.url) : null;
@@ -33,7 +38,7 @@ export default function ImageUploader({
     const file = files[0];
 
     if (!file.type.startsWith("image/")) {
-      setError("Only image files are allowed.");
+      setError("media.imageOnly");
 
       return;
     }
@@ -45,7 +50,7 @@ export default function ImageUploader({
       onChangeAction(await uploaderAction(file));
     } catch {
       console.error("Image upload failed");
-      setError("Upload failed. Please try again.");
+      setError("media.imageUploadError");
     } finally {
       setUploading(false);
       setDragOver(false);
@@ -104,7 +109,7 @@ export default function ImageUploader({
         <input
           ref={inputRef}
           type="file"
-          aria-label={label ?? "Upload image"}
+          aria-label={label ?? translate("media.uploadImage")}
           accept="image/*"
           className="hidden"
           disabled={unavailable}
@@ -135,7 +140,7 @@ export default function ImageUploader({
                   inputRef.current?.click();
                 }}
               >
-                Change image
+                {translate("media.changeImage")}
               </AdminButton>
               <AdminButton
                 type="button"
@@ -147,7 +152,7 @@ export default function ImageUploader({
                   onChangeAction(null);
                 }}
               >
-                Remove
+                {translate("general.actions.remove")}
               </AdminButton>
             </div>
           </div>
@@ -155,23 +160,27 @@ export default function ImageUploader({
           <div className="flex flex-col items-center gap-1 text-center text-base-content/70">
             <span className="font-medium">
               {uploadAvailable
-                ? "Drag & drop an image here, or click to browse"
-                : "Image uploads are not configured"}
+                ? translate("media.dropOrBrowse")
+                : translate("media.uploadUnavailable")}
             </span>
             {uploadAvailable ? (
-              <span className="text-xs">
-                PNG, JPG, GIF (size limit depends on storage)
-              </span>
+              <span className="text-xs">{translate("media.imageFormats")}</span>
             ) : null}
           </div>
         )}
 
         {uploading ? (
-          <span className="text-xs text-base-content/70">Uploading...</span>
+          <span className="text-xs text-base-content/70">
+            {translate("media.uploadingImage")}
+          </span>
         ) : null}
       </div>
 
-      <Alert message={error} status="error" className="mt-2" />
+      <Alert
+        message={error ? translate(error) : null}
+        status="error"
+        className="mt-2"
+      />
     </div>
   );
 }

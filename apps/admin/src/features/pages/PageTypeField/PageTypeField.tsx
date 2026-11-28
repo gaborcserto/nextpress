@@ -3,27 +3,27 @@ import { ContentLayoutSchema, pageLayouts } from "@nextpress/shared/content";
 import { useEffect, useState } from "react";
 
 import { jsonFetcher } from "@/lib/api";
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { Select } from "@/ui/primitives";
 
 import type { PageTypeFieldProps } from "./PageTypeField.types";
 
 const SUPPORTED_PAGE_TYPES = [
-  { value: pageLayouts.standard, label: "Standard Page" },
-  { value: pageLayouts.home, label: "Homepage — default landing page" },
-  { value: pageLayouts.posts, label: "Posts Page" },
-  { value: pageLayouts.gallery, label: "Gallery Page" },
-];
+  { value: pageLayouts.standard, label: "pages.layout.standard" },
+  { value: pageLayouts.home, label: "pages.layout.homeDescription" },
+  { value: pageLayouts.posts, label: "pages.layout.posts" },
+  { value: pageLayouts.gallery, label: "pages.layout.gallery" },
+] as const;
 
 const LEGACY_PAGE_TYPES = [
-  { value: "HOMEPAGE", label: "Homepage" },
-  { value: "LISTING", label: "Listing / Archive" },
-  { value: "CONTACT", label: "Contact Page" },
-  { value: "LANDING", label: "Landing Page" },
-  { value: "REDIRECT", label: "Redirect Page" },
-  { value: "DOWNLOAD", label: "Download Page" },
-  { value: "CATEGORY_PAGE", label: "Category Page" },
-  { value: "EVENT_PAGE", label: "Event Page" },
+  { value: "HOMEPAGE", label: "pages.layout.legacyHomepage" },
+  { value: "LISTING", label: "pages.layout.legacyListing" },
+  { value: "CONTACT", label: "pages.layout.legacyContact" },
+  { value: "LANDING", label: "pages.layout.legacyLanding" },
+  { value: "REDIRECT", label: "pages.layout.legacyRedirect" },
+  { value: "DOWNLOAD", label: "pages.layout.legacyDownload" },
+  { value: "CATEGORY_PAGE", label: "pages.layout.legacyCategory" },
+  { value: "EVENT_PAGE", label: "pages.layout.legacyEvent" },
 ] as const;
 
 /**
@@ -35,7 +35,8 @@ export default function PageTypeField({
   onChange,
   pageId,
 }: PageTypeFieldProps) {
-  const hu = useAdminLocale() === "hu";
+  const translate = useTranslations();
+
   const [homepageId, setHomepageId] = useState<string | null | undefined>();
 
   useEffect(() => {
@@ -64,17 +65,16 @@ export default function PageTypeField({
       value={value}
       hint={
         value === pageLayouts.home
-          ? hu
-            ? "Ez az oldal a webhely alapértelmezett nyitóoldala."
-            : "This page is the website's default landing page."
+          ? translate("pages.homepageHint")
           : homepageId && homepageId !== pageId
-            ? hu
-              ? "Már van nyitóoldal. Egyszerre csak egy Homepage oldal lehet."
-              : "A Homepage already exists. Only one page can use this type."
+            ? translate("pages.existingHomepageHint")
             : undefined
       }
       options={[
-        ...SUPPORTED_PAGE_TYPES.map((option) =>
+        ...SUPPORTED_PAGE_TYPES.map((option) => ({
+          ...option,
+          label: translate(option.label),
+        })).map((option) =>
           option.value === pageLayouts.home &&
           homepageId !== undefined &&
           homepageId !== null &&
@@ -85,12 +85,14 @@ export default function PageTypeField({
         ...LEGACY_PAGE_TYPES.filter((option) => option.value === value).map(
           (option) => ({
             ...option,
-            label: `${option.label} (legacy)`,
+            label: translate("pages.layout.legacy", {
+              layout: translate(option.label),
+            }),
             disabled: true,
           }),
         ),
       ]}
-      placeholder="– select page type –"
+      placeholder={translate("pages.selectType")}
       onChangeAction={(value) => {
         const parsed = ContentLayoutSchema.safeParse(value);
 

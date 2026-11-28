@@ -8,10 +8,10 @@ import {
 import { useState, type ReactNode } from "react";
 import { BsFileEarmarkPdf, BsImage } from "react-icons/bs";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminButton } from "@/ui/primitives";
 
 import { DocumentPicker, MediaPicker } from "../MediaPicker/MediaPicker";
-import { useMediaMessages } from "../messages";
 
 import type { MediaAsset } from "@nextpress/shared/media";
 
@@ -28,8 +28,8 @@ export function DocumentImageField({
   disabled?: boolean;
   renderEditor?: (actions: ReactNode) => ReactNode;
 }) {
-  const text = useMediaMessages();
-  const documents = useMediaMessages(true);
+  const text = useTranslations("media");
+  const documents = useTranslations("documents");
   const [target, setTarget] = useState<
     AssetBlock | "new-image" | "new-document" | null
   >(null);
@@ -163,8 +163,8 @@ export function DocumentImageField({
         type="button"
         size="sm"
         variant="ghost"
-        title={text.addContentImage}
-        aria-label={text.addContentImage}
+        title={text("addContentImage")}
+        aria-label={text("addContentImage")}
         disabled={disabled || blocks.length >= 100}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => setTarget("new-image")}
@@ -175,8 +175,8 @@ export function DocumentImageField({
         type="button"
         size="sm"
         variant="ghost"
-        title={documents.addContentDocument}
-        aria-label={documents.addContentDocument}
+        title={text("addContentDocument")}
+        aria-label={text("addContentDocument")}
         disabled={disabled || blocks.length >= 100}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => setTarget("new-document")}
@@ -191,7 +191,7 @@ export function DocumentImageField({
       {renderEditor?.(actions)}
       {(assets.length > 0 || !renderEditor) && (
         <fieldset className="mt-4 min-w-0 space-y-2">
-          <legend className="font-semibold">{text.contentAssets}</legend>
+          <legend className="font-semibold">{text("contentAssets")}</legend>
           {assets.length > 0 && (
             <ul className="grid gap-2">
               {assets.map((block) => (
@@ -205,7 +205,7 @@ export function DocumentImageField({
                   </span>
                   {block.type === "image" && (
                     <label className="grid gap-1">
-                      {text.alt}
+                      {text("alt")}
                       <input
                         className="input w-full"
                         value={block.props.alt}
@@ -226,7 +226,7 @@ export function DocumentImageField({
                   {block.type === "document" && (
                     <>
                       <label className="grid gap-1">
-                        {documents.caption}
+                        {documents("caption")}
                         <input
                           className="input w-full"
                           value={block.props.label}
@@ -244,7 +244,7 @@ export function DocumentImageField({
                         />
                       </label>
                       <label className="grid gap-1">
-                        {documents.description}
+                        {text("description")}
                         <textarea
                           className="textarea w-full"
                           value={block.props.description}
@@ -272,8 +272,8 @@ export function DocumentImageField({
                       onClick={() => setTarget(block)}
                     >
                       {block.type === "document"
-                        ? documents.choose
-                        : text.choose}
+                        ? documents("choose")
+                        : text("choose")}
                     </AdminButton>
                     {(block.type === "document" || block.props.mediaId) && (
                       <AdminButton
@@ -283,7 +283,7 @@ export function DocumentImageField({
                         disabled={disabled}
                         onClick={() => remove(block)}
                       >
-                        {text.remove}
+                        {text("remove")}
                       </AdminButton>
                     )}
                   </div>
@@ -294,7 +294,7 @@ export function DocumentImageField({
           {!renderEditor && actions}
         </fieldset>
       )}
-      {error && <p role="alert">{text.documentLimit}</p>}
+      {error && <p role="alert">{text("documentLimit")}</p>}
       {target && <Picker onCancel={() => setTarget(null)} onConfirm={choose} />}
     </>
   );

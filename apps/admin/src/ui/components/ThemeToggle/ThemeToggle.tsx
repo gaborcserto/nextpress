@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { FiCheck, FiMonitor, FiMoon, FiSun } from "react-icons/fi";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import {
   Dropdown,
   DropdownItem,
@@ -13,9 +14,9 @@ import {
 import type { ThemeToggleProps } from "./ThemeToggle.types";
 
 const modes = [
-  { value: "light", label: "Light", icon: FiSun },
-  { value: "dark", label: "Dark", icon: FiMoon },
-  { value: "system", label: "System", icon: FiMonitor },
+  { value: "light", label: "settings.light", icon: FiSun },
+  { value: "dark", label: "settings.dark", icon: FiMoon },
+  { value: "system", label: "settings.system", icon: FiMonitor },
 ] as const;
 
 function subscribeToTheme(onChange: () => void) {
@@ -45,6 +46,8 @@ function changePreference(value: (typeof modes)[number]["value"]) {
 }
 
 export default function ThemeToggle({ className = "" }: ThemeToggleProps) {
+  const translate = useTranslations();
+
   const preference = useSyncExternalStore(
     subscribeToTheme,
     themePreference,
@@ -56,12 +59,14 @@ export default function ThemeToggle({ className = "" }: ThemeToggleProps) {
   return (
     <Dropdown className={className}>
       <DropdownTrigger
-        ariaLabel={`Theme: ${mode.label}`}
+        ariaLabel={translate("general.currentTheme", {
+          mode: translate(mode.label),
+        })}
         className="admin-theme-trigger btn-square"
       >
         <Icon size={19} aria-hidden="true" />
       </DropdownTrigger>
-      <DropdownMenu aria-label="Theme">
+      <DropdownMenu aria-label={translate("general.theme")}>
         {modes.map(({ value, label, icon: ModeIcon }) => (
           <DropdownItem
             itemKey={value}
@@ -72,7 +77,7 @@ export default function ThemeToggle({ className = "" }: ThemeToggleProps) {
             endIcon={value === mode.value ? <FiCheck /> : undefined}
             onClick={() => changePreference(value)}
           >
-            {label}
+            {translate(label)}
           </DropdownItem>
         ))}
       </DropdownMenu>

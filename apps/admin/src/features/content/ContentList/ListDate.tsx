@@ -1,10 +1,13 @@
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { useAdminTimestampFormatter } from "@/lib/settings/admin-date-time";
 
 export default function ListDate({ value }: { value?: string | null }) {
+  const translate = useTranslations();
+
   const formatTimestamp = useAdminTimestampFormatter();
 
   if (!value) {
-    return <span aria-label="No date">?</span>;
+    return <span aria-label={translate("content.noDate")}>?</span>;
   }
 
   const timestamp = formatTimestamp(value);

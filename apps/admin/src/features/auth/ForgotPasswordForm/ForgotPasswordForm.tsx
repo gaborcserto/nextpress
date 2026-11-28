@@ -5,20 +5,28 @@ import { useRef, useState, type FormEvent } from "react";
 import { FaUserAlt } from "react-icons/fa";
 
 import { requestPasswordReset } from "@/lib/auth/auth-client";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { EmailField } from "@/ui/components";
 import { Alert } from "@/ui/primitives";
 import { AuthShell } from "@/ui/shell";
 
 import { AuthSubmitButton } from "../AuthSubmitButton";
 import { forgotPasswordSchema } from "./ForgotPasswordForm.validation";
-import { fieldErrorsFromIssues } from "../utils/fieldErrors";
+import {
+  fieldErrorsFromIssues,
+  type AuthFieldIssue,
+} from "../utils/fieldErrors";
+
+import type { AdminMessageKey } from "@/lib/i18n/messages";
 
 export function ForgotPasswordForm() {
+  const translate = useTranslations();
+
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
-  const [fieldError, setFieldError] = useState<string | undefined>();
-  const [formError, setFormError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<AuthFieldIssue | undefined>();
+  const [formError, setFormError] = useState<AdminMessageKey | null>(null);
   const submissionLock = useRef(false);
 
   const onSubmitAction = async (e?: FormEvent<HTMLFormElement>) => {
@@ -47,18 +55,14 @@ export function ForgotPasswordForm() {
       });
 
       if (error) {
-        setFormError(
-          "Password recovery is unavailable. Contact an administrator.",
-        );
+        setFormError("auth.recoveryFailed");
 
         return;
       }
 
       setSent(true);
     } catch {
-      setFormError(
-        "Password recovery is unavailable. Contact an administrator.",
-      );
+      setFormError("auth.recoveryFailed");
     } finally {
       submissionLock.current = false;
       setLoading(false);
@@ -67,19 +71,19 @@ export function ForgotPasswordForm() {
 
   return (
     <AuthShell
-      title="Forgot password"
-      description="Password recovery requires email delivery, which is currently unavailable."
+      title={translate("auth.forgotPassword")}
+      description={translate("auth.recoveryUnavailable")}
       icon={<FaUserAlt size={20} />}
       asForm
       onSubmitAction={onSubmitAction}
     >
-      <Alert status="error" message={formError} />
+      <Alert status="error" message={formError ? translate(formError) : null} />
       <div className="space-y-4">
         <fieldset disabled={loading || sent} className="contents">
           <EmailField
             id="forgot-email"
             name="email"
-            label="Email"
+            label={translate("general.fields.email")}
             value={email}
             onChangeAction={(value) => {
               setEmail(value);
@@ -90,7 +94,7 @@ export function ForgotPasswordForm() {
             color="neutral"
             autoComplete="email"
             required
-            error={fieldError}
+            error={fieldError && translate(fieldError.key, fieldError.values)}
           />
 
           <AuthSubmitButton
@@ -98,20 +102,18 @@ export function ForgotPasswordForm() {
             loading={loading}
             disabled={loading || sent}
           >
-            Send reset link
+            {translate("auth.sendResetLink")}
           </AuthSubmitButton>
 
           {sent && (
             <div className="alert alert-info" role="status">
-              <span>
-                If this account is eligible, check your inbox for a reset link.
-              </span>
+              <span>{translate("auth.checkInbox")}</span>
             </div>
           )}
 
           <p className="text-sm text-center">
             <Link className="link link-hover" href="/auth/sign-in">
-              Back to sign in
+              {translate("auth.backToSignIn")}
             </Link>
           </p>
         </fieldset>

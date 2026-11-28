@@ -6,9 +6,8 @@
   type ReactNode,
 } from "react";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import styles from "@/ui/components/TabStrip.module.css";
-
-import { useSettingsMessages } from "./messages";
 
 const sectionIds = [
   "settings-general",
@@ -63,11 +62,11 @@ export function useSettingsSection() {
 }
 
 export function SettingsTabs({ active }: { active: SectionId }) {
-  const text = useSettingsMessages();
+  const text = useTranslations("settings");
   const sections = [
-    { id: sectionIds[0], label: text.generalTab },
-    { id: sectionIds[1], label: text.publishingTab },
-    { id: sectionIds[2], label: text.authenticationTab },
+    { id: sectionIds[0], label: text("generalTab") },
+    { id: sectionIds[1], label: text("publishingTab") },
+    { id: sectionIds[2], label: text("authenticationTab") },
   ];
   const [focused, setFocused] = useState<SectionId | null>(null);
 
@@ -104,7 +103,7 @@ export function SettingsTabs({ active }: { active: SectionId }) {
   return (
     <div
       role="tablist"
-      aria-label={text.sectionsLabel}
+      aria-label={text("sectionsLabel")}
       className={styles.tabs}
       onBlur={resetFocus}
     >

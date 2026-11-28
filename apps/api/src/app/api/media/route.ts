@@ -1,3 +1,4 @@
+import { unsupportedMediaAnimationIssue } from "@nextpress/shared/api-contracts";
 import { maxImageUploadRequestBytes } from "@nextpress/shared/media";
 import { writeServerLog } from "@nextpress/shared/server-logging";
 import { ZodError } from "zod";
@@ -64,7 +65,15 @@ export const POST = withAuth(
       }
 
       if (error instanceof UnsupportedMediaAnimationError) {
-        return bad("Unsupported image animation");
+        return bad("Unsupported image animation", {
+          issues: [
+            {
+              path: "data",
+              message: "Use GIF for animated images.",
+              code: unsupportedMediaAnimationIssue,
+            },
+          ],
+        });
       }
 
       if (

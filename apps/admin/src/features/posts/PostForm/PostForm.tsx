@@ -20,7 +20,7 @@ import PublicationDatePicker from "@/features/content/PublicationDatePicker/Publ
 import { DocumentImageField } from "@/features/media/editor-fields/DocumentImageField";
 import { CoverMediaField } from "@/features/media/editor-fields/EditorMediaFields";
 import { TagsField } from "@/features/taxonomy/TagsField";
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { EMPTY_SLATE_VALUE, SlateEditor } from "@/ui/components";
 import { FormGrid12, Field, Input, Section, Select } from "@/ui/primitives";
 import { AdminPageColumns, AdminPageLayout } from "@/ui/shell/AdminPageLayout";
@@ -34,24 +34,28 @@ import type {
   PostStatus,
 } from "./PostForm.types";
 
-const POST_STATUS_OPTIONS: readonly { value: PostStatus; label: string }[] = [
-  { value: "DRAFT", label: "Draft" },
-  { value: "PUBLISHED", label: "Published" },
-];
-
 export default function PostForm({
   privateEditing,
   contentId,
   initial,
   onSubmitAction,
   submitting = false,
-  submitLabel = "Save post",
+  submitLabel: providedSubmitLabel,
   loadTagOptionsAction,
   createTagAction,
   sidebarTitle,
   sidebarSubtitle,
 }: PostFormProps) {
-  const hu = useAdminLocale() === "hu";
+  const translate = useTranslations();
+  const statusOptions: readonly { value: PostStatus; label: string }[] = [
+    { value: "DRAFT", label: translate("content.publicationState.draft") },
+    {
+      value: "PUBLISHED",
+      label: translate("content.publicationState.published"),
+    },
+  ];
+  const submitLabel = providedSubmitLabel ?? translate("posts.save");
+
   // Generate a missing slug from an existing title.
   const [form, setForm] = useState<PostFormValues>(() => {
     const built = buildInitialForm(initial);
@@ -110,7 +114,10 @@ export default function PostForm({
 
   if (privateDraft?.recovering) {
     return (
-      <AdminPageLayout title={sidebarTitle ?? "Post"} workspace="editor">
+      <AdminPageLayout
+        title={sidebarTitle ?? translate("dashboard.post")}
+        workspace="editor"
+      >
         <PrivateDraftRecovery draft={privateDraft} />
       </AdminPageLayout>
     );
@@ -120,7 +127,7 @@ export default function PostForm({
     <form id="admin-content-editor" onSubmit={handleSubmit}>
       {unsaved.dialog}
       <AdminPageLayout
-        title={sidebarTitle ?? "Post"}
+        title={sidebarTitle ?? translate("dashboard.post")}
         description={sidebarSubtitle}
         workspace="editor"
       >
@@ -156,7 +163,7 @@ export default function PostForm({
           <fieldset inert={submitting && !privateEditing} className="contents">
             <AdminPageColumns
               content={
-                <Section title="Content">
+                <Section title={translate("content.body")}>
                   {!privateEditing && form.pageDocument !== undefined ? (
                     <DocumentImageField
                       value={form.pageDocument}
@@ -184,16 +191,24 @@ export default function PostForm({
                 <>
                   {privateDraft && <PrivateDraftStatus draft={privateDraft} />}
                   <Section
-                    title={privateEditing ? "Public details" : "Publishing"}
+                    title={
+                      privateEditing
+                        ? translate("content.publicDetails")
+                        : translate("content.publishing")
+                    }
                   >
                     <FormGrid12>
-                      <Field label="Status" htmlFor="post-status" span={12}>
+                      <Field
+                        label={translate("general.status")}
+                        htmlFor="post-status"
+                        span={12}
+                      >
                         <Select
                           id="post-status"
                           disabled={!!privateEditing}
                           fullWidth
                           value={form.status}
-                          options={POST_STATUS_OPTIONS}
+                          options={statusOptions}
                           onChangeAction={(value) =>
                             setField("status", value as PostStatus)
                           }
@@ -201,7 +216,7 @@ export default function PostForm({
                       </Field>
 
                       <Field
-                        label="Publish date"
+                        label={translate("publicationDate.date")}
                         htmlFor="post-published-at-datetime"
                         span={12}
                       >
@@ -214,7 +229,7 @@ export default function PostForm({
                       </Field>
                     </FormGrid12>
                   </Section>
-                  <Section title="Tags">
+                  <Section title={translate("taxonomy.tags")}>
                     <TagsField
                       value={form.tags}
                       onChangeAction={(tags) => setField("tags", tags)}
@@ -227,9 +242,13 @@ export default function PostForm({
                 </>
               }
             >
-              <Section title="Document details">
+              <Section title={translate("content.details")}>
                 <FormGrid12>
-                  <Field label="Title" htmlFor="post-title" span={7}>
+                  <Field
+                    label={translate("general.fields.title")}
+                    htmlFor="post-title"
+                    span={7}
+                  >
                     <Input
                       id="post-title"
                       fullWidth
@@ -248,9 +267,9 @@ export default function PostForm({
                   </Field>
 
                   <Field
-                    label="Slug"
+                    label={translate("general.fields.slug")}
                     htmlFor="post-slug"
-                    hint="Auto-generates from title until you edit it."
+                    hint={translate("content.slugHint")}
                     span={5}
                   >
                     <Input
@@ -269,7 +288,7 @@ export default function PostForm({
                 </FormGrid12>
               </Section>
 
-              <Section title={hu ? "Összefoglaló" : "Summary"}>
+              <Section title={translate("posts.summary")}>
                 <div className="w-full min-w-0 space-y-4">
                   <PostIntroFields
                     key={privateDraft?.contentKey ?? 0}

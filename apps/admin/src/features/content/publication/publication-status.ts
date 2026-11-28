@@ -9,11 +9,11 @@ export type PublicationFields = {
 };
 
 export const publicationLabels = {
-  DRAFT: "Draft",
-  PUBLISHED: "Published",
-  SCHEDULED: "Scheduled",
-  MISSING_DATE: "Publication date missing",
-} satisfies Record<PublicationState, string>;
+  DRAFT: "content.publicationState.draft",
+  PUBLISHED: "content.publicationState.published",
+  SCHEDULED: "content.publicationState.scheduled",
+  MISSING_DATE: "content.publicationState.missingDate",
+} as const satisfies Record<PublicationState, string>;
 
 export function savedPublicationState({
   status,

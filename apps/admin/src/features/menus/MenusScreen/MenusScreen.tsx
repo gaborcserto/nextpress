@@ -8,6 +8,7 @@ import {
   NavigationMenuListSchema,
 } from "@nextpress/shared/api-contracts";
 import { isPagePath, pageLayouts } from "@nextpress/shared/content";
+import { pluralCategory } from "@nextpress/shared/i18n";
 import {
   Fragment,
   useEffect,
@@ -39,8 +40,11 @@ import { z } from "zod";
 
 import { PublicationStatusBadge } from "@/features/content/publication/PublicationStatusBadge";
 import { isSystemPage } from "@/features/pages/system-page";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, jsonFetcher } from "@/lib/api";
+import { ApiRequestError } from "@/lib/api/client";
 import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { apiErrorMessageKey } from "@/lib/i18n/errors";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { EmptyState } from "@/ui/components/EmptyState";
 import tabStyles from "@/ui/components/TabStrip.module.css";
 import { TruncatedText } from "@/ui/components/TruncatedText/TruncatedText";
@@ -74,6 +78,8 @@ import type {
   NavigationMenuInput,
 } from "@nextpress/shared/api-contracts";
 
+import type { AdminMessageKey } from "@/lib/i18n/messages";
+
 type Menu = z.infer<typeof NavigationMenuListSchema>[number];
 type Location = z.infer<typeof NavigationLocationSchema>;
 type DropTarget = NonNullable<ReturnType<typeof projectMenuItemDrop>>;
@@ -89,7 +95,6 @@ type ActiveDrag = {
 
 const endpoint = "/api/admin/navigation";
 const emptyMenu: NavigationMenuInput = { name: "", locations: [], items: [] };
-const errorBody = z.object({ error: z.string() });
 const contentResults = z.object({
   items: z.array(
     z.object({
@@ -109,35 +114,14 @@ const taxonomyResults = z.object({
 });
 
 async function readMenus() {
-  const response = await apiFetch(endpoint, { cache: "no-store" });
+  const result = await jsonFetcher<unknown>(endpoint, { cache: "no-store" });
 
-  if (!response.ok) {
-    throw new Error("Unable to load menus.");
-  }
-
-  return NavigationMenuListSchema.parse(await response.json());
+  return NavigationMenuListSchema.parse(result);
 }
 
 export function MenusScreen() {
-  const hu = useAdminLocale() === "hu";
-  const kinds = hu
-    ? {
-        content: "Oldal",
-        taxonomy: "Kategória vagy címke",
-        external: "Külső hivatkozás",
-        internal: "Belső hivatkozás",
-        group: "Csoport",
-      }
-    : {
-        content: "Page",
-        taxonomy: "Category or tag",
-        external: "External link",
-        internal: "Internal link",
-        group: "Group",
-      };
-  const locations = hu
-    ? { header: "Fejléc", footer: "Lábléc", sidebar: "Oldalsáv" }
-    : { header: "Header", footer: "Footer", sidebar: "Sidebar" };
+  const locale = useAdminLocale();
+  const translate = useTranslations();
 
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -182,7 +166,7 @@ export function MenusScreen() {
   const [pending, setPending] = useState<"save" | "delete" | null>(null);
   const busy = pending !== null;
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<AdminMessageKey | "">("");
   const [destinationError, setDestinationError] = useState(false);
   const saved = menus.find(({ id }) => selected === id);
   const baseline = saved
@@ -253,7 +237,7 @@ export function MenusScreen() {
       })
       .catch(() => {
         if (active) {
-          setError("Unable to load menus.");
+          setError("menus.loadError");
         }
       })
       .finally(() => {
@@ -369,22 +353,22 @@ export function MenusScreen() {
 
           setGroups([
             {
-              title: hu ? "Oldalak" : "Pages",
+              title: translate("general.navigation.pages"),
               kind: "content",
               entries: pageDestinations,
             },
             {
-              title: hu ? "Bejegyzések" : "Posts",
+              title: translate("general.navigation.posts"),
               kind: "content",
               entries: postDestinations,
             },
             {
-              title: hu ? "Kategóriák" : "Categories",
+              title: translate("menus.categories"),
               kind: "taxonomy",
               entries: categoryEntries,
             },
             {
-              title: hu ? "Címkék" : "Tags",
+              title: translate("menus.tags"),
               kind: "taxonomy",
               entries: tagEntries,
             },
@@ -406,7 +390,7 @@ export function MenusScreen() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [hu, search]);
+  }, [translate, search]);
 
   useLayoutEffect(() => {
     const previous = previousPositions.current;
@@ -463,7 +447,7 @@ export function MenusScreen() {
       return;
     }
 
-    if (dirty && !window.confirm("Discard unsaved menu changes?")) {
+    if (dirty && !window.confirm(translate("menus.discardChanges"))) {
       return;
     }
 
@@ -530,17 +514,15 @@ export function MenusScreen() {
     focusTarget.current = `menu-${moveFocus}-${item.id}`;
     setDraft({ ...draft, items });
     setMessage(
-      `Moved ${item.label || "item"} ${direction < 0 ? "up" : "down"}.`,
+      translate(direction < 0 ? "menus.movedUp" : "menus.movedDown", {
+        name: item.label || translate("menus.menuItem"),
+      }),
     );
   }
 
   function applyMenuItems(items: NavigationItemInput[] | null) {
     if (!items) {
-      setError(
-        hu
-          ? "Érvénytelen menühierarchia."
-          : "This move would create an invalid menu hierarchy.",
-      );
+      setError("menus.invalidMove");
 
       return;
     }
@@ -598,11 +580,7 @@ export function MenusScreen() {
     );
 
     if (!items) {
-      setError(
-        hu
-          ? "Érvénytelen menühierarchia."
-          : "This move would create an invalid menu hierarchy.",
-      );
+      setError("menus.invalidMove");
 
       return;
     }
@@ -612,9 +590,9 @@ export function MenusScreen() {
     setError("");
     setDraft({ ...draft, items });
     setMessage(
-      hu
-        ? `${moved?.label || "Menüpont"} áthelyezve.`
-        : `${moved?.label || "Menu item"} moved.`,
+      translate("menus.itemMoved", {
+        label: moved?.label || translate("menus.menuItem"),
+      }),
     );
   }
 
@@ -658,7 +636,7 @@ export function MenusScreen() {
       height: bounds?.height ?? 44,
       depth,
     });
-    setMessage(hu ? "Menüpont mozgatása." : "Moving menu item.");
+    setMessage(translate("menus.movingMenuItem"));
   }
 
   function updateDrag(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -723,7 +701,8 @@ export function MenusScreen() {
   async function persist(remove = false) {
     if (
       remove &&
-      (!saved || !window.confirm(`Delete the menu “${saved.name}”?`))
+      (!saved ||
+        !window.confirm(translate("menus.deleteNamed", { name: saved.name })))
     ) {
       return;
     }
@@ -742,32 +721,25 @@ export function MenusScreen() {
           }
         : { action: "create", menu: draft };
 
-      const response = await apiFetch(endpoint, {
+      const result = await jsonFetcher<unknown>(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-
-      const result: unknown = await response.json();
-
-      if (!response.ok) {
-        const parsed = errorBody.safeParse(result);
-        throw new Error(
-          parsed.success ? parsed.data.error : "The menu operation failed.",
-        );
-      }
 
       const { id } = z.object({ id: z.string() }).parse(result);
       const available = await readMenus();
 
       setMenus(available);
       selectMenu(remove ? "" : id, available);
-      showToast(remove ? "Menu deleted." : "Menu saved.");
+      showToast(translate(remove ? "menus.deleted" : "menus.saved"));
     } catch (failure) {
       showToast(
-        failure instanceof Error
-          ? failure.message
-          : "The menu operation failed.",
+        translate(
+          failure instanceof ApiRequestError && failure.status === 409
+            ? "menus.conflict"
+            : apiErrorMessageKey(failure, "menus.operationFailed"),
+        ),
         "error",
       );
     } finally {
@@ -844,7 +816,7 @@ export function MenusScreen() {
                 )?.title
               : "") ||
             item.value ||
-            (hu ? "Névtelen elem" : "Untitled item");
+            translate("menus.untitledItem");
           const titleStatus =
             destination?.status === "PUBLISHED"
               ? "published"
@@ -870,11 +842,7 @@ export function MenusScreen() {
                   >
                     <button
                       type="button"
-                      aria-label={
-                        hu
-                          ? "Menüpont áthúzása az átrendezéshez"
-                          : "Drag menu item to reorder"
-                      }
+                      aria-label={translate("menus.dragMenuItemToReorder")}
                       aria-describedby="menu-drag-instructions"
                       className="inline-flex size-9 shrink-0 cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0 text-(--text-muted) shadow-none hover:bg-transparent active:bg-transparent active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-(--focus-color)"
                       onPointerDown={(event) => beginDrag(event, item)}
@@ -904,42 +872,28 @@ export function MenusScreen() {
                       className={`${styles.menuItemKind} shrink-0 text-sm text-(--text-muted)`}
                     >
                       {item.kind === "internal" || item.kind === "external"
-                        ? hu
-                          ? "Egyéni hivatkozás"
-                          : "Custom link"
-                        : kinds[item.kind]}
+                        ? translate("menus.customLink")
+                        : translate(`menus.kind.${item.kind}`)}
                     </span>
                     <Tooltip
                       id={`menu-visibility-${item.id}`}
                       content={
                         item.visible
-                          ? hu
-                            ? "Elrejtés"
-                            : "Hide menu item"
-                          : hu
-                            ? "Megjelenítés"
-                            : "Show menu item"
+                          ? translate("menus.hideMenuItem")
+                          : translate("menus.showMenuItem")
                       }
                     >
                       <button
                         type="button"
                         aria-label={
                           item.visible
-                            ? hu
-                              ? "Elrejtés a nyilvános menüből"
-                              : "Hide menu item"
-                            : hu
-                              ? "Megjelenítés a nyilvános menüben"
-                              : "Show menu item"
+                            ? translate("menus.hideItemFromPublicMenu")
+                            : translate("menus.showItemInPublicMenu")
                         }
                         title={
                           item.visible
-                            ? hu
-                              ? "Elrejtés a nyilvános menüből"
-                              : "Hide menu item"
-                            : hu
-                              ? "Megjelenítés a nyilvános menüben"
-                              : "Show menu item"
+                            ? translate("menus.hideItemFromPublicMenu")
+                            : translate("menus.showItemInPublicMenu")
                         }
                         className="menu-visibility inline-flex size-9 shrink-0 items-center justify-center rounded-(--radius-control) border-0 bg-transparent text-(--text-muted) focus-visible:outline-2 focus-visible:outline-(--focus-color)"
                         onPointerDown={(event) => event.stopPropagation()}
@@ -962,23 +916,19 @@ export function MenusScreen() {
                   </summary>
                   {item.kind === "content" && !hasDestination && (
                     <p className="px-3 pt-2 text-sm text-(--text-warning)">
-                      {hu
-                        ? "A hivatkozott oldal nem el\u00e9rhet\u0151."
-                        : "This page is unavailable and will not appear publicly."}
+                      {translate("menus.destinationUnavailable")}
                     </p>
                   )}
                   {destination?.status === "PUBLISHED" &&
                     (!destination.publishedAt ||
                       Date.parse(destination.publishedAt) > Date.now()) && (
                       <p className="px-3 pt-2 text-sm text-(--text-warning)">
-                        {hu
-                          ? "Az oldal m\u00e9g nem el\u00e9rhet\u0151 nyilv\u00e1nosan."
-                          : "This page is not yet publicly available."}
+                        {translate("menus.destinationUnpublished")}
                       </p>
                     )}
                   {!item.visible && (
                     <p className="px-3 pt-2 text-sm text-(--text-muted)">
-                      {hu ? "K\u00e9zzel elrejtve." : "Manually hidden."}
+                      {translate("menus.manuallyHidden")}
                     </p>
                   )}
                   <div className={styles.accordionContent}>
@@ -986,7 +936,7 @@ export function MenusScreen() {
                       <div className="mb-3 flex flex-wrap gap-2">
                         {destination.systemPage && (
                           <span className="admin-badge admin-badge-info">
-                            {hu ? "Rendszeroldal" : "System page"}
+                            {translate("menus.systemPage")}
                           </span>
                         )}
                         {destination.status && (
@@ -1007,9 +957,9 @@ export function MenusScreen() {
                     )}
                     <div className="grid w-full min-w-0 grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2">
                       <Input
-                        label={hu ? "Felirat" : "Label"}
-                        aria-label={hu ? "Menüpont felirata" : "Item label"}
-                        placeholder={hu ? "Menüpont felirata" : "Item label"}
+                        label={translate("menus.label")}
+                        aria-label={translate("menus.itemLabel")}
+                        placeholder={translate("menus.itemLabel")}
                         value={item.label || defaultLabel || ""}
                         fullWidth
                         onChange={(event) =>
@@ -1021,13 +971,11 @@ export function MenusScreen() {
                         <Select
                           label={
                             item.kind === "content"
-                              ? hu
-                                ? "Oldal"
-                                : "Page"
-                              : kinds[item.kind]
+                              ? translate("menus.page")
+                              : translate(`menus.kind.${item.kind}`)
                           }
                           fullWidth
-                          placeholder={hu ? "Válasszon célt" : "Select content"}
+                          placeholder={translate("menus.selectContent")}
                           value={item.value}
                           options={[
                             ...(!choices.some(({ id }) => id === item.value) &&
@@ -1035,9 +983,7 @@ export function MenusScreen() {
                               ? [
                                   {
                                     value: item.value,
-                                    label: hu
-                                      ? "Meglévő hivatkozás"
-                                      : "Existing reference",
+                                    label: translate("menus.existingReference"),
                                   },
                                 ]
                               : []),
@@ -1054,7 +1000,7 @@ export function MenusScreen() {
                       {item.kind === "content" && (
                         <div className="flex min-w-0 items-baseline gap-2 text-sm sm:col-span-2">
                           <span className="shrink-0 font-medium text-(--text-secondary)">
-                            {hu ? "Feloldott URL" : "Resolved URL"}
+                            {translate("menus.resolvedUrl")}
                           </span>
                           <span className="min-w-0 break-all text-(--text-muted)">
                             {destinations.find(({ id }) => id === item.value)
@@ -1065,8 +1011,8 @@ export function MenusScreen() {
                       {(item.kind === "internal" ||
                         item.kind === "external") && (
                         <Input
-                          label={hu ? "Hivatkozás címe" : "URL"}
-                          aria-label={hu ? "Hivatkozás címe" : "Link URL"}
+                          label={translate("menus.url")}
+                          aria-label={translate("menus.linkUrl")}
                           value={item.value}
                           fullWidth
                           className="sm:col-start-2"
@@ -1090,14 +1036,14 @@ export function MenusScreen() {
                         }`}
                       >
                         <Select
-                          label={hu ? "Szülő menüpont" : "Parent item"}
+                          label={translate("menus.parentItem")}
                           id={`menu-parent-${item.id}`}
                           fullWidth
                           value={item.parentId ?? ""}
                           options={[
                             {
                               value: "",
-                              label: hu ? "Legfelső szint" : "Top level",
+                              label: translate("menus.topLevel"),
                             },
                             ...parents
                               .filter(
@@ -1111,17 +1057,13 @@ export function MenusScreen() {
                                 label:
                                   parent.label ||
                                   parent.value ||
-                                  (hu ? "Névtelen elem" : "Untitled item"),
+                                  translate("menus.untitledItem"),
                               })),
                           ]}
                           onChangeAction={(value) => {
                             focusTarget.current = `menu-parent-${item.id}`;
                             patchItem(item.id, { parentId: value || null });
-                            setMessage(
-                              hu
-                                ? "A menüpont szintje módosult."
-                                : "Item level changed.",
-                            );
+                            setMessage(translate("menus.itemLevelChanged"));
                           }}
                         />
                         {item.kind !== "group" && (
@@ -1132,9 +1074,7 @@ export function MenusScreen() {
                               patchItem(item.id, { newTab })
                             }
                             size="sm"
-                            inlineLabel={
-                              hu ? "Megnyitás új lapon" : "Open in new tab"
-                            }
+                            inlineLabel={translate("menus.openInNewTab")}
                           />
                         )}
                       </div>
@@ -1147,8 +1087,8 @@ export function MenusScreen() {
                         iconSize={14}
                         size="md"
                         variant="ghost"
-                        aria-label={hu ? "Mozgatás felfelé" : "Move up"}
-                        title={hu ? "Mozgatás felfelé" : "Move up"}
+                        aria-label={translate("menus.moveUp")}
+                        title={translate("menus.moveUp")}
                         disabled={index === 0}
                         onClick={() => move(item, -1)}
                       />
@@ -1159,8 +1099,8 @@ export function MenusScreen() {
                         iconSize={14}
                         size="md"
                         variant="ghost"
-                        aria-label={hu ? "Mozgatás lefelé" : "Move down"}
-                        title={hu ? "Mozgatás lefelé" : "Move down"}
+                        aria-label={translate("menus.moveDown")}
+                        title={translate("menus.moveDown")}
                         disabled={index === siblings.length - 1}
                         onClick={() => move(item, 1)}
                       />
@@ -1171,8 +1111,8 @@ export function MenusScreen() {
                           iconSize={14}
                           variant="ghost"
                           size="md"
-                          aria-label={hu ? "Behúzás" : "Indent"}
-                          title={hu ? "Behúzás" : "Indent"}
+                          aria-label={translate("menus.indent")}
+                          title={translate("menus.indent")}
                           onClick={() =>
                             applyMenuItems(
                               moveMenuItem(
@@ -1191,8 +1131,8 @@ export function MenusScreen() {
                           iconSize={14}
                           variant="ghost"
                           size="md"
-                          aria-label={hu ? "Kihúzás" : "Outdent"}
-                          title={hu ? "Kihúzás" : "Outdent"}
+                          aria-label={translate("menus.outdent")}
+                          title={translate("menus.outdent")}
                           onClick={() =>
                             applyMenuItems(
                               moveMenuItem(
@@ -1211,10 +1151,8 @@ export function MenusScreen() {
                         size="md"
                         color="error"
                         variant="ghost"
-                        aria-label={
-                          hu ? "Menüpont eltávolítása" : "Remove item"
-                        }
-                        title={hu ? "Menüpont eltávolítása" : "Remove item"}
+                        aria-label={translate("menus.removeItem")}
+                        title={translate("menus.removeItem")}
                         onClick={() => {
                           focusTarget.current = "menu-add-item";
                           const removed = new Set([
@@ -1227,7 +1165,7 @@ export function MenusScreen() {
                               ({ id }) => !removed.has(id),
                             ),
                           });
-                          setMessage("Item removed from the draft.");
+                          setMessage(translate("menus.itemRemoved"));
                         }}
                       />
                     </div>
@@ -1243,22 +1181,18 @@ export function MenusScreen() {
   }
 
   if (loading) {
-    return <p role="status">Loading menus…</p>;
+    return <p role="status">{translate("menus.loading")}</p>;
   }
 
   return (
     <AdminPageLayout
-      title={hu ? "Menük" : "Menus"}
-      description={
-        hu
-          ? "Kezelje webhelye navigációját."
-          : "Manage your website navigation."
-      }
+      title={translate("general.navigation.menus")}
+      description={translate("menus.manageYourWebsiteNavigation")}
       actions={
         <div className="admin-editor-buttons">
           {dirty && (
             <span className="admin-action-status" role="status">
-              {hu ? "Nem mentett módosítások" : "Unsaved changes"}
+              {translate("menus.unsavedChanges")}
             </span>
           )}
           <AdminButton
@@ -1267,7 +1201,7 @@ export function MenusScreen() {
             onClick={() => selectMenu(selected)}
           >
             <FaXmark aria-hidden="true" />
-            {hu ? "Mégse" : "Cancel"}
+            {translate("general.actions.cancel")}
           </AdminButton>
           <AdminAsyncButton
             color="primary"
@@ -1276,14 +1210,14 @@ export function MenusScreen() {
             loading={pending === "save"}
             onClick={() => void persist()}
           >
-            {hu ? "Mentés" : "Save"}
+            {translate("general.actions.save")}
           </AdminAsyncButton>
         </div>
       }
     >
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{translate(error)}</p>}
       {destinationError && (
-        <p role="alert">Unable to load menu destinations.</p>
+        <p role="alert">{translate("menus.destinationsError")}</p>
       )}
       {message && (
         <span className="sr-only" role="status">
@@ -1294,7 +1228,7 @@ export function MenusScreen() {
         <nav
           className={tabStyles.tabs}
           role="tablist"
-          aria-label={hu ? "Menühelyek" : "Menu locations"}
+          aria-label={translate("menus.menuLocations")}
         >
           {NavigationLocationSchema.options
             .filter((location) => location !== "sidebar" || sidebarSupported)
@@ -1323,16 +1257,16 @@ export function MenusScreen() {
                   document.getElementById(`menu-location-${next}`)?.focus();
                 }}
               >
-                {locations[location]}
+                {translate(`menus.location.${location}`)}
               </button>
             ))}
         </nav>
         <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <Section title={hu ? "Menüpontok hozzáadása" : "Add menu items"}>
+          <Section title={translate("menus.addMenuItems")}>
             <div className="grid gap-3">
               <Input
-                aria-label={hu ? "Oldalak keresése" : "Search pages"}
-                placeholder={hu ? "Oldalak keresése" : "Search pages"}
+                aria-label={translate("menus.searchPages")}
+                placeholder={translate("menus.searchPages")}
                 type="search"
                 size="sm"
                 value={search}
@@ -1388,7 +1322,7 @@ export function MenusScreen() {
                     }
                   >
                     <FaPlus aria-hidden="true" />
-                    {hu ? "Kijelöltek hozzáadása" : "Add selected"}
+                    {translate("menus.addSelected")}
                   </AdminButton>
                 </div>
               ))}
@@ -1406,7 +1340,7 @@ export function MenusScreen() {
                   }
                 >
                   <FaLink aria-hidden="true" />
-                  {hu ? "Egyéni hivatkozás" : "Custom link"}
+                  {translate("menus.customLink")}
                 </AdminButton>
                 <AdminButton
                   type="button"
@@ -1416,39 +1350,38 @@ export function MenusScreen() {
                   fullWidth
                   disabled={draft.items.length >= maxMenuItems}
                   onClick={() =>
-                    addItems("group", [{ label: kinds.group, value: "" }])
+                    addItems("group", [
+                      { label: translate("menus.kind.group"), value: "" },
+                    ])
                   }
                 >
                   <FaPlus aria-hidden="true" />
-                  {kinds.group}
+                  {translate("menus.kind.group")}
                 </AdminButton>
               </div>
             </div>
           </Section>
-          <Section title={hu ? "Menüszerkezet" : "Menu structure"}>
+          <Section title={translate("menus.menuStructure")}>
             {draft.items.length > 0 ? (
               <>
                 <p className="mb-3 text-sm text-(--text-muted)">
-                  {hu
-                    ? `${draft.items.length} menüpont · Húzza a pontokat az átrendezéshez.`
-                    : `${draft.items.length} items · Drag items to reorder.`}
+                  {translate(
+                    pluralCategory(locale, draft.items.length) === "one"
+                      ? "menus.itemCountOne"
+                      : "menus.itemCountOther",
+                    { count: draft.items.length },
+                  )}
                 </p>
                 <span id="menu-drag-instructions" className="sr-only">
-                  {hu
-                    ? "Húzza vízszintesen a menüpontot a beágyazáshoz vagy a legfelső szintre emeléshez."
-                    : "Drag horizontally to nest an item or move it to the top level."}
+                  {translate("menus.dragInstructions")}
                 </span>
                 {renderItems()}
               </>
             ) : (
               <EmptyState
                 icon={FaBeer}
-                heading={hu ? "Még nincsenek menüpontok" : "No menu items yet"}
-                description={
-                  hu
-                    ? "Adjon hozzá oldalakat, egyéni hivatkozásokat vagy csoportokat a navigáció felépítéséhez."
-                    : "Add pages, custom links or groups to build your navigation."
-                }
+                heading={translate("menus.noMenuItemsYet")}
+                description={translate("menus.emptyHint")}
               />
             )}
           </Section>
@@ -1471,7 +1404,7 @@ export function MenusScreen() {
           }}
         >
           {draft.items.find(({ id }) => id === activeDrag.id)?.label ||
-            (hu ? "Menüpont" : "Menu item")}
+            translate("menus.menuItem")}
         </div>
       )}
     </AdminPageLayout>

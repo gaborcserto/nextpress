@@ -6,7 +6,7 @@ import useSWR from "swr";
 
 import { jsonFetcher } from "@/lib/api";
 import { useAdminLocale } from "@/lib/i18n/admin-locale";
-import { localizedValidationIssue } from "@/lib/i18n/errors";
+import { createAdminTranslations } from "@/lib/i18n/messages";
 import { showToast } from "@/ui/utils";
 
 import {
@@ -30,7 +30,7 @@ type LegacyEditorOptions<T> = {
   initial: T;
   create: (
     values: T,
-  ) => Promise<{ ok: boolean; status: number; message?: string }>;
+  ) => Promise<{ ok: boolean; status: number; issueCode?: string }>;
   update: (
     id: string,
     values: LegacyUpdate<T>,
@@ -58,6 +58,7 @@ export function useLegacyEditor<T extends LegacyEditorValues>({
   }, [locale]);
 
   const isEdit = !!id;
+  const namespace = label === "Page" ? "pages" : "posts";
 
   const { data, error, isLoading, mutate } = useSWR<{
     item: T & { workingVersion: number };
@@ -72,7 +73,13 @@ export function useLegacyEditor<T extends LegacyEditorValues>({
     }
 
     if (!values.title || !values.slug) {
-      showToast("Title and slug are required.", "warning");
+      showToast(
+        createAdminTranslations(
+          localeRef.current,
+          "content",
+        )("titleAndSlugRequired"),
+        "warning",
+      );
 
       return false;
     }
@@ -82,7 +89,13 @@ export function useLegacyEditor<T extends LegacyEditorValues>({
 
     try {
       if (id && data?.item.workingVersion === undefined) {
-        showToast("Reload the editor before saving.", "warning");
+        showToast(
+          createAdminTranslations(
+            localeRef.current,
+            "content",
+          )("reloadBeforeSaving"),
+          "warning",
+        );
 
         return false;
       }
@@ -98,10 +111,10 @@ export function useLegacyEditor<T extends LegacyEditorValues>({
 
         if (!result.ok) {
           reportLegacySaveFailure(
+            localeRef.current,
             result.status,
             true,
-            result.message,
-            localizedValidationIssue(localeRef.current, result.issueCode),
+            result.issueCode,
           );
 
           return false;
@@ -112,7 +125,10 @@ export function useLegacyEditor<T extends LegacyEditorValues>({
           { item: { ...values, ...publication, workingVersion } },
           { revalidate: false },
         );
-        showToast(`${label} updated.`, "success");
+        showToast(
+          createAdminTranslations(localeRef.current, namespace)("updated"),
+          "success",
+        );
 
         return publication;
       }
@@ -120,18 +136,26 @@ export function useLegacyEditor<T extends LegacyEditorValues>({
       const result = await create(values);
 
       if (!result.ok) {
-        reportLegacySaveFailure(result.status, false, result.message);
+        reportLegacySaveFailure(
+          localeRef.current,
+          result.status,
+          false,
+          result.issueCode,
+        );
 
         return false;
       }
 
-      showToast(`${label} created.`, "success");
+      showToast(
+        createAdminTranslations(localeRef.current, namespace)("created"),
+        "success",
+      );
       router.push(listHref);
 
       return true;
     } catch {
       showToast(
-        `Unable to ${isEdit ? "update" : "create"} ${label.toLowerCase()}. Please try again.`,
+        createAdminTranslations(localeRef.current, "errors")("network"),
         "error",
       );
 

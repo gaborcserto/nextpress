@@ -8,9 +8,8 @@ import {
 import { useEffect, useState } from "react";
 
 import { jsonFetcher } from "@/lib/api";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminButton, Alert, Section, Select } from "@/ui/primitives";
-
-import { useSettingsMessages } from "./messages";
 
 import type { z } from "zod";
 
@@ -36,9 +35,17 @@ function readSelection(payload: unknown, catalog: AppearanceCatalog) {
 function localizedCatalogLabel(
   id: string,
   fallback: string,
-  labels: Readonly<Record<string, string>>,
+  translate: ReturnType<typeof useTranslations<"settings">>,
 ) {
-  return Object.entries(labels).find(([key]) => key === id)?.[1] ?? fallback;
+  switch (id) {
+    case "blog":
+    case "classic":
+    case "modern":
+    case "minimal":
+      return translate(`catalog.${id}`);
+    default:
+      return fallback;
+  }
 }
 
 export default function AppearanceSettings({
@@ -46,7 +53,7 @@ export default function AppearanceSettings({
 }: {
   onChangeAction: (selection: AppearanceSelection, dirty: boolean) => void;
 }) {
-  const text = useSettingsMessages();
+  const text = useTranslations("settings");
   const [catalog, setCatalog] = useState<AppearanceCatalog>([]);
   const [selection, setSelection] = useState<AppearanceSelection | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -88,32 +95,32 @@ export default function AppearanceSettings({
   }
 
   return (
-    <Section title={text.appearance} desc={text.appearanceDescription}>
+    <Section title={text("appearance")} desc={text("appearanceDescription")}>
       {loadFailed && (
         <>
-          <Alert status="error" message={text.appearanceLoadError} />
+          <Alert status="error" message={text("appearanceLoadError")} />
           <AdminButton
             onClick={() => {
               setLoadFailed(false);
               setAttempt((previous) => previous + 1);
             }}
           >
-            {text.retryAppearance}
+            {text("retryAppearance")}
           </AdminButton>
         </>
       )}
       {!loadFailed && !selection && (
-        <p role="status">{text.appearanceLoading}</p>
+        <p role="status">{text("appearanceLoading")}</p>
       )}
       {selection && template && (
         <div className="admin-appearance-settings-form">
           <fieldset className="grid min-w-0 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))]">
             <Select
-              label={text.template}
+              label={text("template")}
               fullWidth
               options={catalog.map(({ id, label }) => ({
                 value: id,
-                label: localizedCatalogLabel(id, label, text.catalog),
+                label: localizedCatalogLabel(id, label, text),
               }))}
               value={selection.websiteTemplate}
               onChangeAction={(value) => {
@@ -134,11 +141,11 @@ export default function AppearanceSettings({
               }}
             />
             <Select
-              label={text.style}
+              label={text("style")}
               fullWidth
               options={template.presets.map(({ id, label }) => ({
                 value: id,
-                label: localizedCatalogLabel(id, label, text.catalog),
+                label: localizedCatalogLabel(id, label, text),
               }))}
               value={selection.stylePreset}
               onChangeAction={(value) => {
@@ -155,12 +162,12 @@ export default function AppearanceSettings({
               }}
             />
             <Select
-              label={text.colorMode}
+              label={text("colorMode")}
               fullWidth
               options={[
-                { value: "light", label: text.light },
-                { value: "dark", label: text.dark },
-                { value: "system", label: text.system },
+                { value: "light", label: text("light") },
+                { value: "dark", label: text("dark") },
+                { value: "system", label: text("system") },
               ]}
               value={selection.colorMode}
               onChangeAction={(value) => {

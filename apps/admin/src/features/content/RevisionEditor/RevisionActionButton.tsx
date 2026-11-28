@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FaEye, FaUndo } from "react-icons/fa";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminIconButton, Tooltip } from "@/ui/primitives";
 
 import type {
@@ -19,14 +20,20 @@ export function RevisionActionButton({
   disabled: boolean;
   onAction: (action: SavedRevisionAction, revisionId: string) => void;
 }) {
+  const translate = useTranslations("revisions");
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const tooltipId = `revision-${action}-${revision.id}`;
-  const label = action === "preview" ? "Preview revision" : "Restore revision";
+  const label = translate(
+    action === "preview" ? "previewAction" : "restoreAction",
+  );
 
   return (
     <Tooltip id={tooltipId} content={label} onOpenChange={setTooltipOpen}>
       <AdminIconButton
-        aria-label={`${label} ${revision.workingVersion}`}
+        aria-label={translate("versionAction", {
+          action: label,
+          version: revision.workingVersion,
+        })}
         aria-describedby={tooltipOpen ? tooltipId : undefined}
         icon={action === "preview" ? FaEye : FaUndo}
         size="sm"

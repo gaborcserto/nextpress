@@ -1,32 +1,34 @@
+import type { AdminMessageKey } from "@/lib/i18n/messages";
+
 import type { RevisionAction } from "./RevisionEditor.types";
 
 export const revisionActions = {
   save: {
-    label: "Save working revision",
-    success: "Working revision saved.",
-    error: "Unable to save the working revision",
+    label: "revisions.saveWorking",
+    success: "revisions.saveSuccess",
+    error: "revisions.saveError",
   },
   restore: {
-    label: "Restore revision",
-    success: "Revision restored as a new draft.",
-    error: "Unable to restore the revision",
+    label: "revisions.restoreAction",
+    success: "revisions.restoreSuccess",
+    error: "revisions.restoreError",
   },
   publish: {
-    label: "Publish revision",
-    success: "Revision published.",
-    error: "Unable to publish the revision",
+    label: "revisions.publishAction",
+    success: "revisions.publishSuccess",
+    error: "revisions.publishError",
   },
   unpublish: {
-    label: "Unpublish content",
-    success: "Content unpublished.",
-    error: "Unable to unpublish the content",
+    label: "revisions.unpublishAction",
+    success: "revisions.unpublishSuccess",
+    error: "revisions.unpublishError",
   },
   preview: {
-    label: "Preview revision",
-    success: "Revision preview loaded.",
-    error: "Unable to preview the revision",
+    label: "revisions.previewAction",
+    success: "revisions.previewSuccess",
+    error: "revisions.previewError",
   },
 } satisfies Record<
   RevisionAction,
-  { label: string; success: string; error: string }
+  { label: AdminMessageKey; success: AdminMessageKey; error: AdminMessageKey }
 >;

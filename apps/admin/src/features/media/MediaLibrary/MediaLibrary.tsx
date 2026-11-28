@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useSWRConfig } from "swr";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import styles from "@/ui/components/TabStrip.module.css";
 import { Section } from "@/ui/primitives";
 import { AdminPageLayout } from "@/ui/shell/AdminPageLayout";
@@ -19,12 +20,11 @@ import { isMediaBrowseKey } from "../media-browse-key";
 import { initialMediaQuery, MediaBrowser } from "../MediaBrowser/MediaBrowser";
 import { MediaDetails } from "../MediaDetails/MediaDetails";
 import { MediaUploads } from "../MediaUploads/MediaUploads";
-import { useMediaMessages } from "../messages";
 
 export function MediaLibrary() {
   const params = useSearchParams();
   const { mutate } = useSWRConfig();
-  const text = useMediaMessages();
+  const text = useTranslations("media");
   const [notice, setNotice] = useState("");
   const {
     view,
@@ -77,8 +77,11 @@ export function MediaLibrary() {
   }
 
   return (
-    <AdminPageLayout title={text.library} description={text.libraryDescription}>
-      <Section title={text.uploadFiles}>
+    <AdminPageLayout
+      title={text("library")}
+      description={text("libraryDescription")}
+    >
+      <Section title={text("uploadFiles")}>
         <MediaUploads
           all={kind === "all"}
           documents={documents}
@@ -86,7 +89,11 @@ export function MediaLibrary() {
         />
       </Section>
       <div className="admin-tab-stack">
-        <nav aria-label={text.library} role="tablist" className={styles.tabs}>
+        <nav
+          aria-label={text("library")}
+          role="tablist"
+          className={styles.tabs}
+        >
           {AssetKindSchema.options.map((tab) => (
             <button
               key={tab}
@@ -103,11 +110,11 @@ export function MediaLibrary() {
                 )
               }
             >
-              {text.assetKinds[tab]}
+              {text(`assetKinds.${tab}`)}
             </button>
           ))}
         </nav>
-        <Section title={text.mediaFiles}>
+        <Section title={text("mediaFiles")}>
           {notice && (
             <p className="mb-2" role="status">
               {notice}
@@ -134,7 +141,7 @@ export function MediaLibrary() {
           onDelete={() => {
             refresh();
             setLocation(query, view);
-            setNotice(text.deleted);
+            setNotice(text("deleted"));
           }}
         />
       )}
@@ -143,7 +150,7 @@ export function MediaLibrary() {
 }
 
 export function MediaAccessDenied() {
-  const text = useMediaMessages();
+  const text = useTranslations("media");
 
-  return <p role="alert">{text.forbidden}</p>;
+  return <p role="alert">{text("forbidden")}</p>;
 }

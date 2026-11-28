@@ -8,7 +8,7 @@ import {
   FaChevronRight,
 } from "react-icons/fa";
 
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import {
   AdminDateTimeContext,
   useAdminDateLocale,
@@ -16,7 +16,6 @@ import {
 import { AdminButton, AdminToggleButton } from "@/ui/primitives/Buttons";
 import Input from "@/ui/primitives/Input/Input";
 
-import { pickerMessages } from "./messages";
 import {
   publicationWallTime,
   resolvePublicationTime,
@@ -238,7 +237,7 @@ function PublicationDatePickerFields({
   const monthViewButtonRef = useRef<HTMLButtonElement>(null);
   const yearViewButtonRef = useRef<HTMLButtonElement>(null);
   const parts = toLocalParts(value, timeZone);
-  const text = pickerMessages[useAdminLocale()];
+  const text = useTranslations("publicationDate");
   const [occurrences, setOccurrences] = useState<
     ReturnType<typeof resolvePublicationTime>
   >([]);
@@ -258,8 +257,10 @@ function PublicationDatePickerFields({
       : "",
   );
   const [draftTime, setDraftTime] = useState(() => parts?.time ?? "00:00");
-  const [dateError, setDateError] = useState("");
-  const [timeError, setTimeError] = useState("");
+  const [dateError, setDateError] = useState<"invalidDate" | "">("");
+  const [timeError, setTimeError] = useState<
+    "invalidTime" | "overlap" | "gap" | ""
+  >("");
   const [mode, setMode] = useState<PickerMode>(null);
   const todayParts = toLocalParts(new Date().toISOString(), timeZone);
   const [cursor, setCursor] = useState(
@@ -278,6 +279,11 @@ function PublicationDatePickerFields({
 
     return Math.floor(year / 12) * 12;
   });
+
+  useEffect(() => {
+    dateInput.current?.setCustomValidity(dateError ? text(dateError) : "");
+    timeInput.current?.setCustomValidity(timeError ? text(timeError) : "");
+  }, [dateError, timeError, text]);
 
   if (value !== previousValue) {
     setPreviousValue(value);
@@ -426,15 +432,15 @@ function PublicationDatePickerFields({
     const time = parseTime(timeValue, locale, timeFormat);
 
     if (!date) {
-      setDateError(text.invalidDate);
-      dateInput.current?.setCustomValidity(text.invalidDate);
+      setDateError("invalidDate");
+      dateInput.current?.setCustomValidity(text("invalidDate"));
 
       return false;
     }
 
     if (!time) {
-      setTimeError(text.invalidTime);
-      timeInput.current?.setCustomValidity(text.invalidTime);
+      setTimeError("invalidTime");
+      timeInput.current?.setCustomValidity(text("invalidTime"));
 
       return false;
     }
@@ -459,10 +465,10 @@ function PublicationDatePickerFields({
     const matches = resolvePublicationTime(`${key}T${clock}`, timeZone);
 
     if (matches.length !== 1) {
-      const message = matches.length ? text.overlap : text.gap;
+      const issue = matches.length ? "overlap" : "gap";
       setOccurrences(matches);
-      setTimeError(message);
-      timeInput.current?.setCustomValidity(message);
+      setTimeError(issue);
+      timeInput.current?.setCustomValidity(text(issue));
 
       return false;
     }
@@ -569,7 +575,7 @@ function PublicationDatePickerFields({
             id={`${id}-datetime`}
             type="text"
             autoComplete="off"
-            aria-label={`${text.date} and ${text.time}`}
+            aria-label={text("dateAndTime")}
             placeholder={`${formatDate(new Date(), locale, dateFormat)} ${formatTime({ hours: 13, minutes: 30 }, locale, timeFormat)}`}
             value={dateText ? `${dateText} ${timeText}` : ""}
             aria-invalid={Boolean(dateError || timeError)}
@@ -622,7 +628,7 @@ function PublicationDatePickerFields({
             ref={triggerRef}
             type="button"
             className={styles.iconButton}
-            aria-label={text.calendar}
+            aria-label={text("calendar")}
             aria-haspopup="dialog"
             aria-controls={dialogId}
             disabled={disabled}
@@ -634,15 +640,15 @@ function PublicationDatePickerFields({
         </div>
       </div>
       <p id={`${id}-zone`} className={styles.zone}>
-        {text.zone} {timeZone}
+        {text("zone")} {timeZone}
       </p>
       {(dateError || timeError) && !mode && (
         <p className={styles.error} role="alert">
-          {dateError || timeError}
+          {dateError ? text(dateError) : timeError && text(timeError)}
         </p>
       )}
       {occurrences.length > 1 && !mode && (
-        <div role="group" aria-label={text.overlap}>
+        <div role="group" aria-label={text("overlap")}>
           {occurrences.map((occurrence, index) => (
             <AdminButton
               key={occurrence.instant}
@@ -654,7 +660,8 @@ function PublicationDatePickerFields({
                 onChange(occurrence.instant);
               }}
             >
-              {index === 0 ? text.first : text.second} (UTC{occurrence.offset})
+              {index === 0 ? text("first") : text("second")} (UTC
+              {occurrence.offset})
             </AdminButton>
           ))}
         </div>
@@ -664,7 +671,7 @@ function PublicationDatePickerFields({
         id={dialogId}
         className={styles.dialog}
         popover="auto"
-        aria-label={text.chooseDate}
+        aria-label={text("chooseDate")}
         onCancel={(event) => {
           event.preventDefault();
           closePopover();
@@ -685,16 +692,16 @@ function PublicationDatePickerFields({
           <>
             {dateError && (
               <p className={styles.error} role="alert">
-                {dateError}
+                {text(dateError)}
               </p>
             )}
             {timeError && (
               <p className={styles.error} role="alert">
-                {timeError}
+                {text(timeError)}
               </p>
             )}
             {occurrences.length > 1 && (
-              <div role="group" aria-label={text.overlap}>
+              <div role="group" aria-label={text("overlap")}>
                 {occurrences.map((occurrence, index) => (
                   <AdminButton
                     key={occurrence.instant}
@@ -707,7 +714,7 @@ function PublicationDatePickerFields({
                       closePopover();
                     }}
                   >
-                    {index === 0 ? text.first : text.second} (UTC
+                    {index === 0 ? text("first") : text("second")} (UTC
                     {occurrence.offset})
                   </AdminButton>
                 ))}
@@ -719,10 +726,10 @@ function PublicationDatePickerFields({
                 type="button"
                 aria-label={
                   view === "year"
-                    ? text.previousYearRange
+                    ? text("previousYearRange")
                     : view === "month"
-                      ? text.previousYear
-                      : text.previous
+                      ? text("previousYear")
+                      : text("previous")
                 }
                 onClick={() =>
                   view === "year"
@@ -743,7 +750,7 @@ function PublicationDatePickerFields({
                   <button
                     ref={monthViewButtonRef}
                     type="button"
-                    aria-label={`${text.month}: ${monthOptions[displayedMonth]?.label}`}
+                    aria-label={`${text("month")}: ${monthOptions[displayedMonth]?.label}`}
                     onClick={() => {
                       setViewHistory((history) => [
                         ...history,
@@ -758,7 +765,7 @@ function PublicationDatePickerFields({
                 <button
                   ref={yearViewButtonRef}
                   type="button"
-                  aria-label={text.year}
+                  aria-label={text("year")}
                   onClick={() => {
                     setViewHistory((history) => [
                       ...history,
@@ -781,10 +788,10 @@ function PublicationDatePickerFields({
                 type="button"
                 aria-label={
                   view === "year"
-                    ? text.nextYearRange
+                    ? text("nextYearRange")
                     : view === "month"
-                      ? text.nextYear
-                      : text.next
+                      ? text("nextYear")
+                      : text("next")
                 }
                 onClick={() =>
                   view === "year"
@@ -805,7 +812,7 @@ function PublicationDatePickerFields({
               <div
                 className={styles.grid}
                 role="group"
-                aria-label={text.chooseDay}
+                aria-label={text("chooseDay")}
               >
                 {weekdayLabels.map((label, index) => (
                   <span
@@ -862,7 +869,7 @@ function PublicationDatePickerFields({
               <div
                 className={styles.selectionGrid}
                 role="group"
-                aria-label={view === "month" ? text.month : text.year}
+                aria-label={view === "month" ? text("month") : text("year")}
               >
                 {(view === "month" ? monthOptions : yearOptions).map((item) => {
                   const label =
@@ -932,14 +939,14 @@ function PublicationDatePickerFields({
                   className={`${styles.iconControl} ${styles.todayButton}`}
                   onClick={selectToday}
                 >
-                  {text.today}
+                  {text("today")}
                 </AdminButton>
               ) : (
                 <button
                   type="button"
                   className={styles.iconControl}
-                  aria-label={text.back}
-                  title={text.back}
+                  aria-label={text("back")}
+                  title={text("back")}
                   onClick={returnFromSelection}
                 >
                   <FaArrowLeft aria-hidden="true" />
@@ -950,7 +957,7 @@ function PublicationDatePickerFields({
               <div className={styles.timePicker}>
                 {(["Hour", "Minute"] as const).map((label) => {
                   const hourField = label === "Hour";
-                  const fieldLabel = hourField ? text.hour : text.minute;
+                  const fieldLabel = hourField ? text("hour") : text("minute");
                   const time = parseTime(draftTime, locale, timeFormat) ?? {
                     hours: 0,
                     minutes: 0,
@@ -1027,7 +1034,7 @@ function PublicationDatePickerFields({
                 <div
                   className={styles.periodControl}
                   role="group"
-                  aria-label={text.time}
+                  aria-label={text("time")}
                 >
                   {["AM", "PM"].map((period) => {
                     const time = parseTime(draftTime, locale, timeFormat) ?? {
@@ -1078,11 +1085,11 @@ export default function PublicationDatePicker(props: {
   onValidityChange?: (valid: boolean) => void;
 }) {
   const locale = useAdminDateLocale();
-  const adminLocale = useAdminLocale();
+  const text = useTranslations("publicationDate");
   const settings = useContext(AdminDateTimeContext);
 
   if (!settings) {
-    return <p role="alert">{pickerMessages[adminLocale].unavailable}</p>;
+    return <p role="alert">{text("unavailable")}</p>;
   }
 
   return (

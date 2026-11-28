@@ -4,7 +4,7 @@ import { pageLayouts } from "@nextpress/shared/content";
 
 import { slateToString } from "@/features/content/editor/editor";
 import {
-  readContentConflict,
+  readLegacyCreateResponse,
   readLegacyUpdateResponse,
   type LegacyUpdate,
 } from "@/features/content/editor/legacy-editor";
@@ -72,7 +72,7 @@ function pageContentFields(
 export type PageApiResult = {
   ok: boolean;
   status: number;
-  message?: string;
+  issueCode?: string;
 };
 
 export async function createPageApi(
@@ -86,11 +86,7 @@ export async function createPageApi(
     body: JSON.stringify(body),
   });
 
-  return {
-    ok: res.ok,
-    status: res.status,
-    message: await readContentConflict(res),
-  };
+  return readLegacyCreateResponse(res);
 }
 
 export async function updatePageApi(

@@ -7,10 +7,9 @@ import {
   type SiteDateTime,
 } from "@nextpress/shared/site-date-time";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { useAdminDateLocale } from "@/lib/settings/admin-date-time";
 import { AdminButton, Input, Section, Select } from "@/ui/primitives";
-
-import { useSettingsMessages } from "./messages";
 
 const example = "2026-11-21T14:54:23.000Z";
 
@@ -28,17 +27,17 @@ export function DateTimeSettings({
   onCancel: () => void;
 }) {
   const locale = useAdminDateLocale();
-  const text = useSettingsMessages();
+  const text = useTranslations("settings");
   const validZone = SiteTimeZoneSchema.safeParse(value.timeZone).success;
 
   return (
-    <Section title={text.dateTime} desc={text.dateTimeDescription}>
+    <Section title={text("dateTime")} desc={text("dateTimeDescription")}>
       <div className="admin-settings-field-grid">
         <Input
           id="site-time-zone"
-          label={text.timeZone}
-          hint={text.timeZoneHint}
-          error={validZone ? undefined : text.invalidTimeZone}
+          label={text("timeZone")}
+          hint={text("timeZoneHint")}
+          error={validZone ? undefined : text("invalidTimeZone")}
           fullWidth
           value={value.timeZone}
           list="site-time-zone-options"
@@ -54,7 +53,7 @@ export function DateTimeSettings({
           ))}
         </datalist>
         <Select
-          label={text.dateFormat}
+          label={text("dateFormat")}
           value={value.dateFormat}
           fullWidth
           options={SiteDateTimeSchema.shape.dateFormat.options.map(
@@ -62,7 +61,7 @@ export function DateTimeSettings({
               value: dateFormat,
               label:
                 dateFormat === "localized"
-                  ? text.localizedDate
+                  ? text("localizedDate")
                   : formatSiteDateTime(
                       example,
                       { ...value, timeZone: "UTC", dateFormat },
@@ -79,13 +78,13 @@ export function DateTimeSettings({
           }
         />
         <Select
-          label={text.timeFormat}
+          label={text("timeFormat")}
           value={value.timeFormat}
           fullWidth
           options={SiteDateTimeSchema.shape.timeFormat.options.map(
             (timeFormat) => ({
               value: timeFormat,
-              label: `${timeFormat.startsWith("12h") ? 12 : 24} ${text.hour}${timeFormat.endsWith("-seconds") ? text.withSeconds : ""}`,
+              label: `${timeFormat.startsWith("12h") ? 12 : 24} ${text("hour")}${timeFormat.endsWith("-seconds") ? text("withSeconds") : ""}`,
             }),
           )}
           onChangeAction={(timeFormat) =>
@@ -101,7 +100,7 @@ export function DateTimeSettings({
           aria-live="polite"
           className="mt-4 rounded-(--radius-control) bg-(--surface-rail) p-3 text-sm wrap-anywhere"
         >
-          {text.preview}{" "}
+          {text("preview")}{" "}
           <time dateTime={example}>
             {formatSiteDateTime(example, value, locale)}
           </time>
@@ -109,9 +108,9 @@ export function DateTimeSettings({
       )}
       {dirty && (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-          <span role="status">{text.unsavedDateTime}</span>
+          <span role="status">{text("unsavedDateTime")}</span>
           <AdminButton type="button" variant="ghost" onClick={onCancel}>
-            {text.cancelDateTime}
+            {text("cancelDateTime")}
           </AdminButton>
         </div>
       )}

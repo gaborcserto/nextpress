@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { Input } from "@/ui/primitives";
 
 import type { ChangeEvent } from "react";
@@ -14,6 +15,8 @@ export default function RedirectField({
   value,
   onChangeAction,
 }: RedirectFieldProps) {
+  const translate = useTranslations();
+
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
     onChangeAction(raw ? raw : null);
@@ -21,7 +24,7 @@ export default function RedirectField({
 
   return (
     <Input
-      label="Redirect URL"
+      label={translate("pages.redirectUrl")}
       type="url"
       fullWidth
       placeholder="https://target-url.com"

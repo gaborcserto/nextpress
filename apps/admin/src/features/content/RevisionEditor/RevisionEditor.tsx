@@ -15,6 +15,7 @@ import {
   FaSave,
 } from "react-icons/fa";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminTimestamp } from "@/lib/settings/admin-date-time";
 import { AdminAsyncButton, Section } from "@/ui/primitives";
 import { LinkButton } from "@/ui/primitives/Buttons";
@@ -23,6 +24,8 @@ import { AdminPageLayout } from "@/ui/shell";
 import { RevisionActionButton } from "./RevisionActionButton";
 import { revisionActions } from "./RevisionEditor.constants";
 import LivePreview from "../LivePreview/LivePreview";
+
+import type { AdminMessageKey } from "@/lib/i18n/messages";
 
 import type {
   RevisionAction,
@@ -49,9 +52,16 @@ export default function RevisionEditor({
   pageId,
   kind = "pages",
 }: RevisionEditorProps) {
+  const translate = useTranslations();
+
   const [revisions, setRevisions] = useState<RevisionList | null>(null);
   const [selectedRevisionId, setSelectedRevisionId] = useState("");
-  const [message, setMessage] = useState("Loading revisions...");
+  const [message, setMessage] = useState<AdminMessageKey | null>(
+    "revisions.loading",
+  );
+  const [failureDetail, setFailureDetail] = useState<AdminMessageKey | null>(
+    null,
+  );
   const [pending, setPending] = useState<RevisionAction | null>(null);
   const busy = pending !== null;
   const activeAction = useRef(false);
@@ -65,7 +75,7 @@ export default function RevisionEditor({
       });
 
       if (!response.ok) {
-        throw new Error("Unable to load revisions");
+        throw new Error("revisions.loadError");
       }
 
       const data = RevisionListSchema.parse(await response.json());
@@ -86,12 +96,12 @@ export default function RevisionEditor({
       .then((data) => {
         if (!controller.signal.aborted) {
           showRevisions(data);
-          setMessage("");
+          setMessage(null);
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setMessage("Unable to load revisions");
+          setMessage("revisions.loadError");
         }
       });
 
@@ -110,7 +120,8 @@ export default function RevisionEditor({
 
     activeAction.current = true;
     setPending(action);
-    setMessage("");
+    setFailureDetail(null);
+    setMessage(null);
 
     try {
       if (action === "preview") {
@@ -120,9 +131,10 @@ export default function RevisionEditor({
         );
 
         if (!response.ok) {
-          throw new Error(
-            "Preview unavailable; sign in again if your session expired",
-          );
+          setMessage(feedback.error);
+          setFailureDetail("revisions.previewUnavailable");
+
+          return;
         }
 
         setPreview(RevisionRecordSchema.parse(await response.json()));
@@ -152,22 +164,21 @@ export default function RevisionEditor({
       });
 
       if (!response.ok) {
-        throw new Error(
+        setMessage(feedback.error);
+        setFailureDetail(
           response.status === 409
-            ? "Content changed or media is referenced. Reload before retrying."
-            : "Check your input and session before retrying.",
+            ? "revisions.conflict"
+            : "revisions.checkInput",
         );
+
+        return;
       }
 
       showRevisions(await load());
       setPreview(null);
       setMessage(feedback.success);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? `${feedback.error}: ${error.message}`
-          : feedback.error,
-      );
+    } catch {
+      setMessage(feedback.error);
     } finally {
       activeAction.current = false;
       setPending(null);
@@ -193,13 +204,13 @@ export default function RevisionEditor({
 
   return (
     <AdminPageLayout
-      title="Working revisions"
-      description="Manage the working copy and saved snapshots for this document."
+      title={translate("revisions.working")}
+      description={translate("revisions.description")}
       actions={
         <div className="flex flex-wrap items-center justify-end gap-2">
           <LinkButton href={`/admin/${kind}/${pageId}`} variant="ghost">
             <FaArrowLeft aria-hidden="true" />
-            Back to editor
+            {translate("revisions.backToEditor")}
           </LinkButton>
           {revisions && (
             <AdminAsyncButton
@@ -210,32 +221,39 @@ export default function RevisionEditor({
               onClick={() => void perform("save")}
             >
               <FaSave aria-hidden="true" />
-              Save working revision
+              {translate("revisions.saveWorking")}
             </AdminAsyncButton>
           )}
         </div>
       }
     >
       <p role="status" className="text-sm text-(--text-muted) empty:hidden">
-        {message}
+        {message && failureDetail
+          ? translate("revisions.failureDetail", {
+              summary: translate(message),
+              detail: translate(failureDetail),
+            })
+          : message
+            ? translate(message)
+            : null}
       </p>
       {revisions && (
         <div className="admin-revisions-layout">
           <Section
-            title="Working copy"
+            title={translate("revisions.workingCopy")}
             headerAside={
               <span className="admin-revision-version-badge">
-                Working version {revisions.version}
+                {translate("revisions.workingVersion")} {revisions.version}
               </span>
             }
           >
             <dl className="admin-working-copy-details">
               <div>
-                <dt>Document title</dt>
+                <dt>{translate("revisions.documentTitle")}</dt>
                 <dd>{revisions.current.title}</dd>
               </div>
               <div>
-                <dt>Last modified:</dt>
+                <dt>{translate("revisions.lastModifiedLabel")}</dt>
                 <dd>
                   <AdminTimestamp value={revisions.current.updatedAt} />
                   {currentAuthorName && <span> · {currentAuthorName}</span>}
@@ -243,7 +261,7 @@ export default function RevisionEditor({
               </div>
             </dl>
           </Section>
-          <Section title="Revision history">
+          <Section title={translate("revisions.history")}>
             <fieldset disabled={busy} className="admin-revision-timeline">
               <article className="admin-revision-entry admin-current-revision">
                 <div className="admin-revision-date">
@@ -254,15 +272,18 @@ export default function RevisionEditor({
                 </span>
                 <div className="admin-revision-card">
                   <div className="admin-revision-card-heading">
-                    <span>Working version {revisions.version}</span>
+                    <span>
+                      {translate("revisions.workingVersion")}{" "}
+                      {revisions.version}
+                    </span>
                     <span className="admin-revision-current-badge">
-                      Current working copy
+                      {translate("revisions.currentWorking")}
                     </span>
                   </div>
                   <strong>{revisions.current.title}</strong>
                   {currentAuthorName && (
                     <span className="admin-revision-author">
-                      Modified by {currentAuthorName}
+                      {translate("revisions.modifiedBy")} {currentAuthorName}
                     </span>
                   )}
                 </div>
@@ -287,16 +308,22 @@ export default function RevisionEditor({
                       <input
                         type="radio"
                         name="saved-revision"
-                        aria-label={`Select revision ${revision.workingVersion}: ${revision.title}`}
+                        aria-label={translate("revisions.selectNamed", {
+                          version: revision.workingVersion,
+                          title: revision.title,
+                        })}
                         checked={revision.id === selectedRevisionId}
                         onChange={() => selectRevision(revision.id)}
                       />
                       <span className="admin-revision-card-copy">
                         <span className="admin-revision-card-heading">
-                          <span>Revision {revision.workingVersion}</span>
+                          <span>
+                            {translate("revisions.revision")}{" "}
+                            {revision.workingVersion}
+                          </span>
                           {index === 0 && (
                             <span className="admin-revision-latest">
-                              Latest saved
+                              {translate("revisions.latestSaved")}
                             </span>
                           )}
                         </span>
@@ -306,7 +333,7 @@ export default function RevisionEditor({
                         </span>
                         {revision.authorName && (
                           <span className="admin-revision-author">
-                            By {revision.authorName}
+                            {translate("revisions.by")} {revision.authorName}
                           </span>
                         )}
                       </span>
@@ -338,7 +365,7 @@ export default function RevisionEditor({
                     onClick={() => void perform("publish")}
                   >
                     <FaCheck aria-hidden="true" />
-                    {revisionActions.publish.label}
+                    {translate(revisionActions.publish.label)}
                   </AdminAsyncButton>
                   <AdminAsyncButton
                     className="min-w-0 max-w-full"
@@ -349,7 +376,7 @@ export default function RevisionEditor({
                     onClick={() => void perform("unpublish")}
                   >
                     <FaEyeSlash aria-hidden="true" />
-                    {revisionActions.unpublish.label}
+                    {translate(revisionActions.unpublish.label)}
                   </AdminAsyncButton>
                 </div>
               )}
@@ -357,15 +384,15 @@ export default function RevisionEditor({
             {!revisions.revisions.length && (
               <div className="admin-revision-empty-state">
                 <FaHistory aria-hidden="true" />
-                <p>No saved revisions yet</p>
-                <span>Previous document versions will appear here.</span>
+                <p>{translate("revisions.noSaved")}</p>
+                <span>{translate("revisions.savedHint")}</span>
               </div>
             )}
           </Section>
         </div>
       )}
       {preview && (
-        <Section title="Revision preview" desc={preview.title}>
+        <Section title={translate("revisions.preview")} desc={preview.title}>
           <LivePreview kind={kind} key={preview.id} snapshot={preview} />
         </Section>
       )}

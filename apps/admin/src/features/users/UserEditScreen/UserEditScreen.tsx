@@ -6,8 +6,8 @@ import useSWR from "swr";
 import { DisplayNameForm } from "@/features/profile/DisplayNameForm";
 import { jsonFetcher } from "@/lib/api";
 import { useSession } from "@/lib/auth/auth-client";
-import { ROLES } from "@/lib/auth/roles";
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { ROLES, roleMessageKeys } from "@/lib/auth/roles";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import RecordId from "@/ui/components/DataList/RecordId";
 import { RoleBadge } from "@/ui/components/RoleBadge";
 import {
@@ -24,10 +24,10 @@ import type { RoleName } from "@/lib/auth/roles";
 import type { UserRow } from "../UsersScreen/UsersScreen.types";
 
 const endpoint = "/api/admin/users";
-const roles = ROLES.map((role) => ({ value: role, label: role }));
 
 export function UserEditScreen({ id }: { id: string }) {
-  const hu = useAdminLocale() === "hu";
+  const translate = useTranslations();
+
   const { data: session } = useSession();
   const [savingProfile, setSavingProfile] = useState(false);
   const { data, error, mutate } = useSWR(endpoint, jsonFetcher<UserRow[]>);
@@ -72,11 +72,11 @@ export function UserEditScreen({ id }: { id: string }) {
 
   return (
     <AdminPageLayout
-      title={hu ? "Felhasználó szerkesztése" : "Edit user"}
+      title={translate("users.editUser")}
       actions={
         <>
           <LinkButton href="/admin/users" variant="ghost">
-            {hu ? "Vissza" : "Back to users"}
+            {translate("users.backToUsers")}
           </LinkButton>
           <AdminAsyncButton
             type="submit"
@@ -85,24 +85,17 @@ export function UserEditScreen({ id }: { id: string }) {
             loading={saving}
             disabled={!user || role === currentRole || saving}
           >
-            {hu ? "Mentés" : "Save"}
+            {translate("general.actions.save")}
           </AdminAsyncButton>
         </>
       }
     >
       {error && (
-        <Alert
-          status="error"
-          message={
-            hu ? "A fiók betöltése sikertelen." : "Unable to load the account."
-          }
-        />
+        <Alert status="error" message={translate("users.accountLoadError")} />
       )}
-      {!data && !error && <p role="status">{hu ? "Betöltés…" : "Loading…"}</p>}
+      {!data && !error && <p role="status">{translate("users.loading")}</p>}
       {data && !user && (
-        <p role="alert">
-          {hu ? "A fiók nem található." : "Account not found."}
-        </p>
+        <p role="alert">{translate("users.accountNotFound")}</p>
       )}
       {user && (
         <Section title={user.name ?? user.email ?? id}>
@@ -117,33 +110,29 @@ export function UserEditScreen({ id }: { id: string }) {
           >
             {user.email && <p>{user.email}</p>}
             <p className="flex items-center gap-2">
-              <span>{hu ? "Jelenlegi szerepkör:" : "Current role:"}</span>
+              <span>{translate("users.currentRole")}</span>
               <RoleBadge role={currentRole} />
             </p>
             <Select
-              label={hu ? "Szerepkör" : "Role"}
+              label={translate("users.role")}
               value={role}
-              options={roles}
+              options={ROLES.map((role) => ({
+                value: role,
+                label: translate(roleMessageKeys[role]),
+              }))}
               disabled={saving}
               onChangeAction={(value) => {
-                const option = roles.find((entry) => entry.value === value);
-                setPendingRole(option?.value ?? null);
+                setPendingRole(ROLES.find((role) => role === value) ?? null);
                 setSaved(false);
               }}
             />
             {failed && (
               <Alert
                 status="error"
-                message={
-                  hu
-                    ? "A szerepkör mentése sikertelen."
-                    : "Unable to save the role. Check the account permissions and try again."
-                }
+                message={translate("users.roleSaveError")}
               />
             )}
-            {saved && (
-              <p role="status">{hu ? "Szerepkör mentve." : "Role saved."}</p>
-            )}
+            {saved && <p role="status">{translate("users.roleSaved")}</p>}
           </form>
           {session?.user.id === user.id && (
             <div className="mt-4 grid justify-items-start gap-2">
@@ -167,7 +156,7 @@ export function UserEditScreen({ id }: { id: string }) {
                 variant="outline"
                 loading={savingProfile}
               >
-                {hu ? "Megjelenített név mentése" : "Save display name"}
+                {translate("users.saveDisplayName")}
               </AdminAsyncButton>
             </div>
           )}

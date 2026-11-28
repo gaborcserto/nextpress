@@ -11,12 +11,12 @@ import { useState } from "react";
 import useSWR from "swr";
 
 import { ApiRequestError, apiFetch, jsonFetcher } from "@/lib/api";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminTimestamp } from "@/lib/settings/admin-date-time";
 import { AdminAsyncButton, AdminButton, ConfirmDialog } from "@/ui/primitives";
 
 import { MediaDialog } from "../MediaDialog";
 import { MediaThumbnail } from "../MediaThumbnail";
-import { useMediaMessages } from "../messages";
 
 async function fetchDetails(url: string) {
   return MediaDetailsSchema.parse(
@@ -35,7 +35,7 @@ export function MediaDetails({
   onChange: () => void;
   onDelete: () => void;
 }) {
-  const text = useMediaMessages();
+  const text = useTranslations("media");
   const endpoint = `/api/media/${id}/metadata`;
   const { data, error } = useSWR(endpoint, fetchDetails, {
     shouldRetryOnError: false,
@@ -43,9 +43,9 @@ export function MediaDetails({
   });
 
   return (
-    <MediaDialog title={text.details} onClose={onClose}>
-      {error && <p role="alert">{text.loadError}</p>}
-      {!data && !error && <p role="status">{text.loading}</p>}
+    <MediaDialog title={text("details")} onClose={onClose}>
+      {error && <p role="alert">{text("loadError")}</p>}
+      {!data && !error && <p role="status">{text("loading")}</p>}
       {data && (
         <MetadataForm
           key={id}
@@ -73,7 +73,8 @@ function MetadataForm({
   onChange: () => void;
   onDelete: () => void;
 }) {
-  const text = useMediaMessages(documents);
+  const text = useTranslations("media");
+  const documentText = useTranslations("documents");
   const [asset, setAsset] = useState(initial);
   const [decorative, setDecorative] = useState(initial.alt === "");
   const [showGif, setShowGif] = useState(false);
@@ -93,7 +94,7 @@ function MetadataForm({
     });
 
     if (!changes.success) {
-      setFailure(text.saveError);
+      setFailure(text("saveError"));
 
       return;
     }
@@ -109,10 +110,10 @@ function MetadataForm({
         body: JSON.stringify(changes.data),
       });
       setAsset({ ...asset, ...MediaAssetSchema.parse(response) });
-      setNotice(text.saved);
+      setNotice(text("saved"));
       onChange();
     } catch {
-      setFailure(text.saveError);
+      setFailure(text("saveError"));
     } finally {
       setSaving(false);
     }
@@ -135,8 +136,8 @@ function MetadataForm({
     } catch (error) {
       setDeleteFailure(
         error instanceof ApiRequestError && error.status === 409
-          ? text.deleteConflict
-          : text.deleteError,
+          ? text("deleteConflict")
+          : text("deleteError"),
       );
     } finally {
       setDeleting(false);
@@ -148,9 +149,9 @@ function MetadataForm({
 
     try {
       await navigator.clipboard.writeText(value);
-      setNotice(text.copied);
+      setNotice(text("copied"));
     } catch {
-      setFailure(text.copyError);
+      setFailure(text("copyError"));
     }
   }
 
@@ -159,7 +160,7 @@ function MetadataForm({
       <section className="min-w-0 space-y-3">
         {documents ? (
           <a className="link link-primary" href={`/api/media/${asset.id}`}>
-            {text.download}
+            {text("download")}
           </a>
         ) : (
           <MediaThumbnail asset={asset} showGif={showGif} />
@@ -170,72 +171,75 @@ function MetadataForm({
             variant="outline"
             onClick={() => setShowGif(!showGif)}
           >
-            {showGif ? text.hideGif : text.showGif}
+            {showGif ? text("hideGif") : text("showGif")}
           </AdminButton>
         )}
         <dl className="grid gap-2 text-sm wrap-anywhere">
           {[
-            [text.id, asset.id, true],
-            [text.filename, asset.filename],
-            [text.imageType, documents ? "PDF" : text.image],
-            [text.format, asset.originalMime],
-            [text.mime, asset.mime],
+            [documents ? documentText("id") : text("id"), asset.id, true],
+            [text("filename"), asset.filename],
             [
-              text.size,
+              documents ? documentText("imageType") : text("imageType"),
+              documents ? "PDF" : text("image"),
+            ],
+            [text("format"), asset.originalMime],
+            [text("mime"), asset.mime],
+            [
+              text("size"),
               asset.size === null
                 ? null
                 : `${new Intl.NumberFormat().format(asset.size)} B`,
             ],
             [
-              text.dimensions,
+              text("dimensions"),
               asset.width && asset.height
                 ? `${asset.width} × ${asset.height}`
                 : null,
             ],
             [
-              text.createdAt,
+              text("createdAt"),
               <AdminTimestamp key="created" value={asset.createdAt} />,
             ],
             [
-              text.updatedAt,
+              text("updatedAt"),
               asset.updatedAt ? (
                 <AdminTimestamp key="updated" value={asset.updatedAt} />
               ) : null,
             ],
-            [text.url, asset.url, true],
+            [documents ? documentText("url") : text("url"), asset.url, true],
             ...(documents
               ? [
-                  [text.owner, asset.uploadedById],
+                  [text("owner"), asset.uploadedById],
                   [
-                    text.availability,
+                    text("availability"),
                     asset.publiclyAvailable
-                      ? text.publicDocument
-                      : text.protectedDocument,
+                      ? text("publicDocument")
+                      : text("protectedDocument"),
                   ],
                 ]
               : []),
             [
-              text.usage,
+              text("usage"),
               asset.inUse === null
                 ? null
                 : asset.inUse
-                  ? text.used
-                  : text.unused,
+                  ? text("used")
+                  : text("unused"),
             ],
           ].map(([label, value, canCopy]) => (
             <div key={String(label)}>
               <dt className="font-semibold">{label}</dt>
               <dd className="flex flex-wrap items-center gap-1">
-                {value ?? text.unknown}
+                {value ?? text("unknown")}
                 {canCopy && typeof value === "string" && (
                   <AdminButton
                     type="button"
                     size="sm"
                     variant="ghost"
-                    aria-label={`${text.copy} ${label}`}
+                    aria-label={`${text("copy")} ${label}`}
                     onClick={() => void copy(value)}
                   >
-                    {text.copy}
+                    {text("copy")}
                   </AdminButton>
                 )}
               </dd>
@@ -259,10 +263,10 @@ function MetadataForm({
                 checked={decorative}
                 onChange={(event) => setDecorative(event.currentTarget.checked)}
               />
-              {text.decorative}
+              {text("decorative")}
             </label>
             <label className="grid gap-1">
-              {text.alt}
+              {text("alt")}
               <input
                 name="alt"
                 className="input w-full"
@@ -274,7 +278,7 @@ function MetadataForm({
           </>
         )}
         <label className="grid gap-1">
-          {text.caption}
+          {documents ? documentText("caption") : text("caption")}
           <textarea
             name="caption"
             className="textarea w-full"
@@ -284,7 +288,7 @@ function MetadataForm({
           />
         </label>
         <label className="grid gap-1">
-          {text.description}
+          {text("description")}
           <textarea
             name="description"
             className="textarea w-full"
@@ -301,7 +305,7 @@ function MetadataForm({
         )}
         <div className="flex flex-wrap gap-2">
           <AdminAsyncButton type="submit" loading={saving}>
-            {text.save}
+            {text("save")}
           </AdminAsyncButton>
           <AdminButton
             type="button"
@@ -310,21 +314,21 @@ function MetadataForm({
             disabled={saving || asset.inUse === true}
             onClick={() => setConfirm(true)}
           >
-            {text.delete}
+            {text("delete")}
           </AdminButton>
         </div>
         <ConfirmDialog
           open={confirm}
-          title={text.deleteTitle}
-          confirmLabel={text.delete}
-          cancelLabel={text.cancel}
+          title={text("deleteTitle")}
+          confirmLabel={text("delete")}
+          cancelLabel={text("cancel")}
           confirmColor="error"
           loading={deleting}
           error={deleteFailure}
           onCancelAction={() => setConfirm(false)}
           onConfirmAction={() => void remove()}
         >
-          {text.deleteConfirm}
+          {text("deleteConfirm")}
         </ConfirmDialog>
       </form>
     </div>

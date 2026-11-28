@@ -31,8 +31,7 @@ import { ReactEditor, useSlate } from "slate-react";
 
 import { MediaDialog } from "@/features/media/MediaDialog";
 import { MediaPicker } from "@/features/media/MediaPicker/MediaPicker";
-import { useMediaMessages } from "@/features/media/messages";
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import {
   AdminButton,
   AdminIconButton,
@@ -93,6 +92,8 @@ export default function SlateToolbar({
   isCodeView,
   children,
 }: ToolbarProps) {
+  const translate = useTranslations();
+
   const editor = useSlate();
   const activeAlign = getActiveAlign(editor);
 
@@ -102,7 +103,7 @@ export default function SlateToolbar({
         {/* MARKS */}
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
           <SlateToolbarButton
-            title="Bold"
+            title={translate("editor.bold")}
             active={isMarkActive(editor, "bold")}
             onClick={() => toggleMark(editor, "bold")}
           >
@@ -110,7 +111,7 @@ export default function SlateToolbar({
           </SlateToolbarButton>
 
           <SlateToolbarButton
-            title="Italic"
+            title={translate("editor.italic")}
             active={isMarkActive(editor, "italic")}
             onClick={() => toggleMark(editor, "italic")}
           >
@@ -118,7 +119,7 @@ export default function SlateToolbar({
           </SlateToolbarButton>
 
           <SlateToolbarButton
-            title="Underline"
+            title={translate("editor.underline")}
             active={isMarkActive(editor, "underline")}
             onClick={() => toggleMark(editor, "underline")}
           >
@@ -126,7 +127,7 @@ export default function SlateToolbar({
           </SlateToolbarButton>
 
           <SlateToolbarButton
-            title="Strikethrough"
+            title={translate("editor.strikethrough")}
             active={isMarkActive(editor, "strikethrough")}
             onClick={() => toggleMark(editor, "strikethrough")}
           >
@@ -134,7 +135,7 @@ export default function SlateToolbar({
           </SlateToolbarButton>
 
           <SlateToolbarButton
-            title="Inline code"
+            title={translate("editor.inlineCode")}
             active={isMarkActive(editor, "code")}
             onClick={() => toggleMark(editor, "code")}
           >
@@ -150,7 +151,7 @@ export default function SlateToolbar({
         {/* HEADINGS */}
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
           <SlateToolbarButton
-            title="Heading 2"
+            title={translate("editor.headingTwo")}
             active={isHeadingActive(editor, 2)}
             onClick={() => toggleHeading(editor, 2)}
           >
@@ -158,7 +159,7 @@ export default function SlateToolbar({
           </SlateToolbarButton>
 
           <SlateToolbarButton
-            title="Heading 3"
+            title={translate("editor.headingThree")}
             active={isHeadingActive(editor, 3)}
             onClick={() => toggleHeading(editor, 3)}
           >
@@ -166,7 +167,7 @@ export default function SlateToolbar({
           </SlateToolbarButton>
 
           <SlateToolbarButton
-            title="Heading 4"
+            title={translate("editor.headingFour")}
             active={isHeadingActive(editor, 4)}
             onClick={() => toggleHeading(editor, 4)}
           >
@@ -174,7 +175,7 @@ export default function SlateToolbar({
           </SlateToolbarButton>
 
           <SlateToolbarButton
-            title="Heading 5"
+            title={translate("editor.headingFive")}
             active={isHeadingActive(editor, 5)}
             onClick={() => toggleHeading(editor, 5)}
           >
@@ -182,7 +183,7 @@ export default function SlateToolbar({
           </SlateToolbarButton>
 
           <SlateToolbarButton
-            title="Heading 6"
+            title={translate("editor.headingSix")}
             active={isHeadingActive(editor, 6)}
             onClick={() => toggleHeading(editor, 6)}
           >
@@ -198,7 +199,7 @@ export default function SlateToolbar({
         {/* BLOCKS */}
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
           <SlateToolbarButton
-            title="Quote"
+            title={translate("editor.quote")}
             active={isBlockActive(editor, "blockquote")}
             onClick={() => toggleBlock(editor, "blockquote")}
           >
@@ -206,7 +207,7 @@ export default function SlateToolbar({
           </SlateToolbarButton>
 
           <SlateToolbarButton
-            title="Bulleted list"
+            title={translate("editor.bulletedList")}
             active={isBlockActive(editor, "bulleted-list")}
             onClick={() => toggleBlock(editor, "bulleted-list")}
           >
@@ -214,7 +215,7 @@ export default function SlateToolbar({
           </SlateToolbarButton>
 
           <SlateToolbarButton
-            title="Numbered list"
+            title={translate("editor.numberedList")}
             active={isBlockActive(editor, "numbered-list")}
             onClick={() => toggleBlock(editor, "numbered-list")}
           >
@@ -230,7 +231,7 @@ export default function SlateToolbar({
         {/* ALIGN */}
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
           <SlateToolbarButton
-            title="Align left"
+            title={translate("editor.alignLeft")}
             active={activeAlign === "left"}
             onClick={() => setAlign(editor, "left")}
           >
@@ -238,7 +239,7 @@ export default function SlateToolbar({
           </SlateToolbarButton>
 
           <SlateToolbarButton
-            title="Align center"
+            title={translate("editor.alignCenter")}
             active={activeAlign === "center"}
             onClick={() => setAlign(editor, "center")}
           >
@@ -246,7 +247,7 @@ export default function SlateToolbar({
           </SlateToolbarButton>
 
           <SlateToolbarButton
-            title="Align right"
+            title={translate("editor.alignRight")}
             active={activeAlign === "right"}
             onClick={() => setAlign(editor, "right")}
           >
@@ -254,7 +255,7 @@ export default function SlateToolbar({
           </SlateToolbarButton>
 
           <SlateToolbarButton
-            title="Justify"
+            title={translate("editor.justify")}
             active={activeAlign === "justify"}
             onClick={() => setAlign(editor, "justify")}
           >
@@ -279,7 +280,11 @@ export default function SlateToolbar({
         {/* CODE VIEW */}
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
           <SlateToolbarButton
-            title={isCodeView ? "Back to editor" : "JSON code view"}
+            title={
+              isCodeView
+                ? translate("revisions.backToEditor")
+                : "JSON code view"
+            }
             active={isCodeView}
             onClick={onToggleCodeViewAction}
           >
@@ -293,10 +298,10 @@ export default function SlateToolbar({
 
 function SlateInsertFileAction() {
   const editor = useSlate();
-  const text = useMediaMessages();
+  const text = useTranslations("media");
   const selection = useRef<RangeRef | null>(null);
   const [open, setOpen] = useState(false);
-  const label = text.insertFile;
+  const label = text("insertFile");
 
   useEffect(
     () => () => {
@@ -344,7 +349,7 @@ function SlateInsertFileAction() {
         <MediaPicker
           mode="mixed"
           title={label}
-          uploadLabel={text.uploadFilesTab}
+          uploadLabel={text("uploadFilesTab")}
           onCancel={cancel}
           onConfirm={(assets) => {
             const asset = assets[0];
@@ -360,8 +365,9 @@ function SlateInsertFileAction() {
 }
 
 export function SlateLinkActions() {
+  const translate = useTranslations();
+
   const editor = useSlate();
-  const hu = useAdminLocale() === "hu";
   const selection = useRef<RangeRef | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
@@ -370,13 +376,10 @@ export function SlateLinkActions() {
     editor.selection && (href || Range.isExpanded(editor.selection)),
   );
   const title = href
-    ? hu
-      ? "Hivatkozás szerkesztése"
-      : "Edit link"
-    : hu
-      ? "Hivatkozás hozzáadása"
-      : "Add link";
-  const removeLabel = hu ? "Hivatkozás eltávolítása" : "Remove link";
+    ? translate("editor.editLink")
+    : translate("editor.addLink");
+
+  const removeLabel = translate("editor.removeLink");
 
   useEffect(
     () => () => {
@@ -489,7 +492,7 @@ export function SlateLinkActions() {
             }}
           >
             <label className="grid gap-1">
-              {hu ? "Hivatkozás címe" : "Link address"}
+              {translate("editor.linkAddress")}
               <input
                 className="input w-full"
                 value={url}
@@ -500,13 +503,11 @@ export function SlateLinkActions() {
             </label>
             {invalid && (
               <p role="alert">
-                {hu
-                  ? "Adjon meg relatív útvonalat vagy HTTPS-címet."
-                  : "Enter a site-relative path or an HTTPS URL."}
+                {translate("editor.enterASiteRelativePathOrAn")}
               </p>
             )}
             <AdminButton type="submit" className="mt-3">
-              {hu ? "Alkalmazás" : "Apply"}
+              {translate("editor.apply")}
             </AdminButton>
           </form>
         </MediaDialog>

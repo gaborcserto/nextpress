@@ -20,10 +20,8 @@ import useSWR from "swr";
 
 import { PublicationStatusBadge } from "@/features/content/publication/PublicationStatusBadge";
 import { jsonFetcher } from "@/lib/api";
-import {
-  AdminTimestamp,
-  useAdminDateLocale,
-} from "@/lib/settings/admin-date-time";
+import { useFormatter, useTranslations } from "@/lib/i18n/use-translations";
+import { AdminTimestamp } from "@/lib/settings/admin-date-time";
 import { DataListLoading } from "@/ui/components/DataList";
 import {
   AdminAsyncButton,
@@ -36,7 +34,6 @@ import {
 import { AdminPageLayout } from "@/ui/shell/AdminPageLayout";
 
 import { DashboardStatisticCard } from "./DashboardStatisticCard";
-import { useDashboardMessages } from "./messages";
 
 import type { RoleName } from "@/lib/auth/roles";
 
@@ -53,9 +50,8 @@ async function fetchDashboard([url]: readonly [string, string, RoleName]) {
 }
 
 function ContentStatistics({ summary }: { summary: DashboardSummary }) {
-  const text = useDashboardMessages();
-  const locale = useAdminDateLocale();
-  const number = new Intl.NumberFormat(locale === "hu" ? "hu-HU" : "en-US");
+  const text = useTranslations("dashboard");
+  const { number } = useFormatter();
 
   return (
     <section
@@ -63,49 +59,49 @@ function ContentStatistics({ summary }: { summary: DashboardSummary }) {
       aria-labelledby="dashboard-statistics"
     >
       <h2 id="dashboard-statistics" className="mb-3 text-lg font-semibold">
-        {text.statistics}
+        {text("statistics")}
       </h2>
       <div className="admin-dashboard-metrics">
         <DashboardStatisticCard
-          title={text.posts}
+          title={text("posts")}
           Icon={FaNewspaper}
           tone="blue"
-          primaryValue={number.format(summary.posts.total)}
+          primaryValue={number(summary.posts.total)}
           primaryHref="/admin/posts"
           secondary={{
-            label: text.published,
-            value: number.format(summary.posts.published),
+            label: text("published"),
+            value: number(summary.posts.published),
             href: "/admin/posts?status=PUBLISHED",
           }}
         />
         <DashboardStatisticCard
-          title={text.pages}
+          title={text("pages")}
           Icon={FaCopy}
           tone="purple"
-          primaryValue={number.format(summary.pages.total)}
+          primaryValue={number(summary.pages.total)}
           primaryHref="/admin/pages"
           secondary={{
-            label: text.published,
-            value: number.format(summary.pages.published),
+            label: text("published"),
+            value: number(summary.pages.published),
             href: "/admin/pages?status=PUBLISHED",
           }}
         />
         <DashboardStatisticCard
-          title={text.drafts}
+          title={text("drafts")}
           Icon={FaRegFileAlt}
           tone="neutral"
-          primaryValue={number.format(summary.drafts)}
+          primaryValue={number(summary.drafts)}
         />
         <DashboardStatisticCard
-          title={text.scheduledCount}
+          title={text("scheduledCount")}
           Icon={FaRegCalendarAlt}
           tone="warning"
-          primaryValue={number.format(summary.scheduled)}
+          primaryValue={number(summary.scheduled)}
         />
       </div>
       {summary.missingPublicationDate > 0 && (
         <p className="mt-3 text-sm text-(--text-muted)">
-          {text.missingDate} ({number.format(summary.missingPublicationDate)})
+          {text("missingDate")} ({number(summary.missingPublicationDate)})
         </p>
       )}
     </section>
@@ -117,7 +113,7 @@ type ContentPanelProps =
   | { kind: "scheduled"; items: DashboardSummary["scheduledContent"] };
 
 function ContentPanel({ kind, items }: ContentPanelProps) {
-  const text = useDashboardMessages();
+  const text = useTranslations("dashboard");
   const scheduled = kind === "scheduled";
   const Icon = scheduled ? FaCalendarAlt : FaClock;
 
@@ -132,20 +128,20 @@ function ContentPanel({ kind, items }: ContentPanelProps) {
             id={`dashboard-${kind}`}
             className="min-w-0 font-semibold wrap-anywhere"
           >
-            {scheduled ? text.scheduled : text.recent}
+            {scheduled ? text("scheduled") : text("recent")}
           </h2>
         </div>
       </header>
       {items.length === 0 ? (
         <p className="admin-overview-empty">
-          {scheduled ? text.emptyScheduled : text.emptyRecent}
+          {scheduled ? text("emptyScheduled") : text("emptyRecent")}
         </p>
       ) : (
         <ul className="admin-overview-list">
           {items.map((item) => {
             const collection = item.type === "POST" ? "posts" : "pages";
             const collectionLabel =
-              item.type === "POST" ? text.post : text.page;
+              item.type === "POST" ? text("post") : text("page");
             const recent = "updatedAt" in item;
             const timestamp = recent ? item.updatedAt : item.publishedAt;
             const state = recent ? item.publicationState : "SCHEDULED";
@@ -164,7 +160,7 @@ function ContentPanel({ kind, items }: ContentPanelProps) {
                     </p>
                     <div className="admin-dashboard-timing mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                       <span className="text-(--text-muted)">
-                        {recent ? text.updated : text.publishes}{" "}
+                        {recent ? text("updated") : text("publishes")}{" "}
                         <AdminTimestamp value={timestamp} />
                       </span>
                       <PublicationStatusBadge status={state} />
@@ -187,7 +183,7 @@ export default function DashboardScreen({
   account: DashboardAccount;
 }) {
   const router = useRouter();
-  const text = useDashboardMessages();
+  const text = useTranslations("dashboard");
   const canEdit = account.role !== null && account.role !== "SUBSCRIBER";
   const { data, error, isValidating, mutate } = useSWR(
     canEdit
@@ -199,26 +195,26 @@ export default function DashboardScreen({
 
   return (
     <AdminPageLayout
-      title={text.title}
+      title={text("title")}
       actions={
         canEdit ? (
           <Dropdown align="end">
-            <DropdownTrigger ariaLabel={text.create} appearance="primary">
+            <DropdownTrigger ariaLabel={text("create")} appearance="primary">
               <FaPlus aria-hidden="true" />
-              {text.create}
+              {text("create")}
             </DropdownTrigger>
-            <DropdownMenu aria-label={text.create}>
+            <DropdownMenu aria-label={text("create")}>
               <DropdownItem
                 itemKey="create-post"
                 onClick={() => router.push("/admin/posts/new")}
               >
-                {text.createPost}
+                {text("createPost")}
               </DropdownItem>
               <DropdownItem
                 itemKey="create-page"
                 onClick={() => router.push("/admin/pages/new")}
               >
-                {text.createPage}
+                {text("createPage")}
               </DropdownItem>
             </DropdownMenu>
           </Dropdown>
@@ -227,30 +223,30 @@ export default function DashboardScreen({
       description={
         <>
           <p className="wrap-anywhere" role="status">
-            {text.welcome}, {account.name || text.publisher}.
+            {text("welcome")}, {account.name || text("publisher")}.
           </p>
-          {account.role === "AUTHOR" && <p>{text.ownContent}</p>}
+          {account.role === "AUTHOR" && <p>{text("ownContent")}</p>}
         </>
       }
     >
       {!canEdit && (
-        <p className="text-(--text-muted)">{text.editorialAccess}</p>
+        <p className="text-(--text-muted)">{text("editorialAccess")}</p>
       )}
       {canEdit && error && (
         <div className="grid justify-items-start gap-3">
-          <Alert status="error" message={text.loadError} />
+          <Alert status="error" message={text("loadError")} />
           <AdminAsyncButton
             size="sm"
             loading={isValidating}
-            loadingLabel={text.retrying}
+            loadingLabel={text("retrying")}
             onClick={() => void mutate()}
           >
-            {text.retry}
+            {text("retry")}
           </AdminAsyncButton>
         </div>
       )}
       {canEdit && !error && !data && (
-        <DataListLoading label="dashboard" message={text.loading} />
+        <DataListLoading label="dashboard" message={text("loading")} />
       )}
       {canEdit && !error && data && (
         <>

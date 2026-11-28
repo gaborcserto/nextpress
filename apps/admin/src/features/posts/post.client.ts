@@ -2,6 +2,7 @@
 
 import { slateToString } from "@/features/content/editor/editor";
 import {
+  readLegacyCreateResponse,
   readLegacyUpdateResponse,
   type LegacyUpdate,
 } from "@/features/content/editor/legacy-editor";
@@ -70,6 +71,7 @@ function postContentFields(
 export type PostApiResult = {
   ok: boolean;
   status: number;
+  issueCode?: string;
 };
 
 /**
@@ -86,7 +88,7 @@ export async function createPostApi(
     body: JSON.stringify(body),
   });
 
-  return { ok: res.ok, status: res.status };
+  return readLegacyCreateResponse(res);
 }
 
 /**

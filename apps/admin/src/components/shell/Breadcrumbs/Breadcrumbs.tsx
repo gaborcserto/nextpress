@@ -4,44 +4,63 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
+
+import type { AdminMessageKey } from "@/lib/i18n/messages";
 
 import type { DetailTitle } from "./Breadcrumbs.types";
 
 function toLabel(
   segment: string,
   parent: string | undefined,
-  locale: "en" | "hu",
+  translate: (key: AdminMessageKey) => string,
 ) {
   if (parent === "pages" || parent === "posts") {
-    const contentType =
-      parent === "pages"
-        ? locale === "hu"
-          ? "Oldal"
-          : "Page"
-        : locale === "hu"
-          ? "Bejegyzés"
-          : "Post";
-    const action =
-      segment === "new" || segment === "create"
-        ? locale === "hu"
-          ? "Létrehozás"
-          : "Create"
-        : locale === "hu"
-          ? "Szerkesztés"
-          : "Edit";
+    const isNew = segment === "new" || segment === "create";
 
-    return `${action} ${contentType}`;
+    return translate(
+      isNew
+        ? parent === "pages"
+          ? "pages.createTitle"
+          : "posts.createTitle"
+        : parent === "pages"
+          ? "pages.editTitle"
+          : "posts.editTitle",
+    );
   }
 
-  const words = segment.replace(/-/g, " ");
+  switch (segment) {
+    case "pages":
+      return translate("general.navigation.pages");
+    case "posts":
+      return translate("general.navigation.posts");
+    case "settings":
+      return translate("general.navigation.settings");
+    case "media":
+      return translate("media.library");
+    case "documents":
+      return translate("media.documents");
+    case "menus":
+      return translate("general.navigation.menus");
+    case "users":
+      return translate("users.title");
+    case "taxonomy":
+      return translate("taxonomy.title");
+    case "profile":
+      return translate("general.navigation.profile");
+    case "revisions":
+      return translate("revisions.title");
+    case "edit":
+      return translate("users.editTitle");
+  }
 
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return segment;
 }
 
 export default function Breadcrumbs() {
+  const translate = useTranslations();
+
   const pathname = usePathname();
-  const locale = useAdminLocale();
   const segments = pathname.split("/").filter(Boolean);
 
   const [detailTitle, setDetailTitle] = useState<DetailTitle | null>(null);
@@ -93,40 +112,39 @@ export default function Breadcrumbs() {
     // Default label from segment
     let label =
       seg === "admin"
-        ? isLast
-          ? locale === "hu"
-            ? "Vezérlőpult"
-            : "Dashboard"
-          : "Admin"
-        : toLabel(seg, prev, locale);
+        ? translate(
+            isLast
+              ? "general.navigation.dashboard"
+              : "general.navigation.admin",
+          )
+        : toLabel(seg, prev, translate);
 
     // Override with loaded title when it matches the current detail id
     if (detailId && seg === detailId && detailTitle?.id === seg) {
       label = detailTitle.title;
     }
 
-    if (seg === "media") {
-      label = locale === "hu" ? "Médiatár" : "Media Library";
-    }
-
-    if (seg === "menus") {
-      label = locale === "hu" ? "Menük" : "Menus";
-    }
-
     return [{ href, label, isLast }];
   });
 
   if (segments.length === 1 && segments[0] === "admin") {
-    items.unshift({ href: "/admin", label: "Admin", isLast: false });
+    items.unshift({
+      href: "/admin",
+      label: translate("general.navigation.admin"),
+      isLast: false,
+    });
   }
 
   if (items.length === 0) {
     return (
-      <nav aria-label="Breadcrumb" className="admin-breadcrumbs">
+      <nav
+        aria-label={translate("general.breadcrumb")}
+        className="admin-breadcrumbs"
+      >
         <ol>
           <li>
             <Link href="/admin">
-              {locale === "hu" ? "Vezérlőpult" : "Dashboard"}
+              {translate("general.navigation.dashboard")}
             </Link>
           </li>
         </ol>
@@ -135,7 +153,10 @@ export default function Breadcrumbs() {
   }
 
   return (
-    <nav aria-label="Breadcrumb" className="admin-breadcrumbs">
+    <nav
+      aria-label={translate("general.breadcrumb")}
+      className="admin-breadcrumbs"
+    >
       <ol>
         {items.map(({ href, label, isLast }) => (
           <li key={`${href}-${label}`}>

@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { useModalDialog } from "@/ui/hooks/useModalDialog";
 import { EditorHeaderContext } from "@/ui/shell/EditorHeaderContext";
 
@@ -50,6 +51,8 @@ export default function AppShell({
   role: RoleName | null;
   accountName?: string | null;
 }) {
+  const translate = useTranslations();
+
   const pathname = usePathname();
   const isDesktop = useSyncExternalStore(
     subscribeToDesktop,
@@ -138,7 +141,7 @@ export default function AppShell({
           id="admin-mobile-navigation"
           className="admin-mobile-navigation"
           ref={dialogRef}
-          aria-label="Admin navigation"
+          aria-label={translate("general.adminNavigation")}
           aria-modal="true"
           onClick={(event) => {
             if (event.target === event.currentTarget && !isDesktop) {

@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { AdminLocaleProvider } from "@/lib/i18n/admin-locale";
+
 import { PageHierarchy } from "./PageHierarchy";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -10,9 +12,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function openHierarchy(id?: string) {
+function openHierarchy(id?: string, locale: "en" | "hu" = "en") {
   vi.stubGlobal("fetch", fetchMock);
-  render(<PageHierarchy id={id} />);
+  render(
+    <AdminLocaleProvider locale={locale}>
+      <PageHierarchy id={id} />
+    </AdminLocaleProvider>,
+  );
   const summary = screen.getByText(/^(Page hierarchy|Oldalhierarchia)$/);
   const details = summary.closest("details");
 
@@ -49,9 +55,8 @@ it("recovers from a failed hierarchy read without offering an empty result", asy
 });
 
 it("announces denied access in Hungarian", async () => {
-  document.cookie = "admin-locale=hu; Path=/";
   fetchMock.mockResolvedValue(Response.json({}, { status: 403 }));
-  openHierarchy();
+  openHierarchy(undefined, "hu");
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Nincs jogosultsága az oldalhierarchia megtekintéséhez.",

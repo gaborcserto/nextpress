@@ -3,6 +3,7 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import { FaCheck, FaTimes, FaTrash } from "react-icons/fa";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { useModalDialog } from "@/ui/hooks/useModalDialog";
 import { Alert } from "@/ui/primitives/Alert";
 import { AdminAsyncButton, AdminButton } from "@/ui/primitives/Buttons";
@@ -11,10 +12,10 @@ import type { ConfirmDialogProps } from "./ConfirmDialog.types";
 
 export function ConfirmDialog({
   open,
-  title = "Are you sure?",
+  title: providedTitle,
   children,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel: providedConfirmLabel,
+  cancelLabel: providedCancelLabel,
   confirmColor = "primary",
   loading = false,
   error,
@@ -22,6 +23,13 @@ export function ConfirmDialog({
   onConfirmAction,
   onCancelAction,
 }: ConfirmDialogProps) {
+  const translate = useTranslations();
+  const title = providedTitle ?? translate("general.confirmTitle");
+  const confirmLabel =
+    providedConfirmLabel ?? translate("general.actions.confirm");
+  const cancelLabel =
+    providedCancelLabel ?? translate("general.actions.cancel");
+
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useModalDialog(open);
@@ -94,7 +102,7 @@ export function ConfirmDialog({
           {error && <Alert message={error} status="error" className="mt-3" />}
           {loading && (
             <p role="status" className="mt-3">
-              Please wait…
+              {translate("general.wait")}
             </p>
           )}
           <div

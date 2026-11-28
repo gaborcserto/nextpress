@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { signIn } from "@/lib/auth/auth-client";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { EmailField, PasswordField } from "@/ui/components";
 import { Alert } from "@/ui/primitives";
 import { AuthShell } from "@/ui/shell/AuthShell";
@@ -19,8 +20,13 @@ import { SignInFormFooter } from "./components/SignInFormFooter";
 import { signInSchema, type SignInFormValues } from "./SignInForm.validation";
 import { OAuthProviderRow, type Provider } from "../OAuthProviderRow";
 import { mapNextAuthError } from "../utils/errorMap";
-import { fieldErrorsFromIssues } from "../utils/fieldErrors";
+import {
+  fieldErrorsFromIssues,
+  type AuthFieldIssue,
+} from "../utils/fieldErrors";
 import { safeCallbackUrl } from "../utils/safeCallbackUrl";
+
+import type { AdminMessageKey } from "@/lib/i18n/messages";
 
 type SignInFormProps = {
   providers: Provider[];
@@ -46,19 +52,21 @@ function readRememberedEmail() {
   }
 }
 
-function signInErrorMessage(status?: number, code?: string): string {
+function signInErrorMessage(status?: number, code?: string): AdminMessageKey {
   if (status === 429 || code === "TOO_MANY_REQUESTS") {
-    return "Too many sign-in attempts. Please wait a minute before trying again.";
+    return "auth.tooManyAttempts";
   }
 
   if (status === 401 || code === "INVALID_EMAIL_OR_PASSWORD") {
-    return "Invalid email or password.";
+    return "auth.invalidCredentials";
   }
 
-  return "Sign in failed. Please try again.";
+  return "auth.signInFailed";
 }
 
 export default function SignInForm({ providers }: SignInFormProps) {
+  const translate = useTranslations();
+
   const rememberedEmail = useSyncExternalStore(
     subscribeToRememberedEmail,
     readRememberedEmail,
@@ -76,7 +84,7 @@ export default function SignInForm({ providers }: SignInFormProps) {
   const [loading, setLoading] = useState(false);
 
   const [fieldErrors, setFieldErrors] = useState<
-    Partial<Record<keyof SignInFormValues, string>>
+    Partial<Record<keyof SignInFormValues, AuthFieldIssue>>
   >({});
   const submissionLock = useRef(false);
 
@@ -89,7 +97,7 @@ export default function SignInForm({ providers }: SignInFormProps) {
 
   const errorParam = params.get("error");
   const [previousErrorParam, setPreviousErrorParam] = useState(errorParam);
-  const [err, setErr] = useState(() =>
+  const [err, setErr] = useState<AdminMessageKey | null>(() =>
     errorParam ? mapNextAuthError(errorParam) : null,
   );
 
@@ -163,7 +171,7 @@ export default function SignInForm({ providers }: SignInFormProps) {
 
       router.push(callbackURL);
     } catch {
-      setErr("Unable to sign in. Please check your connection and try again.");
+      setErr("auth.signInNetwork");
     } finally {
       submissionLock.current = false;
       setLoading(false);
@@ -196,12 +204,12 @@ export default function SignInForm({ providers }: SignInFormProps) {
 
   return (
     <AuthShell
-      title="Sign in"
-      description="Use your account to access the publishing workspace."
+      title={translate("auth.signIn")}
+      description={translate("auth.signInDescription")}
       asForm
       onSubmitAction={onSubmitAction}
     >
-      <Alert status="error" message={err} />
+      <Alert status="error" message={err ? translate(err) : null} />
 
       {providers.length ? (
         <OAuthProviderRow
@@ -213,7 +221,9 @@ export default function SignInForm({ providers }: SignInFormProps) {
 
       {providers.length ? (
         <div className="my-4">
-          <div className="divider text-xs text-base-content/60">OR</div>
+          <div className="divider text-xs text-base-content/60">
+            {translate("auth.or")}
+          </div>
         </div>
       ) : null}
 
@@ -221,30 +231,36 @@ export default function SignInForm({ providers }: SignInFormProps) {
         <EmailField
           id="signin-email"
           name="email"
-          label="Email"
+          label={translate("general.fields.email")}
           value={form.email}
           onChangeAction={(value) => updateField("email", value)}
           fullWidth
           autoComplete="username"
-          error={fieldErrors.email}
+          error={
+            fieldErrors.email &&
+            translate(fieldErrors.email.key, fieldErrors.email.values)
+          }
           required
         />
 
         <PasswordField
           id="signin-password"
           name="password"
-          label="Password"
+          label={translate("auth.password")}
           value={form.password}
           onChangeAction={(value) => updateField("password", value)}
           fullWidth
           autoComplete="current-password"
-          error={fieldErrors.password}
+          error={
+            fieldErrors.password &&
+            translate(fieldErrors.password.key, fieldErrors.password.values)
+          }
           required
           minLength={6}
         />
 
         <AuthSubmitButton type="submit" loading={loading} disabled={loading}>
-          Sign in
+          {translate("auth.signIn")}
         </AuthSubmitButton>
 
         <SignInFormFooter

@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import {
   AdminTimestamp,
-  useAdminDateLocale,
   useAdminTimestampFormatter,
 } from "@/lib/settings/admin-date-time";
 import { AdminButton } from "@/ui/primitives/Buttons";
@@ -17,57 +17,50 @@ import type { PrivateDraftControls } from "./usePrivateDraft";
 
 const recoveryConfirmation = {
   publish: {
-    title: "Publish accepted private revision?",
-    description:
-      "The saved private revision will replace the public content atomically. Any pending scheduled release will be cancelled.",
+    title: "drafts.confirmPublish",
+    description: "drafts.confirmPublishDetail",
   },
   unpublish: {
-    title: "Unpublish content?",
-    description:
-      "Public visibility will be removed and any pending release cancelled. Historical content and revisions will remain retained.",
+    title: "drafts.confirmUnpublish",
+    description: "drafts.confirmUnpublishDetail",
   },
   schedule: {
-    title: "Schedule accepted private revision?",
-    description:
-      "The saved revision is pinned for the specified UTC instant. Current public content stays visible until execution. An existing pending release is replaced. Execution requires the deployment scheduler.",
+    title: "drafts.confirmSchedule",
+    description: "drafts.confirmScheduleDetail",
   },
   cancelSchedule: {
-    title: "Cancel scheduled release?",
-    description:
-      "The pending release will be cancelled. Its evidence and public content will remain retained.",
+    title: "drafts.confirmCancelSchedule",
+    description: "drafts.confirmCancelScheduleDetail",
   },
   local: {
-    title: "Discard local changes?",
-    description:
-      "Unsent local changes will be discarded. The last acknowledged private state is retained. Historical storage is unchanged.",
+    title: "drafts.confirmDiscardLocal",
+    description: "drafts.confirmDiscardLocalDetail",
   },
   reset: {
-    title: "Reset persisted private draft?",
-    description:
-      "This resets the working copy to the current live source. Earlier private revisions remain retained in immutable historical storage. Public content is unchanged.",
+    title: "drafts.confirmReset",
+    description: "drafts.confirmResetDetail",
   },
   reload: {
-    title: "Reload private draft?",
-    description:
-      "Unsaved local changes will be lost. Copy any edits you need before loading the latest private snapshot. No changes will be merged automatically.",
+    title: "drafts.confirmReload",
+    description: "drafts.confirmReloadDetail",
   },
   restore: {
-    title: "Restore historical private revision?",
-    description:
-      "This appends a new private working revision from the selected historical content. Immutable history is retained. Public content and publication dates are unchanged.",
+    title: "drafts.confirmRestore",
+    description: "drafts.confirmRestoreDetail",
   },
   legacy: {
-    title: "Restore historical legacy revision?",
-    description:
-      "Restore title, slug, excerpt, content, layout and page document into a new private draft. Other fields and relationships retain their current private values because legacy history did not record them. Historical author is the revision actor, not proof of past ownership or kind. History and public content remain unchanged. Publication requires a separate explicit command.",
+    title: "drafts.confirmLegacy",
+    description: "drafts.confirmLegacyDetail",
   },
-};
+} as const;
 
 export function PrivateDraftRecovery({
   draft,
 }: {
   draft: PrivateDraftControls;
 }) {
+  const translate = useTranslations();
+
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -80,47 +73,45 @@ export function PrivateDraftRecovery({
       await draft.reset();
       setConfirmDiscard(false);
     } catch {
-      setError(
-        "Discard could not be confirmed. Cancel this dialog and open the draft to check its status or retry an outstanding request.",
-      );
+      setError(translate("drafts.discardFailed"));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <section className="admin-private-draft" aria-label="Recover private draft">
-      <h2 className="font-semibold">Recover private draft</h2>
-      <p>
-        Private revision {draft.version} has edits that differ from the
-        authoritative content.
-      </p>
+    <section
+      className="admin-private-draft"
+      aria-label={translate("drafts.recover")}
+    >
+      <h2 className="font-semibold">{translate("drafts.recover")}</h2>
+      <p>{translate("drafts.recoveryDiffers", { version: draft.version })}</p>
       <p>
         {draft.savedAt ? (
           <>
-            Saved <AdminTimestamp value={draft.savedAt} />
+            {translate("drafts.saved")} <AdminTimestamp value={draft.savedAt} />
           </>
         ) : (
-          "Save time unavailable for this revision."
+          translate("drafts.saveTimeUnavailable")
         )}
       </p>
-      <p role="status">{draft.message}</p>
+      <p role="status">{draft.message ? translate(draft.message) : null}</p>
       <div className="flex flex-wrap gap-2 mt-2">
         <AdminButton type="button" disabled={busy} onClick={draft.recover}>
-          Recover private draft
+          {translate("drafts.recover")}
         </AdminButton>
         <AdminButton
           type="button"
           disabled={busy || draft.pending}
           onClick={() => setConfirmDiscard(true)}
         >
-          Discard recovery draft
+          {translate("drafts.discardRecovery")}
         </AdminButton>
       </div>
       <ConfirmDialog
         open={confirmDiscard}
-        title="Discard recovery draft?"
-        confirmLabel="Discard recovery draft"
+        title={translate("drafts.discardRecoveryTitle")}
+        confirmLabel={translate("drafts.discardRecovery")}
         onCancelAction={() => setConfirmDiscard(false)}
         onConfirmAction={() => {
           void discard();
@@ -128,13 +119,15 @@ export function PrivateDraftRecovery({
         loading={busy}
         error={error}
       >
-        {recoveryConfirmation.reset.description}
+        {translate(recoveryConfirmation.reset.description)}
       </ConfirmDialog>
     </section>
   );
 }
 
 export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
+  const translate = useTranslations();
+
   const [confirmation, setConfirmation] = useState<
     keyof typeof recoveryConfirmation | null
   >(null);
@@ -145,7 +138,6 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
   const [scheduledFor, setScheduledFor] = useState<string | null>(() =>
     draft.release?.state === "PENDING" ? draft.release.scheduledFor : null,
   );
-  const hu = useAdminDateLocale() === "hu";
   const formatTimestamp = useAdminTimestampFormatter();
   const [validSchedule, setValidSchedule] = useState(true);
   const scheduledTime = Date.parse(scheduledFor ?? "");
@@ -199,10 +191,10 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
     draft.phase !== "saved" ||
     draft.version === 0;
   const releaseLabels = {
-    PENDING: "Függőben",
-    CANCELLED: "Visszavonva",
-    EXECUTED: "Közzétéve",
-  };
+    PENDING: "drafts.release.pending",
+    CANCELLED: "drafts.release.cancelled",
+    EXECUTED: "drafts.release.executed",
+  } as const;
   const dialog = recoveryConfirmation[confirmation ?? "reload"];
 
   const confirm = async () => {
@@ -217,11 +209,7 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
       } else if (confirmation === "schedule") {
         if (!scheduledFor || !validSchedule || scheduledTime <= Date.now()) {
           setScheduleIsFuture(false);
-          setError(
-            hu
-              ? "Válasszon jövőbeli időpontot."
-              : "Choose a publication time in the future.",
-          );
+          setError(translate("drafts.futureScheduleRequired"));
 
           return;
         }
@@ -248,8 +236,8 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
           ["publish", "unpublish", "schedule", "cancelSchedule"].includes(
             confirmation,
           )
-          ? "Publication command was not acknowledged. Check the draft status and retry the outstanding request before reloading. Your edits remain here."
-          : "Private recovery was not completed. Check the draft status and retry an outstanding request, or reload after acknowledgment. Your current edits remain here.",
+          ? translate("drafts.publicationUncertain")
+          : translate("drafts.recoveryFailed"),
       );
     } finally {
       setBusy(false);
@@ -260,29 +248,24 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
     <section
       className="admin-private-draft"
       id="private-publication"
-      aria-label="Private draft"
+      aria-label={translate("drafts.title")}
     >
-      <h2 className="font-semibold">Private draft</h2>
-      <p>
-        Private changes require an explicit publication command. Save pending
-        edits before publishing.
-      </p>
+      <h2 className="font-semibold">{translate("drafts.title")}</h2>
+      <p>{translate("drafts.publishHint")}</p>
       <p>
         {draft.pendingPrivateChanges
-          ? "Pending private changes"
-          : "Private content matches the public source"}
+          ? translate("drafts.pendingChanges")
+          : translate("drafts.matchesSource")}
       </p>
       <p id="private-release-summary">
-        {hu ? "Ütemezett közzététel" : "Scheduled release"}{" "}
+        {translate("drafts.scheduledRelease")}{" "}
         {draft.release ? (
           <>
             <AdminTimestamp value={draft.release.scheduledFor} /> (
-            {hu ? releaseLabels[draft.release.state] : draft.release.state})
+            {translate(releaseLabels[draft.release.state])})
           </>
-        ) : hu ? (
-          "Nincs"
         ) : (
-          "None"
+          translate("drafts.noneScheduled")
         )}
       </p>
       <div className="flex flex-wrap items-center gap-2 mt-2">
@@ -292,8 +275,8 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
           onClick={() => setConfirmation("publish")}
         >
           {draft.publicState.status === "PUBLISHED"
-            ? "Publish Changes"
-            : "Publish"}
+            ? translate("drafts.publishChanges")
+            : translate("drafts.publish")}
         </AdminButton>
         <AdminButton
           type="button"
@@ -302,14 +285,14 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
           }
           onClick={() => setConfirmation("unpublish")}
         >
-          Unpublish
+          {translate("drafts.unpublish")}
         </AdminButton>
       </div>
       <details
         className="admin-editor-disclosure"
         open={draft.release?.state === "PENDING" || undefined}
       >
-        <summary>Schedule publication</summary>
+        <summary>{translate("drafts.schedule")}</summary>
         <div className="space-y-2 pt-2">
           <PublicationDatePicker
             id="private-schedule"
@@ -325,27 +308,27 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
             }
             onClick={requestSchedule}
           >
-            {draft.release?.state === "PENDING" ? "Reschedule" : "Schedule"}
+            {draft.release?.state === "PENDING"
+              ? translate("drafts.reschedule")
+              : translate("drafts.scheduleAction")}
           </AdminButton>
           <AdminButton
             type="button"
             disabled={publicationDisabled || draft.release?.state !== "PENDING"}
             onClick={() => setConfirmation("cancelSchedule")}
           >
-            Cancel Schedule
+            {translate("drafts.cancelSchedule")}
           </AdminButton>
         </div>
       </details>
       {draft.savedAt && (
         <p>
-          Last acknowledged at <AdminTimestamp value={draft.savedAt} />
+          {translate("drafts.acknowledgedAt")}{" "}
+          <AdminTimestamp value={draft.savedAt} />
         </p>
       )}
       {draft.pending && draft.phase === "error" && (
-        <p>
-          Resolve the outstanding save with Retry before discarding or
-          reloading. It may already have been stored.
-        </p>
+        <p>{translate("drafts.retryHint")}</p>
       )}
       <details
         className="admin-editor-disclosure"
@@ -353,7 +336,7 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
           draft.phase === "error" || draft.phase === "conflict" || undefined
         }
       >
-        <summary>Draft recovery and history</summary>
+        <summary>{translate("drafts.history")}</summary>
         <div className="flex flex-wrap gap-2 mt-2">
           {draft.phase === "error" && (
             <AdminButton
@@ -362,7 +345,7 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
                 void draft.save();
               }}
             >
-              Retry private save
+              {translate("drafts.retrySave")}
             </AdminButton>
           )}
           <AdminButton
@@ -370,32 +353,32 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
             disabled={draft.pending || busy || !draft.dirty}
             onClick={() => setConfirmation("local")}
           >
-            Discard local changes
+            {translate("drafts.discardLocal")}
           </AdminButton>
           <AdminButton
             type="button"
             disabled={draft.pending || busy || draft.phase === "unsaved"}
             onClick={() => setConfirmation("reset")}
           >
-            Reset private draft to live source
+            {translate("drafts.resetToLive")}
           </AdminButton>
           <AdminButton
             type="button"
             disabled={draft.pending || busy}
             onClick={() => setConfirmation("reload")}
           >
-            Reload private draft
+            {translate("drafts.reload")}
           </AdminButton>
         </div>
         <div className="flex flex-wrap items-center gap-2 mt-2">
           <Select
             id="private-revision"
-            label="Private revision history (latest 100 at load)"
+            label={translate("drafts.privateHistory")}
             fullWidth
             value={restoreVersion}
             disabled={busy || draft.pending}
             options={[
-              { value: "", label: "Select a revision" },
+              { value: "", label: translate("drafts.selectRevision") },
               ...draft.history.map((revision) => ({
                 value: String(revision.version),
                 label: `${revision.version}: ${revision.title}`,
@@ -414,17 +397,17 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
             }
             onClick={() => setConfirmation("restore")}
           >
-            Restore to Draft
+            {translate("drafts.restore")}
           </AdminButton>
         </div>
         <div className="flex flex-wrap items-center gap-2 mt-2">
           <Select
             id="legacy-revision"
-            label="Supported legacy history (from latest 100 at load)"
+            label={translate("drafts.legacyHistory")}
             value={legacyRevisionId}
             disabled={busy || draft.pending}
             options={[
-              { value: "", label: "Select a legacy revision" },
+              { value: "", label: translate("drafts.selectLegacyRevision") },
               ...draft.legacyHistory.map((revision) => ({
                 value: revision.id,
                 label: `${formatTimestamp(revision.createdAt)} · ${revision.title}`,
@@ -443,14 +426,14 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
             }
             onClick={() => setConfirmation("legacy")}
           >
-            Restore Legacy to Draft
+            {translate("drafts.restoreLegacy")}
           </AdminButton>
         </div>
       </details>
       <ConfirmDialog
         open={confirmation !== null}
-        title={dialog.title}
-        confirmLabel="Confirm"
+        title={translate(dialog.title)}
+        confirmLabel={translate("general.actions.confirm")}
         onCancelAction={() => setConfirmation(null)}
         onConfirmAction={() => {
           void confirm();
@@ -458,7 +441,7 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
         loading={busy}
         error={error}
       >
-        {dialog.description}
+        {translate(dialog.description)}
       </ConfirmDialog>
     </section>
   );

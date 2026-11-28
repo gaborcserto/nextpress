@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
+
 import { useUnsavedChanges } from "./useUnsavedChanges";
 import { usePrivateDraft } from "../private-drafts/usePrivateDraft";
 
@@ -30,6 +32,7 @@ export function useEditorSubmission<T extends FormValues>({
   formPatch,
   onSubmitAction,
 }: EditorSubmission<T>) {
+  const translate = useTranslations();
   const privateDraft = usePrivateDraft(
     form,
     setForm,
@@ -41,8 +44,8 @@ export function useEditorSubmission<T extends FormValues>({
     useState<PublicationFields | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{
-    title?: string;
-    slug?: string;
+    title?: "content.titleRequired";
+    slug?: "content.slugRequired";
   }>({});
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -53,8 +56,8 @@ export function useEditorSubmission<T extends FormValues>({
     }
 
     const errors = {
-      ...(form.title.trim() ? {} : { title: "Title is required." }),
-      ...(form.slug.trim() ? {} : { slug: "Slug is required." }),
+      ...(form.title.trim() ? {} : { title: "content.titleRequired" as const }),
+      ...(form.slug.trim() ? {} : { slug: "content.slugRequired" as const }),
     };
     setFieldErrors(errors);
 
@@ -98,14 +101,16 @@ export function useEditorSubmission<T extends FormValues>({
     });
   };
 
-  let saveStatus = savedPublication ? "Saved" : "No unsaved changes";
+  let saveStatus = savedPublication
+    ? translate("drafts.saved")
+    : translate("content.noUnsavedChanges");
 
   if (submitting) {
-    saveStatus = "Saving...";
+    saveStatus = translate("content.saving");
   } else if (saveFailed) {
-    saveStatus = "Save failed. Your edits are retained. Retry saving.";
+    saveStatus = translate("content.saveFailed");
   } else if (unsaved.dirty) {
-    saveStatus = "Unsaved changes";
+    saveStatus = translate("settings.unsaved");
   }
 
   const clearFieldError = (field: keyof typeof fieldErrors) => {
@@ -116,7 +121,10 @@ export function useEditorSubmission<T extends FormValues>({
     privateDraft,
     unsaved,
     handleSubmit,
-    fieldErrors,
+    fieldErrors: {
+      title: fieldErrors.title && translate(fieldErrors.title),
+      slug: fieldErrors.slug && translate(fieldErrors.slug),
+    },
     clearFieldError,
     saveStatus,
     savedPublication,

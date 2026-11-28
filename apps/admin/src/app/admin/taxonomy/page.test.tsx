@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { AdminLocaleProvider } from "@/lib/i18n/admin-locale";
+
 const { session, redirect } = vi.hoisted(() => ({
   session: vi.fn(),
   redirect: vi.fn(),
@@ -10,7 +12,10 @@ vi.mock("@/lib/auth/session.server", async (importOriginal) => ({
   getSessionWithRole: session,
 }));
 vi.mock("next/navigation", () => ({ redirect }));
-vi.mock("@/features/taxonomy/TaxonomyScreen", () => ({
+vi.mock("@/features/taxonomy/TaxonomyScreen", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/taxonomy/TaxonomyScreen")
+  >()),
   default: () => <div>Taxonomy records</div>,
 }));
 
@@ -52,3 +57,18 @@ it.each(["SUBSCRIBER", null])(
     expect(screen.queryByText("Taxonomy records")).not.toBeInTheDocument();
   },
 );
+
+it("shows the authorization feedback in Hungarian", async () => {
+  session.mockResolvedValue({ user: { id: "user-1", role: "SUBSCRIBER" } });
+
+  render(
+    <AdminLocaleProvider locale="hu">
+      {await AdminTaxonomyRoute()}
+    </AdminLocaleProvider>,
+  );
+
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Nincs jogosultsága a címkék kezeléséhez.",
+  );
+  expect(screen.queryByText("Taxonomy records")).not.toBeInTheDocument();
+});

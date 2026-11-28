@@ -3,6 +3,8 @@ import {
   ContentRecordSchema,
 } from "@nextpress/shared/api-contracts";
 
+import { localizedValidationIssue } from "@/lib/i18n/errors";
+import { createAdminTranslations, type AdminLocale } from "@/lib/i18n/messages";
 import { showToast } from "@/ui/utils";
 
 import type { EditorImage } from "@nextpress/shared/media";
@@ -65,18 +67,10 @@ export function prepareLegacyUpdate<T extends PublicationFields & MediaFields>(
 
 export async function readLegacyUpdateResponse(response: Response) {
   if (!response.ok) {
-    const parsed = ApiErrorSchema.safeParse(
-      await response.json().catch(() => null),
-    );
-
     return {
       ok: false as const,
       status: response.status,
-      message:
-        response.status === 409 && parsed.success
-          ? parsed.data.error
-          : undefined,
-      issueCode: parsed.success ? parsed.data.issues?.[0]?.code : undefined,
+      issueCode: await readContentIssueCode(response),
     };
   }
 
@@ -87,52 +81,50 @@ export async function readLegacyUpdateResponse(response: Response) {
   return { ok: true as const, acknowledgement };
 }
 
-export async function readContentConflict(response: Response) {
-  if (response.status !== 409) {
-    return undefined;
-  }
-
+async function readContentIssueCode(response: Response) {
   const parsed = ApiErrorSchema.safeParse(
     await response.json().catch(() => null),
   );
 
-  return parsed.success ? parsed.data.error : undefined;
+  return parsed.success ? parsed.data.issues?.[0]?.code : undefined;
+}
+
+export async function readLegacyCreateResponse(response: Response) {
+  return {
+    ok: response.ok,
+    status: response.status,
+    issueCode: response.ok ? undefined : await readContentIssueCode(response),
+  };
 }
 
 export function reportLegacySaveFailure(
+  locale: AdminLocale,
   status: number,
   isEdit: boolean,
-  message?: string,
-  validationMessage?: string,
+  issueCode?: string,
 ): void {
+  const translate = createAdminTranslations(locale, "content");
+
   if (status === 401 || status === 403) {
-    showToast("You are not authorized to save this content.", "error");
+    showToast(translate("saveForbidden"), "error");
 
     return;
   }
 
   if (status === 409) {
-    showToast(
-      message ??
-        "Content changed elsewhere. Your edits are preserved; reload before retrying.",
-      "warning",
-    );
+    showToast(translate("saveConflict"), "warning");
 
     return;
   }
 
   if (status === 400 || status === 422) {
-    showToast(
-      validationMessage ??
-        "Please correct the content errors and try saving again.",
-      "warning",
-    );
+    showToast(localizedValidationIssue(locale, issueCode), "warning");
 
     return;
   }
 
   showToast(
-    `${isEdit ? "Update failed" : "Create failed"}: ${status}`,
+    translate(isEdit ? "updateFailed" : "createFailed", { status }),
     "error",
   );
 }

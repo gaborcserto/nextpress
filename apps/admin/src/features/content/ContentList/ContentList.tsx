@@ -9,7 +9,7 @@ import { FaEdit, FaPlus, FaTrash } from "react-icons/fa";
 import useSWR from "swr";
 
 import { jsonFetcher } from "@/lib/api";
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import {
   DataListEmptyRow,
   DataListLoading,
@@ -48,19 +48,21 @@ function ProtectedPageDeleteButton({
   id: string;
   title: string;
 }) {
+  const translate = useTranslations();
+
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const tooltipId = `system-page-delete-${id}`;
 
   return (
     <Tooltip
       id={tooltipId}
-      content="System pages cannot be deleted."
+      content={translate("content.systemDeleteDisabled")}
       onOpenChange={setTooltipOpen}
     >
       <span
         role="group"
         tabIndex={0}
-        aria-label={`Delete ${title} unavailable`}
+        aria-label={translate("content.deleteUnavailable", { title })}
         aria-describedby={tooltipOpen ? tooltipId : undefined}
       >
         <AdminButton
@@ -69,9 +71,9 @@ function ProtectedPageDeleteButton({
           color="error"
           variant="ghost"
           disabled
-          aria-label={`Delete ${title}`}
+          aria-label={translate("general.deleteNamed", { name: title })}
         >
-          Delete
+          {translate("general.actions.delete")}
         </AdminButton>
       </span>
     </Tooltip>
@@ -99,6 +101,8 @@ export default function ContentList({
   deletingId,
   onDeleteAction,
 }: ContentListProps) {
+  const translate = useTranslations();
+
   const { data: account } = useSWR("/api/discovery/session", async (url) =>
     SessionDiscoverySchema.parse(await jsonFetcher<unknown>(url)),
   );
@@ -132,23 +136,25 @@ export default function ContentList({
     },
   );
   const role = account?.user?.role;
-  const locale = useAdminLocale();
-  const authorLabel = locale === "hu" ? "Szerző" : "Author";
-  const unassignedAuthorLabel =
-    locale === "hu" ? "Nincs hozzárendelve" : "Unassigned";
-  const emptyListLabel = locale === "hu" ? "Nincs találat." : "No items found.";
+  const authorLabel = translate("content.author");
+  const unassignedAuthorLabel = translate("content.unassigned");
+  const emptyListLabel = translate("content.noItemsFound");
   const canDelete = role === "ADMIN" || role === "EDITOR";
   const confirm = useConfirmDialog<ConfirmPayload>();
   const fields = [
-    { name: "q", label: "Search", placeholder: "Title or slug" },
+    {
+      name: "q",
+      label: translate("general.search"),
+      placeholder: translate("content.searchPlaceholder"),
+    },
     {
       name: "status",
-      label: "Status",
+      label: translate("general.status"),
       options: [
-        { value: "", label: "All statuses" },
+        { value: "", label: translate("content.allStatuses") },
         ...Object.entries(publicationLabels).map(([value, label]) => ({
           value,
-          label,
+          label: translate(label),
         })),
       ],
     },
@@ -156,9 +162,9 @@ export default function ContentList({
       ? [
           {
             name: "pageType",
-            label: "Page type",
+            label: translate("pages.type"),
             options: [
-              { value: "", label: "All page types" },
+              { value: "", label: translate("content.allPageTypes") },
               ...Object.entries(pageTypes).map(([value, label]) => ({
                 value,
                 label,
@@ -169,14 +175,17 @@ export default function ContentList({
       : [
           {
             name: "tag",
-            label: "Tag",
-            options: [{ value: "", label: "Any tag" }, ...taxonomyOptions.TAG],
+            label: translate("taxonomy.tag"),
+            options: [
+              { value: "", label: translate("content.anyTag") },
+              ...taxonomyOptions.TAG,
+            ],
           },
           {
             name: "category",
-            label: "Category",
+            label: translate("taxonomy.category"),
             options: [
-              { value: "", label: "Any category" },
+              { value: "", label: translate("content.anyCategory") },
               ...taxonomyOptions.CATEGORY,
             ],
           },
@@ -230,7 +239,9 @@ export default function ContentList({
         <div className="space-y-3">
           <Alert status="error" message={error} />
           {onRetryAction && (
-            <AdminButton onClick={onRetryAction}>Retry</AdminButton>
+            <AdminButton onClick={onRetryAction}>
+              {translate("general.actions.retry")}
+            </AdminButton>
           )}
         </div>
       )}
@@ -251,18 +262,26 @@ export default function ContentList({
                 trailingControls={
                   <MobileSortControl
                     className="admin-content-sort"
-                    label={locale === "hu" ? "Rendezés" : "Sort by"}
-                    directionLabel={
-                      locale === "hu"
-                        ? "Rendezési irány váltása"
-                        : "Change sort direction"
-                    }
+                    label={translate("content.sortBy")}
+                    directionLabel={translate("content.changeSortDirection")}
                     options={[
-                      { value: "title", label: "Title" },
-                      { value: "slug", label: "Slug" },
+                      {
+                        value: "title",
+                        label: translate("general.fields.title"),
+                      },
+                      {
+                        value: "slug",
+                        label: translate("general.fields.slug"),
+                      },
                       { value: "author", label: authorLabel },
-                      { value: "createdAt", label: "Created" },
-                      { value: "updatedAt", label: "Last modified" },
+                      {
+                        value: "createdAt",
+                        label: translate("general.createdAt"),
+                      },
+                      {
+                        value: "updatedAt",
+                        label: translate("general.updatedAt"),
+                      },
                     ]}
                     value={sortColumn}
                     direction={sortDirection === "asc" ? "asc" : "desc"}
@@ -279,13 +298,17 @@ export default function ContentList({
             >
               <thead role="rowgroup">
                 <tr role="row">
-                  {sortable("title", "Title")}
+                  {sortable("title", translate("general.fields.title"))}
                   {sortable("author", authorLabel, "admin-content-secondary")}
-                  <th scope="col">Status</th>
-                  {sortable("createdAt", "Created", "admin-content-secondary")}
-                  {sortable("updatedAt", "Last modified")}
+                  <th scope="col">{translate("general.status")}</th>
+                  {sortable(
+                    "createdAt",
+                    translate("general.createdAt"),
+                    "admin-content-secondary",
+                  )}
+                  {sortable("updatedAt", translate("general.updatedAt"))}
                   <th role="columnheader" scope="col" className="text-right">
-                    Actions
+                    {translate("general.actionsHeading")}
                   </th>
                 </tr>
               </thead>
@@ -307,7 +330,7 @@ export default function ContentList({
                           />
                           {item.systemPage && (
                             <span className="admin-badge admin-badge-info shrink-0">
-                              System page
+                              {translate("content.systemPage")}
                             </span>
                           )}
                         </div>
@@ -329,7 +352,7 @@ export default function ContentList({
                             />
                           </div>
                           <div>
-                            {"Created: "}
+                            {translate("general.createdAtLabel")}{" "}
                             <ListDate value={item.createdAt} />
                           </div>
                         </div>
@@ -354,7 +377,7 @@ export default function ContentList({
 
                       <td role="cell">
                         <span className="admin-cell-label" aria-hidden="true">
-                          Status
+                          {translate("general.status")}
                         </span>
                         <PublicationStatusBadge
                           status={item.publicationState}
@@ -378,13 +401,13 @@ export default function ContentList({
                         className="admin-record-date admin-content-secondary"
                       >
                         <span className="admin-cell-label" aria-hidden="true">
-                          Created
+                          {translate("general.createdAt")}
                         </span>
                         <ListDate value={item.createdAt} />
                       </td>
                       <td role="cell" className="admin-record-date">
                         <span className="admin-cell-label" aria-hidden="true">
-                          Last modified
+                          {translate("general.updatedAt")}
                         </span>
                         <ListDate value={item.updatedAt} />
                       </td>
@@ -399,10 +422,14 @@ export default function ContentList({
                             size="sm"
                             variant="ghost"
                             icon={FaEdit}
-                            aria-label={`Edit ${item.title}`}
-                            title={`Edit ${item.title}`}
+                            aria-label={translate("general.editNamed", {
+                              name: item.title,
+                            })}
+                            title={translate("general.editNamed", {
+                              name: item.title,
+                            })}
                           >
-                            Edit
+                            {translate("general.actions.edit")}
                           </LinkIconButton>
 
                           {onDeleteAction &&
@@ -420,11 +447,15 @@ export default function ContentList({
                                 variant="ghost"
                                 loading={deletingId === item.id}
                                 disabled={Boolean(deletingId)}
-                                aria-label={`Delete ${item.title}`}
-                                title={`Delete ${item.title}`}
+                                aria-label={translate("general.deleteNamed", {
+                                  name: item.title,
+                                })}
+                                title={translate("general.deleteNamed", {
+                                  name: item.title,
+                                })}
                                 onClick={() => askDelete(item.id, item.title)}
                               >
-                                Delete
+                                {translate("general.actions.delete")}
                               </AdminAsyncButton>
                             ))}
                         </div>
@@ -449,8 +480,8 @@ export default function ContentList({
       <ConfirmDialog
         open={confirm.open}
         error={confirm.error}
-        title="Delete item?"
-        confirmLabel="Delete"
+        title={translate("content.deleteTitle")}
+        confirmLabel={translate("general.actions.delete")}
         confirmColor="error"
         loading={confirm.pending}
         onCancelAction={confirm.hide}
@@ -458,9 +489,7 @@ export default function ContentList({
       >
         {confirm.payload ? (
           <p>
-            You are about to delete{" "}
-            <span className="font-medium">{confirm.payload.title}</span>. This
-            action is permanent.
+            {translate("content.deleteNamed", { title: confirm.payload.title })}
           </p>
         ) : null}
       </ConfirmDialog>

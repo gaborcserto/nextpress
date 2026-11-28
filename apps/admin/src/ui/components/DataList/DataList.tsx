@@ -1,3 +1,5 @@
+import { useTranslations } from "@/lib/i18n/use-translations";
+
 import type { ReactNode } from "react";
 
 export function DataListSurface({
@@ -13,6 +15,8 @@ export function DataListSurface({
   pendingLabel?: string;
   adaptive?: boolean;
 }) {
+  const translate = useTranslations();
+
   return (
     <div
       className={
@@ -27,7 +31,7 @@ export function DataListSurface({
       {pendingLabel ? (
         <>
           <span role="status" className="sr-only">
-            Loading {pendingLabel}…
+            {translate("general.loadingNamed", { label: pendingLabel })}
           </span>
           <div inert aria-busy="true" className="opacity-50">
             {children}
@@ -57,10 +61,14 @@ export function DataListLoading({
   message?: string;
   reserveSpace?: boolean;
 }) {
+  const translate = useTranslations("general");
+
   return (
     <DataListSurface reserveSpace={reserveSpace}>
       <div className="admin-list-loading" role="status">
-        <span className="sr-only">{message ?? `Loading ${label}…`}</span>
+        <span className="sr-only">
+          {message ?? translate("loadingNamed", { label })}
+        </span>
         {[0, 1, 2].map((row) => (
           <div key={row} className="admin-skeleton-row" aria-hidden="true">
             <div className="skeleton h-4 w-3/5" />

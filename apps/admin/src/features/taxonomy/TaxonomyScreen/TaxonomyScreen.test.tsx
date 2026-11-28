@@ -8,7 +8,7 @@ import {
 import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { setAdminLocale } from "@/lib/i18n/admin-locale";
+import { AdminLocaleProvider, setAdminLocale } from "@/lib/i18n/admin-locale";
 
 import TaxonomyScreen from "./TaxonomyScreen";
 
@@ -19,12 +19,18 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: navigation.push, replace: vi.fn() }),
 }));
 
-function renderTaxonomy() {
+function renderTaxonomy(locale?: "en" | "hu") {
   const cache = new Map();
 
   return render(
     <SWRConfig value={{ provider: () => cache }}>
-      <TaxonomyScreen />
+      {locale ? (
+        <AdminLocaleProvider locale={locale}>
+          <TaxonomyScreen />
+        </AdminLocaleProvider>
+      ) : (
+        <TaxonomyScreen />
+      )}
     </SWRConfig>,
   );
 }
@@ -114,17 +120,20 @@ it.each([
   "explains an empty %s collection in %s",
   async (type, locale, heading, description) => {
     navigation.query = `type=${type}`;
-    setAdminLocale(locale);
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(listResponse([])));
 
-    renderTaxonomy();
+    renderTaxonomy(locale);
 
     const emptyHeading = await screen.findByRole("heading", { name: heading });
     const status = emptyHeading.closest('[role="status"]');
 
     expect(status).toHaveTextContent(description);
     expect(status?.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByRole("searchbox", { name: "Search" })).toBeVisible();
+    expect(
+      screen.getByRole("searchbox", {
+        name: locale === "hu" ? "Keresés" : "Search",
+      }),
+    ).toBeVisible();
   },
 );
 

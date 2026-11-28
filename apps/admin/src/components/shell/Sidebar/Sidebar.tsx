@@ -17,8 +17,7 @@ import {
   TbLayoutSidebarRightExpandFilled,
 } from "react-icons/tb";
 
-import { useMediaMessages } from "@/features/media/messages";
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminLogo } from "@/ui/components/AdminLogo";
 
 import { NavItem } from "../NavItem";
@@ -26,15 +25,23 @@ import { NavItem } from "../NavItem";
 import type { NavConfig, SidebarProps } from "./Sidebar.types";
 
 const publishingItems: readonly NavConfig[] = [
-  { href: "/admin", label: "Dashboard", icon: FaHome },
-  { href: "/admin/pages", label: "Pages", icon: FaCopy },
-  { href: "/admin/posts", label: "Posts", icon: FaNewspaper },
-  { href: "/admin/taxonomy", label: "Taxonomy", icon: FaTags },
+  { href: "/admin", label: "general.navigation.dashboard", icon: FaHome },
+  { href: "/admin/pages", label: "general.navigation.pages", icon: FaCopy },
+  {
+    href: "/admin/posts",
+    label: "general.navigation.posts",
+    icon: FaNewspaper,
+  },
+  { href: "/admin/taxonomy", label: "taxonomy.title", icon: FaTags },
 ];
 
 const administrationItems: readonly NavConfig[] = [
-  { href: "/admin/users", label: "Users", icon: FaUsers },
-  { href: "/admin/settings", label: "Settings", icon: FaCog },
+  { href: "/admin/users", label: "users.title", icon: FaUsers },
+  {
+    href: "/admin/settings",
+    label: "general.navigation.settings",
+    icon: FaCog,
+  },
 ];
 
 export default function Sidebar({
@@ -44,55 +51,46 @@ export default function Sidebar({
   onCloseAction,
   onToggleCollapsedAction,
 }: SidebarProps) {
+  const translate = useTranslations();
+
   const pathname = usePathname();
-  const locale = useAdminLocale();
-  const mediaText = useMediaMessages();
-  const labels =
-    locale === "hu"
-      ? {
-          dashboard: "Vezérlőpult",
-          pages: "Oldalak",
-          posts: "Bejegyzések",
-          taxonomy: "Taxonómia",
-          users: "Felhasználók",
-          settings: "Beállítások",
-          menus: "Menük",
-          publishing: "Közzététel",
-          administration: "Adminisztráció",
-          expand: "Oldalsáv kinyitása",
-          collapse: "Oldalsáv összecsukása",
-          collapseText: "Összecsukás",
-        }
-      : {
-          dashboard: "Dashboard",
-          pages: "Pages",
-          posts: "Posts",
-          taxonomy: "Taxonomy",
-          users: "Users",
-          settings: "Settings",
-          menus: "Menus",
-          publishing: "Publishing",
-          administration: "Administration",
-          expand: "Expand sidebar",
-          collapse: "Collapse sidebar",
-          collapseText: "Collapse",
-        };
   const editorialItems =
     role && role !== "SUBSCRIBER"
       ? [
           ...publishingItems,
-          { href: "/admin/settings/menus", label: "Menus", icon: FaStream },
-          { href: "/admin/media", label: mediaText.library, icon: FaImages },
+          {
+            href: "/admin/settings/menus",
+            label: "general.navigation.menus" as const,
+            icon: FaStream,
+          },
+          {
+            href: "/admin/media",
+            label: "media.library" as const,
+            icon: FaImages,
+          },
         ]
       : publishingItems;
-  const collapseLabel = collapsed ? labels.expand : labels.collapse;
+  const collapseLabel = collapsed
+    ? translate("general.expandSidebar")
+    : translate("general.collapseSidebar");
   const groups =
     role === "ADMIN"
       ? [
-          { label: labels.publishing, items: editorialItems },
-          { label: labels.administration, items: administrationItems },
+          {
+            label: translate("general.navigation.publishing"),
+            items: editorialItems,
+          },
+          {
+            label: translate("general.navigation.administration"),
+            items: administrationItems,
+          },
         ]
-      : [{ label: labels.publishing, items: editorialItems }];
+      : [
+          {
+            label: translate("general.navigation.publishing"),
+            items: editorialItems,
+          },
+        ];
 
   const activeHref = groups
     .flatMap(({ items }) => items)
@@ -106,13 +104,16 @@ export default function Sidebar({
 
   return (
     <div className="admin-sidebar" data-collapsed={collapsed}>
-      <nav aria-label="Admin navigation" className="admin-sidebar-nav">
+      <nav
+        aria-label={translate("general.adminNavigation")}
+        className="admin-sidebar-nav"
+      >
         <div className="admin-sidebar-heading">
           <AdminLogo collapsed={collapsed} />
           {onCloseAction && (
             <button
               type="button"
-              aria-label="Close navigation"
+              aria-label={translate("general.closeNavigation")}
               className="btn btn-ghost btn-square admin-nav-trigger"
               onClick={onCloseAction}
             >
@@ -128,19 +129,7 @@ export default function Sidebar({
                 <li key={href}>
                   <NavItem
                     href={href}
-                    label={
-                      locale === "hu"
-                        ? ({
-                            Dashboard: "Vezérlőpult",
-                            Pages: "Oldalak",
-                            Posts: "Bejegyzések",
-                            Taxonomy: "Taxonómia",
-                            Users: "Felhasználók",
-                            Settings: "Beállítások",
-                            Menus: "Menük",
-                          }[itemLabel] ?? itemLabel)
-                        : itemLabel
-                    }
+                    label={translate(itemLabel)}
                     IconAction={icon}
                     active={href === activeHref}
                     collapsed={collapsed}
@@ -165,7 +154,7 @@ export default function Sidebar({
             ) : (
               <TbLayoutSidebarRightExpandFilled size={18} aria-hidden="true" />
             )}
-            {!collapsed && <span>{labels.collapseText}</span>}
+            {!collapsed && <span>{translate("general.collapse")}</span>}
           </button>
         </div>
       )}

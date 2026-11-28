@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { PublicationStatusBadge } from "@/features/content/publication/PublicationStatusBadge";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { useTextOverflow } from "@/ui/components/TruncatedText/useTextOverflow";
 import { Tooltip } from "@/ui/primitives";
 
@@ -25,6 +26,8 @@ export function MenuPageOption({
   systemPage?: boolean;
   onCheckedChange: (checked: boolean) => void;
 }) {
+  const translate = useTranslations();
+
   const { ref: titleRef, truncated } = useTextOverflow(title);
   const [isTooltipOpen, setIsTooltipOpen] = useState(false);
   const tooltipId = `menu-page-title-tooltip-${id}`;
@@ -52,7 +55,7 @@ export function MenuPageOption({
         </span>
         {systemPage && (
           <span className="admin-badge admin-badge-info shrink-0">
-            System page
+            {translate("content.systemPage")}
           </span>
         )}
         {status && <PublicationStatusBadge status={status} />}

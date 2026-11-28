@@ -9,6 +9,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => undefined }),
   headers: async () =>
     new Headers({
       "Content-Security-Policy":

@@ -1,30 +1,20 @@
 "use client";
 
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { Badge } from "@/ui/primitives/Badge";
 
-import type { PublicationState } from "./publication-status";
+import { publicationLabels, type PublicationState } from "./publication-status";
 
 export function PublicationStatusBadge({
   status,
 }: {
   status: PublicationState;
 }) {
-  const locale = useAdminLocale();
-  const labels =
-    locale === "hu"
-      ? {
-          PUBLISHED: "Közzétéve",
-          DRAFT: "Piszkozat",
-          SCHEDULED: "Ütemezve",
-          MISSING_DATE: "Hiányzik a közzétételi dátum",
-        }
-      : {
-          PUBLISHED: "Published",
-          DRAFT: "Draft",
-          SCHEDULED: "Scheduled",
-          MISSING_DATE: "Publication date missing",
-        };
+  const translate = useTranslations();
 
-  return <Badge data-publication-state={status}>{labels[status]}</Badge>;
+  return (
+    <Badge data-publication-state={status}>
+      {translate(publicationLabels[status])}
+    </Badge>
+  );
 }

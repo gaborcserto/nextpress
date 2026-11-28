@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { safeImageUrl } from "@/lib/security/image-url";
 
 import { normalizeAvatarUrl } from "./UserAvatar.utils";
@@ -33,13 +34,14 @@ export function UserAvatar({
   size = "sm",
   className = "",
 }: UserAvatarProps) {
+  const translate = useTranslations("general");
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const { pixels, className: sizeClass } = avatarSizes[size];
   const safeImage = image ? safeImageUrl(image) : null;
   const src = safeImage ? normalizeAvatarUrl(safeImage, pixels) : null;
   const accessibleName = name?.trim()
-    ? `${name.trim()} avatar`
-    : "Account avatar";
+    ? translate("avatarNamed", { name: name.trim() })
+    : translate("avatar");
 
   return (
     <span

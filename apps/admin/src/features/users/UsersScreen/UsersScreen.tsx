@@ -7,7 +7,8 @@ import {
 import { useState, type FormEvent, type SyntheticEvent } from "react";
 import { FaEdit, FaPlus, FaTrash } from "react-icons/fa";
 
-import { ROLES } from "@/lib/auth/roles";
+import { ROLES, roleMessageKeys } from "@/lib/auth/roles";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminTimestamp } from "@/lib/settings/admin-date-time";
 import {
   DataListEmptyRow,
@@ -46,12 +47,11 @@ import type { RoleName } from "@/lib/auth/roles";
 
 import type { UserRow } from "./UsersScreen.types";
 
-type RoleOption = { value: RoleName; label: string };
-const ROLE_OPTIONS: RoleOption[] = ROLES.map((r) => ({ value: r, label: r }));
-
 type ConfirmPayload = { id: string; title: string };
 
 export default function UsersScreen() {
+  const translate = useTranslations();
+
   const {
     users,
     loading,
@@ -126,18 +126,18 @@ export default function UsersScreen() {
 
   return (
     <AdminPageLayout
-      title="Users"
-      description="Manage accounts and their access to NextPress. Sorting applies to the loaded accounts."
+      title={translate("users.title")}
+      description={translate("users.description")}
       actions={
         <AdminButton type="button" color="primary" onClick={openCreateUser}>
           <FaPlus aria-hidden="true" />
-          Add user
+          {translate("users.add")}
         </AdminButton>
       }
     >
-      <Alert status="error" message={error} />
+      <Alert status="error" message={error ? translate(error) : null} />
       {loading ? (
-        <DataListLoading label="users" />
+        <DataListLoading label={translate("users.title").toLowerCase()} />
       ) : (
         <DataListSurface>
           <form
@@ -146,21 +146,21 @@ export default function UsersScreen() {
             onSubmit={(event) => event.preventDefault()}
           >
             <ToolbarSearch
-              aria-label="Search users"
-              placeholder="Name or email"
+              aria-label={translate("users.search")}
+              placeholder={translate("users.searchPlaceholder")}
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </form>
           <MobileSortControl
-            label="Sort by"
-            directionLabel="Change sort direction"
+            label={translate("general.sortBy")}
+            directionLabel={translate("general.changeSortDirection")}
             options={[
-              { value: "account", label: "Account" },
-              { value: "role", label: "Role" },
-              { value: "verified", label: "Verified" },
-              { value: "created", label: "Created" },
+              { value: "account", label: translate("users.account") },
+              { value: "role", label: translate("users.role") },
+              { value: "verified", label: translate("users.verified") },
+              { value: "created", label: translate("general.createdAt") },
             ]}
             value={sort.column}
             direction={sort.direction === "ascending" ? "asc" : "desc"}
@@ -173,28 +173,28 @@ export default function UsersScreen() {
             <table
               className="table admin-responsive-table admin-bounded-table w-full"
               role="table"
-              aria-label="All users"
+              aria-label={translate("users.all")}
             >
               <thead role="rowgroup">
                 <tr role="row">
                   <SortableHeader column="account" sort={sort}>
-                    Account
+                    {translate("users.account")}
                   </SortableHeader>
                   <SortableHeader column="role" sort={sort}>
-                    Role
+                    {translate("users.role")}
                   </SortableHeader>
                   <SortableHeader column="verified" sort={sort}>
-                    Verified
+                    {translate("users.verified")}
                   </SortableHeader>
                   <SortableHeader column="created" sort={sort}>
-                    Created
+                    {translate("general.createdAt")}
                   </SortableHeader>
                   <th
                     role="columnheader"
                     scope="col"
                     className="whitespace-nowrap text-right"
                   >
-                    Actions
+                    {translate("general.actionsHeading")}
                   </th>
                 </tr>
               </thead>
@@ -209,7 +209,7 @@ export default function UsersScreen() {
                         <td role="cell" className="admin-table-identity">
                           <TruncatedText
                             className="font-bold"
-                            value={u.name ?? "Unnamed user"}
+                            value={u.name ?? translate("users.unnamedAccount")}
                           />
                           <TruncatedText
                             className="text-sm text-(--text-muted)"
@@ -219,27 +219,29 @@ export default function UsersScreen() {
 
                         <td role="cell">
                           <span className="admin-cell-label" aria-hidden="true">
-                            Role
+                            {translate("users.role")}
                           </span>
                           <RoleBadge role={role} />
                         </td>
 
                         <td role="cell">
                           <span className="admin-cell-label" aria-hidden="true">
-                            Verified
+                            {translate("users.verified")}
                           </span>
                           <Badge
                             className={
                               u.emailVerified ? undefined : "admin-badge-muted"
                             }
                           >
-                            {u.emailVerified ? "Verified" : "Unverified"}
+                            {u.emailVerified
+                              ? translate("users.verified")
+                              : translate("users.unverified")}
                           </Badge>
                         </td>
 
                         <td role="cell">
                           <span className="admin-cell-label" aria-hidden="true">
-                            Created
+                            {translate("general.createdAt")}
                           </span>
                           <AdminTimestamp value={u.createdAt} />
                         </td>
@@ -254,10 +256,20 @@ export default function UsersScreen() {
                               icon={FaEdit}
                               size="sm"
                               variant="ghost"
-                              aria-label={`Edit ${u.name ?? u.email ?? "user"}`}
-                              title={`Edit ${u.name ?? u.email ?? "user"}`}
+                              aria-label={translate("users.editNamed", {
+                                name:
+                                  u.name ??
+                                  u.email ??
+                                  translate("users.unnamed"),
+                              })}
+                              title={translate("users.editNamed", {
+                                name:
+                                  u.name ??
+                                  u.email ??
+                                  translate("users.unnamed"),
+                              })}
                             >
-                              Edit
+                              {translate("general.actions.edit")}
                             </LinkIconButton>
                             <AdminAsyncButton
                               type="button"
@@ -267,11 +279,11 @@ export default function UsersScreen() {
                               variant="ghost"
                               loading={deletingId === u.id}
                               disabled={Boolean(deletingId)}
-                              aria-label="Delete user"
-                              title="Delete user"
+                              aria-label={translate("users.delete")}
+                              title={translate("users.delete")}
                               onClick={() => askDelete(u)}
                             >
-                              Delete
+                              {translate("general.actions.delete")}
                             </AdminAsyncButton>
                           </div>
                         </td>
@@ -280,7 +292,7 @@ export default function UsersScreen() {
                   })
                 ) : (
                   <DataListEmptyRow colSpan={5}>
-                    No users found.
+                    {translate("users.empty")}
                   </DataListEmptyRow>
                 )}
               </tbody>
@@ -295,12 +307,16 @@ export default function UsersScreen() {
         onCancel={cancelCreateDialog}
       >
         <h2 id="create-user-title" className="mb-4 text-lg font-semibold">
-          Create user
+          {translate("users.create")}
         </h2>
         <form onSubmit={(event) => void submitUser(event)}>
           <fieldset disabled={creating}>
             <FormGrid12>
-              <Field label="Email" htmlFor="create-user-email" span={12}>
+              <Field
+                label={translate("general.fields.email")}
+                htmlFor="create-user-email"
+                span={12}
+              >
                 <Input
                   id="create-user-email"
                   fullWidth
@@ -317,7 +333,11 @@ export default function UsersScreen() {
                 />
               </Field>
 
-              <Field label="Name" htmlFor="create-user-name" span={12}>
+              <Field
+                label={translate("general.fields.name")}
+                htmlFor="create-user-name"
+                span={12}
+              >
                 <Input
                   id="create-user-name"
                   fullWidth
@@ -332,12 +352,19 @@ export default function UsersScreen() {
                 />
               </Field>
 
-              <Field label="Role" htmlFor="create-user-role" span={12}>
+              <Field
+                label={translate("users.role")}
+                htmlFor="create-user-role"
+                span={12}
+              >
                 <Select
                   id="create-user-role"
                   fullWidth
                   value={createForm.role}
-                  options={ROLE_OPTIONS}
+                  options={ROLES.map((role) => ({
+                    value: role,
+                    label: translate(roleMessageKeys[role]),
+                  }))}
                   onChangeAction={(value) =>
                     setCreateForm((current) => ({
                       ...current,
@@ -348,9 +375,9 @@ export default function UsersScreen() {
               </Field>
 
               <Field
-                label="Password (optional)"
+                label={translate("users.optionalPassword")}
                 htmlFor="create-user-password"
-                hint="Without a password this account cannot sign in. Password recovery is unavailable."
+                hint={translate("users.passwordHint")}
                 span={12}
               >
                 <Input
@@ -370,7 +397,10 @@ export default function UsersScreen() {
               </Field>
             </FormGrid12>
 
-            <Alert status="error" message={createError} />
+            <Alert
+              status="error"
+              message={createError ? translate(createError) : null}
+            />
 
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <AdminButton
@@ -378,7 +408,7 @@ export default function UsersScreen() {
                 variant="ghost"
                 onClick={closeCreateUser}
               >
-                Cancel
+                {translate("general.actions.cancel")}
               </AdminButton>
               <AdminAsyncButton
                 type="submit"
@@ -387,7 +417,7 @@ export default function UsersScreen() {
                 disabled={creating}
                 icon={FaPlus}
               >
-                Create user
+                {translate("users.create")}
               </AdminAsyncButton>
             </div>
           </fieldset>
@@ -397,8 +427,8 @@ export default function UsersScreen() {
       <ConfirmDialog
         open={confirm.open}
         error={confirm.error}
-        title="Delete user?"
-        confirmLabel="Delete"
+        title={translate("users.deleteTitle")}
+        confirmLabel={translate("general.actions.delete")}
         confirmColor="error"
         loading={confirm.pending}
         onCancelAction={confirm.hide}
@@ -406,8 +436,7 @@ export default function UsersScreen() {
       >
         {confirm.payload ? (
           <p>
-            You are about to delete{" "}
-            <span className="font-medium">{confirm.payload.title}</span>.
+            {translate("users.deleteNamed", { name: confirm.payload.title })}
           </p>
         ) : null}
       </ConfirmDialog>

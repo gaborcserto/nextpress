@@ -1,6 +1,10 @@
 "use client";
 
+import { pluralCategory } from "@nextpress/shared/i18n";
 import { useEffect, useRef, useState } from "react";
+
+import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 
 import { TagMultiSelect } from "../TagMultiSelect";
 
@@ -16,10 +20,15 @@ export default function TagsField({
   createTagAction,
   loadEntityTagsAction,
   updateEntityTagsAction,
-  label = "Tags",
-  placeholder = "Add tag…",
+  label: providedLabel,
+  placeholder: providedPlaceholder,
   persist = true,
 }: TagsFieldProps) {
+  const translate = useTranslations();
+  const label = providedLabel ?? translate("taxonomy.tags");
+  const placeholder = providedPlaceholder ?? translate("taxonomy.addTag");
+  const locale = useAdminLocale();
+
   const isControlled = typeof value !== "undefined";
   const onChangeRef = useRef(onChangeAction);
 
@@ -37,7 +46,9 @@ export default function TagsField({
     Boolean(entityId && loadEntityTagsAction),
   );
   const [saving, setSaving] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<
+    "taxonomy.tagLoadError" | "taxonomy.tagSaveError" | null
+  >(null);
   const savingRef = useRef(false);
 
   // Managed mode: load initial tags from DB if entityId is provided.
@@ -69,7 +80,7 @@ export default function TagsField({
         }
       } catch {
         if (!cancelled) {
-          setError("Unable to load tags. Please try again.");
+          setError("taxonomy.tagLoadError");
         }
       } finally {
         if (!cancelled) {
@@ -116,7 +127,7 @@ export default function TagsField({
         }
 
         onChangeAction?.(tags);
-        setError("Unable to save tags. Please try again.");
+        setError("taxonomy.tagSaveError");
       } finally {
         savingRef.current = false;
         setSaving(false);
@@ -138,21 +149,30 @@ export default function TagsField({
       </fieldset>
       {error && (
         <p role="alert" className="text-sm text-error">
-          {error}
+          {translate(error)}
         </p>
       )}
 
       {loadingInitial && (
-        <div className="text-xs text-base-content/60">Loading tags…</div>
+        <div className="text-xs text-base-content/60">
+          {translate("taxonomy.loadingTags")}
+        </div>
       )}
 
       {saving && !loadingInitial && (
-        <div className="text-xs text-base-content/60">Saving…</div>
+        <div className="text-xs text-base-content/60">
+          {translate("general.saving")}
+        </div>
       )}
 
       {/* Screen reader helper: */}
       <div className="sr-only" aria-live="polite">
-        {tags.length} tags selected
+        {translate(
+          pluralCategory(locale, tags.length) === "one"
+            ? "taxonomy.selectedOne"
+            : "taxonomy.selectedOther",
+          { count: tags.length },
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { TaxonomyListSchema } from "@nextpress/shared/api-contracts";
+import { pluralCategory } from "@nextpress/shared/i18n";
 import { slugify } from "@nextpress/shared/slugify";
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
@@ -18,6 +19,8 @@ import {
 import { useContentList } from "@/hooks/useContentList";
 import { ApiRequestError, jsonFetcher } from "@/lib/api/client";
 import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { apiErrorMessageKey } from "@/lib/i18n/errors";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import {
   DataListLoading,
   DataListScrollableResults,
@@ -55,46 +58,31 @@ import {
 type ConfirmPayload = { id: string; name: string; usedCount: number };
 
 const taxonomyTypes = [
-  { value: "TAG", label: "Tags" },
-  { value: "CATEGORY", label: "Categories" },
+  { value: "TAG", label: "taxonomy.tags" },
+  { value: "CATEGORY", label: "taxonomy.categories" },
 ] as const;
-
-const fields = [{ name: "q", label: "Search", placeholder: "Name or slug" }];
-
-const emptyMessages = {
-  en: {
-    category: {
-      heading: "No categories yet",
-      description: "Create categories to organize your content.",
-      noMatches: "No matching categories",
-    },
-    tag: {
-      heading: "No tags yet",
-      description: "Create tags to help classify your content.",
-      noMatches: "No matching tags",
-    },
-    searchHint: "Try a different search term.",
-  },
-  hu: {
-    category: {
-      heading: "Még nincsenek kategóriák",
-      description: "Hozzon létre kategóriákat a tartalmak rendszerezéséhez.",
-      noMatches: "Nincs egyező kategória",
-    },
-    tag: {
-      heading: "Még nincsenek címkék",
-      description: "Hozzon létre címkéket a tartalmak besorolásához.",
-      noMatches: "Nincs egyező címke",
-    },
-    searchHint: "Próbálkozzon másik keresőkifejezéssel.",
-  },
-};
 
 async function fetchTaxonomyList(url: string) {
   return TaxonomyListSchema.parse(await jsonFetcher<unknown>(url));
 }
 
+export function TaxonomyAccessDenied() {
+  const translate = useTranslations("taxonomy");
+
+  return <div role="alert">{translate("forbidden")}</div>;
+}
+
 export default function TaxonomyScreen() {
+  const translate = useTranslations();
+  const locale = useAdminLocale();
+  const fields = [
+    {
+      name: "q",
+      label: translate("general.search"),
+      placeholder: translate("taxonomy.nameOrSlug"),
+    },
+  ];
+
   const {
     items,
     query,
@@ -112,13 +100,17 @@ export default function TaxonomyScreen() {
   const isCategory = query.values.get("type") === "CATEGORY";
   const sortColumn = query.values.get("sort") ?? "name";
   const sortDirection = query.values.get("direction") ?? "asc";
-  const heading = isCategory ? "Categories" : "Tags";
+  const heading = translate(
+    isCategory ? "taxonomy.categories" : "taxonomy.tags",
+  );
   const listLabel = heading.toLowerCase();
   const itemLabel = isCategory ? "category" : "tag";
-  const createLabel = isCategory ? "Create category" : "Create tag";
+  const createLabel = isCategory
+    ? translate("taxonomy.createCategory")
+    : translate("taxonomy.createTag");
 
-  const messages = emptyMessages[useAdminLocale()];
-  const empty = messages[itemLabel];
+  const taxonomyText = useTranslations("taxonomy");
+  const empty = itemLabel;
   const searching = Boolean(query.values.get("q")?.trim());
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -168,10 +160,22 @@ export default function TaxonomyScreen() {
       setName("");
       setCreateOpen(false);
       reload();
-      showToast(isCategory ? "Category created." : "Tag created.", "success");
+      showToast(
+        isCategory
+          ? translate("taxonomy.categoryCreated")
+          : translate("taxonomy.tagCreated"),
+        "success",
+      );
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : `Failed to create ${itemLabel}.`,
+        translate(
+          e instanceof ApiRequestError && e.status === 409
+            ? "taxonomy.duplicateSlug"
+            : apiErrorMessageKey(e, "taxonomy.createError"),
+          {
+            item: translate(isCategory ? "taxonomy.category" : "taxonomy.tag"),
+          },
+        ),
       );
     } finally {
       creatingRef.current = false;
@@ -200,11 +204,14 @@ export default function TaxonomyScreen() {
       });
       setEditingTag(null);
       reload();
-      showToast(isCategory ? "Category updated." : "Tag updated.", "success");
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Failed to update tag.",
+      showToast(
+        isCategory
+          ? translate("taxonomy.categoryUpdated")
+          : translate("taxonomy.tagUpdated"),
+        "success",
       );
+    } catch (cause) {
+      setError(translate(apiErrorMessageKey(cause, "taxonomy.updateError")));
     } finally {
       setSavingEdit(false);
     }
@@ -217,19 +224,26 @@ export default function TaxonomyScreen() {
       try {
         await deleteTagAdminAction(id, isCategory ? "CATEGORY" : "TAG");
         reload();
-        showToast(isCategory ? "Category deleted." : "Tag deleted.", "success");
+        showToast(
+          isCategory
+            ? translate("taxonomy.categoryDeleted")
+            : translate("taxonomy.tagDeleted"),
+          "success",
+        );
       } catch (error) {
         if (
           isCategory &&
           error instanceof ApiRequestError &&
           error.status === 409
         ) {
-          throw new Error(
-            "Remove content references before deleting this category.",
-          );
+          throw new Error(translate("taxonomy.deleteConflict"));
         }
 
-        throw new Error(`Unable to delete ${itemLabel}. Please try again.`);
+        throw new Error(
+          translate(apiErrorMessageKey(error, "taxonomy.deleteError"), {
+            item: translate(isCategory ? "taxonomy.category" : "taxonomy.tag"),
+          }),
+        );
       } finally {
         setDeletingId(null);
       }
@@ -253,13 +267,13 @@ export default function TaxonomyScreen() {
 
   return (
     <AdminPageLayout
-      title="Taxonomy"
-      description="Manage categories and tags used to organize content."
+      title={translate("taxonomy.title")}
+      description={translate("taxonomy.description")}
       actions={
         <div className="flex flex-wrap gap-2">
           <AdminButton variant="ghost" onClick={reload} disabled={loading}>
             <FaSyncAlt aria-hidden="true" />
-            Refresh
+            {translate("general.actions.refresh")}
           </AdminButton>
           <AdminButton
             aria-label={createLabel}
@@ -273,9 +287,12 @@ export default function TaxonomyScreen() {
       }
     >
       <div className="admin-tab-stack">
-        <nav className="admin-taxonomy-tabs" aria-label="Taxonomy sections">
+        <nav
+          className="admin-taxonomy-tabs"
+          aria-label={translate("taxonomy.sections")}
+        >
           {taxonomyTypes.map(({ value, label }) => {
-            const active = label === heading;
+            const active = (isCategory ? "CATEGORY" : "TAG") === value;
             const params = new URLSearchParams(query.values);
             params.set("type", value);
             params.delete("page");
@@ -287,7 +304,7 @@ export default function TaxonomyScreen() {
                 aria-current={active ? "page" : undefined}
                 scroll={false}
               >
-                {label}
+                {translate(label)}
               </Link>
             );
           })}
@@ -300,8 +317,12 @@ export default function TaxonomyScreen() {
             message={
               loadError instanceof ApiRequestError &&
               (loadError.status === 401 || loadError.status === 403)
-                ? "Sign in with an authorized admin account and try again."
-                : "Unable to load " + listLabel + ". Please try again."
+                ? translate("taxonomy.admissionRequired")
+                : translate(
+                    isCategory
+                      ? "taxonomy.categoryLoadError"
+                      : "taxonomy.tagLoadError",
+                  )
             }
           />
         ) : (
@@ -317,12 +338,15 @@ export default function TaxonomyScreen() {
               />
             </ListFilters>
             <MobileSortControl
-              label="Sort by"
-              directionLabel="Change sort direction"
+              label={translate("general.sortBy")}
+              directionLabel={translate("general.changeSortDirection")}
               options={[
-                { value: "name", label: "Name" },
-                { value: "slug", label: "Slug" },
-                { value: "usedCount", label: "Posts" },
+                { value: "name", label: translate("general.fields.name") },
+                { value: "slug", label: translate("general.fields.slug") },
+                {
+                  value: "usedCount",
+                  label: translate("general.navigation.posts"),
+                },
               ]}
               value={sortColumn}
               direction={sortDirection === "desc" ? "desc" : "asc"}
@@ -346,14 +370,14 @@ export default function TaxonomyScreen() {
                         onSortAction={query.onSortAction}
                       >
                         {column === "usedCount"
-                          ? "Posts"
+                          ? translate("general.navigation.posts")
                           : column === "name"
-                            ? "Name"
-                            : "Slug"}
+                            ? translate("general.fields.name")
+                            : translate("general.fields.slug")}
                       </QuerySortableHeader>
                     ))}
                     <th scope="col" className="text-right">
-                      Actions
+                      {translate("general.actionsHeading")}
                     </th>
                   </tr>
                 </thead>
@@ -369,13 +393,13 @@ export default function TaxonomyScreen() {
                         </td>
                         <td role="cell">
                           <span aria-hidden="true" className="admin-cell-label">
-                            Slug
+                            {translate("general.fields.slug")}
                           </span>
                           <TruncatedText value={tag.slug} />
                         </td>
                         <td role="cell" className="tabular-nums">
                           <span aria-hidden="true" className="admin-cell-label">
-                            Posts
+                            {translate("general.navigation.posts")}
                           </span>
                           {tag.usedCount}
                         </td>
@@ -385,8 +409,18 @@ export default function TaxonomyScreen() {
                               icon={FaEdit}
                               size="sm"
                               variant="ghost"
-                              aria-label={`Edit ${itemLabel} ${tag.name}`}
-                              title={`Edit ${itemLabel} ${tag.name}`}
+                              aria-label={translate(
+                                isCategory
+                                  ? "taxonomy.editCategoryNamed"
+                                  : "taxonomy.editTagNamed",
+                                { name: tag.name },
+                              )}
+                              title={translate(
+                                isCategory
+                                  ? "taxonomy.editCategoryNamed"
+                                  : "taxonomy.editTagNamed",
+                                { name: tag.name },
+                              )}
                               onClick={() => {
                                 setEditingTag(tag);
                                 setEditName(tag.name);
@@ -394,7 +428,7 @@ export default function TaxonomyScreen() {
                                 setError(null);
                               }}
                             >
-                              Edit
+                              {translate("general.actions.edit")}
                             </AdminButton>
                             <AdminAsyncButton
                               icon={FaTrash}
@@ -403,11 +437,21 @@ export default function TaxonomyScreen() {
                               variant="ghost"
                               loading={deletingId === tag.id}
                               disabled={Boolean(deletingId)}
-                              aria-label={`Delete ${itemLabel} ${tag.name}`}
-                              title={`Delete ${itemLabel} ${tag.name}`}
+                              aria-label={translate(
+                                isCategory
+                                  ? "taxonomy.deleteCategoryNamed"
+                                  : "taxonomy.deleteTagNamed",
+                                { name: tag.name },
+                              )}
+                              title={translate(
+                                isCategory
+                                  ? "taxonomy.deleteCategoryNamed"
+                                  : "taxonomy.deleteTagNamed",
+                                { name: tag.name },
+                              )}
                               onClick={() => onAskDelete(tag)}
                             >
-                              Delete
+                              {translate("general.actions.delete")}
                             </AdminAsyncButton>
                           </div>
                         </td>
@@ -419,9 +463,15 @@ export default function TaxonomyScreen() {
                         <EmptyState
                           variant="plain"
                           icon={isCategory ? FaFolder : FaTag}
-                          heading={searching ? empty.noMatches : empty.heading}
+                          heading={
+                            searching
+                              ? taxonomyText(`${empty}.noMatches`)
+                              : taxonomyText(`${empty}.heading`)
+                          }
                           description={
-                            searching ? messages.searchHint : empty.description
+                            searching
+                              ? taxonomyText("searchHint")
+                              : taxonomyText(`${empty}.description`)
                           }
                         />
                       </td>
@@ -448,7 +498,7 @@ export default function TaxonomyScreen() {
         <AdminDialogHeader
           title={createLabel}
           titleId="create-tag-title"
-          closeLabel="Close dialog"
+          closeLabel={translate("general.closeDialog")}
           disabled={creating}
           onClose={closeCreateDialog}
         />
@@ -460,7 +510,11 @@ export default function TaxonomyScreen() {
         >
           <fieldset disabled={creating}>
             <FormGrid12>
-              <Field label="Name" htmlFor="tag-name" span={12}>
+              <Field
+                label={translate("general.fields.name")}
+                htmlFor="tag-name"
+                span={12}
+              >
                 <Input
                   id="tag-name"
                   fullWidth
@@ -470,9 +524,9 @@ export default function TaxonomyScreen() {
                 />
               </Field>
               <Field
-                label="Slug"
+                label={translate("general.fields.slug")}
                 htmlFor="tag-slug"
-                hint="Generated from the name."
+                hint={translate("taxonomy.generatedSlug")}
                 span={12}
               >
                 <Input id="tag-slug" fullWidth value={slug} readOnly />
@@ -482,7 +536,7 @@ export default function TaxonomyScreen() {
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <AdminButton variant="ghost" onClick={closeCreateDialog}>
                 <FaTimes aria-hidden="true" />
-                Cancel
+                {translate("general.actions.cancel")}
               </AdminButton>
               <AdminAsyncButton
                 type="submit"
@@ -508,16 +562,24 @@ export default function TaxonomyScreen() {
         }}
       >
         <AdminDialogHeader
-          title={isCategory ? "Edit category" : "Edit tag"}
+          title={
+            isCategory
+              ? translate("taxonomy.editCategory")
+              : translate("taxonomy.editTag")
+          }
           titleId="edit-tag-title"
-          closeLabel="Close dialog"
+          closeLabel={translate("general.closeDialog")}
           disabled={savingEdit}
           onClose={closeEditDialog}
         />
         <form onSubmit={saveTagEdit}>
           <fieldset disabled={savingEdit}>
             <FormGrid12>
-              <Field label="Name" htmlFor="edit-tag-name" span={12}>
+              <Field
+                label={translate("general.fields.name")}
+                htmlFor="edit-tag-name"
+                span={12}
+              >
                 <Input
                   id="edit-tag-name"
                   fullWidth
@@ -526,7 +588,11 @@ export default function TaxonomyScreen() {
                   required
                 />
               </Field>
-              <Field label="Slug" htmlFor="edit-tag-slug" span={12}>
+              <Field
+                label={translate("general.fields.slug")}
+                htmlFor="edit-tag-slug"
+                span={12}
+              >
                 <Input
                   id="edit-tag-slug"
                   fullWidth
@@ -540,7 +606,7 @@ export default function TaxonomyScreen() {
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <AdminButton variant="ghost" onClick={closeEditDialog}>
                 <FaTimes aria-hidden="true" />
-                Cancel
+                {translate("general.actions.cancel")}
               </AdminButton>
               <AdminAsyncButton
                 type="submit"
@@ -549,7 +615,7 @@ export default function TaxonomyScreen() {
                 loading={savingEdit}
                 icon={FaSave}
               >
-                Save changes
+                {translate("general.actions.saveChanges")}
               </AdminAsyncButton>
             </div>
           </fieldset>
@@ -559,8 +625,12 @@ export default function TaxonomyScreen() {
       <ConfirmDialog
         open={confirm.open}
         error={confirm.error}
-        title={isCategory ? "Delete category?" : "Delete tag?"}
-        confirmLabel="Delete"
+        title={
+          isCategory
+            ? translate("taxonomy.deleteCategory")
+            : translate("taxonomy.deleteTag")
+        }
+        confirmLabel={translate("general.actions.delete")}
         confirmColor="error"
         loading={confirm.pending}
         onCancelAction={confirm.hide}
@@ -569,21 +639,20 @@ export default function TaxonomyScreen() {
         {confirm.payload ? (
           <>
             <p>
-              You are about to delete{" "}
-              <span className="font-medium">{confirm.payload.name}</span>.
+              {translate("taxonomy.deleteNamed", {
+                name: confirm.payload.name,
+              })}
             </p>
             {isCategory ? (
-              <p className="mt-2">
-                Categories referenced by content or revisions cannot be deleted.
-              </p>
+              <p className="mt-2">{translate("taxonomy.categoryDeleteHint")}</p>
             ) : (
               <p className="mt-2">
-                This tag is used by{" "}
-                <span className="font-semibold tabular-nums">
-                  {confirm.payload.usedCount}
-                </span>{" "}
-                post(s). Deleting it will remove the tag from all linked pages
-                and posts.
+                {translate(
+                  pluralCategory(locale, confirm.payload.usedCount) === "one"
+                    ? "taxonomy.deleteTagUsedOne"
+                    : "taxonomy.deleteTagUsedOther",
+                  { count: confirm.payload.usedCount },
+                )}
               </p>
             )}
           </>

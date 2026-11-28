@@ -396,7 +396,7 @@ const paths: OpenAPIV3.PathsObject = {
       "Upload validated JPEG, PNG, WebP, AVIF, or GIF",
       ref("MediaAsset"),
       [400, 408, ...mutationCodes, 409, 500],
-      "JSON base64 upload, maximum 2 MiB decoded, 2,800,000 encoded request bytes and 16 million pixels; body reading has a 15-second deadline. Validated, auto-oriented and stored in the detected format without source metadata. GIF is the supported animation format. Optional original filename is stored as display text. ADMIN/EDITOR/AUTHOR only.",
+      "JSON base64 upload, maximum 2 MiB decoded, 2,800,000 encoded request bytes and 16 million pixels; body reading has a 15-second deadline. Validated, auto-oriented and stored in the detected format without source metadata. GIF is the supported animation format. Unsupported animations return HTTP 400 with issue code validation.unsupportedMediaAnimation. Optional original filename is stored as display text. ADMIN/EDITOR/AUTHOR only.",
       "protected",
       "MediaUpload",
       201,

@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { AdminLocaleProvider } from "@/lib/i18n/admin-locale";
 import { deferred } from "@/lib/testing/deferred.fixture";
 
 import { TagMultiSelect } from "./TagMultiSelect";
@@ -14,6 +15,50 @@ import { TagMultiSelect } from "./TagMultiSelect";
 import type { TagLoadOptionsFn, TagValue } from "./TagMultiSelect.types";
 
 describe("TagMultiSelect", () => {
+  it.each([
+    {
+      locale: "en",
+      count: 1,
+      summary: "1 tag selected",
+      search: "Tag selector",
+    },
+    {
+      locale: "en",
+      count: 2,
+      summary: "2 tags selected",
+      search: "Tag selector",
+    },
+    {
+      locale: "hu",
+      count: 2,
+      summary: "2 címke kiválasztva",
+      search: "Címkeválasztó",
+    },
+  ] as const)(
+    "announces $count selected tags in $locale",
+    ({ locale, count, summary, search }) => {
+      const tags = [
+        { id: "tag-1", name: "News", slug: "news" },
+        { id: "tag-2", name: "Events", slug: "events" },
+      ];
+
+      render(
+        <AdminLocaleProvider locale={locale}>
+          <TagMultiSelect
+            value={tags.slice(0, count)}
+            onChangeAction={vi.fn()}
+            loadOptionsAction={async () => []}
+            createTagAction={vi.fn()}
+          />
+        </AdminLocaleProvider>,
+      );
+
+      expect(screen.getByText(summary)).toHaveAttribute("aria-live", "polite");
+      expect(screen.getByRole("textbox", { name: search })).toBeVisible();
+      expect(screen.getByText("News")).toBeVisible();
+    },
+  );
+
   it("reports search failures instead of offering creation from incomplete results", async () => {
     const createTag = vi.fn();
     render(

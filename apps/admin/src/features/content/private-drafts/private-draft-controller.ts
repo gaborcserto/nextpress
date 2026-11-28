@@ -13,11 +13,13 @@ import type {
   WorkingPatch,
 } from "@nextpress/shared/working-aggregate";
 
+import type { AdminMessageKey } from "@/lib/i18n/messages";
+
 export type PrivateDraftState = {
   phase: "saved" | "unsaved" | "saving" | "error" | "conflict";
   dirty: boolean;
   pending: boolean;
-  message: string;
+  message: AdminMessageKey | "";
   version: number;
   savedAt: string | null;
   snapshot: WorkingAggregate;
@@ -30,32 +32,32 @@ type Attempt<T> = {
 };
 type Transport = typeof requestPrivateDraft;
 
-export function privateDraftFailure(error: unknown) {
+export function privateDraftFailure(error: unknown): AdminMessageKey {
   if (!(error instanceof PrivateDraftRequestError)) {
-    return "Save failed or its response was lost. Your edits are retained. Retry to resolve the same request.";
+    return "drafts.saveUncertain";
   }
 
   switch (error.code) {
     case "SOURCE_VERSION_CONFLICT":
-      return "The live source changed. Retain your edits, reload, then explicitly reset the draft to the current source if appropriate.";
+      return "drafts.sourceConflict";
     case "DRAFT_VERSION_CONFLICT":
-      return "Another editor saved a newer private draft. Copy any edits you need before reloading.";
+      return "drafts.versionConflict";
     case "HOMEPAGE_CONFLICT":
-      return "A published or scheduled Home page already exists. Withdraw it before assigning another.";
+      return "drafts.homepageConflict";
     case "REFERENCE_CONFLICT":
-      return "A referenced item is missing or changed classification. Reload and review references before saving.";
+      return "drafts.referenceConflict";
     case "REQUEST_REUSE_CONFLICT":
-      return "Save identity conflict. Copy your edits and reload; this request cannot be reused.";
+      return "drafts.requestConflict";
     case "IDENTITY_CONFLICT":
-      return "Content ownership or type changed. Reload to check your current access.";
+      return "drafts.identityConflict";
     case "PRIVATE_DRAFT_DISABLED":
-      return "Private editing admission was withdrawn. Edits remain here; no live save was attempted.";
+      return "drafts.editingDisabled";
     default:
       if ([401, 403, 404].includes(error.status)) {
-        return "Your session, permission or content ownership changed. Edits remain here. Check access before reloading.";
+        return "drafts.accessChanged";
       }
 
-      return "Private save was refused. Review required fields or reload after resolving the conflict. Edits remain here.";
+      return "drafts.saveRefused";
   }
 }
 
@@ -227,8 +229,7 @@ export class PrivateDraftController<T> {
       if (!parsed.success) {
         this.publish({
           phase: "error",
-          message:
-            "Complete the required fields before saving. Your edits are retained.",
+          message: "drafts.requiredFields",
           dirty: true,
         });
 
@@ -306,8 +307,8 @@ export class PrivateDraftController<T> {
             ["PUBLISH", "UNPUBLISH", "SCHEDULE", "CANCEL_SCHEDULE"].includes(
               attempt.command.operation,
             )
-              ? "Publication command acknowledged. Copy any local edits you need, then reload before further editing."
-              : "Private recovery acknowledged. Reload before further editing.",
+              ? "drafts.publicationAcknowledged"
+              : "drafts.recoveryAcknowledged",
         });
 
         return true;

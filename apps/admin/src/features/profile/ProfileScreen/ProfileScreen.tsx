@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FaSave } from "react-icons/fa";
 
 import { useSession } from "@/lib/auth/auth-client";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { UserAvatar } from "@/ui/components";
 import { AdminAsyncButton, Alert, Box, Section } from "@/ui/primitives";
 import { AdminPageLayout } from "@/ui/shell";
@@ -11,6 +12,8 @@ import { AdminPageLayout } from "@/ui/shell";
 import { DisplayNameForm } from "../DisplayNameForm";
 
 export default function ProfileScreen() {
+  const translate = useTranslations();
+
   const { data, isPending } = useSession();
   const [saving, setSaving] = useState(false);
 
@@ -20,7 +23,7 @@ export default function ProfileScreen() {
         <div
           className="p-6 animate-pulse space-y-3"
           role="status"
-          aria-label="Loading profile"
+          aria-label={translate("profile.loading")}
         >
           <div className="h-8 w-2/3 bg-base-300 rounded" />
           <div className="h-40 bg-base-300 rounded" />
@@ -33,9 +36,9 @@ export default function ProfileScreen() {
 
   return (
     <AdminPageLayout
-      title="Profile"
+      title={translate("general.navigation.profile")}
       workspace="focused"
-      description="Manage your display name and review your account details."
+      description={translate("profile.description")}
       actions={
         user ? (
           <AdminAsyncButton
@@ -45,14 +48,14 @@ export default function ProfileScreen() {
             loading={saving}
             icon={FaSave}
           >
-            Save profile
+            {translate("profile.save")}
           </AdminAsyncButton>
         ) : undefined
       }
     >
       <Section
-        title="Account"
-        desc="Update the display name shown in the Admin."
+        title={translate("users.account")}
+        desc={translate("profile.updateHint")}
       >
         {user ? (
           <div className="admin-profile-layout">
@@ -64,7 +67,9 @@ export default function ProfileScreen() {
                 className="shrink-0"
               />
               <dl className="text-sm">
-                <dt className="text-(--text-muted)">Email</dt>
+                <dt className="text-(--text-muted)">
+                  {translate("general.fields.email")}
+                </dt>
                 <dd className="font-medium">{user.email}</dd>
               </dl>
             </div>
@@ -75,7 +80,7 @@ export default function ProfileScreen() {
             />
           </div>
         ) : (
-          <Alert status="error" message="Unable to load your profile." />
+          <Alert status="error" message={translate("profile.loadError")} />
         )}
       </Section>
     </AdminPageLayout>

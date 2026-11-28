@@ -4,12 +4,12 @@ import { maxGalleryImages, type EditorImage } from "@nextpress/shared/media";
 import { useState } from "react";
 import { FaImages } from "react-icons/fa";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminButton } from "@/ui/primitives";
 
 import { MediaPicker } from "../MediaPicker/MediaPicker";
 import { MediaThumbnail } from "../MediaThumbnail";
 import { MediaUploads } from "../MediaUploads/MediaUploads";
-import { useMediaMessages } from "../messages";
 
 export function CoverMediaField({
   value,
@@ -23,11 +23,13 @@ export function CoverMediaField({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const text = useMediaMessages();
+  const text = useTranslations("media");
 
   return (
     <fieldset className="block w-full min-w-0 space-y-2">
-      <legend className="whitespace-nowrap font-semibold">{text.cover}</legend>
+      <legend className="whitespace-nowrap font-semibold">
+        {text("cover")}
+      </legend>
       {value && (
         <div className="w-full min-w-0">
           <MediaThumbnail asset={value} />
@@ -49,7 +51,7 @@ export function CoverMediaField({
               onClick={() => setOpen(true)}
             >
               <FaImages size={16} aria-hidden="true" />
-              {text.choose}
+              {text("choose")}
             </AdminButton>
             {value && (
               <AdminButton
@@ -58,7 +60,7 @@ export function CoverMediaField({
                 disabled={disabled}
                 onClick={() => onChange(null)}
               >
-                {text.remove}
+                {text("remove")}
               </AdminButton>
             )}
           </div>
@@ -92,7 +94,7 @@ export function GalleryMediaField({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const text = useMediaMessages();
+  const text = useTranslations("media");
 
   function move(index: number, target: number) {
     const next = [...value];
@@ -113,8 +115,8 @@ export function GalleryMediaField({
 
   return (
     <fieldset className="min-w-0 space-y-3">
-      <legend className="font-semibold">{text.gallery}</legend>
-      {value.length === 0 && <p>{text.empty}</p>}
+      <legend className="font-semibold">{text("gallery")}</legend>
+      {value.length === 0 && <p>{text("empty")}</p>}
       <ol className="grid gap-2">
         {value.map((asset, index) => {
           const label = asset.filename ?? asset.id;
@@ -133,7 +135,7 @@ export function GalleryMediaField({
                       type="button"
                       size="sm"
                       variant="ghost"
-                      aria-label={`${text.up} ${label}`}
+                      aria-label={`${text("up")} ${label}`}
                       disabled={disabled}
                       aria-disabled={index === 0 || disabled}
                       onClick={() => {
@@ -142,13 +144,13 @@ export function GalleryMediaField({
                         }
                       }}
                     >
-                      {text.up}
+                      {text("up")}
                     </AdminButton>
                     <AdminButton
                       type="button"
                       size="sm"
                       variant="ghost"
-                      aria-label={`${text.down} ${label}`}
+                      aria-label={`${text("down")} ${label}`}
                       disabled={disabled}
                       aria-disabled={index === value.length - 1 || disabled}
                       onClick={() => {
@@ -157,19 +159,19 @@ export function GalleryMediaField({
                         }
                       }}
                     >
-                      {text.down}
+                      {text("down")}
                     </AdminButton>
                     <AdminButton
                       type="button"
                       size="sm"
                       variant="ghost"
-                      aria-label={`${text.remove} ${label}`}
+                      aria-label={`${text("remove")} ${label}`}
                       disabled={disabled}
                       onClick={() =>
                         onChange(value.filter(({ id }) => id !== asset.id))
                       }
                     >
-                      {text.remove}
+                      {text("remove")}
                     </AdminButton>
                   </div>
                 )}
@@ -185,7 +187,7 @@ export function GalleryMediaField({
           disabled={disabled || value.length >= maxGalleryImages}
           onClick={() => setOpen(true)}
         >
-          {text.chooseMany}
+          {text("chooseMany")}
         </AdminButton>
       )}
       {open && (

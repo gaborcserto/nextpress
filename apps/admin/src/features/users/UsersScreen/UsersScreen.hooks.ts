@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { jsonFetcher } from "@/lib/api";
+import { apiErrorMessageKey } from "@/lib/i18n/errors";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { showToast } from "@/ui/utils";
 
 import type { RoleName } from "@/lib/auth/roles";
+import type { AdminMessageKey } from "@/lib/i18n/messages";
 
 import type { CreateUserValues, UserRow } from "./UsersScreen.types";
 
 export function useUsersScreen() {
+  const translate = useTranslations();
   const [users, setUsers] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<AdminMessageKey | null>(null);
+  const [error, setError] = useState<AdminMessageKey | null>(null);
   const [defaultRole, setDefaultRole] = useState<RoleName>("SUBSCRIBER");
 
   const [creating, setCreating] = useState(false);
@@ -49,9 +53,7 @@ export function useUsersScreen() {
       })
       .catch((caught: unknown) => {
         if (!controller.signal.aborted) {
-          setError(
-            caught instanceof Error ? caught.message : "Failed to load users.",
-          );
+          setError(apiErrorMessageKey(caught, "users.loadError"));
         }
       })
       .finally(() => {
@@ -92,11 +94,7 @@ export function useUsersScreen() {
       })
       .catch((caught: unknown) => {
         if (!controller.signal.aborted) {
-          setError(
-            caught instanceof Error
-              ? caught.message
-              : "Failed to load the default user role.",
-          );
+          setError(apiErrorMessageKey(caught, "users.defaultRoleError"));
         }
       });
 
@@ -126,13 +124,11 @@ export function useUsersScreen() {
 
       setCreateForm({ email: "", name: "", role: defaultRole, password: "" });
       await reload();
-      showToast("User created.", "success");
+      showToast(translate("users.created"), "success");
 
       return true;
     } catch (caught) {
-      setCreateError(
-        caught instanceof Error ? caught.message : "Failed to create user.",
-      );
+      setCreateError(apiErrorMessageKey(caught, "users.createError"));
 
       return false;
     } finally {
@@ -172,10 +168,9 @@ export function useUsersScreen() {
       });
 
       setEditingId(null);
-      showToast("User role updated.", "success");
+      showToast(translate("users.roleUpdated"), "success");
     } catch (caught) {
-      const message =
-        caught instanceof Error ? caught.message : "Failed to update role.";
+      const message = apiErrorMessageKey(caught, "users.updateRoleError");
       await reload();
       setError(message);
     } finally {
@@ -196,10 +191,10 @@ export function useUsersScreen() {
     try {
       await jsonFetcher(`/api/admin/users/${userId}`, { method: "DELETE" });
       setUsers((prev) => prev.filter((u) => u.id !== userId));
-      showToast("User deleted.", "success");
-    } catch {
+      showToast(translate("users.deleted"), "success");
+    } catch (error) {
       throw new Error(
-        "Unable to delete user. You may not have permission, or this may be the last administrator.",
+        translate(apiErrorMessageKey(error, "users.deleteError")),
       );
     } finally {
       deletingRef.current = null;

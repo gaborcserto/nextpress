@@ -4,6 +4,9 @@ import { useCallback, useRef, useState } from "react";
 
 import { useContentList } from "@/hooks/useContentList";
 import { apiFetch } from "@/lib/api";
+import { ApiRequestError } from "@/lib/api/client";
+import { apiErrorMessageKey } from "@/lib/i18n/errors";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { showToast } from "@/ui/utils";
 
 import { fetchPostList, PostListResponseError } from "./postListFetcher";
@@ -23,6 +26,7 @@ export function usePostsList() {
  * Delete a single post by id via /api/post/[id].
  */
 export function useDeletePost(onDeleted?: () => void) {
+  const translate = useTranslations();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const deletingRef = useRef(false);
 
@@ -36,22 +40,29 @@ export function useDeletePost(onDeleted?: () => void) {
       setDeletingId(id);
 
       try {
-        const res = await apiFetch(`/api/post/${id}`, { method: "DELETE" });
+        const response = await apiFetch(`/api/post/${id}`, {
+          method: "DELETE",
+        });
 
-        if (!res.ok) {
-          throw new Error("Unable to delete post. Please try again.");
+        if (!response.ok) {
+          throw new ApiRequestError(
+            "Content deletion rejected",
+            response.status,
+          );
         }
 
-        showToast("Deleted.", "success");
+        showToast(translate("general.deleted"), "success");
         await onDeleted?.();
-      } catch {
-        throw new Error("Unable to delete post. Please try again.");
+      } catch (error) {
+        throw new Error(
+          translate(apiErrorMessageKey(error, "posts.deleteError")),
+        );
       } finally {
         deletingRef.current = false;
         setDeletingId(null);
       }
     },
-    [onDeleted],
+    [onDeleted, translate],
   );
 
   return { deletingId, deletePost };

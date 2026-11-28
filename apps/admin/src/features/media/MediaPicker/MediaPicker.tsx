@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useSWRConfig } from "swr";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import tabStyles from "@/ui/components/TabStrip.module.css";
 import { AdminButton } from "@/ui/primitives";
 
@@ -10,7 +11,6 @@ import { isMediaBrowseKey } from "../media-browse-key";
 import { initialMediaQuery, MediaBrowser } from "../MediaBrowser/MediaBrowser";
 import { MediaDialog } from "../MediaDialog";
 import { MediaUploads } from "../MediaUploads/MediaUploads";
-import { useMediaMessages } from "../messages";
 
 import type { MediaAsset } from "@nextpress/shared/media";
 
@@ -39,7 +39,8 @@ export function MediaPicker({
 }) {
   const mixed = mode === "mixed";
   documents = mode === "documents" || documents;
-  const text = useMediaMessages(documents);
+  const text = useTranslations("media");
+  const documentText = useTranslations("documents");
   const { mutate } = useSWRConfig();
   const [query, setQuery] = useState(initialMediaQuery);
   const [selected, setSelected] = useState<MediaAsset[]>([]);
@@ -77,12 +78,21 @@ export function MediaPicker({
 
   return (
     <MediaDialog
-      title={title ?? (limit === 1 ? text.choose : text.chooseMany)}
+      title={
+        title ??
+        (limit === 1
+          ? documents
+            ? documentText("choose")
+            : text("choose")
+          : documents
+            ? documentText("chooseMany")
+            : text("chooseMany"))
+      }
       onClose={onCancel}
     >
       <div className="admin-tab-stack">
         <div
-          aria-label={text.library}
+          aria-label={documents ? text("documents") : text("library")}
           className={tabStyles.tabs}
           role="tablist"
         >
@@ -93,7 +103,7 @@ export function MediaPicker({
             tabIndex={view === "library" ? 0 : -1}
             onClick={() => setView("library")}
           >
-            {text.library}
+            {documents ? text("documents") : text("library")}
           </button>
           <button
             type="button"
@@ -102,7 +112,8 @@ export function MediaPicker({
             tabIndex={view === "upload" ? 0 : -1}
             onClick={() => setView("upload")}
           >
-            {uploadLabel ?? text.upload}
+            {uploadLabel ??
+              (documents ? documentText("upload") : text("upload"))}
           </button>
         </div>
         <div className="admin-media-dialog-content min-h-64">
@@ -130,12 +141,12 @@ export function MediaPicker({
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         {view === "library" && (
           <span role="status">
-            {text.selected} {selected.length} / {limit}
+            {text("selected")} {selected.length} / {limit}
           </span>
         )}
         <div className="ms-auto flex items-center gap-2">
           <AdminButton type="button" variant="ghost" onClick={onCancel}>
-            {text.cancel}
+            {text("cancel")}
           </AdminButton>
           {view === "library" && (
             <AdminButton
@@ -143,7 +154,7 @@ export function MediaPicker({
               disabled={!selected.length || selected.length > limit}
               onClick={() => onConfirm(selected)}
             >
-              {text.confirm}
+              {text("confirm")}
             </AdminButton>
           )}
         </div>

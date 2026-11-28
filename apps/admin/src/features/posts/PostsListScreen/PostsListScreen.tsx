@@ -4,10 +4,13 @@ import {
   ContentList,
   type ContentListItem,
 } from "@/features/content/ContentList";
+import { useTranslations } from "@/lib/i18n/use-translations";
 
 import { usePostsList, useDeletePost } from "./PostsListScreen.hooks";
 
 export default function PostsListScreen() {
+  const translate = useTranslations();
+
   const { items, error, isLoading, mutate, pagination, query } = usePostsList();
   const { deletingId, deletePost } = useDeletePost(async () => mutate());
 
@@ -26,13 +29,13 @@ export default function PostsListScreen() {
 
   return (
     <ContentList
-      heading="Posts"
+      heading={translate("general.navigation.posts")}
       createHref="/admin/posts/new"
-      createLabel="Create Post"
+      createLabel={translate("posts.createTitle")}
       editHrefAction={(id) => `/admin/posts/${id}`}
       items={mapped}
       isLoading={isLoading}
-      error={error ? "Unable to load posts. Please try again." : undefined}
+      error={error ? translate("posts.listLoadError") : undefined}
       pagination={pagination}
       query={query}
       onRetryAction={() => void mutate()}

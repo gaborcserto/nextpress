@@ -2,6 +2,8 @@
 
 import { FaEye, FaEyeSlash, FaTimes } from "react-icons/fa";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
+
 import { FieldFeedback, FieldLabel, fieldDescription } from "../FieldFeedback";
 import { useInput } from "./Input.hook";
 
@@ -11,6 +13,8 @@ const cx = (...xs: Array<string | false | undefined>) =>
   xs.filter(Boolean).join(" ");
 
 function Input(props: InputProps) {
+  const translate = useTranslations();
+
   const {
     label,
     hint,
@@ -129,7 +133,7 @@ function Input(props: InputProps) {
         {showPasswordToggle && (
           <button
             type="button"
-            aria-label="Show password"
+            aria-label={translate("general.showPassword")}
             aria-pressed={showPassword}
             disabled={inputProps.disabled}
             className="absolute end-1 top-1/2 z-20 grid size-(--target-min) -translate-y-1/2 place-items-center rounded-(--radius-control) text-(--control-icon) enabled:hover:text-(--control-icon-hover) focus-visible:outline-(length:--focus-width) focus-visible:outline-offset-(--focus-offset) focus-visible:outline-(--focus-color)"
@@ -146,7 +150,7 @@ function Input(props: InputProps) {
         {showClearButton && (
           <button
             type="button"
-            aria-label="Clear input"
+            aria-label={translate("general.clearInput")}
             disabled={inputProps.disabled || inputProps.readOnly}
             className="btn btn-ghost btn-circle absolute end-1 top-1/2 -translate-y-1/2"
             onClick={clear}

@@ -83,11 +83,20 @@ All items remain **Proposed**: article summaries, title suggestions, SEO recomme
 
 The Admin Document Library supports PDF browsing, per-file upload status, metadata editing and authorized attachment downloads. Post and Page editors can select a PDF and set the label and description for its structured download block. The public site requires a current published reference, while the Admin endpoint can serve protected documents to editors and owning authors. Referenced documents are protected from deletion. See the [PDF storage and delivery decision](decisions/003-pdf-document-assets.md) for limits, preview behavior and deployment requirements.
 
+## Admin interface language
+
+The language control in the Admin header switches the interface between English
+and Hungarian and remembers the selection. On first visit, Admin uses the
+request's language preference when it supports that language and falls back to
+English. The selected language applies to controls, validation feedback, and
+editorial status messages. Content titles, descriptions, filenames, and other
+editorial data keep their stored values.
+
 ## Site date and time
 
 In **Admin → Settings → General**, choose an IANA timezone such as `Europe/Budapest`, `Europe/London`, `America/New_York`, or `Asia/Tokyo`. The default is `UTC`. The searchable timezone field offers identifiers from the Admin runtime's internationalization data and also accepts a typed identifier. The API validates it against the server runtime's timezone data.
 
-Choose a localized long date, dotted year-month-day, day-first or month-first slashes, or ISO date. Time can use a 12-hour or 24-hour clock with optional seconds. The preview uses a fixed example instant. Settings and picker labels use Hungarian when the browser prefers Hungarian and English otherwise. The public site uses the visitor's selected language for localized date components.
+Choose a localized long date, dotted year-month-day, day-first or month-first slashes, or ISO date. Time can use a 12-hour or 24-hour clock with optional seconds. The preview uses a fixed example instant. Settings and picker labels use the selected Admin language. The public site uses the visitor's selected language for localized date components.
 
 The Page and Post publication controls interpret wall-clock input in the displayed site timezone. A skipped time is rejected. If the clock repeats an hour, choose the first or second occurrence using the displayed UTC offsets. Editing a publication time uses minute precision. Reopening an unchanged time preserves its original occurrence, seconds, and milliseconds.
 

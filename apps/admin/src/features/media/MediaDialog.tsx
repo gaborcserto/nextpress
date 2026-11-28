@@ -3,10 +3,9 @@
 import { useId, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { useModalDialog } from "@/ui/hooks/useModalDialog";
 import { AdminDialogHeader } from "@/ui/primitives/AdminDialogHeader/AdminDialogHeader";
-
-import { useMediaMessages } from "./messages";
 
 export function MediaDialog({
   title,
@@ -21,7 +20,7 @@ export function MediaDialog({
 }) {
   const ref = useModalDialog(true);
   const titleId = useId();
-  const text = useMediaMessages();
+  const text = useTranslations("media");
 
   return createPortal(
     <dialog
@@ -40,7 +39,7 @@ export function MediaDialog({
       <AdminDialogHeader
         title={title}
         titleId={titleId}
-        closeLabel={text.close}
+        closeLabel={text("close")}
         disabled={!dismissible}
         onClose={onClose}
       />

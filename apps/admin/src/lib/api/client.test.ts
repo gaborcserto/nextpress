@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { apiErrorMessageKey } from "@/lib/i18n/errors";
+import { getAdminMessage } from "@/lib/i18n/messages";
+
 import { ApiRequestError, jsonFetcher, jsonResult } from "./client";
 
 afterEach(() => {
@@ -53,6 +56,33 @@ describe("admin API client", () => {
 
     await expect(jsonFetcher("/api/value")).rejects.toThrow("offline");
   });
+
+  it.each([
+    ["validation.invalidType", "Az érték típusa érvénytelen."],
+    [undefined, "Hiba történt. Kérjük, próbálja újra."],
+    ["validation.futureCode", "Hiba történt. Kérjük, próbálja újra."],
+  ])(
+    "localizes a validation response with issue code %s",
+    async (code, expected) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          Response.json(
+            {
+              error: "Internal diagnostic",
+              issues: [{ path: "name", message: "Internal issue", code }],
+            },
+            { status: 422 },
+          ),
+        ),
+      );
+
+      const [, error] = await jsonResult("/api/admin/users/create");
+      const key = apiErrorMessageKey(error, "users.createError");
+
+      expect(getAdminMessage("hu", key)).toBe(expected);
+    },
+  );
 });
 
 it.each([{ items: [] }, { items: "wrong", page: 1 }])(

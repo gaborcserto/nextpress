@@ -8,12 +8,15 @@ import {
   type ContentListItem,
 } from "@/features/content/ContentList";
 import { jsonFetcher } from "@/lib/api";
+import { useTranslations } from "@/lib/i18n/use-translations";
 
 import { PagePathRowsSchema, resolvePagePath } from "./page-path";
 import { usePagesList, useDeletePage } from "./PagesListScreen.hooks";
 import { isSystemPage } from "../system-page";
 
 export default function PagesListScreen() {
+  const translate = useTranslations();
+
   const { items, error, isLoading, mutate, pagination, query } = usePagesList();
   const { deletingId, deletePage } = useDeletePage(async () => mutate());
   const { data: pagePaths } = useSWR("/api/admin/page-hierarchy", async (url) =>
@@ -21,10 +24,10 @@ export default function PagesListScreen() {
   );
 
   const labels = {
-    standard: "Standard Page",
-    home: "Home Page",
-    posts: "Posts Page",
-    gallery: "Gallery Page",
+    standard: translate("pages.layout.standard"),
+    home: translate("pages.layout.home"),
+    posts: translate("pages.layout.posts"),
+    gallery: translate("pages.layout.gallery"),
   };
   const mapped: ContentListItem[] = items.map((p) => ({
     id: p.id,
@@ -53,13 +56,13 @@ export default function PagesListScreen() {
   return (
     <>
       <ContentList
-        heading="Pages"
+        heading={translate("general.navigation.pages")}
         createHref="/admin/pages/new"
-        createLabel="Create Page"
+        createLabel={translate("pages.createTitle")}
         editHrefAction={(id) => `/admin/pages/${id}`}
         items={mapped}
         isLoading={isLoading}
-        error={error ? "Unable to load pages. Please try again." : undefined}
+        error={error ? translate("pages.listLoadError") : undefined}
         pagination={pagination}
         query={query}
         pageTypes={labels}

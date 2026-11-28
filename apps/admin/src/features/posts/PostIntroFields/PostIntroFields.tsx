@@ -1,6 +1,6 @@
 "use client";
 
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { SlateEditor, EMPTY_SLATE_VALUE } from "@/ui/components/SlateEditor";
 import { Field } from "@/ui/primitives";
 
@@ -11,7 +11,9 @@ export function PostIntroFields({
   excerpt,
   onExcerptChangeAction,
 }: PostIntroFieldsProps) {
-  const label = useAdminLocale() === "hu" ? "Kivonat" : "Excerpt";
+  const translate = useTranslations();
+
+  const label = translate("posts.excerpt");
 
   return (
     <Field>

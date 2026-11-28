@@ -1,6 +1,10 @@
 "use client";
 
+import { pluralCategory } from "@nextpress/shared/i18n";
 import { useRef, useState, useId, useMemo, type KeyboardEvent } from "react";
+
+import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 
 import { TagMultiSelectChip } from "./TagMultiSelectChip";
 import { TagMultiSelectDropdown } from "./TagMultiSelectDropdown";
@@ -20,8 +24,12 @@ export function TagMultiSelect({
   onChangeAction,
   loadOptionsAction,
   createTagAction,
-  placeholder = "Add tag…",
+  placeholder: providedPlaceholder,
 }: TagMultiSelectProps) {
+  const translate = useTranslations();
+  const placeholder = providedPlaceholder ?? translate("taxonomy.addTag");
+  const locale = useAdminLocale();
+
   /**
    * Ensure selectedTags has a stable reference
    * to satisfy exhaustive-deps and avoid unnecessary recalculations.
@@ -33,7 +41,7 @@ export function TagMultiSelect({
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<"taxonomy.tagCreateError" | null>(null);
   const creatingRef = useRef(false);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -149,7 +157,7 @@ export function TagMultiSelect({
       const newTag = await createTagAction(trimmedQuery);
       addTag(newTag);
     } catch {
-      setError("Unable to create tag. Please try again.");
+      setError("taxonomy.tagCreateError");
     } finally {
       creatingRef.current = false;
       setCreating(false);
@@ -186,7 +194,7 @@ export function TagMultiSelect({
             ref={inputRef}
             id={inputId}
             value={query}
-            aria-label={label ? undefined : "Tag selector"}
+            aria-label={label ? undefined : translate("taxonomy.selectTag")}
             disabled={creating}
             onFocus={() => setOpen(true)}
             onChange={(nextValue) => {
@@ -210,7 +218,11 @@ export function TagMultiSelect({
           listboxId={listboxId}
           query={trimmedQuery}
           showCreate={showCreate && !loading && !creating && !searchError}
-          createLabel={trimmedQuery ? `Create “${trimmedQuery}”` : undefined}
+          createLabel={
+            trimmedQuery
+              ? translate("taxonomy.createNamed", { name: trimmedQuery })
+              : undefined
+          }
           onSelectOptionAction={addTag}
           onCreateOptionAction={handleCreateClick}
         />
@@ -218,7 +230,11 @@ export function TagMultiSelect({
 
       {(error || searchError) && (
         <p role="alert" className="text-sm text-error">
-          {error || searchError}
+          {error
+            ? translate(error)
+            : searchError
+              ? translate(searchError)
+              : null}
         </p>
       )}
 
@@ -236,7 +252,12 @@ export function TagMultiSelect({
 
       {/* Screen reader summary */}
       <div className="sr-only" aria-live="polite">
-        {selectedTags.length} tags selected
+        {translate(
+          pluralCategory(locale, selectedTags.length) === "one"
+            ? "taxonomy.selectedOne"
+            : "taxonomy.selectedOther",
+          { count: selectedTags.length },
+        )}
       </div>
     </div>
   );

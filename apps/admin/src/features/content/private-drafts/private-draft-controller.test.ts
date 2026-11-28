@@ -32,7 +32,9 @@ describe("private autosave controller", () => {
     response.resolve(privateDraftFixture("PAGE", 2));
     expect(await publication).toBe(true);
     expect(controller.hasLocalChanges()).toBe(true);
-    expect(controller.snapshot().message).toContain("Copy any local edits");
+    expect(controller.snapshot().message).toBe(
+      "drafts.publicationAcknowledged",
+    );
     controller.dispose();
   });
   it("does not acknowledge publication using an autosave already in flight", async () => {

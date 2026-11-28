@@ -1,22 +1,32 @@
 import { tryCatch, unwrapResult, type Result } from "@nextpress/shared";
+import { ApiErrorSchema } from "@nextpress/shared/api-contracts";
 
 export class ApiRequestError extends Error {
   constructor(
     message: string,
     public readonly status: number,
+    public readonly issueCode?: string,
   ) {
     super(message);
     this.name = "ApiRequestError";
   }
 }
 
-function messageFromBody(body: string, status: number): string {
+function readErrorBody(body: string, status: number) {
   if (!body) {
-    return `Request failed: ${status}`;
+    return { message: `Request failed: ${status}` };
   }
 
   try {
     const parsed: unknown = JSON.parse(body);
+    const contract = ApiErrorSchema.safeParse(parsed);
+
+    if (contract.success) {
+      return {
+        message: contract.data.error,
+        issueCode: contract.data.issues?.[0]?.code,
+      };
+    }
 
     if (
       typeof parsed === "object" &&
@@ -24,13 +34,13 @@ function messageFromBody(body: string, status: number): string {
       "error" in parsed &&
       typeof parsed.error === "string"
     ) {
-      return parsed.error;
+      return { message: parsed.error };
     }
   } catch {
-    return body;
+    return { message: body };
   }
 
-  return body;
+  return { message: body };
 }
 
 export async function apiFetch(
@@ -59,14 +69,9 @@ export async function jsonResult<T>(
 
   if (!response.ok) {
     const [text] = await tryCatch<string>(response.text());
+    const { message, issueCode } = readErrorBody(text ?? "", response.status);
 
-    return [
-      null,
-      new ApiRequestError(
-        messageFromBody(text ?? "", response.status),
-        response.status,
-      ),
-    ];
+    return [null, new ApiRequestError(message, response.status, issueCode)];
   }
 
   return tryCatch<T>(response.json() as Promise<T>);

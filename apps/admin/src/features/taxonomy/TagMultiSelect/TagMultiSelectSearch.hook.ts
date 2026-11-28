@@ -19,7 +19,7 @@ export function useTagMultiSelectSearch(
   const [result, setResult] = useState<{
     search: typeof search;
     options: TagValue[];
-    error: string | null;
+    error: "taxonomy.tagSearchError" | null;
   } | null>(null);
   const canSearch = query.trim().length >= minChars;
   const current = canSearch && result?.search === search ? result : null;
@@ -44,7 +44,7 @@ export function useTagMultiSelectSearch(
           setResult({
             search,
             options: [],
-            error: "Unable to search tags. Please try again.",
+            error: "taxonomy.tagSearchError",
           });
         }
       }

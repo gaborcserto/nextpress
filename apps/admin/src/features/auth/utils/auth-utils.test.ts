@@ -58,11 +58,11 @@ describe("safeCallbackUrl", () => {
 describe("mapNextAuthError", () => {
   it("maps known errors and provides a stable fallback", () => {
     expect(mapNextAuthError("CredentialsSignin")).toBe(
-      "Invalid email or password.",
+      "auth.invalidCredentials",
     );
-    expect(mapNextAuthError("unknown")).toBe("Sign in failed.");
-    expect(mapNextAuthError("__proto__")).toBe("Sign in failed.");
-    expect(mapNextAuthError("constructor")).toBe("Sign in failed.");
+    expect(mapNextAuthError("unknown")).toBe("auth.callbackFailed");
+    expect(mapNextAuthError("__proto__")).toBe("auth.callbackFailed");
+    expect(mapNextAuthError("constructor")).toBe("auth.callbackFailed");
     expect(mapNextAuthError(null)).toBeNull();
   });
 });

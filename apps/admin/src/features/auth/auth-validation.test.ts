@@ -74,9 +74,14 @@ describe("authentication form validation", () => {
       throw new Error("Expected invalid password values");
     }
 
-    expect(fieldErrorsFromIssues(result.error.issues)).toMatchObject({
-      password: "Password must be at least 15 characters",
-      confirm: "Password must be at least 15 characters",
+    expect(
+      fieldErrorsFromIssues(result.error.issues, {
+        password: "short",
+        confirm: "short",
+      }),
+    ).toMatchObject({
+      password: { key: "auth.passwordTooShort", values: { minimum: 15 } },
+      confirm: { key: "auth.passwordTooShort", values: { minimum: 15 } },
     });
   });
 });

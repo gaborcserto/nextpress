@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { Field, FormGrid12, Input, Select } from "@/ui/primitives";
 
 import type { ChangeEvent } from "react";
@@ -18,10 +19,12 @@ export default function ListingFields({
   listingTaxonomyId,
   onChangeAction,
 }: ListingFieldsProps) {
+  const translate = useTranslations();
+
   const listingKindOptions: readonly { value: ListingKind; label: string }[] = [
-    { value: "POSTS", label: "Posts" },
-    { value: "PRODUCTS", label: "Products" },
-    { value: "EVENTS", label: "Events" },
+    { value: "POSTS", label: translate("general.navigation.posts") },
+    { value: "PRODUCTS", label: translate("pages.listingProducts") },
+    { value: "EVENTS", label: translate("pages.listingEvents") },
   ];
 
   const handleListingKindChange = (raw: string | number | "") => {
@@ -41,19 +44,23 @@ export default function ListingFields({
 
   return (
     <FormGrid12>
-      <Field label="Content type to list" htmlFor="listing-kind" span={6}>
+      <Field
+        label={translate("pages.listingType")}
+        htmlFor="listing-kind"
+        span={6}
+      >
         <Select
           id="listing-kind"
           fullWidth
           value={listingKind ?? ""}
-          placeholder="– select –"
+          placeholder={translate("general.selectOption")}
           options={listingKindOptions}
           onChangeAction={handleListingKindChange}
         />
       </Field>
 
       <Field
-        label="Filter by taxonomy (optional)"
+        label={translate("pages.taxonomyFilter")}
         htmlFor="listing-taxonomy"
         span={6}
       >

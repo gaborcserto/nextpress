@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { z } from "zod";
 
 import { ApiRequestError, jsonResult } from "@/lib/api";
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminButton, Select } from "@/ui/primitives";
 
 import type { HierarchyFieldProps, PageOption } from "./HierarchyField.types";
@@ -19,10 +19,11 @@ export default function HierarchyField({
   parentId,
   onChangeAction,
 }: HierarchyFieldProps) {
+  const translate = useTranslations();
+
   const [lookup, setLookup] = useState<Lookup>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const selectId = useId();
-  const hu = useAdminLocale() === "hu";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,34 +69,30 @@ export default function HierarchyField({
   const loading = lookup.status === "loading";
   const failure =
     lookup.status === "unauthorized"
-      ? hu
-        ? "Nincs jogosultsága a szülőoldalak megtekintéséhez."
-        : "You do not have access to the parent pages."
+      ? translate("pages.parentPagesForbidden")
       : lookup.status === "failed"
-        ? hu
-          ? "A szülőoldalak nem tölthetők be."
-          : "Unable to load parent pages."
+        ? translate("pages.unableToLoadParentPages")
         : undefined;
 
   return (
     <>
       <Select
         id={selectId}
-        label={hu ? "Szülőoldal" : "Parent page"}
+        label={translate("pages.parentPage")}
         fullWidth
         value={parentId ?? ""}
         error={failure}
         options={[
           {
             value: "",
-            label: hu ? "(nincs szülőoldal)" : "(no parent)",
+            label: translate("pages.noParent"),
             disabled: lookup.status !== "loaded",
           },
           ...(parentId && !options.some(({ id }) => id === parentId)
             ? [
                 {
                   value: parentId,
-                  label: hu ? "Jelenlegi szülőoldal" : "Current parent page",
+                  label: translate("pages.currentParentPage"),
                 },
               ]
             : []),
@@ -104,15 +101,13 @@ export default function HierarchyField({
         onChangeAction={(val) => onChangeAction(val ? String(val) : null)}
       />
       <p role="status">
-        {loading && (hu ? "Szülőoldalak betöltése…" : "Loading parent pages…")}
+        {loading && translate("pages.loadingParentPages")}
         {lookup.status === "loaded" &&
           !options.length &&
-          (hu ? "Nincsenek elérhető szülőoldalak." : "No Pages found.")}
+          translate("pages.noParentPages")}
       </p>
       {lookup.status === "failed" && (
-        <AdminButton onClick={retry}>
-          {hu ? "Újrapróbálkozás" : "Retry"}
-        </AdminButton>
+        <AdminButton onClick={retry}>{translate("pages.retry")}</AdminButton>
       )}
     </>
   );

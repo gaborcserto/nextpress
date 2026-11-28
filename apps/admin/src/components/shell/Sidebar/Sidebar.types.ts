@@ -1,10 +1,11 @@
 import type { IconType } from "react-icons";
 
 import type { RoleName } from "@/lib/auth/roles";
+import type { AdminMessageKey } from "@/lib/i18n/messages";
 
 export type NavConfig = {
   href: string;
-  label: string;
+  label: AdminMessageKey;
   icon: IconType;
 };
 

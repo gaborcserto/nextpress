@@ -13,6 +13,8 @@ import {
   type RenderLeafProps,
 } from "slate-react";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
+
 import { EMPTY_SLATE_VALUE } from "./slate.constants";
 import styles from "./SlateEditor.module.css";
 import SlateToolbar, { SlateLinkActions } from "./SlateToolbar";
@@ -22,17 +24,22 @@ import type { CSSProperties } from "react";
 import type { SlateEditorProps } from "./slate.types";
 
 export default function SlateEditor({
-  label = "Content",
+  label: providedLabel,
   readOnly = false,
   compact = false,
   value,
   onChangeAction,
 }: SlateEditorProps) {
+  const translate = useTranslations();
+  const label = providedLabel ?? translate("content.body");
+
   const codeId = useId();
   const editor = useMemo(() => withHistory(withReact(createEditor())), []);
   const [isCodeView, setIsCodeView] = useState(false);
   const [codeDraft, setCodeDraft] = useState("");
-  const [codeError, setCodeError] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState<
+    "editor.invalidDocument" | "editor.invalidJson" | null
+  >(null);
 
   const safeValue: Descendant[] = value?.length ? value : EMPTY_SLATE_VALUE;
 
@@ -236,9 +243,7 @@ export default function SlateEditor({
                   );
 
                   if (!result.success) {
-                    setCodeError(
-                      "Enter a supported non-empty array of rich-content elements.",
-                    );
+                    setCodeError("editor.invalidDocument");
 
                     return;
                   }
@@ -259,7 +264,7 @@ export default function SlateEditor({
                   onChangeAction(parsed);
                   setCodeError(null);
                 } catch {
-                  setCodeError("Enter valid Slate JSON.");
+                  setCodeError("editor.invalidJson");
                 }
               }}
             />
@@ -269,18 +274,18 @@ export default function SlateEditor({
                 role="alert"
                 className="mt-2 text-sm text-error"
               >
-                {codeError}
+                {codeError && translate(codeError)}
               </p>
             )}
             <p className="text-xs opacity-70 mt-2">
-              Tip: if the JSON is invalid, we don’t update the editor value.
+              {translate("editor.jsonHint")}
             </p>
           </div>
         ) : (
           <Editable
             readOnly={readOnly}
             aria-label={label}
-            placeholder="Write your content..."
+            placeholder={translate("editor.placeholder")}
             renderElement={renderElement}
             renderLeaf={renderLeaf}
             className={`${styles.content} p-4 focus-visible:outline-2 focus-visible:outline-primary`}

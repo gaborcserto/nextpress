@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AdminLocaleProvider, useLanguage } from "@/lib/i18n/admin-locale";
+
 import SignInForm from "./SignInForm";
 
 const { emailSignIn, socialSignIn, routerPush, query } = vi.hoisted(() => ({
@@ -17,6 +19,16 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/auth-client", () => ({
   signIn: { email: emailSignIn, social: socialSignIn },
 }));
+
+function SwitchToHungarian() {
+  const { setLocale } = useLanguage();
+
+  return (
+    <button type="button" onClick={() => setLocale("hu")}>
+      Magyar
+    </button>
+  );
+}
 
 describe("SignInForm", () => {
   beforeEach(() => {
@@ -50,6 +62,42 @@ describe("SignInForm", () => {
     expect(screen.getByText("Email is required.")).toBeInTheDocument();
     expect(screen.getByText("Password is required.")).toBeInTheDocument();
     expect(emailSignIn).not.toHaveBeenCalled();
+  });
+
+  it("retranslates existing field feedback and accessible names when the locale changes", () => {
+    const previousLanguage = document.documentElement.lang;
+
+    try {
+      render(
+        <AdminLocaleProvider locale="en">
+          <SignInForm providers={[]} />
+          <SwitchToHungarian />
+        </AdminLocaleProvider>,
+      );
+      const email = screen.getByRole("textbox", { name: "Email" });
+      const form = email.closest("form");
+
+      if (!form) {
+        throw new Error("Sign-in form is missing");
+      }
+
+      fireEvent.submit(form);
+      expect(email).toHaveAccessibleDescription("Email is required.");
+
+      fireEvent.click(screen.getByRole("button", { name: "Magyar" }));
+
+      expect(screen.getByRole("textbox", { name: "E-mail" })).toBe(email);
+      expect(email).toHaveAccessibleDescription(
+        "Az e-mail-cím megadása kötelező.",
+      );
+      expect(
+        screen.getByRole("button", { name: "Bejelentkezés" }),
+      ).toBeVisible();
+      expect(emailSignIn).not.toHaveBeenCalled();
+    } finally {
+      document.cookie = "admin-locale=; Path=/; Max-Age=0";
+      document.documentElement.lang = previousLanguage;
+    }
   });
 
   it("submits valid credentials through the form and ignores a duplicate submit", async () => {

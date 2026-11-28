@@ -1,5 +1,6 @@
 "use client";
 
+import { unsupportedMediaAnimationIssue } from "@nextpress/shared/api-contracts";
 import {
   documentMime,
   DocumentFilenameSchema,
@@ -12,11 +13,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { FaCloudUploadAlt } from "react-icons/fa";
 import { FaFileCirclePlus } from "react-icons/fa6";
 
-import { ApiRequestError } from "@/lib/api";
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { ApiRequestError } from "@/lib/api/client";
+import { useFormatter, useTranslations } from "@/lib/i18n/use-translations";
 import { AdminButton } from "@/ui/primitives";
 
-import { useMediaMessages } from "../messages";
 import { uploadMediaFile } from "./media-upload.client";
 import { UploadThumbnail } from "./UploadThumbnail";
 
@@ -28,7 +28,7 @@ type Upload = {
     | "uploading"
     | "uploaded"
     | "invalidFile"
-    | "unsupportedAnimation"
+    | typeof unsupportedMediaAnimationIssue
     | "failedUpload"
     | "cancelled";
 };
@@ -45,12 +45,17 @@ export function MediaUploads({
   all?: boolean;
   multiple?: boolean;
 }) {
-  const text = useMediaMessages(documents);
-  const locale = useAdminLocale();
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const text = useTranslations("media");
+  const translate = useTranslations();
+  const documentText = useTranslations("documents");
+  const { number } = useFormatter();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const title = all ? text.uploadAssets : text.upload;
+  const title = all
+    ? text("uploadAssets")
+    : documents
+      ? documentText("upload")
+      : text("upload");
   const limit = multiple ? batchLimit : 1;
   const imageTypes = MediaInputMimeSchema.options.join(",");
   const accept = documents
@@ -60,8 +65,8 @@ export function MediaUploads({
   const imageFormats = MediaInputMimeSchema.options
     .map((mime) => mime.split("/")[1].toUpperCase())
     .join(", ");
-  const imageLimit = `${imageFormats} · ${number.format(maxMediaUploadBytes / 1024 ** 2)} MiB`;
-  const documentLimit = `PDF · ${number.format(maxDocumentUploadBytes / 1024 ** 2)} MiB`;
+  const imageLimit = `${imageFormats} · ${number(maxMediaUploadBytes / 1024 ** 2, { maximumFractionDigits: 1 })} MiB`;
+  const documentLimit = `PDF · ${number(maxDocumentUploadBytes / 1024 ** 2, { maximumFractionDigits: 1 })} MiB`;
   const formats = documents
     ? documentLimit
     : all
@@ -127,13 +132,13 @@ export function MediaUploads({
           uploaded.push(await uploadMediaFile(item.file, isDocument));
           setStatus(item.id, "uploaded");
         } catch (error) {
-          const unsupportedAnimation =
-            error instanceof ApiRequestError &&
-            error.status === 400 &&
-            error.message === "Unsupported image animation";
           setStatus(
             item.id,
-            unsupportedAnimation ? "unsupportedAnimation" : "failedUpload",
+            error instanceof ApiRequestError &&
+              error.status === 400 &&
+              error.issueCode === unsupportedMediaAnimationIssue
+              ? unsupportedMediaAnimationIssue
+              : "failedUpload",
           );
         }
       }
@@ -194,7 +199,7 @@ export function MediaUploads({
           <FaCloudUploadAlt aria-hidden className="size-6" />
         </span>
         <p className="font-semibold text-base">
-          {multiple ? text.dropFiles : text.singleUploadHint}
+          {multiple ? text("dropFiles") : text("singleUploadHint")}
         </p>
         <p
           id={inputId + "-hint"}
@@ -211,14 +216,14 @@ export function MediaUploads({
         >
           <span className="inline-flex items-center gap-2 border-b border-transparent transition-colors group-hover:border-current group-focus-visible:border-current motion-reduce:transition-none">
             <FaFileCirclePlus aria-hidden="true" className="size-4 shrink-0" />
-            {multiple ? text.browseFiles : text.browseFile}
+            {multiple ? text("browseFiles") : text("browseFile")}
           </span>
         </button>
       </div>
       {running && (
         <progress
           className="progress progress-primary mt-4 block w-full"
-          aria-label={text.uploading}
+          aria-label={text("uploading")}
           max={uploads.length}
           value={
             uploads.filter(
@@ -256,13 +261,16 @@ export function MediaUploads({
               <div className="min-w-0 flex-1 wrap-anywhere">
                 <p className="font-medium">{item.file.name}</p>
                 <p className="text-(--text-muted)">
-                  {number.format(item.file.size / 1024)} KiB ·{" "}
-                  {text[item.status]}
+                  {number(item.file.size / 1024, { maximumFractionDigits: 1 })}{" "}
+                  KiB ·{" "}
+                  {item.status === unsupportedMediaAnimationIssue
+                    ? translate(item.status)
+                    : text(item.status)}
                 </p>
                 {item.status === "uploading" && (
                   <progress
                     className="progress progress-primary w-full"
-                    aria-label={`${text.uploading} ${item.file.name}`}
+                    aria-label={`${text("uploading")} ${item.file.name}`}
                   />
                 )}
               </div>
@@ -273,7 +281,7 @@ export function MediaUploads({
                   disabled={running}
                   onClick={() => void run([item])}
                 >
-                  {text.retry}
+                  {text("retry")}
                 </AdminButton>
               )}
               <AdminButton
@@ -281,14 +289,14 @@ export function MediaUploads({
                 variant="ghost"
                 size="sm"
                 disabled={running}
-                aria-label={`${text.removeUpload} ${item.file.name}`}
+                aria-label={`${text("removeUpload")} ${item.file.name}`}
                 onClick={() =>
                   setUploads((current) =>
                     current.filter(({ id }) => id !== item.id),
                   )
                 }
               >
-                {text.removeUpload}
+                {text("removeUpload")}
               </AdminButton>
             </li>
           ))}
@@ -296,7 +304,7 @@ export function MediaUploads({
       )}
       {tooMany && (
         <p role="alert" className="mt-3 w-full text-error">
-          {multiple ? text.tooMany : text.oneFile}
+          {multiple ? text("tooMany") : text("oneFile")}
         </p>
       )}
       {running && uploads.some(({ status }) => status === "queued") && (
@@ -315,7 +323,7 @@ export function MediaUploads({
             );
           }}
         >
-          {text.stop}
+          {text("stop")}
         </AdminButton>
       )}
     </section>

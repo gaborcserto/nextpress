@@ -10,6 +10,7 @@ import { useState, useCallback, useRef, type FormEvent } from "react";
 import { FaUserAlt } from "react-icons/fa";
 
 import { signIn, signUp } from "@/lib/auth/auth-client";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { EmailField, PasswordField } from "@/ui/components";
 import { Alert, Input } from "@/ui/primitives";
 import { AuthShell } from "@/ui/shell";
@@ -18,22 +19,29 @@ import { showToast } from "@/ui/utils";
 import { AuthSubmitButton } from "../AuthSubmitButton";
 import { signUpSchema, type SignUpFormValues } from "./SignUpForm.validation";
 import { OAuthProviderRow, type Provider } from "../OAuthProviderRow";
-import { fieldErrorsFromIssues } from "../utils/fieldErrors";
+import {
+  fieldErrorsFromIssues,
+  type AuthFieldIssue,
+} from "../utils/fieldErrors";
 import { safeCallbackUrl } from "../utils/safeCallbackUrl";
+
+import type { AdminMessageKey } from "@/lib/i18n/messages";
 
 type SignUpFormProps = {
   providers: Provider[];
 };
 
 export function SignUpForm({ providers }: SignUpFormProps) {
+  const translate = useTranslations();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<
-    Partial<Record<keyof SignUpFormValues, string>>
+    Partial<Record<keyof SignUpFormValues, AuthFieldIssue>>
   >({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<AdminMessageKey | null>(null);
   const submissionLock = useRef(false);
 
   const router = useRouter();
@@ -63,7 +71,7 @@ export function SignUpForm({ providers }: SignUpFormProps) {
     const parsed = signUpSchema.safeParse({ email, password, name });
 
     if (!parsed.success) {
-      setFieldErrors(fieldErrorsFromIssues(parsed.error.issues));
+      setFieldErrors(fieldErrorsFromIssues(parsed.error.issues, { password }));
 
       return;
     }
@@ -82,21 +90,17 @@ export function SignUpForm({ providers }: SignUpFormProps) {
       });
 
       if (error) {
-        setFormError(error.message || "Sign up failed");
+        setFormError("auth.signUpFailed");
 
         return;
       }
 
-      showToast(
-        "Registration received. Try signing in or contact an administrator.",
-        "success",
-      );
+      showToast(translate("auth.registrationReceived"), "success");
       router.push(
         `/auth/sign-in?callbackUrl=${encodeURIComponent(callbackURL)}`,
       );
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Sign up failed";
-      setFormError(msg);
+    } catch {
+      setFormError("errors.network");
     } finally {
       submissionLock.current = false;
       setLoading(false);
@@ -105,13 +109,13 @@ export function SignUpForm({ providers }: SignUpFormProps) {
 
   return (
     <AuthShell
-      title="Create account"
-      description="Create an account. Email ownership verification is currently unavailable."
+      title={translate("auth.createAccount")}
+      description={translate("auth.signUpDescription")}
       icon={<FaUserAlt size={20} />}
       asForm
       onSubmitAction={onSubmitAction}
     >
-      <Alert status="error" message={formError} />
+      <Alert status="error" message={formError ? translate(formError) : null} />
 
       {providers.length ? (
         <OAuthProviderRow
@@ -123,7 +127,9 @@ export function SignUpForm({ providers }: SignUpFormProps) {
 
       {providers.length ? (
         <div className="my-4">
-          <div className="divider text-xs text-base-content/60">OR</div>
+          <div className="divider text-xs text-base-content/60">
+            {translate("auth.or")}
+          </div>
         </div>
       ) : null}
 
@@ -132,7 +138,7 @@ export function SignUpForm({ providers }: SignUpFormProps) {
           <Input
             id="signup-name"
             name="name"
-            label="Name"
+            label={translate("general.fields.name")}
             type="text"
             value={name}
             onChange={(e) => {
@@ -146,13 +152,16 @@ export function SignUpForm({ providers }: SignUpFormProps) {
             autoComplete="name"
             minLength={2}
             maxLength={64}
-            error={fieldErrors.name}
+            error={
+              fieldErrors.name &&
+              translate(fieldErrors.name.key, fieldErrors.name.values)
+            }
           />
 
           <EmailField
             id="signup-email"
             name="email"
-            label="Email"
+            label={translate("general.fields.email")}
             value={email}
             onChangeAction={(value) => {
               setEmail(value);
@@ -164,13 +173,16 @@ export function SignUpForm({ providers }: SignUpFormProps) {
             color="neutral"
             autoComplete="email"
             required
-            error={fieldErrors.email}
+            error={
+              fieldErrors.email &&
+              translate(fieldErrors.email.key, fieldErrors.email.values)
+            }
           />
 
           <PasswordField
             id="signup-password"
             name="password"
-            label="Password"
+            label={translate("auth.password")}
             value={password}
             onChangeAction={(value) => {
               setPassword(value);
@@ -187,20 +199,23 @@ export function SignUpForm({ providers }: SignUpFormProps) {
             required
             minLength={MIN_PASSWORD_LENGTH}
             maxLength={MAX_PASSWORD_LENGTH}
-            error={fieldErrors.password}
+            error={
+              fieldErrors.password &&
+              translate(fieldErrors.password.key, fieldErrors.password.values)
+            }
           />
 
           <AuthSubmitButton type="submit" loading={loading} disabled={loading}>
-            Sign up
+            {translate("auth.signUp")}
           </AuthSubmitButton>
 
           <p className="text-sm text-center">
-            Already have an account?{" "}
+            {translate("auth.hasAccount")}{" "}
             <Link
               className="link link-hover"
               href={`/auth/sign-in?callbackUrl=${encodeURIComponent(callbackURL)}`}
             >
-              Sign in
+              {translate("auth.signIn")}
             </Link>
           </p>
         </fieldset>

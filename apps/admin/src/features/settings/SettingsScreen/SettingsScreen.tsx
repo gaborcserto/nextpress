@@ -22,6 +22,7 @@ import { FaSave } from "react-icons/fa";
 import { FiChevronDown } from "react-icons/fi";
 
 import { ROLES, type RoleName } from "@/lib/auth/roles";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { DataListLoading } from "@/ui/components/DataList";
 import {
   AdminAsyncButton,
@@ -40,7 +41,6 @@ import { showToast } from "@/ui/utils";
 
 import AppearanceSettings from "./AppearanceSettings";
 import { DateTimeSettings } from "./DateTimeSettings";
-import { useSettingsMessages } from "./messages";
 import { useSettingsScreen } from "./SettingsScreen.hooks";
 import {
   selectSettingsSection,
@@ -96,7 +96,7 @@ export default function SettingsScreen({
   timeZones?: readonly string[];
 }) {
   const router = useRouter();
-  const text = useSettingsMessages();
+  const text = useTranslations("settings");
   const activeSection = useSettingsSection();
   const credentialForm = useRef<HTMLFormElement>(null);
   const [credentialsDirty, setCredentialsDirty] = useState(false);
@@ -249,36 +249,36 @@ export default function SettingsScreen({
       }
 
       router.refresh();
-      showToast(text.saved, "success");
+      showToast(text("saved"), "success");
       setAppearanceDirty(false);
     }
   };
 
   if (loading && !loaded) {
     return (
-      <AdminPageLayout title={text.title} workspace="settings">
-        <DataListLoading label="settings" message={text.loading} />
+      <AdminPageLayout title={text("title")} workspace="settings">
+        <DataListLoading label={text("title")} message={text("loading")} />
       </AdminPageLayout>
     );
   }
 
   if (!loaded) {
     return (
-      <AdminPageLayout title={text.title} workspace="settings">
+      <AdminPageLayout title={text("title")} workspace="settings">
         <Alert
-          message={loadError ? text.loadError : text.notLoaded}
+          message={loadError ? text("loadError") : text("notLoaded")}
           status="error"
         />
-        <AdminButton onClick={() => void retry()}>{text.retry}</AdminButton>
+        <AdminButton onClick={() => void retry()}>{text("retry")}</AdminButton>
       </AdminPageLayout>
     );
   }
 
   return (
     <AdminPageLayout
-      title={text.title}
+      title={text("title")}
       workspace="settings"
-      description={text.description}
+      description={text("description")}
       actions={
         <AdminAsyncButton
           type="submit"
@@ -288,7 +288,7 @@ export default function SettingsScreen({
           disabled={loading || !!loadError}
           icon={FaSave}
         >
-          <span className="min-w-0">{text.save}</span>
+          <span className="min-w-0">{text("save")}</span>
         </AdminAsyncButton>
       }
     >
@@ -303,13 +303,16 @@ export default function SettingsScreen({
             onSubmit={(event) => void saveSettings(event)}
             className="space-y-6"
           >
-            <Alert message={loadError} status="error" />
+            <Alert
+              message={loadError ? text("loadError") : null}
+              status="error"
+            />
             {loadError && (
               <AdminAsyncButton loading={loading} onClick={() => void retry()}>
-                {text.retryLoad}
+                {text("retryLoad")}
               </AdminAsyncButton>
             )}
-            <Alert message={error ? text.saveError : null} status="error" />
+            <Alert message={error ? text("saveError") : null} status="error" />
             <SettingsPanel
               id="settings-general"
               active={activeSection}
@@ -318,12 +321,12 @@ export default function SettingsScreen({
               <fieldset disabled={saving} className="min-w-0">
                 <div className="admin-settings-general-layout">
                   <Section
-                    title={text.siteInfo}
-                    desc={text.siteInfoDescription}
+                    title={text("siteInfo")}
+                    desc={text("siteInfoDescription")}
                   >
                     <div className="admin-settings-field-grid">
                       <div>
-                        <Field label={text.siteName} htmlFor="site-name">
+                        <Field label={text("siteName")} htmlFor="site-name">
                           <Input
                             id="site-name"
                             fullWidth
@@ -342,7 +345,7 @@ export default function SettingsScreen({
 
                       <div>
                         <Field
-                          label={text.descriptionLabel}
+                          label={text("descriptionLabel")}
                           htmlFor="site-description"
                         >
                           <Input
@@ -362,9 +365,9 @@ export default function SettingsScreen({
 
                       <div>
                         <Field
-                          label={text.siteUrl}
+                          label={text("siteUrl")}
                           htmlFor="site-url"
-                          hint={text.canonicalHint}
+                          hint={text("canonicalHint")}
                         >
                           <Input
                             id="site-url"
@@ -383,7 +386,7 @@ export default function SettingsScreen({
                       </div>
 
                       <div>
-                        <Field label={text.ogImage} htmlFor="og-image-url">
+                        <Field label={text("ogImage")} htmlFor="og-image-url">
                           <Input
                             id="og-image-url"
                             type="url"
@@ -427,14 +430,14 @@ export default function SettingsScreen({
             <fieldset disabled={saving} className="grid min-w-0 gap-6">
               <SettingsPanel id="settings-publishing" active={activeSection}>
                 <Section
-                  title={text.publishing}
-                  desc={text.publishingDescription}
+                  title={text("publishing")}
+                  desc={text("publishingDescription")}
                   className="admin-settings-compact-panel"
                 >
                   <div className="admin-settings-field-grid">
                     <div>
                       <Field
-                        label={text.listingMode}
+                        label={text("listingMode")}
                         htmlFor="post-listing-mode"
                       >
                         <Select
@@ -442,8 +445,8 @@ export default function SettingsScreen({
                           fullWidth
                           value={form.postListingMode}
                           options={[
-                            { value: "PAGINATION", label: text.pagination },
-                            { value: "LOAD_MORE", label: text.loadMore },
+                            { value: "PAGINATION", label: text("pagination") },
+                            { value: "LOAD_MORE", label: text("loadMore") },
                           ]}
                           onChangeAction={(value) => {
                             const parsed =
@@ -461,7 +464,7 @@ export default function SettingsScreen({
                     </div>
                     <div>
                       <Field
-                        label={text.postsPerBatch}
+                        label={text("postsPerBatch")}
                         htmlFor="posts-per-page"
                       >
                         <Input
@@ -472,10 +475,10 @@ export default function SettingsScreen({
                           min={1}
                           max={50}
                           step={1}
-                          hint={text.postsPerBatchHint}
+                          hint={text("postsPerBatchHint")}
                           error={
                             postsPerPageInvalid
-                              ? text.postsPerBatchError
+                              ? text("postsPerBatchError")
                               : undefined
                           }
                           value={form.postsPerPage}
@@ -500,13 +503,13 @@ export default function SettingsScreen({
                 className="space-y-6"
               >
                 <Section
-                  title={text.accountDefaults}
-                  desc={text.accountDefaultsDescription}
+                  title={text("accountDefaults")}
+                  desc={text("accountDefaultsDescription")}
                   className="admin-settings-account-defaults"
                 >
                   <FormGrid12>
                     <Field
-                      label={text.defaultRole}
+                      label={text("defaultRole")}
                       htmlFor="default-user-role"
                       span={12}
                     >
@@ -516,7 +519,13 @@ export default function SettingsScreen({
                         value={form.defaultUserRole}
                         options={ROLES.map((role) => ({
                           value: role,
-                          label: text.roles[role],
+                          label: text(
+                            `roles.${role.toLowerCase()}` as
+                              | "roles.admin"
+                              | "roles.editor"
+                              | "roles.author"
+                              | "roles.subscriber",
+                          ),
                         }))}
                         onChangeAction={(value) =>
                           setForm((current) => ({
@@ -529,7 +538,7 @@ export default function SettingsScreen({
                   </FormGrid12>
                 </Section>
 
-                <Section title={text.oauth} desc={text.oauthDescription}>
+                <Section title={text("oauth")} desc={text("oauthDescription")}>
                   <div className="admin-provider-list">
                     {form.oauthProviders.length ? (
                       form.oauthProviders.map((provider, index) => {
@@ -548,8 +557,8 @@ export default function SettingsScreen({
                               <span className="admin-provider-status">
                                 <span>
                                   {configured
-                                    ? text.configured
-                                    : text.credentialsRequired}
+                                    ? text("configured")
+                                    : text("credentialsRequired")}
                                 </span>
                                 <Badge
                                   className={
@@ -559,15 +568,15 @@ export default function SettingsScreen({
                                   }
                                 >
                                   {provider.enabled
-                                    ? text.enabled
-                                    : text.disabled}
+                                    ? text("enabled")
+                                    : text("disabled")}
                                 </Badge>
                               </span>
                               <FiChevronDown aria-hidden="true" />
                             </summary>
                             <fieldset className="admin-provider-fields">
                               <Toggle
-                                aria-label={`${text.enableProvider} ${provider.provider}`}
+                                aria-label={`${text("enableProvider")} ${provider.provider}`}
                                 checked={provider.enabled}
                                 onChangeAction={(enabled) =>
                                   setForm((current) =>
@@ -576,16 +585,16 @@ export default function SettingsScreen({
                                     }),
                                   )
                                 }
-                                inlineLabel={text.allowSignIn}
+                                inlineLabel={text("allowSignIn")}
                               />
                               <Input
-                                label={`${provider.provider} ${text.clientId}`}
+                                label={`${provider.provider} ${text("clientId")}`}
                                 fullWidth
                                 maxLength={2000}
                                 value={provider.clientId}
                                 placeholder={
                                   provider.hasClientId
-                                    ? text.configuredValue
+                                    ? text("configuredValue")
                                     : ""
                                 }
                                 onChange={(event) =>
@@ -597,7 +606,7 @@ export default function SettingsScreen({
                                 }
                               />
                               <Field
-                                label={`${provider.provider} ${text.newSecret}`}
+                                label={`${provider.provider} ${text("newSecret")}`}
                                 htmlFor={`oauth-${provider.provider}-secret`}
                               >
                                 <input
@@ -609,8 +618,8 @@ export default function SettingsScreen({
                                   autoComplete="new-password"
                                   placeholder={
                                     provider.hasClientSecret
-                                      ? text.configuredSecret
-                                      : text.required
+                                      ? text("configuredSecret")
+                                      : text("required")
                                   }
                                 />
                               </Field>
@@ -620,7 +629,7 @@ export default function SettingsScreen({
                       })
                     ) : (
                       <p className="text-sm text-(--text-muted)">
-                        {text.noProviders}
+                        {text("noProviders")}
                       </p>
                     )}
                   </div>
@@ -631,7 +640,11 @@ export default function SettingsScreen({
                   role="status"
                   className="text-sm font-medium text-(--text-muted)"
                 >
-                  {saving ? text.saving : unsavedChanges ? text.unsaved : ""}
+                  {saving
+                    ? text("saving")
+                    : unsavedChanges
+                      ? text("unsaved")
+                      : ""}
                 </p>
               </div>
             </fieldset>

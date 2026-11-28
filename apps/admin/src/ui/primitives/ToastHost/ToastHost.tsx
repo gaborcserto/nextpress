@@ -10,6 +10,7 @@ import {
   FaTimesCircle,
 } from "react-icons/fa";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import {
   _subscribeToast,
   type ToastEvent,
@@ -49,6 +50,8 @@ const DEFAULT_CONFIG: Required<ToastHostConfig> = {
 };
 
 export function ToastHost(config: ToastHostConfig = {}) {
+  const translate = useTranslations();
+
   const settings = { ...DEFAULT_CONFIG, ...config };
   const [toasts, setToasts] = useState<ActiveToast[]>([]);
   const [expanded, setExpanded] = useState(false);
@@ -211,7 +214,7 @@ export function ToastHost(config: ToastHostConfig = {}) {
                     <button
                       className={styles.close}
                       type="button"
-                      aria-label="Dismiss notification"
+                      aria-label={translate("general.dismissNotification")}
                       onClick={() =>
                         setToasts((current) =>
                           current.map((item) =>

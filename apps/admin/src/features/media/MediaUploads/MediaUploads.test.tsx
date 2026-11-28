@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiRequestError } from "@/lib/api/client";
+import { AdminLocaleProvider } from "@/lib/i18n/admin-locale";
+
 import { MediaUploads } from "./MediaUploads";
 
 const { jsonFetcher } = vi.hoisted(() => ({ jsonFetcher: vi.fn() }));
@@ -30,6 +33,34 @@ beforeEach(() => {
 });
 
 describe("MediaUploads", () => {
+  it("presents GIF guidance in Hungarian for the stable animation issue", async () => {
+    const image = new File(["image"], "animated.png", { type: "image/png" });
+    Object.defineProperty(image, "arrayBuffer", {
+      value: async () => new ArrayBuffer(5),
+    });
+    jsonFetcher.mockRejectedValueOnce(
+      new ApiRequestError(
+        "Internal diagnostic",
+        400,
+        "validation.unsupportedMediaAnimation",
+      ),
+    );
+    const { container } = render(
+      <AdminLocaleProvider locale="hu">
+        <MediaUploads onUploaded={vi.fn()} />
+      </AdminLocaleProvider>,
+    );
+
+    fireEvent.drop(container.firstElementChild ?? container, {
+      dataTransfer: { files: [image] },
+    });
+
+    expect(
+      await screen.findByText(/Animált képekhez használjon GIF formátumot/),
+    ).toBeVisible();
+    expect(screen.queryByText("Internal diagnostic")).not.toBeInTheDocument();
+  });
+
   it("rejects multiple files in single-file mode before uploading", () => {
     const { container } = render(
       <MediaUploads multiple={false} documents onUploaded={vi.fn()} />,

@@ -25,7 +25,7 @@ import {
 } from "@/features/media/editor-fields/EditorMediaFields";
 import { TagMultiSelect } from "@/features/taxonomy/TagMultiSelect";
 import { TagsField } from "@/features/taxonomy/TagsField";
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { EMPTY_SLATE_VALUE, SlateEditor } from "@/ui/components";
 import { Field, FormGrid12, Input, Select, Section } from "@/ui/primitives";
 import { AdminPageColumns, AdminPageLayout } from "@/ui/shell/AdminPageLayout";
@@ -40,27 +40,28 @@ import type { PageFormValues } from "@/features/content/editor/contracts";
 
 import type { PageFormProps } from "./PageForm.types";
 
-const PAGE_STATUS_OPTIONS: readonly {
-  value: PageFormValues["status"];
-  label: string;
-}[] = [
-  { value: "DRAFT", label: "Draft" },
-  { value: "PUBLISHED", label: "Published" },
-];
-
 export default function PageForm({
   privateEditing,
   contentId,
   initial,
   onSubmitAction,
   submitting = false,
-  submitLabel = "Save",
+  submitLabel: providedSubmitLabel,
   loadTagOptionsAction,
   createTagAction,
   sidebarTitle,
   sidebarSubtitle,
 }: PageFormProps) {
-  const hu = useAdminLocale() === "hu";
+  const translate = useTranslations();
+  const submitLabel = providedSubmitLabel ?? translate("general.actions.save");
+  const statusOptions = [
+    { value: "DRAFT", label: translate("content.publicationState.draft") },
+    {
+      value: "PUBLISHED",
+      label: translate("content.publicationState.published"),
+    },
+  ] as const;
+
   // init state
   const [form, setForm] = useState<PageFormValues>(() => {
     const built = buildInitialForm(initial) as PageFormValues;
@@ -122,7 +123,10 @@ export default function PageForm({
 
   if (privateDraft?.recovering) {
     return (
-      <AdminPageLayout title={sidebarTitle ?? "Page"} workspace="editor">
+      <AdminPageLayout
+        title={sidebarTitle ?? translate("pages.page")}
+        workspace="editor"
+      >
         <PrivateDraftRecovery draft={privateDraft} />
       </AdminPageLayout>
     );
@@ -132,7 +136,7 @@ export default function PageForm({
     <form id="admin-content-editor" onSubmit={handleSubmit}>
       {unsaved.dialog}
       <AdminPageLayout
-        title={sidebarTitle ?? "Page"}
+        title={sidebarTitle ?? translate("pages.page")}
         description={sidebarSubtitle}
         workspace="editor"
       >
@@ -168,7 +172,7 @@ export default function PageForm({
           <fieldset inert={submitting && !privateEditing} className="contents">
             <AdminPageColumns
               content={
-                <Section title="Content">
+                <Section title={translate("content.body")}>
                   {!privateEditing && form.pageDocument !== undefined ? (
                     <DocumentImageField
                       value={form.pageDocument}
@@ -196,16 +200,24 @@ export default function PageForm({
                 <>
                   {privateDraft && <PrivateDraftStatus draft={privateDraft} />}
                   <Section
-                    title={privateEditing ? "Public details" : "Publishing"}
+                    title={
+                      privateEditing
+                        ? translate("content.publicDetails")
+                        : translate("content.publishing")
+                    }
                   >
                     <FormGrid12>
-                      <Field label="Status" htmlFor="page-status" span={12}>
+                      <Field
+                        label={translate("general.status")}
+                        htmlFor="page-status"
+                        span={12}
+                      >
                         <Select
                           id="page-status"
                           disabled={!!privateEditing}
                           fullWidth
                           value={form.status}
-                          options={PAGE_STATUS_OPTIONS}
+                          options={statusOptions}
                           onChangeAction={(value) =>
                             setField(
                               "status",
@@ -216,7 +228,7 @@ export default function PageForm({
                       </Field>
 
                       <Field
-                        label="Publish date"
+                        label={translate("publicationDate.date")}
                         htmlFor="page-published-at-datetime"
                         span={12}
                       >
@@ -229,7 +241,7 @@ export default function PageForm({
                       </Field>
                     </FormGrid12>
                   </Section>
-                  <Section title="Tags">
+                  <Section title={translate("taxonomy.tags")}>
                     <TagsField
                       value={form.tags}
                       onChangeAction={(tags) => setField("tags", tags)}
@@ -240,13 +252,13 @@ export default function PageForm({
                   </Section>
                   {form.type === pageLayouts.posts && (
                     <Section
-                      title="Posts listing"
-                      desc="Leave the filter empty to display all published posts."
+                      title={translate("pages.postsListing")}
+                      desc={translate("pages.filterHint")}
                     >
                       <TagMultiSelect
                         className="min-w-0"
-                        label="Filter by tag"
-                        placeholder="Search existing tags"
+                        label={translate("pages.filterByTag")}
+                        placeholder={translate("taxonomy.searchTags")}
                         value={
                           form.listingTaxonomyId
                             ? [
@@ -274,9 +286,13 @@ export default function PageForm({
                 </>
               }
             >
-              <Section title="Document details">
+              <Section title={translate("content.details")}>
                 <FormGrid12>
-                  <Field label="Title" htmlFor="page-title" span={12}>
+                  <Field
+                    label={translate("general.fields.title")}
+                    htmlFor="page-title"
+                    span={12}
+                  >
                     <Input
                       id="page-title"
                       fullWidth
@@ -295,9 +311,9 @@ export default function PageForm({
                   </Field>
 
                   <Field
-                    label="Slug"
+                    label={translate("general.fields.slug")}
                     htmlFor="page-slug"
-                    hint="Auto-generated from title until you edit it."
+                    hint={translate("content.slugHint")}
                     span={8}
                   >
                     <Input
@@ -314,7 +330,11 @@ export default function PageForm({
                     />
                   </Field>
 
-                  <Field label="Page type" htmlFor="page-type" span={4}>
+                  <Field
+                    label={translate("pages.type")}
+                    htmlFor="page-type"
+                    span={4}
+                  >
                     <PageTypeField
                       id="page-type"
                       value={form.type}
@@ -326,7 +346,7 @@ export default function PageForm({
               </Section>
 
               {form.type !== pageLayouts.standard && (
-                <Section title={hu ? "Összefoglaló" : "Summary"}>
+                <Section title={translate("pages.summary")}>
                   <div className="w-full min-w-0 space-y-4">
                     <CoverMediaField
                       value={form.cover}
@@ -345,8 +365,8 @@ export default function PageForm({
               )}
               {form.type === "LISTING" && (
                 <Section
-                  title="Listing configuration"
-                  desc="Listing configuration is not available yet."
+                  title={translate("pages.listingConfiguration")}
+                  desc={translate("pages.listingUnavailable")}
                 >
                   <fieldset disabled>
                     <ListingFields
@@ -360,8 +380,8 @@ export default function PageForm({
 
               {form.type === "EVENT_PAGE" && (
                 <Section
-                  title="Event details"
-                  desc="Event details cannot be edited yet."
+                  title={translate("pages.eventDetails")}
+                  desc={translate("pages.eventUnavailable")}
                 >
                   <fieldset disabled>
                     <EventFields
@@ -374,8 +394,8 @@ export default function PageForm({
 
               {form.type === "REDIRECT" && (
                 <Section
-                  title="Redirect"
-                  desc="Redirect targets cannot be edited yet."
+                  title={translate("pages.redirect")}
+                  desc={translate("pages.redirectUnavailable")}
                 >
                   <fieldset disabled>
                     <RedirectField

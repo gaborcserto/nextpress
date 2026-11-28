@@ -7,6 +7,7 @@ import {
 import { useState, type FormEvent } from "react";
 
 import { authClient } from "@/lib/auth/auth-client";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { Alert, Input } from "@/ui/primitives";
 
 export function DisplayNameForm({
@@ -18,10 +19,12 @@ export function DisplayNameForm({
   onSavingChangeAction: (saving: boolean) => void;
   onSavedAction?: (name: string) => void;
 }) {
+  const translate = useTranslations();
+
   const [name, setName] = useState(initialName);
   const [saving, setSaving] = useState(false);
-  const [fieldError, setFieldError] = useState<string>();
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [invalidName, setInvalidName] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const [saved, setSaved] = useState(false);
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
@@ -31,12 +34,12 @@ export function DisplayNameForm({
       return;
     }
 
-    setSaveError(null);
+    setSaveError(false);
     setSaved(false);
     const parsed = displayNameSchema.safeParse(name);
 
     if (!parsed.success) {
-      setFieldError(parsed.error.issues[0]?.message);
+      setInvalidName(true);
 
       return;
     }
@@ -55,9 +58,7 @@ export function DisplayNameForm({
       setSaved(true);
       onSavedAction?.(parsed.data);
     } catch {
-      setSaveError(
-        "Unable to save your profile. Check your session and try again.",
-      );
+      setSaveError(true);
     } finally {
       setSaving(false);
       onSavingChangeAction(false);
@@ -73,19 +74,22 @@ export function DisplayNameForm({
       <Input
         autoComplete="nickname"
         disabled={saving}
-        error={fieldError}
-        label="Display name"
+        error={invalidName ? translate("profile.invalidName") : undefined}
+        label={translate("profile.displayName")}
         maxLength={MAX_DISPLAY_NAME_LENGTH}
         onChange={(event) => {
           setName(event.target.value);
-          setFieldError(undefined);
+          setInvalidName(false);
           setSaved(false);
         }}
         value={name}
       />
-      <Alert status="error" message={saveError} />
+      <Alert
+        status="error"
+        message={saveError ? translate("profile.saveError") : null}
+      />
       <p role="status" className="text-sm text-(--status-success-text)">
-        {saved ? "Profile saved." : ""}
+        {saved ? translate("profile.saved") : ""}
       </p>
     </form>
   );

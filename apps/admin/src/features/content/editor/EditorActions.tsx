@@ -4,7 +4,7 @@ import { useContext } from "react";
 import { createPortal } from "react-dom";
 import { FaCalendarAlt, FaClock, FaSave, FaTimes } from "react-icons/fa";
 
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { Badge } from "@/ui/primitives/Badge";
 import {
   AdminAsyncButton,
@@ -20,6 +20,8 @@ import {
 
 import type { ReactNode } from "react";
 
+import type { AdminMessageKey } from "@/lib/i18n/messages";
+
 import type { PrivateDraftControls } from "../private-drafts/usePrivateDraft";
 import type { PublicationFields } from "../publication/publication-status";
 
@@ -34,18 +36,21 @@ type EditorActionsProps = {
   onCancelAction: () => void;
 };
 
-function privateSaveStatus(draft: PrivateDraftControls) {
+function privateSaveStatus(
+  draft: PrivateDraftControls,
+  translate: (key: AdminMessageKey, values?: { version: number }) => string,
+) {
   switch (draft.phase) {
     case "saving":
-      return "Saving private draft...";
+      return translate("drafts.saving");
     case "unsaved":
-      return "Unsaved private changes";
+      return translate("drafts.unsaved");
     case "saved":
       return draft.version
-        ? `Private draft saved \u00b7 revision ${draft.version}`
-        : "No private revision saved yet";
+        ? translate("drafts.savedVersion", { version: draft.version })
+        : translate("drafts.noSavedVersion");
     default:
-      return draft.message;
+      return draft.message ? translate(draft.message) : "";
   }
 }
 
@@ -59,7 +64,8 @@ export function EditorActions({
   preview,
   onCancelAction,
 }: EditorActionsProps) {
-  const hu = useAdminLocale() === "hu";
+  const translate = useTranslations();
+
   const headerSlot = useContext(EditorHeaderContext);
   const actions = (
     <div className="admin-action-layout">
@@ -68,28 +74,28 @@ export function EditorActions({
           {revisionsHref && (
             <LinkButton variant="ghost" href={revisionsHref}>
               <FaClock aria-hidden="true" />
-              <span className="min-w-0">Working revisions</span>
+              <span className="min-w-0">{translate("revisions.working")}</span>
             </LinkButton>
           )}
           {preview}
           {privateDraft && (
             <a className="btn btn-ghost" href="#private-publication">
               <FaCalendarAlt aria-hidden="true" />
-              Publication
+              {translate("content.publication")}
             </a>
           )}
           <AdminButton variant="ghost" onClick={onCancelAction}>
             <FaTimes aria-hidden="true" />
-            Cancel
+            {translate("general.actions.cancel")}
           </AdminButton>
           <AdminAsyncButton
             type="submit"
             form="admin-content-editor"
             color="primary"
             className="admin-editor-submit"
-            aria-label={saving ? (hu ? "Mentés..." : "Saving...") : submitLabel}
+            aria-label={saving ? translate("content.saving") : submitLabel}
             loading={saving}
-            loadingLabel={hu ? "Mentés..." : "Saving..."}
+            loadingLabel={translate("content.saving")}
             icon={FaSave}
           >
             {submitLabel}
@@ -98,10 +104,12 @@ export function EditorActions({
       </div>
       <div className="admin-action-status">
         <Badge data-content-status={publication.status}>
-          {publicationLabels[savedPublicationState(publication)]}
+          {translate(publicationLabels[savedPublicationState(publication)])}
         </Badge>
         <span role="status">
-          {privateDraft ? privateSaveStatus(privateDraft) : saveStatus}
+          {privateDraft
+            ? privateSaveStatus(privateDraft, translate)
+            : saveStatus}
         </span>
       </div>
     </div>

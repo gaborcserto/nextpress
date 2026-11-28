@@ -8,6 +8,7 @@ import {
   updateEntityTagsAction,
 } from "@/features/taxonomy/tag.client";
 import { ApiRequestError } from "@/lib/api/client";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { Alert } from "@/ui/primitives";
 import { AdminPageLayout } from "@/ui/shell/AdminPageLayout";
 
@@ -27,22 +28,25 @@ export default function PostEditorScreen({ postId }: PostEditorScreenProps) {
 }
 
 function LegacyPostEditorScreen({ postId }: PostEditorScreenProps) {
+  const translate = useTranslations();
+
   const { isEdit, item, isLoading, notFound, error, saving, handleSubmit } =
     usePostEditor(postId);
 
-  const title = isEdit ? "Edit Post" : "Create Post";
+  const title = isEdit
+    ? translate("posts.editTitle")
+    : translate("posts.createTitle");
   const subtitle = isEdit
-    ? "Update the content and metadata of this post."
-    : "Publish a new post on your site.";
-  const submitLabel = isEdit ? "Save changes" : "Create";
+    ? translate("posts.editDescription")
+    : translate("posts.createDescription");
+  const submitLabel = isEdit
+    ? translate("general.actions.saveChanges")
+    : translate("general.actions.create");
 
   if (error && !(error instanceof ApiRequestError && error.status === 404)) {
     return (
       <AdminPageLayout title={title} description={subtitle}>
-        <Alert
-          status="error"
-          message="Unable to load post. Please try again."
-        />
+        <Alert status="error" message={translate("posts.loadError")} />
       </AdminPageLayout>
     );
   }
@@ -52,7 +56,7 @@ function LegacyPostEditorScreen({ postId }: PostEditorScreenProps) {
       <AdminPageLayout title={title} description={subtitle}>
         <div className="flex items-center gap-2" role="status">
           <span className="loading loading-spinner" />
-          <span>Loading post…</span>
+          <span>{translate("posts.loading")}</span>
         </div>
       </AdminPageLayout>
     );
@@ -62,7 +66,7 @@ function LegacyPostEditorScreen({ postId }: PostEditorScreenProps) {
     return (
       <AdminPageLayout title={title} description={subtitle}>
         <div className="py-10 text-center text-base-content/70">
-          Post not found.
+          {translate("posts.notFound")}
         </div>
       </AdminPageLayout>
     );

@@ -2,49 +2,43 @@
 
 import Link from "next/link";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminButton } from "@/ui/primitives/Buttons";
 
-const copy = {
-  404: [
-    "Page not found",
-    "The requested administration page could not be found.",
-  ],
-  500: [
-    "Unable to load the administration",
-    "Please try again, or return to the dashboard.",
-  ],
-  503: [
-    "Service temporarily unavailable",
-    "Please wait a moment and try again.",
-  ],
-};
+const statusMessages = {
+  404: ["errors.notFoundTitle", "errors.notFoundDescription"],
+  500: ["errors.loadTitle", "errors.loadDescription"],
+  503: ["errors.unavailableTitle", "errors.unavailableDescription"],
+} as const;
 
 export function AdminErrorPage({
   status,
   retry,
   insideShell = false,
 }: {
-  status: keyof typeof copy;
+  status: keyof typeof statusMessages;
   retry?: () => void;
   insideShell?: boolean;
 }) {
-  const [title, description] = copy[status];
+  const translate = useTranslations();
+
+  const [title, description] = statusMessages[status];
   const content = (
     <section aria-labelledby="admin-error-title">
       {!insideShell && <p className="admin-wordmark">NextPress</p>}
       <p className="my-3 text-5xl font-bold text-primary">{status}</p>
       <h1 id="admin-error-title" className="admin-page-title">
-        {title}
+        {translate(title)}
       </h1>
-      <p className="admin-page-description">{description}</p>
+      <p className="admin-page-description">{translate(description)}</p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         {retry && (
           <AdminButton type="button" color="primary" onClick={retry}>
-            Try again
+            {translate("general.tryAgain")}
           </AdminButton>
         )}
         <Link href="/admin" className="btn btn-outline" prefetch={false}>
-          Back to dashboard
+          {translate("general.backToDashboard")}
         </Link>
       </div>
     </section>

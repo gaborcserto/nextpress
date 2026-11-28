@@ -3,19 +3,22 @@
 import { useId, useState } from "react";
 import { FaCopy } from "react-icons/fa";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminIconButton, Tooltip } from "@/ui/primitives";
 import { showToast } from "@/ui/utils";
 
 export default function DocumentId({ id }: { id: string }) {
+  const translate = useTranslations();
+
   const tooltipId = useId();
   const [tooltipOpen, setTooltipOpen] = useState(false);
 
   async function copyId() {
     try {
       await navigator.clipboard.writeText(id);
-      showToast("Document ID copied.");
+      showToast(translate("content.copySuccess"));
     } catch {
-      showToast("Unable to copy document ID.", "error");
+      showToast(translate("content.copyFailure"), "error");
     }
   }
 
@@ -33,7 +36,7 @@ export default function DocumentId({ id }: { id: string }) {
           icon={FaCopy}
           size="xs"
           variant="ghost"
-          aria-label="Copy document ID"
+          aria-label={translate("content.copyDocumentId")}
           aria-describedby={tooltipOpen ? tooltipId : undefined}
           onClick={() => void copyId()}
         />

@@ -2,6 +2,7 @@
 
 import { Fragment, useId, useRef } from "react";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { Select } from "@/ui/primitives";
 
 import { ToolbarSearch, type ToolbarSearchWidth } from "./ToolbarSearch";
@@ -25,16 +26,6 @@ type ListFiltersProps = {
   searchWidth?: ToolbarSearchWidth;
 };
 
-export const sortDirectionField = {
-  name: "direction",
-  label: "Sort direction",
-  options: [
-    { value: "", label: "Default direction" },
-    { value: "asc", label: "Ascending" },
-    { value: "desc", label: "Descending" },
-  ],
-};
-
 export default function ListFilters({
   query,
   fields,
@@ -42,6 +33,7 @@ export default function ListFilters({
   trailingControls,
   searchWidth,
 }: ListFiltersProps) {
+  const translate = useTranslations("general");
   const prefix = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const filterKey = JSON.stringify(
@@ -97,7 +89,9 @@ export default function ListFilters({
               width={searchWidth}
               maxLength={200}
               defaultValue={value}
-              submitLabel={`Submit ${label.toLowerCase()}`}
+              submitLabel={translate("searchSubmit", {
+                label: label.toLowerCase(),
+              })}
             />
           );
         })}

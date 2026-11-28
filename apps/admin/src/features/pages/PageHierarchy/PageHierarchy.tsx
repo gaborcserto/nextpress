@@ -8,10 +8,13 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
-import { ApiRequestError, apiFetch, jsonResult } from "@/lib/api";
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
+import { ApiRequestError, jsonFetcher, jsonResult } from "@/lib/api";
+import { apiErrorMessageKey } from "@/lib/i18n/errors";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { TruncatedText } from "@/ui/components/TruncatedText/TruncatedText";
 import { AdminButton, Input, Select } from "@/ui/primitives";
+
+import type { AdminMessageKey } from "@/lib/i18n/messages";
 
 type HierarchyPage = z.infer<typeof page>;
 const page = z.object({
@@ -49,6 +52,8 @@ export function PageHierarchy({
   id?: string;
   pendingSlug?: string;
 }) {
+  const translate = useTranslations();
+
   const [attempt, setAttempt] = useState(0);
   const [pages, setPages] = useState<HierarchyPage[] | null>(null);
   const [selected, setSelected] = useState(id ?? "");
@@ -56,7 +61,6 @@ export function PageHierarchy({
     null,
   );
   const summary = useRef<HTMLElement>(null);
-  const hu = useAdminLocale() === "hu";
 
   useEffect(() => {
     if (!attempt) {
@@ -111,41 +115,32 @@ export function PageHierarchy({
       }}
     >
       <summary ref={summary} className="admin-hierarchy-heading">
-        {hu ? "Oldalhierarchia" : "Page hierarchy"}
+        {translate("pages.pageHierarchy")}
       </summary>
       <div className="admin-hierarchy-content">
         {failure && (
           <p role="alert">
             {failure === "unauthorized"
-              ? hu
-                ? "Nincs jogosultsága az oldalhierarchia megtekintéséhez."
-                : "You do not have access to the Page hierarchy."
-              : hu
-                ? "Az oldalhierarchia nem tölthető be."
-                : "Unable to load Page hierarchy."}
+              ? translate("pages.hierarchyForbidden")
+              : translate("pages.unableToLoadPageHierarchy")}
           </p>
         )}
         {failure === "failed" && (
-          <AdminButton onClick={retry}>
-            {hu ? "Újrapróbálkozás" : "Retry"}
-          </AdminButton>
+          <AdminButton onClick={retry}>{translate("pages.retry")}</AdminButton>
         )}
         {!!attempt && (
           <p role="status">
-            {!pages &&
-              !failure &&
-              (hu ? "Oldalhierarchia betöltése…" : "Loading Page hierarchy…")}
-            {pages?.length === 0 &&
-              (hu ? "Nincsenek elérhető oldalak." : "No Pages found.")}
+            {!pages && !failure && translate("pages.loadingPageHierarchy")}
+            {pages?.length === 0 && translate("pages.noPagesFound")}
           </p>
         )}
         {!!pages?.length && !id && (
           <Select
-            label="Page"
+            label={translate("pages.page")}
             value={selected}
             onChangeAction={setSelected}
             options={[
-              { value: "", label: "Select a Page" },
+              { value: "", label: translate("pages.selectPage") },
               ...pages.map((entry) => ({
                 value: entry.id,
                 label: lineage(entry.id, pages)
@@ -186,11 +181,13 @@ function HierarchyFields({
   pages: HierarchyPage[];
   onSaved: (page: HierarchyPage) => void;
 }) {
+  const translate = useTranslations();
+
   const [parentId, setParentId] = useState(current.parentId ?? "");
   const [order, setOrder] = useState(String(current.siblingOrder));
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [message, setMessage] = useState<AdminMessageKey | "">("");
+  const [error, setError] = useState<AdminMessageKey | "">("");
   const parents = pages.filter(
     (candidate) =>
       !lineage(candidate.id, pages).some(({ id }) => id === current.id),
@@ -219,7 +216,7 @@ function HierarchyFields({
     setMessage("");
 
     try {
-      const response = await apiFetch(endpoint, {
+      const result = await jsonFetcher<unknown>(endpoint, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -231,26 +228,17 @@ function HierarchyFields({
         }),
       });
 
-      const result: unknown = await response.json();
-
-      if (!response.ok) {
-        const parsed = z.object({ error: z.string() }).safeParse(result);
-        throw new Error(
-          parsed.success ? parsed.data.error : "Unable to save hierarchy.",
-        );
-      }
-
       const saved = page
         .pick({ id: true, parentId: true, siblingOrder: true })
         .parse(result);
 
       onSaved({ ...current, ...saved });
-      setMessage("Page hierarchy saved.");
+      setMessage("pages.hierarchySaved");
     } catch (failure) {
       setError(
-        failure instanceof Error
-          ? failure.message
-          : "Unable to save hierarchy.",
+        failure instanceof ApiRequestError && failure.status === 409
+          ? "pages.hierarchyConflict"
+          : apiErrorMessageKey(failure, "pages.hierarchySaveError"),
       );
     } finally {
       setBusy(false);
@@ -261,11 +249,11 @@ function HierarchyFields({
     <fieldset className="space-y-3 py-3" disabled={busy}>
       <Select
         disabled={current.layout === pageLayouts.home}
-        label="Parent Page"
+        label={translate("pages.parent")}
         value={parentId}
         onChangeAction={setParentId}
         options={[
-          { value: "", label: "Top level" },
+          { value: "", label: translate("menus.topLevel") },
           ...parents.map((entry) => ({
             value: entry.id,
             label: lineage(entry.id, pages)
@@ -275,7 +263,7 @@ function HierarchyFields({
         ]}
       />
       <Input
-        aria-label="Sibling order"
+        aria-label={translate("pages.siblingOrder")}
         type="number"
         min={0}
         max={1000000}
@@ -284,7 +272,7 @@ function HierarchyFields({
         onChange={(event) => setOrder(event.target.value)}
       />
       <div className="flex min-w-0 gap-2">
-        <span className="shrink-0">Page path</span>
+        <span className="shrink-0">{translate("pages.path")}</span>
         <TruncatedText value={path} className="font-mono" />
       </div>
       <AdminButton
@@ -296,11 +284,11 @@ function HierarchyFields({
         }
         onClick={() => void save()}
       >
-        Save hierarchy
+        {translate("pages.saveHierarchy")}
       </AdminButton>
-      {error && <p role="alert">{error}</p>}
-      <p role="status">{message}</p>
-      <h3 className="font-medium">Child Pages</h3>
+      {error && <p role="alert">{error ? translate(error) : null}</p>}
+      <p role="status">{message ? translate(message) : null}</p>
+      <h3 className="font-medium">{translate("pages.children")}</h3>
       {children.length ? (
         <ul className="list-disc pl-5">
           {children.map((child) => (
@@ -314,7 +302,7 @@ function HierarchyFields({
           ))}
         </ul>
       ) : (
-        <p>No child Pages.</p>
+        <p>{translate("pages.noChildren")}</p>
       )}
     </fieldset>
   );

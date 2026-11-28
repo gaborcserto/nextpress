@@ -10,6 +10,7 @@ import {
   loadTagOptionsAction,
   updateEntityTagsAction,
 } from "@/features/taxonomy/tag.client";
+import { useTranslations } from "@/lib/i18n/use-translations";
 
 import {
   privatePageValues,
@@ -42,6 +43,8 @@ export function PrivateDraftBoundary({
   kind: "PAGE" | "POST";
   children: ReactNode;
 }) {
+  const translate = useTranslations();
+
   const [admission, setAdmission] = useState<Admission>({ phase: "checking" });
 
   useEffect(() => {
@@ -82,8 +85,8 @@ export function PrivateDraftBoundary({
     return (
       <p role="status">
         {admission.phase === "checking"
-          ? "Checking private editing admission…"
-          : "Private editing could not be loaded. Reload this page after checking access. No live save is available from this session."}
+          ? translate("drafts.checkingAdmission")
+          : translate("drafts.loadFailed")}
       </p>
     );
   }
@@ -123,8 +126,8 @@ export function PrivateDraftBoundary({
       initial={privatePageValues(admission.draft)}
       privateEditing={editing}
       onSubmitAction={() => false}
-      submitLabel="Save private draft"
-      sidebarTitle="Edit private Page"
+      submitLabel={translate("drafts.save")}
+      sidebarTitle={translate("drafts.editPage")}
       {...tagActions}
     />
   ) : (
@@ -133,8 +136,8 @@ export function PrivateDraftBoundary({
       initial={privatePostValues(admission.draft)}
       privateEditing={editing}
       onSubmitAction={() => false}
-      submitLabel="Save private draft"
-      sidebarTitle="Edit private Post"
+      submitLabel={translate("drafts.save")}
+      sidebarTitle={translate("drafts.editPost")}
       {...tagActions}
     />
   );

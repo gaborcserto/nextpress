@@ -20,6 +20,7 @@ import {
 import useSWR from "swr";
 
 import { jsonFetcher } from "@/lib/api";
+import { useFormatter, useTranslations } from "@/lib/i18n/use-translations";
 import { AdminTimestamp } from "@/lib/settings/admin-date-time";
 import { ToolbarSearch } from "@/ui/components/DataList/ToolbarSearch";
 import { useTextOverflow } from "@/ui/components/TruncatedText/useTextOverflow";
@@ -34,7 +35,6 @@ import { Tooltip } from "@/ui/primitives/Tooltip/Tooltip";
 import styles from "./MediaBrowser.module.css";
 import { MediaThumbnail } from "../MediaThumbnail";
 import { MediaUploads } from "../MediaUploads/MediaUploads";
-import { useMediaMessages } from "../messages";
 
 export const initialMediaQuery = MediaBrowseSchema.parse({});
 
@@ -142,7 +142,9 @@ export function MediaBrowser({
   documents = false,
   all = false,
 }: BrowserProps) {
-  const text = useMediaMessages(documents);
+  const text = useTranslations("media");
+  const { number } = useFormatter();
+  const documentText = useTranslations("documents");
   const filtersRef = useRef<HTMLFormElement>(null);
   const params = new URLSearchParams({
     page: String(query.page),
@@ -212,21 +214,21 @@ export function MediaBrowser({
         >
           <ToolbarSearch
             name="q"
-            aria-label={text.search}
+            aria-label={documents ? documentText("search") : text("search")}
             defaultValue={query.q}
             maxLength={100}
-            placeholder={text.search}
-            submitLabel={text.searchButton}
+            placeholder={documents ? documentText("search") : text("search")}
+            submitLabel={text("searchButton")}
           />
           {!documents && (
             <Select
               id="media-format"
               name="mime"
-              aria-label={text.format}
+              aria-label={text("format")}
               defaultValue={query.mime ?? ""}
               className="select-sm"
               options={[
-                { value: "", label: all ? text.allFiles : text.any },
+                { value: "", label: all ? text("allFiles") : text("any") },
                 ...MediaInputMimeSchema.options.map((mime) => ({
                   value: mime,
                   label: mime.slice(6).toUpperCase(),
@@ -236,18 +238,22 @@ export function MediaBrowser({
               onChangeAction={applyFilterSelection}
             />
           )}
-          <div className={styles.sortGroup} role="group" aria-label={text.sort}>
+          <div
+            className={styles.sortGroup}
+            role="group"
+            aria-label={text("sort")}
+          >
             <Select
               id="media-sort"
               name="sort"
-              aria-label={text.sort}
+              aria-label={text("sort")}
               defaultValue={query.sort}
               className="select-sm"
               options={[
-                { value: "createdAt", label: text.createdAt },
-                { value: "updatedAt", label: text.updatedAt },
-                { value: "filename", label: text.filename },
-                { value: "size", label: text.size },
+                { value: "createdAt", label: text("createdAt") },
+                { value: "updatedAt", label: text("updatedAt") },
+                { value: "filename", label: text("filename") },
+                { value: "size", label: text("size") },
               ]}
               onChangeAction={applyFilterSelection}
             />
@@ -260,8 +266,12 @@ export function MediaBrowser({
               iconSize={18}
               variant="ghost"
               className="admin-plain-icon-button"
-              aria-label={query.direction === "asc" ? text.newest : text.oldest}
-              title={query.direction === "asc" ? text.newest : text.oldest}
+              aria-label={
+                query.direction === "asc" ? text("newest") : text("oldest")
+              }
+              title={
+                query.direction === "asc" ? text("newest") : text("oldest")
+              }
               onClick={() =>
                 onQuery({
                   ...query,
@@ -275,7 +285,7 @@ export function MediaBrowser({
             <div
               className={styles.viewGroup}
               role="group"
-              aria-label={text.view}
+              aria-label={text("view")}
             >
               <AdminToggleButton
                 icon={FaThLarge}
@@ -283,8 +293,8 @@ export function MediaBrowser({
                 variant="ghost"
                 className="admin-plain-icon-button"
                 pressed={view === "grid"}
-                aria-label={text.grid}
-                title={text.grid}
+                aria-label={text("grid")}
+                title={text("grid")}
                 onClick={() => onView("grid")}
               />
               <AdminToggleButton
@@ -293,8 +303,8 @@ export function MediaBrowser({
                 variant="ghost"
                 className="admin-plain-icon-button"
                 pressed={view === "list"}
-                aria-label={text.list}
-                title={text.list}
+                aria-label={text("list")}
+                title={text("list")}
                 onClick={() => onView("list")}
               />
             </div>
@@ -303,17 +313,23 @@ export function MediaBrowser({
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 p-3 sm:p-4">
           {error && (
             <div className="flex flex-wrap items-center gap-2">
-              <p role="alert">{text.loadError}</p>
+              <p role="alert">
+                {documents ? documentText("loadError") : text("loadError")}
+              </p>
               <AdminButton
                 type="button"
                 variant="outline"
                 onClick={() => void mutate()}
               >
-                {text.retry}
+                {text("retry")}
               </AdminButton>
             </div>
           )}
-          {isLoading && <p role="status">{text.loading}</p>}
+          {isLoading && (
+            <p role="status">
+              {documents ? documentText("loading") : text("loading")}
+            </p>
+          )}
           {!isLoading && !error && data && data.items.length === 0 && (
             <div
               className="grid justify-items-center gap-2 py-10 text-center"
@@ -321,9 +337,9 @@ export function MediaBrowser({
             >
               {hasFilters ? (
                 <>
-                  <h2 className="font-semibold">{text.noMatches}</h2>
+                  <h2 className="font-semibold">{text("noMatches")}</h2>
                   <p className="max-w-prose text-sm text-(--text-muted)">
-                    {text.noMatchesDescription}
+                    {text("noMatchesDescription")}
                   </p>
                 </>
               ) : (
@@ -332,9 +348,9 @@ export function MediaBrowser({
                     aria-hidden
                     className="size-10 text-(--text-muted)"
                   />
-                  <h2 className="font-semibold">{text.emptyHeading}</h2>
+                  <h2 className="font-semibold">{text("emptyHeading")}</h2>
                   <p className="max-w-prose text-sm text-(--text-muted)">
-                    {text.emptyDescription}
+                    {text("emptyDescription")}
                   </p>
                 </>
               )}
@@ -374,18 +390,18 @@ export function MediaBrowser({
                         <small className="block text-(--text-muted)">
                           {asset.originalMime ?? asset.mime} ·{" "}
                           {asset.size === null
-                            ? text.unknown
-                            : `${Math.ceil(asset.size / 1024)} KiB`}
+                            ? text("unknown")
+                            : `${number(Math.ceil(asset.size / 1024))} KiB`}
                         </small>
                       )}
                       {isDocument && (
                         <small className="block text-(--text-muted)">
-                          {text.createdAt}{" "}
+                          {text("createdAt")}{" "}
                           <AdminTimestamp value={asset.createdAt} />
                           {asset.updatedAt && (
                             <>
                               {" "}
-                              · {text.updatedAt}{" "}
+                              · {text("updatedAt")}{" "}
                               <AdminTimestamp value={asset.updatedAt} />
                             </>
                           )}
@@ -393,7 +409,7 @@ export function MediaBrowser({
                       )}
                       {active && (
                         <small className="block font-semibold">
-                          {text.selected}
+                          {text("selected")}
                         </small>
                       )}
                     </MediaAssetButton>
@@ -410,10 +426,10 @@ export function MediaBrowser({
                 disabled={query.page <= 1}
                 onClick={() => onQuery({ ...query, page: query.page - 1 })}
               >
-                {text.previous}
+                {text("previous")}
               </AdminButton>
               <span>
-                {text.page} {query.page}
+                {text("page")} {query.page}
               </span>
               <AdminButton
                 type="button"
@@ -421,7 +437,7 @@ export function MediaBrowser({
                 disabled={!data?.hasMore}
                 onClick={() => onQuery({ ...query, page: query.page + 1 })}
               >
-                {text.next}
+                {text("next")}
               </AdminButton>
             </div>
           )}

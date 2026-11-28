@@ -6,6 +6,7 @@ import { FiCheck, FiGlobe } from "react-icons/fi";
 
 import { useSession } from "@/lib/auth/auth-client";
 import { useLanguage } from "@/lib/i18n/admin-locale";
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { ThemeToggle } from "@/ui/components/ThemeToggle";
 import { useStickyScrolled } from "@/ui/hooks/useStickyScrolled";
 import {
@@ -35,6 +36,8 @@ export default function Topbar({
   onMobileNavOpenAction: () => void;
   onEditorActionsSlotAction?: (slot: HTMLElement | null) => void;
 }) {
+  const translate = useTranslations();
+
   const { data } = useSession();
   const scrolled = useStickyScrolled();
   const user = data?.user as UserWithRole | undefined;
@@ -77,13 +80,13 @@ export default function Topbar({
   return (
     <header ref={headerRef} className="admin-topbar" data-scrolled={scrolled}>
       <a href="#admin-content" className="admin-skip-link">
-        Skip to content
+        {translate("general.skipToContent")}
       </a>
       <div className="admin-topbar-row">
         <button
           type="button"
           className="btn btn-ghost btn-square admin-nav-trigger"
-          aria-label="Open navigation"
+          aria-label={translate("general.openNavigation")}
           aria-haspopup="dialog"
           aria-expanded={mobileNavOpen}
           aria-controls="admin-mobile-navigation"
@@ -95,18 +98,14 @@ export default function Topbar({
         <div className="admin-topbar-controls">
           <Dropdown>
             <DropdownTrigger
-              ariaLabel={
-                locale === "hu"
-                  ? "Admin nyelve: Magyar"
-                  : "Admin language: English"
-              }
+              ariaLabel={translate("general.language.current", {
+                language: locale === "hu" ? "Magyar" : "English",
+              })}
               className="btn-square"
             >
               <FiGlobe size={19} aria-hidden="true" />
             </DropdownTrigger>
-            <DropdownMenu
-              aria-label={locale === "hu" ? "Admin nyelve" : "Admin language"}
-            >
+            <DropdownMenu aria-label={translate("general.language.admin")}>
               <DropdownItem
                 itemKey="en"
                 role="menuitemradio"

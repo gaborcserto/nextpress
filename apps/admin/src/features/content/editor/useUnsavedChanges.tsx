@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useTranslations } from "@/lib/i18n/use-translations";
 import { ConfirmDialog } from "@/ui/primitives/ConfirmDialog";
 
 /** Cache immutable subtrees so typing a title does not serialize the document again. */
@@ -93,6 +94,8 @@ export function useUnsavedChanges<T extends { tags: unknown }>(
   persistedTags: boolean,
   dirtyOverride?: boolean,
 ) {
+  const translate = useTranslations();
+
   const router = useRouter();
   const [cache] = useState(() => new WeakMap<object, string>());
   const snapshot = useMemo(
@@ -215,14 +218,14 @@ export function useUnsavedChanges<T extends { tags: unknown }>(
     dialog: (
       <ConfirmDialog
         open={open}
-        title="Discard unsaved changes?"
-        cancelLabel="Stay and edit"
-        confirmLabel="Discard and leave"
+        title={translate("content.discardChangesTitle")}
+        cancelLabel={translate("content.stayAndEdit")}
+        confirmLabel={translate("content.discardAndLeave")}
         confirmColor="error"
         onCancelAction={stay}
         onConfirmAction={leave}
       >
-        Your unsaved changes will be lost.
+        {translate("content.unsavedChangesLost")}
         {dirtyOverride !== undefined &&
           " An outstanding private save may still finish; reloading recovers the last persisted state."}
         {persistedTags && " Tags already saved are not undone."}
