@@ -1008,9 +1008,26 @@ describe.skipIf(!ownerUrl || !appUrl)(
               "data-style-preset",
               preset,
             );
-            await browserExpect(
-              frame.getByRole("heading", { name: title }),
-            ).toBeVisible();
+
+            if (layout === "HOME") {
+              await browserExpect(
+                frame.locator("[data-blog-home]"),
+              ).toBeVisible();
+              await browserExpect(
+                frame.locator("[data-blog-home-lead]"),
+              ).toBeVisible();
+              await browserExpect(
+                frame.locator("[data-blog-home-support]"),
+              ).toBeVisible();
+              await browserExpect(
+                frame.getByRole("heading", { name: title }),
+              ).toHaveCount(0);
+            } else {
+              await browserExpect(
+                frame.getByRole("heading", { name: title }),
+              ).toBeVisible();
+            }
+
             await browserExpect(
               frame.getByText("Preview editorial introduction"),
             ).toBeVisible();
