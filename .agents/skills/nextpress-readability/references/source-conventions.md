@@ -81,12 +81,13 @@ ordinary development unless the requested change calls for it.
 
 - Imports: external and workspace packages first, app aliases second, relatives last, with one blank line between groups. Follow ESLint ordering/type-import policy. Preserve directives, side-effect import order and CSS cascade; do not blindly sort or delete potentially effectful imports.
 - State/hooks: group related state and refs, derived setup, effects, handlers and render where dependencies allow. Preserve hook execution order. Separate independent effects and meaningful stages without spacing every declaration.
-- Functions/methods: separate independent functions, function-valued declarations and methods with a blank line. Keep overloads together and comments attached. Prefer descriptive names and focused responsibilities; extract helpers only when they clarify meaningful work. Avoid ambiguous boolean arguments and unnecessary one-line helpers.
+- Functions/methods: separate independent functions, function-valued declarations and adjacent multiline object or class methods with a blank line, whether synchronous or asynchronous. Keep overloads together and comments attached. Prefer descriptive names and focused responsibilities; extract helpers only when they clarify meaningful work. Avoid ambiguous boolean arguments and unnecessary one-line helpers.
 - Control flow: always use braces for `if`, `else`, loops and similar statement bodies, including single-line guards. Prefer early returns; omit unnecessary `else` after an unconditional return. Avoid deeply nested conditional expressions; use explicit blocks for multi-step branches. Preserve evaluation order.
 - JSX: name handlers containing multiple state updates, storage or substantial branching. Trivial argument forwarding can stay inline. Keep semantic groups visible without spacer nodes or changing whitespace-sensitive text.
 - Cohesion: keep functions/components focused on a recognizable responsibility. Reuse owning-app primitives and colocate private logic. Small local extractions may clarify repeated work; avoid generic frameworks, extra providers, wrapper layers and speculative hooks.
 - Types: use named aliases for repeated schema-derived types or complex component props. Preserve type-only import conventions, strict typing and boundary validation; avoid `any` and unnecessary assertions.
 - Errors: distinguish validation, transport and domain failures. Use operation-specific action labels and success/error messages; retain useful safe error context and optimistic concurrency handling. Do not silently swallow failures. Keep cleanup in `finally` when needed.
+- Async flow: keep asynchronous functions focused and avoid unnecessary nested `try`/`catch`/`finally` blocks. Use early returns and extract meaningful helpers when they clarify responsibilities or remove genuine duplication, not merely to reduce line count. Preserve resource ownership, cleanup, error propagation, transaction boundaries and concurrency semantics; necessary nesting is preferable to weakening them.
 - Formatting: accept root Oxfmt layout, retaining logical blank lines it permits. Do not fight it with ignore directives or manual alignment. Check second-pass stability when introducing conventions.
 - Boundaries: preserve App Router special files, Server/Client directives, server-only dependencies and authorization. Do not impose universal barrels or client directives to normalize structure.
 
@@ -103,7 +104,8 @@ or the closing `while` of a `do` loop stays with its complete construct.
 boundaries. [Shared ESLint](../../../../packages/eslint-config/base.js) requires
 braces.
 
-Keep tightly related declarations and setters together.
+Keep tightly related declarations and setters together; separate independent
+operations in longer functions without adding arbitrary or excessive blank lines.
 
 Separate adjacent initialized declarations when an awaited call or tagged
 template meets another call or computation and either initializer spans
@@ -140,6 +142,8 @@ try {
 ```
 
 Review grouping alongside Oxfmt and ESLint; formatting alone cannot infer intent.
+Oxfmt preserves optional blank lines between methods, but does not insert every
+required separation; apply the method convention during contextual review.
 Apply these conventions to task-owned edits, without unrelated repository-wide rewrites.
 
 Passing mechanical checks does not prove meaningful naming, logical grouping, appropriate extraction or cohesive architecture. Review the complete task diff and report specific contextual exceptions with reasons.

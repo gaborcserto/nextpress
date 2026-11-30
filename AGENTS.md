@@ -57,6 +57,8 @@ Before implementing:
 
 Prefer a small, direct change with readable control flow. Avoid speculative refactors and cross-package coupling.
 Existing staged or unstaged changes are expected context, not a blocker. Build on them incrementally; never reset, restore, stash, or overwrite existing work. Stop only when a concrete technical blocker prevents safe progress.
+
+Treat authorized implementation as work to execute through verification, not as a request for another plan. Resolve routine decisions within scope. For complex tasks, maintain a concise checklist of mandatory deliverables and verification, updating it as work progresses; a checklist or preliminary assessment is not a completed deliverable. Before finishing, compare the actual result with the original requirements and acceptance criteria and continue feasible work. Follow the verification skill for recovery, evidence, and blocker reporting.
 Preserve existing behavior unless the task intentionally changes it, and make that behavior change explicit in tests and the final report.
 
 ## TypeScript and data flow
@@ -133,6 +135,8 @@ When a broader audit becomes necessary, define its scope and justification befor
 Before creating or modifying maintained JS/JSX/MJS/CJS/TS/TSX/MTS/CTS source, explicitly read and apply [.agents/skills/nextpress-readability/SKILL.md](.agents/skills/nextpress-readability/SKILL.md), alongside relevant implementation/testing skills and verification. Its [source conventions](.agents/skills/nextpress-readability/references/source-conventions.md) are the authoritative detailed coding standard; apply them to new and modified code. Discovery metadata alone does not apply a skill. Review all task-modified and new source against selected skills before delivery; passing static checks does not prove architectural readability.
 
 When creating, modifying, diagnosing, or reviewing tests, explicitly read and apply [.agents/skills/nextpress-testing/SKILL.md](.agents/skills/nextpress-testing/SKILL.md), alongside readability and verification requirements. Its standards are mandatory for all workspaces, scripts, and E2E tests. Identify the regression each test protects and document equivalent coverage before consolidating or removing a test.
+
+When modifying an existing production, test, or tooling file, review its complete contents and directly related integration points, not only changed lines. Apply consistent conventions throughout the file; fix confirmed, low-risk correctness, lifecycle, error handling, state restoration, isolation, duplication, naming, and organization issues. Report larger architectural or behavioral opportunities separately rather than expanding focused work without bounds.
 
 ESLint owns quality/imports, TypeScript owns types, and root Oxfmt owns layout. Format task-owned changes with `npm run format:changed` (add `-- --files path...` when unrelated user edits exist), then run the narrowest relevant checks for the task. Use `npm run check:changed` only when aggregate staged, unstaged, and untracked scope is intended and appropriate. Include `-- --base <ref>` for committed branch changes. Detection failure must fail, never cause empty success or implicit full-repository formatting. Report readability exceptions and checks actually run.
 
@@ -214,3 +218,14 @@ Minimize execution overhead without weakening security or required checks:
 - Before committing, run applicable mandatory staged-snapshot checks, relevant integration/security/browser checks, and `git diff --check`. Use aggregate `npm run check:changed` only when its combined local-change scope is intended.
 - Reproduce failures with the smallest relevant command. Separate code regressions from environment or resource failures; after two unsuccessful targeted repair attempts, reassess the cause instead of repeating the same command. Do not raise timeouts or memory limits without evidence.
 - Never weaken tests, authorization, or security requirements. Do not bypass Husky or any required check.
+
+<!-- BEGIN:turborepo-agent-rules -->
+
+# This is NOT the Turborepo you know
+
+Turborepo configuration, task behavior, and CLI commands can vary between installed versions and may differ from your training data. Resolve the `turbo` package from this file's directory or relevant workspace; in monorepos, it may not be visible from the repository root. For example, run `node -p "require.resolve('turbo/package.json')"` from a workspace that depends on `turbo`.
+
+Read `docs/README.md` inside that installed package first, then read the relevant pages from its `docs/` directory before changing Turborepo configuration or commands. Heed deprecation notices. These bundled docs match the installed package version and are available without network access.
+
+This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": false` in the root `turbo.json` or `turbo.jsonc` to opt out; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
+<!-- END:turborepo-agent-rules -->
