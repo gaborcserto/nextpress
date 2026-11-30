@@ -227,7 +227,6 @@ async function verifyFamily(family: "content" | "security") {
     network = docker(
       "network",
       "create",
-
       "--driver",
       "bridge",
       "--label",
@@ -374,6 +373,47 @@ async function verifyFamily(family: "content" | "security") {
       );
 
       if (family === "content") {
+        sql(
+          container,
+          database,
+          `
+            CREATE ROLE np_media_app LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+            GRANT CONNECT ON DATABASE ${database} TO np_media_app;
+            GRANT USAGE ON SCHEMA public TO np_media_app;
+            GRANT EXECUTE ON FUNCTION pg_control_system() TO np_media_app;
+            GRANT SELECT ON "Media","MediaVariant","MediaVariantLease","MediaVariantAttemptFile" TO np_media_app;
+            GRANT UPDATE (id) ON "Media" TO np_media_app;
+            GRANT INSERT, UPDATE, DELETE ON "MediaVariant","MediaVariantLease" TO np_media_app;
+            GRANT INSERT ON "MediaVariantAttemptFile" TO np_media_app;
+          `,
+        );
+      }
+
+      if (process.argv.includes("--media-reconciliation-only")) {
+        npm([
+          "--workspace",
+          "api",
+          "test",
+          "--",
+          "src/lib/services/media-variant-reconciliation.integration.test.ts",
+          "src/lib/services/media-variant-upload-delivery.integration.test.ts",
+          "--maxWorkers=1",
+          "--testTimeout=30000",
+        ]);
+      } else if (process.argv.includes("--media-variant-backfill-only")) {
+        npm([
+          "--workspace",
+          "api",
+          "test",
+          "--",
+          "src/lib/services/media-variant-lifecycle.integration.test.ts",
+          "src/lib/services/media-variant-reconciliation.integration.test.ts",
+          "src/lib/services/media-variant-upload-delivery.integration.test.ts",
+          "src/lib/services/media-variant-backfill.integration.test.ts",
+          "--maxWorkers=1",
+          "--testTimeout=30000",
+        ]);
+      } else if (family === "content") {
         // These suites assert complete user and public-content inventories.
         // Run them before the persistence suites retain rows in this cluster.
         npm([
@@ -398,6 +438,7 @@ async function verifyFamily(family: "content" | "security") {
           GRANT EXECUTE ON FUNCTION pg_control_system() TO np_private_app;
           GRANT SELECT ON "User","Role","Account","Session","OAuthProvider","SiteSettings",
             "Page","PageRevision","PageOnTaxonomy","PageMedia","Taxonomy","Media",
+            "MediaVariant",
             "NavigationMenu","NavigationItem","NavigationAssignment",
             "ContentEditorialState","LegacyBackfillFence","NPContentFence","NPWorkingRevision",
             "NPWorkingMedia","NPWorkingTaxonomy","NPWorkingPage" TO np_private_app;
@@ -414,20 +455,41 @@ async function verifyFamily(family: "content" | "security") {
             "inHeaderMenu","inFooterMenu","status","publishedAt","workingVersion","updatedAt") ON "Page" TO np_private_app;
           GRANT INSERT ON "PageRevision","PageOnTaxonomy" TO np_private_app;
           GRANT DELETE ON "PageOnTaxonomy" TO np_private_app;
+
         `,
         );
         process.env.NEXTPRESS_PRIVATE_TEST_DATABASE_URL = `postgresql://np_private_app:${password}@127.0.0.1:${port}/${database}`;
+        const integrationTests = process.argv.includes(
+          "--private-draft-preview-only",
+        )
+          ? [
+              "src/lib/testing/private-draft-http.integration.test.ts",
+              "--testNamePattern=authorized.thumbnail",
+            ]
+          : process.argv.includes("--private-draft-http-only")
+            ? ["src/lib/testing/private-draft-http.integration.test.ts"]
+            : process.argv.includes("--private-draft-http-after-persistence")
+              ? [
+                  "src/lib/testing/working-aggregate-persistence.integration.test.ts",
+                  "src/lib/testing/legacy-backfill.integration.test.ts",
+                  "src/lib/testing/private-draft-http.integration.test.ts",
+                ]
+              : [
+                  "src/lib/testing/postgres-feasibility.integration.test.ts",
+                  "src/lib/testing/working-aggregate-persistence.integration.test.ts",
+                  "src/lib/testing/editorial-persistence.integration.test.ts",
+                  "src/lib/testing/legacy-backfill.integration.test.ts",
+                  "src/lib/testing/legacy-backfill-fence.integration.test.ts",
+                  "src/lib/testing/private-draft-http.integration.test.ts",
+                  "src/lib/services/media-variant-reconciliation.integration.test.ts",
+                  "src/lib/services/media-variant-backfill.integration.test.ts",
+                ];
         npm([
           "--workspace",
           "api",
           "test",
           "--",
-          "src/lib/testing/postgres-feasibility.integration.test.ts",
-          "src/lib/testing/working-aggregate-persistence.integration.test.ts",
-          "src/lib/testing/editorial-persistence.integration.test.ts",
-          "src/lib/testing/legacy-backfill.integration.test.ts",
-          "src/lib/testing/legacy-backfill-fence.integration.test.ts",
-          "src/lib/testing/private-draft-http.integration.test.ts",
+          ...integrationTests,
           "--maxWorkers=1",
           "--testTimeout=30000",
         ]);
@@ -505,9 +567,35 @@ async function verifyFamily(family: "content" | "security") {
 }
 
 const family = process.argv[2];
+const mediaReconciliationOnly = process.argv.includes(
+  "--media-reconciliation-only",
+);
+const mediaVariantBackfillOnly = process.argv.includes(
+  "--media-variant-backfill-only",
+);
+const privateDraftPreviewOnly = process.argv.includes(
+  "--private-draft-preview-only",
+);
+const privateDraftHttpOnly = process.argv.includes("--private-draft-http-only");
+const privateDraftHttpAfterPersistence = process.argv.includes(
+  "--private-draft-http-after-persistence",
+);
 
 if (family !== "content" && family !== "security") {
   throw new Error("Specify content or security");
+}
+
+if (
+  (mediaReconciliationOnly ||
+    mediaVariantBackfillOnly ||
+    privateDraftPreviewOnly ||
+    privateDraftHttpOnly ||
+    privateDraftHttpAfterPersistence) &&
+  family !== "content"
+) {
+  throw new Error(
+    "Focused media and private-preview verification require the content family",
+  );
 }
 
 verifyFamily(family).catch((error: unknown) => {

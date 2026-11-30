@@ -98,9 +98,19 @@ describe.skipIf(!url)(
         await expect(assignHomepage(replacement.id)).rejects.toBeDefined();
       } finally {
         // The browser rehearsal shares this cluster and needs the Homepage slot.
-        await db.page.updateMany({
-          where: { id: { in: recordIds }, layout: "HOME" },
-          data: { layout: "EVENT_PAGE" },
+        await Promise.all(
+          records.map(({ id, layout, status }) =>
+            db.page.update({ where: { id }, data: { layout, status } }),
+          ),
+        );
+      }
+
+      for (const record of records) {
+        expect(
+          await db.page.findUniqueOrThrow({ where: { id: record.id } }),
+        ).toMatchObject({
+          layout: record.layout,
+          status: record.status,
         });
       }
     });
@@ -118,104 +128,128 @@ describe.skipIf(!url)(
           data: { id: publisher.id, roleId: "b04-admin" },
         });
         const source = await seed(kind);
-        await db.page.update({
-          where: { id: source.id },
-          data:
-            field === "title"
-              ? { title: "" }
-              : { slug: `INVALID_${randomUUID()}` },
-        });
 
-        const make = async (operation?: string) => {
-          const input = await command(source.id);
+        try {
+          await db.page.update({
+            where: { id: source.id },
+            data:
+              field === "title"
+                ? { title: "" }
+                : { slug: `INVALID_${randomUUID()}` },
+          });
 
-          return {
-            ...input,
-            ...(operation ? { operation } : {}),
-            edit: { ...input.edit, patch: {} },
+          const make = async (operation?: string) => {
+            const input = await command(source.id);
+
+            return {
+              ...input,
+              ...(operation ? { operation } : {}),
+              edit: { ...input.edit, patch: {} },
+            };
           };
-        };
-        await saveDisposableWorkingAggregate(db, await make(), publisher);
+          await saveDisposableWorkingAggregate(db, await make(), publisher);
 
-        for (const operation of ["PUBLISH", "SCHEDULE"]) {
-          const input = await make(operation);
-          await expect(
-            saveDisposableWorkingAggregate(
-              db,
-              {
-                ...input,
-                ...(operation === "SCHEDULE"
-                  ? { scheduledFor: new Date(Date.now() + 60000).toISOString() }
-                  : {}),
-              },
-              publisher,
-            ),
-          ).rejects.toThrow();
-        }
+          for (const operation of ["PUBLISH", "SCHEDULE"]) {
+            const input = await make(operation);
+            await expect(
+              saveDisposableWorkingAggregate(
+                db,
+                {
+                  ...input,
+                  ...(operation === "SCHEDULE"
+                    ? {
+                        scheduledFor: new Date(
+                          Date.now() + 60000,
+                        ).toISOString(),
+                      }
+                    : {}),
+                },
+                publisher,
+              ),
+            ).rejects.toThrow();
+          }
 
-        // Emulate an immutable schedule accepted by the historical permissive writer.
-        const captured = await loadDisposableWorkingAggregate(
-          db,
-          source.id,
-          publisher,
-        );
-        const historicalSchedule = {
-          ...captured.aggregate,
-          release: {
-            id: randomUUID(),
-            pinnedVersion: 1,
-            actorId: publisher.id,
-            actorRole: publisher.role,
-            scheduledFor: new Date(Date.now() - 1000).toISOString(),
-            state: "PENDING",
-          },
-        };
-        await db.$executeRaw`INSERT INTO "NPWorkingRevision"
+          // Emulate an immutable schedule accepted by the historical permissive writer.
+          const captured = await loadDisposableWorkingAggregate(
+            db,
+            source.id,
+            publisher,
+          );
+          const historicalSchedule = {
+            ...captured.aggregate,
+            release: {
+              id: randomUUID(),
+              pinnedVersion: 1,
+              actorId: publisher.id,
+              actorRole: publisher.role,
+              scheduledFor: new Date(Date.now() - 1000).toISOString(),
+              state: "PENDING",
+            },
+          };
+          await db.$executeRaw`INSERT INTO "NPWorkingRevision"
           (id, "pageId", version, "sourceVersion", "requestId", "requestHash", aggregate)
           VALUES (${randomUUID()}::uuid, ${source.id}, 2, ${captured.sourceVersion}, ${randomUUID()}::uuid,
             'historical-fixture', ${JSON.stringify(historicalSchedule)}::jsonb)`;
-        const { saveWorkingAggregate } =
-          await import("../services/working-aggregate-persistence.server");
-        await expect(
-          saveWorkingAggregate(db, await make("EXECUTE"), publisher, {
-            scheduledExecution: true,
-          }),
-        ).rejects.toThrow();
-        const valid = await make();
-        await saveDisposableWorkingAggregate(
-          db,
-          {
-            ...valid,
-            edit: {
-              ...valid.edit,
-              patch: { title: "Valid", slug: `valid-${randomUUID()}` },
+          const { saveWorkingAggregate } =
+            await import("../services/working-aggregate-persistence.server");
+          await expect(
+            saveWorkingAggregate(db, await make("EXECUTE"), publisher, {
+              scheduledExecution: true,
+            }),
+          ).rejects.toThrow();
+          const valid = await make();
+          await saveDisposableWorkingAggregate(
+            db,
+            {
+              ...valid,
+              edit: {
+                ...valid.edit,
+                patch: { title: "Valid", slug: `valid-${randomUUID()}` },
+              },
             },
-          },
-          publisher,
-        );
-        await saveDisposableWorkingAggregate(
-          db,
-          { ...(await make("RESTORE")), restoreVersion: 1 },
-          publisher,
-        );
-        const before = await db.page.findUniqueOrThrow({
-          where: { id: source.id },
-        });
-        await expect(
-          saveDisposableWorkingAggregate(db, await make("PUBLISH"), publisher),
-        ).rejects.toThrow();
+            publisher,
+          );
+          await saveDisposableWorkingAggregate(
+            db,
+            { ...(await make("RESTORE")), restoreVersion: 1 },
+            publisher,
+          );
+          const before = await db.page.findUniqueOrThrow({
+            where: { id: source.id },
+          });
+          await expect(
+            saveDisposableWorkingAggregate(
+              db,
+              await make("PUBLISH"),
+              publisher,
+            ),
+          ).rejects.toThrow();
+          expect(
+            await db.page.findUniqueOrThrow({ where: { id: source.id } }),
+          ).toEqual(before);
+          expect(
+            (await loadDisposableWorkingAggregate(db, source.id, publisher))
+              .version,
+          ).toBe(4);
+          await saveDisposableWorkingAggregate(
+            db,
+            await make("CANCEL_SCHEDULE"),
+            publisher,
+          );
+        } finally {
+          await db.page.update({
+            where: { id: source.id },
+            data: { title: source.title, slug: source.slug },
+          });
+        }
+
         expect(
           await db.page.findUniqueOrThrow({ where: { id: source.id } }),
-        ).toEqual(before);
-        expect(
-          (await loadDisposableWorkingAggregate(db, source.id, publisher))
-            .version,
-        ).toBe(4);
-        await saveDisposableWorkingAggregate(
-          db,
-          await make("CANCEL_SCHEDULE"),
-          publisher,
-        );
+        ).toMatchObject({
+          title: source.title,
+          slug: source.slug,
+          status: source.status,
+        });
       },
     );
 
@@ -1134,13 +1168,15 @@ describe.skipIf(!url)(
       ).rejects.toThrow("DRAFT_VERSION_CONFLICT");
     });
 
-    it("refuses rehearsal under the disposable harness schema-owner role", async () => {
+    it("refuses rehearsal under the schema-create-capable harness role", async () => {
       const { requirePrivateDraftAdmission, PrivateDraftUnavailableError } =
         await import("../services/private-draft-admission.server");
 
-      const [privileges] = await db.$queryRaw<{ owner: boolean }[]>`
-        SELECT has_schema_privilege('public', 'CREATE') AS owner`;
-      expect(privileges?.owner).toBe(true);
+      const [privileges] = await db.$queryRaw<
+        { canCreateInPublicSchema: boolean }[]
+      >`
+        SELECT has_schema_privilege('public', 'CREATE') AS "canCreateInPublicSchema"`;
+      expect(privileges?.canCreateInPublicSchema).toBe(true);
       vi.stubEnv("NEXTPRESS_PRIVATE_DRAFT_REHEARSAL", "enabled");
 
       try {

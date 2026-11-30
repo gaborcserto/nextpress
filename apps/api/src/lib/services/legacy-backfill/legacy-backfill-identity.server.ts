@@ -46,9 +46,21 @@ export async function verifyBackfillDatabase(db: PrismaClient) {
     { database: string; cluster: string; role: string; safe: boolean }[]
   >`
     SELECT current_database() AS database, (SELECT system_identifier::text FROM pg_control_system()) AS cluster,
-    current_user AS role, NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR pg_is_in_recovery()) AS safe
-    FROM pg_roles WHERE rolname = current_user`.catch(() => {
-    throw new BackfillFenceError("BACKFILL_IDENTITY_UNVERIFIABLE");
+    current_user AS role,
+    NOT (
+      rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls
+      OR pg_is_in_recovery()
+      OR EXISTS (SELECT 1 FROM pg_auth_members WHERE member = pg_roles.oid)
+    ) AS safe
+    FROM pg_roles WHERE rolname = current_user`.catch((error: unknown) => {
+    const code =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "42501"
+        ? "BACKFILL_CLUSTER_ID_UNAVAILABLE"
+        : "BACKFILL_IDENTITY_UNVERIFIABLE";
+    throw new BackfillFenceError(code);
   });
 
   if (

@@ -2,10 +2,18 @@ import { setTimeout } from "node:timers/promises";
 
 import type { ChildProcess } from "node:child_process";
 
-export async function waitForRehearsalApp(child: ChildProcess, url: string) {
+export async function waitForRehearsalApp(
+  child: ChildProcess,
+  url: string,
+  cancellation?: AbortSignal,
+) {
   const stopped = new AbortController();
   const deadline = AbortSignal.timeout(90_000);
-  const startup = AbortSignal.any([stopped.signal, deadline]);
+  const startup = AbortSignal.any(
+    cancellation
+      ? [stopped.signal, deadline, cancellation]
+      : [stopped.signal, deadline],
+  );
   let lastStatus: number | undefined;
 
   function onSpawnError(error: NodeJS.ErrnoException) {
@@ -31,25 +39,39 @@ export async function waitForRehearsalApp(child: ChildProcess, url: string) {
     }
 
     while (!startup.aborted) {
+      let response: Response | undefined;
+
       try {
-        const response = await fetch(url, {
+        response = await fetch(url, {
           signal: AbortSignal.any([startup, AbortSignal.timeout(5_000)]),
         });
+      } catch {
+        // The dev server may still be listening or compiling its first route.
+      }
+
+      if (response) {
         lastStatus = response.status;
         await response.body?.cancel();
+
+        if (response.status >= 400 && response.status !== 503) {
+          throw new Error(
+            `Readiness returned HTTP ${response.status} for ${url}`,
+          );
+        }
 
         if (response.ok && !startup.aborted) {
           return;
         }
-      } catch {
-        // The dev server may still be listening or compiling its first route.
       }
 
       // Exit and deadline both interrupt polling, including the sleep between probes.
       await setTimeout(250, undefined, { signal: startup }).catch(() => {});
     }
 
-    stopped.signal.throwIfAborted();
+    if (stopped.signal.aborted || cancellation?.aborted) {
+      throw startup.reason;
+    }
+
     throw new Error(
       `Readiness timed out for ${url} (last HTTP status: ${lastStatus ?? "none"})`,
     );

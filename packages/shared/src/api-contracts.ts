@@ -15,6 +15,7 @@ import {
   EditorImageSchema,
   GalleryIdsSchema,
   GalleryImageSchema,
+  ImageVariantSchema,
   MediaIdSchema,
   maxGalleryImages,
 } from "./media";
@@ -305,6 +306,7 @@ export const PublicCoverSchema = z
     gif: z.literal(true).optional(),
     width: z.number().int().nullable(),
     height: z.number().int().nullable(),
+    variants: z.array(ImageVariantSchema).optional(),
   })
   .nullable();
 

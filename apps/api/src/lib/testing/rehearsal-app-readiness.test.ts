@@ -15,6 +15,54 @@ const idleScript = "setInterval(() => {}, 1000)";
 const children: ChildProcess[] = [];
 const servers: Server[] = [];
 
+function waitForChildExit(child: ChildProcess, timeoutMs: number) {
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return Promise.resolve();
+  }
+
+  return new Promise<void>((resolve, reject) => {
+    const timeout = setTimeout(() => finish(new Error("Timed out")), timeoutMs);
+
+    function finish(error?: Error) {
+      clearTimeout(timeout);
+      child.off("exit", onExit);
+      child.off("error", onError);
+
+      if (error) {
+        reject(error);
+      } else {
+        resolve();
+      }
+    }
+
+    function onExit() {
+      finish();
+    }
+
+    function onError(error: Error) {
+      finish(error);
+    }
+
+    child.once("exit", onExit);
+    child.once("error", onError);
+  });
+}
+
+async function stopChild(child: ChildProcess) {
+  if (!child.pid || child.exitCode !== null || child.signalCode !== null) {
+    return;
+  }
+
+  child.kill("SIGTERM");
+
+  try {
+    await waitForChildExit(child, 2_000);
+  } catch {
+    child.kill("SIGKILL");
+    await waitForChildExit(child, 2_000);
+  }
+}
+
 function spawnNode(script: string) {
   const child = spawn(process.execPath, ["-e", script], { stdio: "ignore" });
   children.push(child);
@@ -65,20 +113,37 @@ function shortenDeadline(milliseconds = 100) {
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  const failures: unknown[] = [];
 
-  for (const child of children.splice(0)) {
-    child.kill();
-  }
+  const childCleanup = await Promise.allSettled(
+    children.splice(0).map(stopChild),
+  );
 
-  await Promise.all(
+  failures.push(
+    ...childCleanup
+      .filter((result) => result.status === "rejected")
+      .map((result) => result.reason),
+  );
+
+  const serverCleanup = await Promise.allSettled(
     servers.splice(0).map(
       (server) =>
-        new Promise<void>((resolve) => {
-          server.close(() => resolve());
+        new Promise<void>((resolve, reject) => {
+          server.close((error) => (error ? reject(error) : resolve()));
           server.closeAllConnections();
         }),
     ),
   );
+
+  failures.push(
+    ...serverCleanup
+      .filter((result) => result.status === "rejected")
+      .map((result) => result.reason),
+  );
+
+  if (failures.length) {
+    throw new AggregateError(failures, "Readiness test cleanup failed");
+  }
 });
 
 describe("waitForRehearsalApp", () => {
@@ -102,6 +167,41 @@ describe("waitForRehearsalApp", () => {
 
       await expect(waitForRehearsalApp(child, url)).resolves.toBeUndefined();
       expect(requests).toBe(2);
+    }, 10_000);
+
+    it.each([404, 500])(
+      "reports permanent HTTP %i instead of waiting for the startup deadline",
+      async (status) => {
+        const url = await startServer(statusHandler(status));
+        const child = spawnNode(idleScript);
+
+        await expect(waitForRehearsalApp(child, url)).rejects.toThrow(
+          `Readiness returned HTTP ${status} for ${url}`,
+        );
+      },
+    );
+
+    it("stops readiness polling when suite cleanup cancels startup", async () => {
+      let notifyRequest: () => void = () => {};
+      const requestSeen = new Promise<void>((resolve) => {
+        notifyRequest = resolve;
+      });
+      const url = await startServer((_request, response) => {
+        notifyRequest();
+        response.statusCode = 503;
+        response.end();
+      });
+
+      const child = spawnNode(idleScript);
+      const cancellation = new AbortController();
+      const readiness = waitForRehearsalApp(child, url, cancellation.signal);
+
+      await requestSeen;
+      cancellation.abort(new Error("Startup cancelled by suite cleanup"));
+
+      await expect(readiness).rejects.toThrow(
+        "Startup cancelled by suite cleanup",
+      );
     });
   });
 

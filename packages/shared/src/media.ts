@@ -1,5 +1,45 @@
 import { z } from "zod";
 
+export const imageVariantConfig = {
+  version: 1,
+  fit: "inside",
+  withoutEnlargement: true,
+  omitRedundant: true,
+  gifFrame: "first",
+  presets: {
+    thumbnail: 160,
+    small: 320,
+    medium: 640,
+    large: 1280,
+    xl: 1920,
+  },
+} as const;
+
+export const ImageVariantIdSchema = z.enum([
+  "thumbnail",
+  "small",
+  "medium",
+  "large",
+  "xl",
+]);
+export type ImageVariantId = z.infer<typeof ImageVariantIdSchema>;
+
+// Only completed, accessible derivatives belong in this descriptor.
+export const ImageVariantSchema = z.object({
+  id: ImageVariantIdSchema,
+  version: z.number().int().positive(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  mime: z.string().regex(/^image\/[a-z0-9.+-]+$/),
+  size: z.number().int().positive(),
+  url: z
+    .string()
+    .regex(
+      /^\/(?:api\/)?media\/[a-zA-Z0-9_-]{1,128}\/variants\/(thumbnail|small|medium|large|xl)$/,
+    ),
+});
+export type ImageVariant = z.infer<typeof ImageVariantSchema>;
+
 export const MediaMetadataSchema = z.object({
   id: z.string(),
   url: z.string(),
@@ -7,6 +47,7 @@ export const MediaMetadataSchema = z.object({
   mime: z.string(),
   width: z.number().int().nullable(),
   height: z.number().int().nullable(),
+  variants: z.array(ImageVariantSchema).optional(),
 });
 
 export const MediaIdSchema = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
@@ -27,6 +68,7 @@ export const EditorImageSchema = z.object({
   height: z.number().int().nullable().optional(),
   filename: z.string().nullable().optional(),
   caption: z.string().nullable().optional(),
+  variants: z.array(ImageVariantSchema).optional(),
 });
 export type EditorImage = z.infer<typeof EditorImageSchema>;
 export const GalleryImageSchema = EditorImageSchema.omit({

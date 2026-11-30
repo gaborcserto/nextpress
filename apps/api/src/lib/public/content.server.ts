@@ -13,7 +13,7 @@ import {
   resolvePageType,
   richContentText,
 } from "@nextpress/shared/content";
-import { maxGalleryImages } from "@nextpress/shared/media";
+import { imageVariantConfig, maxGalleryImages } from "@nextpress/shared/media";
 import {
   pageMediaIds,
   readPageDocument,
@@ -23,6 +23,7 @@ import { publishedPagePaths } from "@/lib/repos/page-hierarchy";
 
 import { publicPublicationWhere } from "./eligibility";
 import { parsePublicRichContent } from "./rich-content";
+import { projectVariantDescriptors } from "../services/media-variant-projection";
 
 import type {
   PublicContentSchema,
@@ -46,7 +47,27 @@ const publicContentSelect = {
     select: { taxonomy: { select: { type: true, slug: true, name: true } } },
   },
   cover: {
-    select: { url: true, alt: true, mime: true, width: true, height: true },
+    select: {
+      id: true,
+      key: true,
+      url: true,
+      alt: true,
+      mime: true,
+      width: true,
+      height: true,
+      variants: {
+        where: { version: imageVariantConfig.version },
+        select: {
+          variant: true,
+          version: true,
+          sourceKey: true,
+          width: true,
+          height: true,
+          mime: true,
+          size: true,
+        },
+      },
+    },
   },
 } satisfies Prisma.PageSelect;
 
@@ -68,6 +89,19 @@ const publicPageSelect = {
           height: true,
           caption: true,
           mime: true,
+          key: true,
+          variants: {
+            where: { version: imageVariantConfig.version },
+            select: {
+              variant: true,
+              version: true,
+              sourceKey: true,
+              width: true,
+              height: true,
+              mime: true,
+              size: true,
+            },
+          },
         },
       },
     },
@@ -88,15 +122,25 @@ async function projectPublicPage(
     ...(pageType === "gallery"
       ? {
           gallery: (row.gallery ?? []).flatMap(
-            ({ media: { mime, ...media } }) =>
-              media.url === `/media/${media.id}`
-                ? [
-                    {
-                      ...media,
-                      ...(mime === "image/gif" ? { gif: true as const } : {}),
-                    },
-                  ]
-                : [],
+            ({ media: { mime, key, variants, ...media } }) => {
+              if (media.url !== `/media/${media.id}`) {
+                return [];
+              }
+
+              const descriptors = projectVariantDescriptors(
+                media.id,
+                key,
+                variants,
+              );
+
+              return [
+                {
+                  ...media,
+                  ...(descriptors.length ? { variants: descriptors } : {}),
+                  ...(mime === "image/gif" ? { gif: true as const } : {}),
+                },
+              ];
+            },
           ),
         }
       : {}),
@@ -146,21 +190,32 @@ type PublicPostBatch = z.infer<typeof PublicPostBatchSchema>;
 function projectPublicCover(
   cover: PublicContentRow["cover"],
 ): PublicContent["cover"] {
-  return cover &&
-    cover.mime.startsWith("image/") &&
-    /^\/(?!\/)/.test(cover.url) &&
+  if (
+    !cover ||
+    !cover.mime.startsWith("image/") ||
+    !/^\/(?!\/)/.test(cover.url) ||
     // Rejecting control characters is intentional at this untrusted URL boundary.
     // eslint-disable-next-line no-control-regex
-    !/[\\\u0000-\u0020]/.test(cover.url)
-    ? {
-        url: cover.url,
-        alt: cover.alt ?? "",
-        ...(cover.mime === "image/gif" ? { gif: true as const } : {}),
-        ...(cover.alt === "" ? { decorative: true as const } : {}),
-        width: cover.width,
-        height: cover.height,
-      }
-    : null;
+    /[\\\u0000-\u0020]/.test(cover.url)
+  ) {
+    return null;
+  }
+
+  const variants = projectVariantDescriptors(
+    cover.id,
+    cover.key,
+    cover.variants,
+  );
+
+  return {
+    url: cover.url,
+    alt: cover.alt ?? "",
+    ...(variants.length ? { variants } : {}),
+    ...(cover.mime === "image/gif" ? { gif: true as const } : {}),
+    ...(cover.alt === "" ? { decorative: true as const } : {}),
+    width: cover.width,
+    height: cover.height,
+  };
 }
 
 async function projectPublicContent(

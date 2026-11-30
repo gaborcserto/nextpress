@@ -5,13 +5,20 @@ import { ContentForbiddenError } from "@/lib/auth/content-access";
 
 import { browseMedia } from "./media-library.server";
 
-const { findMany } = vi.hoisted(() => ({ findMany: vi.fn() }));
+const { findMany, variantFindMany } = vi.hoisted(() => ({
+  findMany: vi.fn(),
+  variantFindMany: vi.fn(),
+}));
 vi.mock("@nextpress/db/src/client", () => ({
-  prisma: { media: { findMany } },
+  prisma: {
+    media: { findMany },
+    mediaVariant: { findMany: variantFindMany },
+  },
 }));
 
 beforeEach(() => {
   findMany.mockReset();
+  variantFindMany.mockReset().mockResolvedValue([]);
 });
 
 describe("asset library", () => {
@@ -49,7 +56,10 @@ describe("asset library", () => {
         take: 25,
       }),
     );
-    expect(result).toEqual({ items: rows.slice(0, 24), hasMore: true });
+    expect(result).toEqual({
+      items: rows.slice(0, 24).map((item) => ({ ...item, variants: [] })),
+      hasMore: true,
+    });
   });
 
   it("keeps the original image-only default and supports the document filter", async () => {

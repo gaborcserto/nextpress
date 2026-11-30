@@ -1,38 +1,103 @@
 import sharp from "sharp";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { db, storage } = vi.hoisted(() => ({
+const { db, storage, derivativeStorage, generateVariants } = vi.hoisted(() => ({
   db: {
     media: { create: vi.fn(), findMany: vi.fn(), findUnique: vi.fn() },
+    mediaVariant: { findMany: vi.fn(), findUnique: vi.fn() },
     page: { findMany: vi.fn() },
     $transaction: vi.fn(),
   },
-  storage: { put: vi.fn(), read: vi.fn(), stream: vi.fn(), remove: vi.fn() },
+  storage: {
+    put: vi.fn(),
+    read: vi.fn(),
+    readBounded: vi.fn(),
+    stream: vi.fn(),
+    remove: vi.fn(),
+  },
+  derivativeStorage: { remove: vi.fn(), readBounded: vi.fn() },
+  generateVariants: vi.fn(),
 }));
 vi.mock("@nextpress/db/src/client", () => ({ prisma: db }));
-vi.mock("./media-storage.server", () => ({ mediaStorage: storage }));
+vi.mock("./media-storage.server", () => ({
+  mediaStorage: storage,
+  derivativeStorage,
+}));
+vi.mock("./media-variant-lifecycle.server", () => ({
+  generateMediaVariants: generateVariants,
+}));
 
 import {
   ContentForbiddenError,
   ContentNotFoundError,
 } from "@/lib/auth/content-access";
 
+import { processImageVariants } from "./media-variants.server";
 import {
   deleteMedia,
   listMedia,
+  MediaBusyError,
   MediaReferencedError,
   serveMedia,
+  serveMediaVariant,
+  storeMedia,
   uploadMedia,
 } from "./media.server";
 
 const actor = { id: "author", role: "AUTHOR" as const };
 const image =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVQImWNgYGBgAAAABQABh6FO1AAAAABJRU5ErkJggg==";
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
+  generateVariants.mockResolvedValue({ status: "complete", items: [] });
+  db.mediaVariant.findMany.mockResolvedValue([]);
+  db.media.findMany.mockResolvedValue([]);
 });
 
 describe("secure media boundaries", () => {
+  it("shares image processing capacity between uploads and variants", async () => {
+    let release = () => {};
+    let entered = 0;
+
+    let notify = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const ready = new Promise<void>((resolve) => {
+      notify = resolve;
+    });
+    const input = await sharp({
+      create: { width: 2, height: 2, channels: 3, background: "red" },
+    })
+      .png()
+      .toBuffer();
+
+    const consume = async () => {
+      entered++;
+
+      if (entered === 2) {
+        notify();
+      }
+
+      await gate;
+    };
+    const first = processImageVariants(input, "image/png", consume);
+    const second = processImageVariants(input, "image/png", consume);
+
+    try {
+      await ready;
+      await expect(
+        uploadMedia({ data: image, mime: "image/png", alt: null }, actor),
+      ).rejects.toBeInstanceOf(MediaBusyError);
+    } finally {
+      release();
+      await Promise.all([first, second]);
+    }
+  });
   it("accepts a valid image close to the maximum supported decoded upload size", async () => {
     const width = 1400;
     const raw = Buffer.alloc(width * width * 3);
@@ -67,6 +132,9 @@ describe("secure media boundaries", () => {
         data: expect.objectContaining({ size: expect.any(Number) }),
       }),
     );
+    expect(generateVariants).toHaveBeenCalledWith(
+      db.media.create.mock.calls[0][0].data.id,
+    );
   });
 
   it("checks the signature and complete image decoder before storage", async () => {
@@ -96,6 +164,79 @@ describe("secure media boundaries", () => {
         }),
       }),
     );
+    expect(generateVariants).toHaveBeenCalledWith(
+      db.media.create.mock.calls[0][0].data.id,
+    );
+  });
+
+  it("keeps canonical upload successful when derivative generation is unavailable", async () => {
+    db.media.create.mockResolvedValue({ id: "asset" });
+    generateVariants.mockResolvedValue({
+      status: "busy",
+      items: [],
+    });
+
+    await expect(
+      uploadMedia({ data: image, mime: "image/png", alt: null }, actor),
+    ).resolves.toEqual({ id: "asset" });
+
+    expect(storage.put).toHaveBeenCalledOnce();
+    expect(db.media.create).toHaveBeenCalledOnce();
+    expect(generateVariants).toHaveBeenCalledWith(
+      db.media.create.mock.calls[0][0].data.id,
+    );
+  });
+
+  it("keeps canonical upload successful after partial variant generation", async () => {
+    db.media.create.mockResolvedValue({ id: "asset" });
+    generateVariants.mockResolvedValue({
+      status: "partial",
+      items: [
+        { id: "thumbnail", status: "generated" },
+        { id: "small", status: "failed", reason: "processing" },
+      ],
+    });
+
+    await expect(
+      uploadMedia({ data: image, mime: "image/png", alt: null }, actor),
+    ).resolves.toMatchObject({ id: "asset" });
+
+    expect(storage.put).toHaveBeenCalledOnce();
+    expect(db.media.create).toHaveBeenCalledOnce();
+  });
+
+  it("stores the normalized animated GIF as the canonical upload", async () => {
+    const frames = Buffer.concat([
+      Buffer.alloc(200 * 100 * 3, 255),
+      Buffer.alloc(200 * 100 * 3),
+    ]);
+
+    const animated = await sharp(frames, {
+      raw: { width: 200, height: 200, pageHeight: 100, channels: 3 },
+    })
+      .gif({ delay: [100, 100] })
+      .toBuffer();
+    db.media.create.mockResolvedValue({ id: "animated" });
+
+    await uploadMedia(
+      { data: animated.toString("base64"), mime: "image/gif", alt: null },
+      actor,
+    );
+
+    const [key, canonical] = storage.put.mock.calls[0];
+
+    expect(key).toMatch(/\.gif$/);
+    expect(await sharp(canonical, { animated: true }).metadata()).toMatchObject(
+      { format: "gif", pages: 2 },
+    );
+  });
+
+  it("does not request variants for stored documents", async () => {
+    db.media.create.mockResolvedValue({ id: "document" });
+
+    await storeMedia(Buffer.from("pdf"), "pdf", "application/pdf", actor, {});
+
+    expect(generateVariants).not.toHaveBeenCalled();
   });
 
   it("rejects subscriber uploads and scopes authors' metadata", async () => {
@@ -177,6 +318,96 @@ describe("secure media boundaries", () => {
     ]);
     await expect(serveMedia("private")).rejects.toThrow();
     expect(storage.read).not.toHaveBeenCalled();
+  });
+
+  it("serves only current-source variants after checking public eligibility", async () => {
+    db.media.findUnique.mockResolvedValue({
+      key: "source.png",
+      mime: "image/png",
+      uploadedById: null,
+    });
+    db.page.findMany.mockResolvedValue([{ coverId: "asset" }]);
+    db.mediaVariant.findUnique.mockResolvedValue({
+      key: "private-opaque-key",
+      sourceKey: "source.png",
+      mime: "image/webp",
+      format: "webp",
+      size: 3,
+    });
+    derivativeStorage.readBounded.mockResolvedValue(Buffer.from("web"));
+
+    const response = await serveMediaVariant("asset", "thumbnail");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("image/webp");
+    expect(response.headers.get("Content-Length")).toBe("3");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await response.text()).toBe("web");
+    expect(derivativeStorage.readBounded).toHaveBeenCalledWith(
+      "private-opaque-key",
+      8_388_608,
+    );
+  });
+
+  it("uses bounded canonical fallback only for a thumbnail-sized asset", async () => {
+    db.media.findUnique.mockResolvedValue({
+      key: "tiny.png",
+      mime: "image/png",
+      uploadedById: "author",
+      width: 100,
+      height: 50,
+      size: 3,
+    });
+    db.mediaVariant.findUnique.mockResolvedValue(null);
+    storage.readBounded.mockResolvedValue(Buffer.from("png"));
+
+    const response = await serveMediaVariant("asset", "thumbnail", actor);
+
+    expect(response.headers.get("Content-Type")).toBe("image/png");
+    expect(response.headers.get("Content-Length")).toBe("3");
+    expect(await response.text()).toBe("png");
+    expect(storage.readBounded).toHaveBeenCalledWith("tiny.png", 262_144);
+
+    db.media.findUnique.mockResolvedValue({
+      key: "large.png",
+      mime: "image/png",
+      uploadedById: "author",
+      width: 320,
+      height: 180,
+      size: 3,
+    });
+    await expect(
+      serveMediaVariant("asset", "thumbnail", actor),
+    ).rejects.toBeInstanceOf(ContentNotFoundError);
+    expect(storage.readBounded).toHaveBeenCalledOnce();
+  });
+
+  it("does not read protected or obsolete variant files", async () => {
+    db.media.findUnique.mockResolvedValue({
+      key: "source.png",
+      mime: "image/png",
+      uploadedById: null,
+    });
+    db.page.findMany.mockResolvedValue([]);
+
+    await expect(
+      serveMediaVariant("private", "thumbnail"),
+    ).rejects.toBeInstanceOf(ContentNotFoundError);
+    expect(db.mediaVariant.findUnique).not.toHaveBeenCalled();
+    expect(derivativeStorage.readBounded).not.toHaveBeenCalled();
+
+    db.page.findMany.mockResolvedValue([{ coverId: "private" }]);
+    db.mediaVariant.findUnique.mockResolvedValue({
+      key: "obsolete",
+      sourceKey: "old-source.png",
+      mime: "image/webp",
+      format: "webp",
+      size: 3,
+    });
+    await expect(
+      serveMediaVariant("private", "thumbnail"),
+    ).rejects.toBeInstanceOf(ContentNotFoundError);
+    expect(derivativeStorage.readBounded).not.toHaveBeenCalled();
   });
 
   it("serves Unicode PDF attachments only while publicly referenced", async () => {
@@ -378,6 +609,8 @@ describe("media deletion transaction characterization", () => {
   const tx = {
     $executeRaw: vi.fn(),
     media: { findUnique: vi.fn(), delete: vi.fn(), count: vi.fn() },
+    mediaVariant: { findMany: vi.fn(), deleteMany: vi.fn() },
+    mediaVariantLease: { deleteMany: vi.fn() },
     page: { count: vi.fn() },
     pageRevision: { count: vi.fn() },
   };
@@ -391,6 +624,9 @@ describe("media deletion transaction characterization", () => {
     );
     tx.media.delete.mockResolvedValue({});
     tx.media.count.mockResolvedValue(0);
+    tx.mediaVariant.findMany.mockResolvedValue([]);
+    tx.mediaVariant.deleteMany.mockResolvedValue({ count: 0 });
+    tx.mediaVariantLease.deleteMany.mockResolvedValue({ count: 0 });
     tx.page.count.mockResolvedValue(0);
     tx.pageRevision.count.mockResolvedValue(0);
     storage.remove.mockImplementation(async () => {
@@ -398,7 +634,7 @@ describe("media deletion transaction characterization", () => {
       filePresent = false;
     });
     db.$transaction.mockImplementation(
-      async (callback: (client: typeof tx) => Promise<string | null>) => {
+      async (callback: (client: typeof tx) => Promise<unknown>) => {
         const result = await callback(tx);
         metadataPresent = false;
 
@@ -420,6 +656,36 @@ describe("media deletion transaction characterization", () => {
     expect(storage.remove).toHaveBeenCalledExactlyOnceWith(key);
   });
 
+  it("removes derivative metadata before the parent and bytes after commit", async () => {
+    tx.mediaVariant.findMany.mockResolvedValue([{ key: "variant-key" }]);
+    derivativeStorage.remove.mockImplementation(async () => {
+      expect(metadataPresent).toBe(false);
+    });
+
+    await deleteMedia("asset", actor);
+    expect(tx.mediaVariant.deleteMany).toHaveBeenCalledWith({
+      where: { mediaId: "asset" },
+    });
+    expect(tx.mediaVariant.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.media.delete.mock.invocationCallOrder[0],
+    );
+    expect(derivativeStorage.remove).toHaveBeenCalledWith("variant-key");
+  });
+
+  it("preserves derivative bytes on an ambiguous commit failure", async () => {
+    tx.mediaVariant.findMany.mockResolvedValue([{ key: "variant-key" }]);
+    db.$transaction.mockImplementation(
+      async (callback: (client: typeof tx) => Promise<unknown>) => {
+        await callback(tx);
+        throw new Error("commit failure");
+      },
+    );
+
+    await expect(deleteMedia("asset", actor)).rejects.toThrow("commit failure");
+    expect(derivativeStorage.remove).not.toHaveBeenCalled();
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+
   it("preserves the file when metadata deletion fails", async () => {
     tx.media.delete.mockRejectedValue(new Error("database failure"));
     await expect(deleteMedia("asset", actor)).rejects.toThrow(
@@ -432,7 +698,7 @@ describe("media deletion transaction characterization", () => {
 
   it("preserves the file when commit fails after the callback", async () => {
     db.$transaction.mockImplementation(
-      async (callback: (client: typeof tx) => Promise<string | null>) => {
+      async (callback: (client: typeof tx) => Promise<unknown>) => {
         await callback(tx);
         throw new Error("commit failure");
       },
@@ -461,6 +727,7 @@ describe("media deletion transaction characterization", () => {
           event: "media.cleanup_failed",
           operation: "media",
           category: "operational",
+          errorClass: "EACCES",
         });
         expect(JSON.stringify(log.mock.calls)).not.toContain("private path");
       }

@@ -3,8 +3,10 @@ import "server-only";
 import { prisma } from "@nextpress/db/src/client";
 import {
   documentMime,
+  imageVariantConfig,
   maxMediaUploadBytes,
   maxStoredMediaBytes,
+  ImageVariantIdSchema,
   MediaInputMimeSchema,
   MediaUploadSchema,
 } from "@nextpress/shared/media";
@@ -35,7 +37,15 @@ import {
   isMediaReferenced,
   isPdfPublic,
 } from "./media-library.server";
-import { mediaStorage } from "./media-storage.server";
+import {
+  acquireImageProcessingSlot,
+  releaseImageProcessingSlot,
+} from "./media-processing-capacity.server";
+import { derivativeStorage, mediaStorage } from "./media-storage.server";
+import { attachVariantDescriptors } from "./media-variant-descriptors.server";
+import { generateMediaVariants } from "./media-variant-lifecycle.server";
+
+import type { Prisma } from "@nextpress/db/generated/prisma/client";
 
 const metadata = {
   id: true,
@@ -49,9 +59,6 @@ export class MediaValidationError extends Error {}
 export class MediaReferencedError extends Error {}
 export class MediaBusyError extends Error {}
 
-let activeDecodes = 0;
-const maxActiveDecodes = 2;
-
 function missingFile(error: unknown) {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
@@ -61,27 +68,85 @@ async function cleanup(key: string) {
     await mediaStorage.remove(key);
   } catch (error) {
     if (!missingFile(error)) {
-      logCleanupFailure();
+      logCleanupFailure(error);
     }
   }
 }
 
-function logCleanupFailure() {
+function logCleanupFailure(error?: unknown) {
+  const code =
+    error instanceof Error && "code" in error && typeof error.code === "string"
+      ? error.code
+      : undefined;
+
   writeServerLog("api", "media.cleanup_failed", {
     ...apiLogContext(),
     operation: "media",
+    errorClass: code ?? (error instanceof Error ? error.name : undefined),
+  });
+}
+
+async function hasPublicMediaReference(id: string) {
+  const published = await prisma.page.findMany({
+    where: {
+      ...publicPublicationWhere(new Date()),
+      OR: [
+        { coverId: id },
+        {
+          type: "PAGE",
+          layout: "GALLERY",
+          gallery: { some: { mediaId: id } },
+        },
+        { pageDocument: { contains: JSON.stringify(id) } },
+        { content: { contains: id } },
+        { excerpt: { contains: id } },
+      ],
+    },
+    select: {
+      coverId: true,
+      type: true,
+      layout: true,
+      gallery: { where: { mediaId: id }, select: { mediaId: true }, take: 1 },
+      pageDocument: true,
+      content: true,
+      excerpt: true,
+    },
+  });
+
+  return published.some((page) => {
+    if (
+      page.coverId === id ||
+      (page.type === "PAGE" && page.layout === "GALLERY" && page.gallery.length)
+    ) {
+      return true;
+    }
+
+    const document = page.pageDocument
+      ? readPageDocument(page.pageDocument)
+      : null;
+    const richContentContainsAsset =
+      page.content?.includes(id) || page.excerpt?.includes(id);
+
+    return (
+      Boolean(richContentContainsAsset) ||
+      Boolean(
+        document?.supported && pageMediaIds(document.document).includes(id),
+      )
+    );
   });
 }
 
 export async function listMedia(actor: ContentActor) {
   contentWriteWhere(actor);
 
-  return prisma.media.findMany({
+  const items = await prisma.media.findMany({
     where: { ...mediaWriteWhere(actor), mime: { not: documentMime } },
-    select: metadata,
+    select: { ...metadata, key: true },
     take: 100,
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
+
+  return attachVariantDescriptors(items);
 }
 
 export async function uploadMedia(input: unknown, actor: ContentActor) {
@@ -100,11 +165,9 @@ export async function uploadMedia(input: unknown, actor: ContentActor) {
 
   let normalized: Awaited<ReturnType<typeof normalizeMediaImage>>;
 
-  if (activeDecodes >= maxActiveDecodes) {
+  if (!acquireImageProcessingSlot()) {
     throw new MediaBusyError();
   }
-
-  activeDecodes++;
 
   try {
     normalized = await normalizeMediaImage(bytes, parsed.mime);
@@ -115,7 +178,7 @@ export async function uploadMedia(input: unknown, actor: ContentActor) {
 
     throw new MediaValidationError();
   } finally {
-    activeDecodes--;
+    releaseImageProcessingSlot();
   }
 
   if (normalized.data.length > maxStoredMediaBytes) {
@@ -150,14 +213,18 @@ export async function storeMedia(
     await mediaStorage.put(key, bytes);
   } catch (error) {
     if (error instanceof AggregateError) {
-      logCleanupFailure();
+      logCleanupFailure(error);
     }
 
     throw error;
   }
 
+  let media:
+    | Prisma.MediaGetPayload<{ select: typeof libraryMetadata }>
+    | undefined;
+
   try {
-    return await prisma.media.create({
+    media = await prisma.media.create({
       data: {
         id,
         key,
@@ -183,16 +250,65 @@ export async function storeMedia(
       });
 
       if (committed) {
-        return committed;
+        media = committed;
+      } else {
+        await cleanup(key);
       }
+    } catch (lookupError) {
+      logCleanupFailure(lookupError);
 
-      await cleanup(key);
-    } catch {
-      logCleanupFailure();
+      throw error;
     }
 
-    throw error;
+    if (media === undefined) {
+      throw error;
+    }
   }
+
+  if (MediaInputMimeSchema.safeParse(mime).success) {
+    try {
+      const result = await generateMediaVariants(id);
+
+      if (result.status !== "complete") {
+        writeServerLog("api", "media.variants_generation_failed", {
+          ...apiLogContext(),
+          actorId: actor.id,
+          targetId: id,
+          resultStatus: result.status,
+          failedCount: result.items.filter((item) => item.status === "failed")
+            .length,
+        });
+      }
+    } catch {
+      writeServerLog("api", "media.variants_generation_failed", {
+        ...apiLogContext(),
+        actorId: actor.id,
+        targetId: id,
+        resultStatus: "unexpected_error",
+      });
+    }
+
+    try {
+      const [withVariants] = await attachVariantDescriptors([
+        { ...media, key },
+      ]);
+
+      return withVariants &&
+        "variants" in withVariants &&
+        withVariants.variants.length
+        ? withVariants
+        : media;
+    } catch {
+      writeServerLog("api", "media.variants_generation_failed", {
+        ...apiLogContext(),
+        actorId: actor.id,
+        targetId: id,
+        resultStatus: "metadata_unavailable",
+      });
+    }
+  }
+
+  return media;
 }
 
 export async function serveMedia(id: string, actor?: ContentActor) {
@@ -248,59 +364,7 @@ export async function serveMedia(id: string, actor?: ContentActor) {
   }
 
   if (!canManage) {
-    const published = await prisma.page.findMany({
-      where: {
-        ...publicPublicationWhere(new Date()),
-        OR: [
-          { coverId: id },
-          {
-            type: "PAGE",
-            layout: "GALLERY",
-            gallery: { some: { mediaId: id } },
-          },
-          { pageDocument: { contains: JSON.stringify(id) } },
-          { content: { contains: id } },
-          { excerpt: { contains: id } },
-        ],
-      },
-      select: {
-        coverId: true,
-        type: true,
-        layout: true,
-        gallery: { where: { mediaId: id }, select: { mediaId: true }, take: 1 },
-        pageDocument: true,
-        content: true,
-        excerpt: true,
-      },
-    });
-
-    const referenced = published.some((page) => {
-      if (
-        page.coverId === id ||
-        (page.type === "PAGE" &&
-          page.layout === "GALLERY" &&
-          page.gallery.length)
-      ) {
-        return true;
-      }
-
-      const document = page.pageDocument
-        ? readPageDocument(page.pageDocument)
-        : null;
-
-      const richContentContainsAsset =
-        page.content?.includes(id) || page.excerpt?.includes(id);
-
-      if (richContentContainsAsset) {
-        return true;
-      }
-
-      return (
-        document?.supported && pageMediaIds(document.document).includes(id)
-      );
-    });
-
-    if (!referenced) {
+    if (!(await hasPublicMediaReference(id))) {
       throw new ContentNotFoundError();
     }
   }
@@ -327,12 +391,137 @@ export async function serveMedia(id: string, actor?: ContentActor) {
   });
 }
 
+export async function serveMediaVariant(
+  id: string,
+  variant: string,
+  actor?: ContentActor,
+) {
+  const parsedVariant = ImageVariantIdSchema.safeParse(variant);
+
+  if (!parsedVariant.success) {
+    throw new ContentNotFoundError();
+  }
+
+  const media = await prisma.media.findUnique({
+    where: { id },
+    select: {
+      key: true,
+      mime: true,
+      uploadedById: true,
+      width: true,
+      height: true,
+      size: true,
+    },
+  });
+
+  const canManage =
+    actor &&
+    (isEditor(actor) ||
+      (actor.role === "AUTHOR" && media?.uploadedById === actor.id));
+
+  if (
+    !media?.key ||
+    !MediaInputMimeSchema.safeParse(media.mime).success ||
+    (!canManage && !(await hasPublicMediaReference(id)))
+  ) {
+    throw new ContentNotFoundError();
+  }
+
+  const metadata = await prisma.mediaVariant.findUnique({
+    where: {
+      mediaId_variant_version: {
+        mediaId: id,
+        variant: parsedVariant.data,
+        version: imageVariantConfig.version,
+      },
+    },
+  });
+
+  if (
+    !metadata &&
+    parsedVariant.data === "thumbnail" &&
+    media.width !== null &&
+    media.height !== null &&
+    Math.max(media.width, media.height) <= 160 &&
+    media.size !== null &&
+    media.size <= 262_144
+  ) {
+    let canonical: Buffer | null;
+
+    try {
+      canonical = await mediaStorage.readBounded(media.key, 262_144);
+    } catch (error) {
+      if (missingFile(error)) {
+        throw new ContentNotFoundError();
+      }
+
+      throw error;
+    }
+
+    if (!canonical || canonical.byteLength !== media.size) {
+      throw new ContentNotFoundError();
+    }
+
+    return new Response(new Uint8Array(canonical), {
+      headers: {
+        "Content-Type": media.mime,
+        "Content-Length": String(media.size),
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": "inline",
+      },
+    });
+  }
+
+  if (
+    !metadata ||
+    metadata.sourceKey !== media.key ||
+    metadata.mime !== "image/webp" ||
+    metadata.format !== "webp" ||
+    metadata.size < 1 ||
+    metadata.size > maxStoredMediaBytes
+  ) {
+    throw new ContentNotFoundError();
+  }
+
+  let bytes: Buffer | null;
+
+  try {
+    bytes = await derivativeStorage.readBounded(
+      metadata.key,
+      maxStoredMediaBytes,
+    );
+  } catch (error) {
+    if (missingFile(error)) {
+      throw new ContentNotFoundError();
+    }
+
+    throw error;
+  }
+
+  if (!bytes || bytes.byteLength !== metadata.size) {
+    throw new ContentNotFoundError();
+  }
+
+  return new Response(new Uint8Array(bytes), {
+    headers: {
+      "Content-Type": metadata.mime,
+      "Content-Length": String(metadata.size),
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, no-store",
+      "Content-Disposition": "inline",
+    },
+  });
+}
+
 export async function deleteMedia(id: string, actor: ContentActor) {
   const scope = mediaWriteWhere(actor);
 
   // Shared with revision writes so reference checks and deletion cannot race.
-  const key = await prisma.$transaction(async (tx) => {
+  const deleted = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(71520261111::bigint)`;
+    // Serialize with the source check and derivative insert in the lifecycle.
+    await tx.$executeRaw`SELECT id FROM "Media" WHERE id = ${id} FOR UPDATE`;
     const media = await tx.media.findUnique({ where: { id } });
 
     if (!media) {
@@ -352,14 +541,27 @@ export async function deleteMedia(id: string, actor: ContentActor) {
       (await tx.media.count({
         where: { key: media.key, id: { not: id } },
       }));
+
+    const variants = await tx.mediaVariant.findMany({
+      where: { mediaId: id },
+      select: { key: true },
+    });
+    await tx.mediaVariantLease.deleteMany({ where: { mediaId: id } });
+    await tx.mediaVariant.deleteMany({ where: { mediaId: id } });
     await tx.media.delete({ where: { id } });
 
-    return sharedKey ? null : media.key;
+    return { key: sharedKey ? null : media.key, variants };
   });
 
-  if (!key) {
-    return;
+  for (const variant of deleted.variants) {
+    try {
+      await derivativeStorage.remove(variant.key);
+    } catch (error) {
+      logCleanupFailure(error);
+    }
   }
 
-  await cleanup(key);
+  if (deleted.key) {
+    await cleanup(deleted.key);
+  }
 }

@@ -1,0 +1,300 @@
+import { execFileSync, spawn } from "node:child_process";
+import { createServer } from "node:net";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { waitForRehearsalApp } from "./rehearsal-app-readiness";
+
+import type { ChildProcess } from "node:child_process";
+
+type RehearsalWorkspace = "api" | "admin" | "web";
+
+type RunningApp = {
+  child?: ChildProcess;
+  key: string;
+  diagnostics: string;
+  stopping: boolean;
+  unexpectedExit?: string;
+  cancellation: AbortController;
+  ready: Promise<void>;
+};
+
+const repositoryRoot = fileURLToPath(
+  new URL("../../../../..", import.meta.url),
+);
+const ownedApps = new Map<string, RunningApp>();
+const startedApps = new Set<RunningApp>();
+const unexpectedExits = new Map<string, string>();
+
+function assertPortAvailable(port: number) {
+  return new Promise<void>((resolve, reject) => {
+    const server = createServer();
+
+    server.once("error", reject);
+    server.listen(port, "localhost", () => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+  });
+}
+
+function appReadinessPath(workspace: RehearsalWorkspace) {
+  return {
+    api: "api/health",
+    admin: "auth/sign-in",
+    web: "live-preview",
+  }[workspace];
+}
+
+function isRunning(child: ChildProcess) {
+  return child.exitCode === null && child.signalCode === null;
+}
+
+function waitForExit(child: ChildProcess, timeoutMs: number) {
+  if (!isRunning(child)) {
+    return Promise.resolve();
+  }
+
+  return new Promise<void>((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      child.off("exit", onExit);
+      reject(
+        new Error(
+          `Application process ${child.pid ?? "unknown"} did not exit within ${timeoutMs}ms`,
+        ),
+      );
+    }, timeoutMs);
+
+    function onExit() {
+      clearTimeout(timeout);
+      resolve();
+    }
+
+    child.once("exit", onExit);
+  });
+}
+
+function terminateOwnedApp(child: ChildProcess) {
+  if (!child.pid || !isRunning(child)) {
+    return Promise.resolve();
+  }
+
+  if (process.platform === "win32") {
+    try {
+      execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
+        stdio: "ignore",
+        windowsHide: true,
+        timeout: 10_000,
+      });
+    } catch (error) {
+      if (isRunning(child)) {
+        throw error;
+      }
+    }
+
+    return waitForExit(child, 10_000);
+  }
+
+  try {
+    process.kill(-child.pid, "SIGTERM");
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      !("code" in error) ||
+      error.code !== "ESRCH"
+    ) {
+      throw error;
+    }
+  }
+
+  return waitForExit(child, 10_000).catch(async () => {
+    try {
+      process.kill(-child.pid!, "SIGKILL");
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        !("code" in error) ||
+        error.code !== "ESRCH"
+      ) {
+        throw error;
+      }
+    }
+
+    await waitForExit(child, 5_000);
+  });
+}
+
+function launchOwnedApp(
+  app: RunningApp,
+  workspace: RehearsalWorkspace,
+  port: number,
+  environment: NodeJS.ProcessEnv,
+): ChildProcess {
+  const child = spawn(
+    process.execPath,
+    [
+      join(repositoryRoot, "node_modules", "next", "dist", "bin", "next"),
+      "dev",
+      "--hostname",
+      "localhost",
+      "--port",
+      String(port),
+    ],
+    {
+      cwd: join(repositoryRoot, "apps", workspace),
+      detached: process.platform !== "win32",
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: environment,
+    },
+  );
+
+  for (const stream of [child.stdout, child.stderr]) {
+    stream?.on("data", (chunk: Buffer) => {
+      app.diagnostics = `${app.diagnostics}${chunk.toString()}`.slice(-12_000);
+    });
+  }
+
+  child.once("exit", (code, signal) => {
+    if (!app.stopping && ownedApps.get(app.key) === app) {
+      unexpectedExits.set(
+        app.key,
+        `Application ${app.key} exited unexpectedly (${signal ?? `code ${code}`})`,
+      );
+      app.unexpectedExit = unexpectedExits.get(app.key);
+      ownedApps.delete(app.key);
+    }
+  });
+
+  return child;
+}
+
+export async function startRehearsalApp(
+  workspace: RehearsalWorkspace,
+  port: number,
+  environment: NodeJS.ProcessEnv,
+) {
+  const key = `${workspace}:${port}`;
+  const unexpectedExit = unexpectedExits.get(key);
+
+  if (unexpectedExit) {
+    unexpectedExits.delete(key);
+    throw new Error(unexpectedExit);
+  }
+
+  const existing = ownedApps.get(key);
+
+  if (existing) {
+    await existing.ready;
+
+    if (!existing.child || !isRunning(existing.child)) {
+      throw new Error(`Application ${key} exited after becoming ready`);
+    }
+
+    return;
+  }
+
+  const app: RunningApp = {
+    key,
+    diagnostics: "",
+    stopping: false,
+    cancellation: new AbortController(),
+    ready: Promise.resolve(),
+  };
+  ownedApps.set(key, app);
+  app.ready = (async () => {
+    try {
+      await assertPortAvailable(port);
+
+      if (app.stopping) {
+        throw new Error(`Application ${key} startup was cancelled`);
+      }
+
+      app.child = launchOwnedApp(app, workspace, port, environment);
+      startedApps.add(app);
+      await waitForRehearsalApp(
+        app.child,
+        `http://localhost:${port}/${appReadinessPath(workspace)}`,
+        app.cancellation.signal,
+      );
+    } catch (error) {
+      app.stopping = true;
+      let stopped = !app.child || !isRunning(app.child);
+
+      try {
+        if (app.child) {
+          await terminateOwnedApp(app.child);
+          stopped = true;
+        }
+      } catch (cleanupError) {
+        throw new AggregateError(
+          [error, cleanupError],
+          `Application ${key} failed to start and could not be stopped`,
+        );
+      } finally {
+        if (stopped) {
+          startedApps.delete(app);
+          unexpectedExits.delete(key);
+
+          if (ownedApps.get(key) === app) {
+            ownedApps.delete(key);
+          }
+        }
+      }
+
+      throw new Error(
+        `${error instanceof Error ? error.message : String(error)}\n--- ${port} recent output ---\n${app.diagnostics.trim() || "No output captured"}`,
+      );
+    }
+  })();
+
+  await app.ready;
+}
+
+export async function stopRehearsalApps() {
+  const apps = [...new Set([...ownedApps.values(), ...startedApps])].reverse();
+  const failures: Error[] = [];
+
+  for (const app of apps) {
+    app.stopping = true;
+    app.cancellation.abort(new Error(`Stopping suite-owned app ${app.key}`));
+
+    try {
+      await app.ready;
+    } catch (error) {
+      if (error instanceof AggregateError) {
+        failures.push(error);
+      }
+    }
+
+    try {
+      if (app.child) {
+        await terminateOwnedApp(app.child);
+      }
+
+      if (app.unexpectedExit) {
+        throw new Error(app.unexpectedExit);
+      }
+    } catch (error) {
+      failures.push(
+        new Error(`Could not stop suite-owned application ${app.key}`, {
+          cause: error,
+        }),
+      );
+    } finally {
+      startedApps.delete(app);
+
+      if (ownedApps.get(app.key) === app) {
+        ownedApps.delete(app.key);
+      }
+
+      unexpectedExits.delete(app.key);
+    }
+  }
+
+  if (failures.length) {
+    throw new AggregateError(
+      failures,
+      "One or more rehearsal apps did not stop cleanly",
+    );
+  }
+}

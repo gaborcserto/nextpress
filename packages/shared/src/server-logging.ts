@@ -29,6 +29,11 @@ const events = {
     level: "error",
     outcome: "failure",
   },
+  "media.variants_generation_failed": {
+    category: "audit",
+    level: "warn",
+    outcome: "failure",
+  },
   "admin.upstream.failed": {
     category: "operational",
     level: "error",
@@ -132,6 +137,10 @@ type AuditFields = {
   "page.hierarchy.updated": AuditTarget;
   "user.deleted": AuditTarget;
   "media.uploaded": AuditTarget;
+  "media.variants_generation_failed": AuditTarget & {
+    resultStatus: string;
+    failedCount?: number;
+  };
   "media.deleted": AuditTarget;
   "revision.saved": AuditTarget & { revisionId: string };
   "revision.transition": AuditTarget &
@@ -151,6 +160,8 @@ type LogFields = OperationalFields & {
   action?: unknown;
   revisionId?: unknown;
   sourceRevisionId?: unknown;
+  resultStatus?: unknown;
+  failedCount?: unknown;
 };
 
 function safeDiagnostic(value: unknown): string | undefined {
@@ -208,6 +219,8 @@ export function writeServerLog(
     action,
     revisionId,
     sourceRevisionId,
+    resultStatus,
+    failedCount,
   } = fields ?? {};
 
   const record = {
@@ -268,6 +281,18 @@ export function writeServerLog(
       allowedValue(["publish", "unpublish"], action) &&
       isEntityId(sourceRevisionId)
         ? sourceRevisionId
+        : undefined,
+    resultStatus:
+      event === "media.variants_generation_failed"
+        ? safeDiagnostic(resultStatus)
+        : undefined,
+    failedCount:
+      event === "media.variants_generation_failed" &&
+      typeof failedCount === "number" &&
+      Number.isInteger(failedCount) &&
+      failedCount >= 0 &&
+      failedCount <= 5
+        ? failedCount
         : undefined,
   };
 

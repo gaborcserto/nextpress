@@ -341,6 +341,8 @@ it.each([
 });
 
 it.each([
+  ["/api/media", "POST", 80000],
+  ["/api/media", "GET", 30000],
   ["/api/private-drafts/execute", "POST", 65000],
   ["/api/private-drafts/execute", "GET", 30000],
   ["/api/post", "POST", 30000],

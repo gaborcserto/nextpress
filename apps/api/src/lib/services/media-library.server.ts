@@ -16,6 +16,8 @@ import {
 import { publicPublicationWhere } from "@/lib/public/eligibility";
 import { escapeListSearch } from "@/lib/validation/list-query";
 
+import { attachVariantDescriptors } from "./media-variant-descriptors.server";
+
 import type { Prisma } from "@nextpress/db/generated/prisma/client";
 import type {
   AssetKind,
@@ -87,10 +89,12 @@ export async function browseMedia(
     orderBy: [order, { id: "asc" }],
     skip: (page - 1) * pageSize,
     take: pageSize + 1,
-    select: libraryMetadata,
+    select: { ...libraryMetadata, key: true },
   });
 
-  return { items: items.slice(0, pageSize), hasMore: items.length > pageSize };
+  const pageItems = await attachVariantDescriptors(items.slice(0, pageSize));
+
+  return { items: pageItems, hasMore: items.length > pageSize };
 }
 
 export async function isMediaReferenced(
@@ -143,14 +147,20 @@ export async function isPdfPublic(id: string) {
 export async function mediaDetails(id: string, actor: ContentActor) {
   const item = await prisma.media.findUnique({
     where: { id, ...mediaWriteWhere(actor) },
-    select: { ...libraryMetadata, uploadedById: true },
+    select: { ...libraryMetadata, key: true, uploadedById: true },
   });
 
   if (!item) {
     throw new ContentNotFoundError();
   }
 
-  const { uploadedById, ...metadata } = item;
+  const [withVariants] = await attachVariantDescriptors([item]);
+
+  if (!withVariants) {
+    throw new ContentNotFoundError();
+  }
+
+  const { uploadedById, ...metadata } = withVariants;
   const [inUse, publiclyAvailable] = await Promise.all([
     isEditor(actor) ? isMediaReferenced(id, prisma) : null,
     item.mime === documentMime ? isPdfPublic(id) : undefined,

@@ -19,6 +19,9 @@ import {
   MediaBusyError,
 } from "@/lib/services/media.server";
 
+export const runtime = "nodejs";
+export const maxDuration = 90;
+
 export const GET = withAuth(
   ["ADMIN", "EDITOR", "AUTHOR"],
   async (_req, _ctx, { session }) => {

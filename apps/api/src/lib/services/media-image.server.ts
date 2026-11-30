@@ -6,7 +6,7 @@ import { stripGifMetadata } from "./media-gif.server";
 
 import type { MediaInputMime } from "@nextpress/shared/media";
 
-const maxPixels = 16_000_000;
+export const maxImagePixels = 16_000_000;
 const maxDimension = 8192;
 const maxFrames = 100;
 const maxDurationMs = 60_000;
@@ -87,7 +87,7 @@ function verifyAvifBrand(bytes: Buffer) {
   }
 }
 
-export async function normalizeMediaImage(bytes: Buffer, mime: MediaInputMime) {
+export async function inspectMediaImage(bytes: Buffer, mime: MediaInputMime) {
   if (!matchesSignature(bytes, mime)) {
     throw new Error("Invalid image signature");
   }
@@ -110,7 +110,7 @@ export async function normalizeMediaImage(bytes: Buffer, mime: MediaInputMime) {
 
   const { decoder, encoder, extension } = formats[mime];
   const image = sharp(bytes, {
-    limitInputPixels: maxPixels,
+    limitInputPixels: maxImagePixels,
     failOn: "warning",
     animated: mime === "image/gif",
   });
@@ -139,12 +139,19 @@ export async function normalizeMediaImage(bytes: Buffer, mime: MediaInputMime) {
     frameHeight > maxDimension ||
     frames < 1 ||
     frames > maxFrames ||
-    metadata.width * frameHeight * frames > maxPixels ||
+    metadata.width * frameHeight * frames > maxImagePixels ||
     (metadata.delay?.reduce((sum, delay) => sum + Math.max(delay, 100), 0) ??
       0) > maxDurationMs
   ) {
     throw new Error("Image exceeds processing limits");
   }
+
+  return { image, metadata, frameHeight, encoder, extension };
+}
+
+export async function normalizeMediaImage(bytes: Buffer, mime: MediaInputMime) {
+  const { image, metadata, frameHeight, encoder, extension } =
+    await inspectMediaImage(bytes, mime);
 
   const encoding = {
     png: {},
@@ -158,7 +165,7 @@ export async function normalizeMediaImage(bytes: Buffer, mime: MediaInputMime) {
 
     // Decode the sanitized image in full before making any durable write.
     await sharp(data, {
-      limitInputPixels: maxPixels,
+      limitInputPixels: maxImagePixels,
       failOn: "warning",
       animated: true,
     })

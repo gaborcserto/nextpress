@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { mediaStorage } from "./media-storage.server";
 
-let root: string;
+let root: string | undefined;
 const key = "e5ec1005-0000-4000-8000-000000000001.png";
 
 beforeEach(async () => {
@@ -15,7 +15,10 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllEnvs();
-  await rm(root, { recursive: true, force: true });
+
+  if (root) {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 it("reads existing PNG keys and refuses to overwrite their bytes", async () => {
@@ -26,6 +29,14 @@ it("reads existing PNG keys and refuses to overwrite their bytes", async () => {
     code: "EEXIST",
   });
   await expect(mediaStorage.read(key)).resolves.toEqual(original);
+});
+
+it("reads canonical objects only within an explicit size bound", async () => {
+  const bytes = Buffer.from([1, 2, 3]);
+  await mediaStorage.put(key, bytes);
+
+  await expect(mediaStorage.readBounded(key, 3)).resolves.toEqual(bytes);
+  await expect(mediaStorage.readBounded(key, 2)).resolves.toBeNull();
 });
 
 it("rejects keys outside the storage root", async () => {

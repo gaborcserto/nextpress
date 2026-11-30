@@ -2,6 +2,33 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 
 describe("Prisma schema", () => {
+  it("keeps derivative identity unique and requires explicit parent cleanup", async () => {
+    const schema = await readFile(
+      new URL("../prisma/schema.prisma", import.meta.url),
+      "utf8",
+    );
+
+    const migration = await readFile(
+      new URL(
+        "../prisma/migrations/20261129120000_media_variants/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+
+    expect(schema).toMatch(/@@id\(\[mediaId, variant, version\]\)/);
+    expect(schema).toMatch(
+      /media Media @relation\(fields: \[mediaId\], references: \[id\], onDelete: Restrict\)/,
+    );
+    expect(migration).toContain(
+      'PRIMARY KEY ("mediaId", "variant", "version")',
+    );
+    expect(migration).toContain(
+      'FOREIGN KEY ("mediaId") REFERENCES "Media"("id") ON DELETE RESTRICT',
+    );
+    expect(migration).toContain('CREATE UNIQUE INDEX "MediaVariant_key_key"');
+  });
+
   it("uses PostgreSQL without connecting to a database", async () => {
     const schemaUrl = new URL("../prisma/schema.prisma", import.meta.url);
     const schema = await readFile(schemaUrl, "utf8");

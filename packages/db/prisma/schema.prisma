@@ -271,6 +271,40 @@ model Media {
   back_ContentRevisionMedia_target ContentRevisionMedia[] @relation("ContentRevisionMedia_target")
 
   privateWorkingReferences NPWorkingMedia[]
+  variants                 MediaVariant[]
+}
+
+model MediaVariant {
+  mediaId   String
+  variant   String
+  version   Int
+  sourceKey String
+  width     Int
+  height    Int
+  format    String
+  mime      String
+  size      Int
+  key       String   @unique
+  createdAt DateTime @default(now())
+
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@id([mediaId, variant, version])
+}
+
+model MediaVariantLease {
+  mediaId   String   @id
+  token     String   @unique
+  expiresAt DateTime
+}
+
+model MediaVariantAttemptFile {
+  key       String   @id
+  mediaId   String
+  token     String
+  createdAt DateTime @default(now())
+
+  @@index([mediaId, token])
 }
 
 model Taxonomy {

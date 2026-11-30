@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "openapi:validate": "vitest run src/lib/api/openapi.test.ts",
     "openapi:export": "tsx scripts/export-openapi.ts",
+    "media:variants:backfill": "tsx scripts/media-variant-backfill.ts",
     "test:postgres-outage": "tsx scripts/postgres-outage.ts"
   },
   "dependencies": {

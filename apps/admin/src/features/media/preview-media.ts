@@ -39,7 +39,7 @@ export function previewMediaIds(snapshot: LivePreviewSnapshot) {
 
 export async function loadPreviewMedia(id: string, signal: AbortSignal) {
   try {
-    const response = await fetch(`/api/media/${id}`, {
+    const response = await fetch(`/api/media/${id}/variants/thumbnail`, {
       signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
       redirect: "error",
       cache: "no-store",

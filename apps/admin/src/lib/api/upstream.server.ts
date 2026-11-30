@@ -66,10 +66,12 @@ export async function forwardApiRequest(request: Request): Promise<Response> {
   }
 
   const deadline = AbortSignal.timeout(
-    incoming.pathname === "/api/private-drafts/execute" &&
-      request.method === "POST"
-      ? 65000
-      : 30000,
+    request.method === "POST" && incoming.pathname === "/api/media"
+      ? 80000
+      : request.method === "POST" &&
+          incoming.pathname === "/api/private-drafts/execute"
+        ? 65000
+        : 30000,
   );
   const signal = AbortSignal.any([request.signal, deadline]);
   let failureCode: FailureCode = "configuration";

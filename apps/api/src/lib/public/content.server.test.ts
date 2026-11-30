@@ -355,6 +355,21 @@ describe("public published content boundary", () => {
     const now = new Date();
     const published = {
       ...row,
+      cover: {
+        ...row.cover,
+        id: "cover-id",
+        variants: [
+          {
+            variant: "small",
+            version: 1,
+            sourceKey: row.cover.key,
+            width: 320,
+            height: 240,
+            mime: "image/webp",
+            size: 1234,
+          },
+        ],
+      },
       excerpt: "A short summary",
       publishedAt: new Date(now.getTime() - 1000),
     };
@@ -438,6 +453,17 @@ describe("public published content boundary", () => {
             alt: row.cover.alt,
             width: row.cover.width,
             height: row.cover.height,
+            variants: [
+              {
+                id: "small",
+                version: 1,
+                width: 320,
+                height: 240,
+                mime: "image/webp",
+                size: 1234,
+                url: "/media/cover-id/variants/small",
+              },
+            ],
           },
           slug: "published",
           title: "Published",

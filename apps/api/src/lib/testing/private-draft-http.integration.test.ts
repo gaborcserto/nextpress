@@ -1,82 +1,56 @@
 import { WorkingAggregateEnvelopeSchema } from "@nextpress/shared/working-aggregate";
-import { chromium, expect as browserExpect } from "@playwright/test";
+import { chromium, expect as playwrightExpect } from "@playwright/test";
 import { hash } from "bcryptjs";
-import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { createServer } from "node:net";
-import { resolve } from "node:path";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { disposableDatabaseName } from "./disposable-database";
 import { verifyDisposableDatabase } from "./docker-database";
-import { waitForRehearsalApp } from "./rehearsal-app-readiness";
+import {
+  startRehearsalApp,
+  stopRehearsalApps,
+} from "./rehearsal-app-processes";
 
 import type { WorkingAggregateEnvelope } from "@nextpress/shared/working-aggregate";
-import type { ChildProcess } from "node:child_process";
+import type { Page } from "@playwright/test";
 
 const ownerUrl = process.env.NEXTPRESS_CONTENT_TEST_DATABASE_URL;
 const appUrl = process.env.NEXTPRESS_PRIVATE_TEST_DATABASE_URL;
 const apiOrigin = "http://localhost:49312";
 const adminOrigin = "http://localhost:49311";
 const webOrigin = "http://localhost:49310";
+const browserTimeoutMs = 20_000;
+const browserExpect = playwrightExpect.configure({ timeout: browserTimeoutMs });
 const password = "Disposable private rehearsal passphrase 2026";
 const email = `private-${randomUUID()}@example.invalid`;
 const authorId = `private-${randomUUID()}`;
 const tagId = `private-tag-${randomUUID()}`;
-const processes: { child: ChildProcess; port: number }[] = [];
 let db: typeof import("@nextpress/db/src/client").prisma;
 let client: Client;
 let cookie = "";
-
-async function freePort(port: number) {
-  const server = createServer();
-  await new Promise<void>((done, reject) => {
-    server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => server.close(() => done()));
-  });
-}
+let previewStorageRoot: string | undefined;
+const originalMediaStorageRoot = process.env.MEDIA_STORAGE_ROOT;
 
 async function startApp(workspace: "api" | "admin" | "web", port: number) {
-  await freePort(port);
-  const readinessPath = {
-    api: "api/health",
-    admin: "auth/sign-in",
-    web: "live-preview",
-  }[workspace];
-  const child = spawn(
-    process.execPath,
-    [
-      resolve("../../node_modules/next/dist/bin/next"),
-      "dev",
-      "--hostname",
-      "localhost",
-      "--port",
-      String(port),
-    ],
-    {
-      cwd: resolve(`../${workspace}`),
-      windowsHide: true,
-      stdio: "ignore",
-      env: {
-        ...process.env,
-        NODE_ENV: "development",
-        NEXTPRESS_E2E: "1",
-        DATABASE_URL: appUrl,
-        NEXTPRESS_BACKFILL_DATABASE_ROLE: "np_private_app",
-        NEXTPRESS_PRIVATE_DRAFT_REHEARSAL: "enabled",
-        BETTER_AUTH_URL: adminOrigin,
-        NEXT_PUBLIC_BETTER_AUTH_URL: adminOrigin,
-        NEXT_PUBLIC_ADMIN_URL: adminOrigin,
-        BETTER_AUTH_SECRET: "private-rehearsal-disposable-auth-secret-2026",
-        API_INTERNAL_ORIGIN: apiOrigin,
-        NEXT_PUBLIC_PREVIEW_ORIGIN: webOrigin,
-        PREVIEW_ADMIN_ORIGIN: adminOrigin,
-      },
-    },
-  );
-  processes.push({ child, port });
-  await waitForRehearsalApp(child, `http://localhost:${port}/${readinessPath}`);
+  await startRehearsalApp(workspace, port, {
+    ...process.env,
+    NODE_ENV: "development",
+    NEXTPRESS_E2E: "1",
+    DATABASE_URL: appUrl,
+    NEXTPRESS_BACKFILL_DATABASE_ROLE: "np_private_app",
+    NEXTPRESS_PRIVATE_DRAFT_REHEARSAL: "enabled",
+    BETTER_AUTH_URL: adminOrigin,
+    NEXT_PUBLIC_BETTER_AUTH_URL: adminOrigin,
+    NEXT_PUBLIC_ADMIN_URL: adminOrigin,
+    BETTER_AUTH_SECRET: "private-rehearsal-disposable-auth-secret-2026",
+    API_INTERNAL_ORIGIN: apiOrigin,
+    NEXT_PUBLIC_PREVIEW_ORIGIN: webOrigin,
+    PREVIEW_ADMIN_ORIGIN: adminOrigin,
+  });
 }
 
 function http(
@@ -136,6 +110,199 @@ function command(draft: WorkingAggregateEnvelope, patch = {}) {
   };
 }
 
+async function withUserRole<T>(roleId: string, run: () => Promise<T>) {
+  const user = await db.user.findUniqueOrThrow({
+    where: { id: authorId },
+    select: { roleId: true },
+  });
+
+  try {
+    await db.user.update({ where: { id: authorId }, data: { roleId } });
+
+    return await run();
+  } finally {
+    await db.user.update({
+      where: { id: authorId },
+      data: { roleId: user.roleId },
+    });
+  }
+}
+
+async function withPageAuthor<T>(
+  pageId: string,
+  authorIdValue: string | null,
+  run: () => Promise<T>,
+) {
+  const page = await db.page.findUniqueOrThrow({
+    where: { id: pageId },
+    select: { authorId: true },
+  });
+
+  try {
+    await db.page.update({
+      where: { id: pageId },
+      data: { authorId: authorIdValue },
+    });
+
+    return await run();
+  } finally {
+    await db.page.update({
+      where: { id: pageId },
+      data: { authorId: page.authorId },
+    });
+  }
+}
+
+async function withTemporaryAppearance<T>(run: () => Promise<T>) {
+  const original = await db.siteSettings.findUnique({
+    where: { id: "default" },
+    select: { stylePreset: true, postsPerPage: true },
+  });
+
+  try {
+    return await run();
+  } finally {
+    if (original) {
+      await db.siteSettings.update({
+        where: { id: "default" },
+        data: original,
+      });
+    } else {
+      await db.siteSettings.deleteMany({ where: { id: "default" } });
+    }
+  }
+}
+
+async function withoutExistingHomepage<T>(run: () => Promise<T>) {
+  const homepages = await db.page.findMany({
+    where: { layout: "HOME" },
+    select: { id: true },
+  });
+
+  const pageIds = homepages.map(({ id }) => id);
+
+  try {
+    if (pageIds.length) {
+      await db.page.updateMany({
+        where: { id: { in: pageIds } },
+        data: { layout: "STANDARD" },
+      });
+    }
+
+    return await run();
+  } finally {
+    if (pageIds.length) {
+      await db.page.updateMany({
+        where: { id: { in: pageIds } },
+        data: { layout: "HOME" },
+      });
+    }
+  }
+}
+
+async function signIn(page: Page, rememberedEmail?: string) {
+  if (rememberedEmail) {
+    await page.addInitScript(
+      ({ origin, emailValue }) => {
+        if (location.origin === origin) {
+          localStorage.setItem("nextpress.admin.remembered-email", emailValue);
+        }
+      },
+      { origin: adminOrigin, emailValue: rememberedEmail },
+    );
+  }
+
+  await page.goto(`${adminOrigin}/auth/sign-in`);
+  const emailInput = page.getByLabel("Email", { exact: true });
+
+  if (rememberedEmail) {
+    await browserExpect(emailInput).toHaveValue(rememberedEmail, {
+      timeout: browserTimeoutMs,
+    });
+  }
+
+  await emailInput.fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  const signInButton = page.getByRole("button", {
+    name: "Sign in",
+    exact: true,
+  });
+
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (candidate) =>
+        candidate.url() === `${adminOrigin}/api/auth/sign-in/email` &&
+        candidate.request().method() === "POST",
+    ),
+    signInButton.click(),
+  ]);
+
+  expect(response.status()).toBe(200);
+  await page.waitForURL(`${adminOrigin}/admin`);
+}
+
+function configureBrowserPage(page: Page) {
+  page.setDefaultTimeout(browserTimeoutMs);
+  page.setDefaultNavigationTimeout(browserTimeoutMs);
+}
+
+async function observePreviewSnapshots(page: Page) {
+  await page.addInitScript(() => {
+    window.addEventListener("message", ({ data }) => {
+      if (
+        data?.type === "nextpress:preview" &&
+        typeof data.snapshot?.layout === "string"
+      ) {
+        document.documentElement.dataset.previewLayout = data.snapshot.layout;
+        document.documentElement.dataset.previewTitle = data.snapshot.title;
+      }
+    });
+  });
+}
+
+function captureBrowserErrors(page: Page) {
+  const errors: string[] = [];
+
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(`console: ${message.text()}`);
+    }
+  });
+  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  page.on("requestfailed", (request) => {
+    errors.push(
+      `request failed: ${request.url()} (${request.failure()?.errorText ?? "unknown"})`,
+    );
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 400) {
+      errors.push(`HTTP ${response.status()}: ${response.url()}`);
+    }
+  });
+
+  return errors;
+}
+
+async function browserDiagnostics(page: Page, errors: string[]) {
+  const frames = await Promise.all(
+    page.frames().map(async (frame) => {
+      let body = "unavailable";
+
+      try {
+        body = (await frame.locator("body").innerText({ timeout: 1_000 }))
+          .slice(0, 500)
+          .replace(/\s+/g, " ");
+      } catch {
+        // A frame may navigate or close while diagnostics are collected.
+      }
+
+      return `${frame.url()}: ${body}`;
+    }),
+  );
+
+  return [...errors.slice(-30), ...frames].join("\n");
+}
+
 describe.skipIf(!ownerUrl || !appUrl)(
   "non-owner private draft HTTP and browser rehearsal",
   () => {
@@ -154,13 +321,18 @@ describe.skipIf(!ownerUrl || !appUrl)(
       await client.connect();
       const identity = await client.query<{
         role: string;
-        owner: boolean;
-        privileged: boolean;
+        canCreateInPublicSchema: boolean;
+        hasElevatedRoleAttributes: boolean;
       }>(`SELECT current_user AS role,
-      has_schema_privilege('public','CREATE') AS owner, (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls) AS privileged
+      has_schema_privilege('public','CREATE') AS "canCreateInPublicSchema",
+      (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls) AS "hasElevatedRoleAttributes"
       FROM pg_roles WHERE rolname=current_user`);
       expect(identity.rows).toEqual([
-        { role: "np_private_app", owner: false, privileged: false },
+        {
+          role: "np_private_app",
+          canCreateInPublicSchema: false,
+          hasElevatedRoleAttributes: false,
+        },
       ]);
       await expect(
         client.query('ALTER TABLE "NPWorkingRevision" DISABLE TRIGGER ALL'),
@@ -183,6 +355,10 @@ describe.skipIf(!ownerUrl || !appUrl)(
       await db.taxonomy.create({
         data: { id: tagId, type: "TAG", name: "Rehearsal tag", slug: tagId },
       });
+      previewStorageRoot = await mkdtemp(
+        join(tmpdir(), "nextpress-private-preview-"),
+      );
+      process.env.MEDIA_STORAGE_ROOT = previewStorageRoot;
       await startApp("api", 49312);
       const signIn = await http(
         "/api/auth/sign-in/email",
@@ -200,54 +376,35 @@ describe.skipIf(!ownerUrl || !appUrl)(
     }, 120000);
 
     afterAll(async () => {
-      try {
-        for (const { child, port } of processes.reverse()) {
-          if (
-            !child.pid ||
-            child.exitCode !== null ||
-            child.signalCode !== null
-          ) {
-            continue;
+      const failures: unknown[] = [];
+
+      for (const cleanup of [
+        stopRehearsalApps,
+        async () => client?.end(),
+        async () => db?.$disconnect(),
+        async () => {
+          if (previewStorageRoot) {
+            await rm(previewStorageRoot, { recursive: true, force: true });
           }
-
-          if (process.platform === "win32") {
-            try {
-              execFileSync(
-                "taskkill",
-                ["/PID", String(child.pid), "/T", "/F"],
-                {
-                  stdio: "ignore",
-                  windowsHide: true,
-                },
-              );
-            } catch (failure) {
-              // The child can exit between the Node status check and taskkill.
-              try {
-                process.kill(child.pid, 0);
-              } catch (probe) {
-                if (
-                  probe instanceof Error &&
-                  "code" in probe &&
-                  probe.code === "ESRCH"
-                ) {
-                  await freePort(port);
-                  continue;
-                }
-
-                throw probe;
-              }
-
-              throw failure;
-            }
-          } else {
-            child.kill("SIGTERM");
-          }
+        },
+      ]) {
+        try {
+          await cleanup();
+        } catch (error) {
+          failures.push(error);
         }
-      } finally {
-        await client?.end();
-        await db?.$disconnect();
       }
-    }, 30000);
+
+      if (originalMediaStorageRoot === undefined) {
+        delete process.env.MEDIA_STORAGE_ROOT;
+      } else {
+        process.env.MEDIA_STORAGE_ROOT = originalMediaStorageRoot;
+      }
+
+      if (failures.length) {
+        throw new AggregateError(failures, "Private rehearsal cleanup failed");
+      }
+    }, 60000);
 
     it.each(["PAGE", "POST"] as const)(
       "saves, recovers, replays and logically resets %s without changing public content",
@@ -393,25 +550,12 @@ describe.skipIf(!ownerUrl || !appUrl)(
           (await http(path, "PUT", { ...input, legacyRevisionId: "other" }))
             .status,
         ).toBe(409);
-        await db.page.update({
-          where: { id: page.id },
-          data: { authorId: null },
+        await withPageAuthor(page.id, null, async () => {
+          expect((await http(path, "PUT", input)).status).toBe(404);
         });
-        expect((await http(path, "PUT", input)).status).toBe(404);
-        await db.page.update({ where: { id: page.id }, data: { authorId } });
-        await db.user.update({
-          where: { id: authorId },
-          data: { roleId: "b04-subscriber" },
-        });
-
-        try {
+        await withUserRole("b04-subscriber", async () => {
           expect((await http(path, "PUT", input)).status).toBe(403);
-        } finally {
-          await db.user.update({
-            where: { id: authorId },
-            data: { roleId: "b04-author" },
-          });
-        }
+        });
 
         expect(
           await db.pageRevision.findUnique({ where: { id: historical.id } }),
@@ -459,25 +603,17 @@ describe.skipIf(!ownerUrl || !appUrl)(
           )
         ).status,
       ).toBe(403);
-      await db.page.update({
-        where: { id: page.id },
-        data: { authorId: null },
+      await withPageAuthor(page.id, null, async () => {
+        expect((await http(`/api/private-drafts/${page.id}`)).status).toBe(404);
+        expect(
+          (await http(`/api/private-drafts/${page.id}`, "PUT", restore)).status,
+        ).toBe(404);
       });
-      expect((await http(`/api/private-drafts/${page.id}`)).status).toBe(404);
-      expect(
-        (await http(`/api/private-drafts/${page.id}`, "PUT", restore)).status,
-      ).toBe(404);
-      await db.user.update({
-        where: { id: authorId },
-        data: { roleId: "b04-subscriber" },
-      });
-      expect((await http(`/api/private-drafts/${page.id}`)).status).toBe(403);
-      expect(
-        (await http(`/api/private-drafts/${page.id}`, "PUT", restore)).status,
-      ).toBe(403);
-      await db.user.update({
-        where: { id: authorId },
-        data: { roleId: "b04-author" },
+      await withUserRole("b04-subscriber", async () => {
+        expect((await http(`/api/private-drafts/${page.id}`)).status).toBe(403);
+        expect(
+          (await http(`/api/private-drafts/${page.id}`, "PUT", restore)).status,
+        ).toBe(403);
       });
     }, 60000);
 
@@ -599,15 +735,11 @@ describe.skipIf(!ownerUrl || !appUrl)(
           "CANCELLED",
         );
       },
+      30000,
     );
 
     it("executes a due release through the secured ADMIN HTTP entry point", async () => {
-      await db.user.update({
-        where: { id: authorId },
-        data: { roleId: "b04-admin" },
-      });
-
-      try {
+      await withUserRole("b04-admin", async () => {
         const source = await seed("PAGE");
         const path = `/api/private-drafts/${source.id}`;
         expect(
@@ -646,59 +778,196 @@ describe.skipIf(!ownerUrl || !appUrl)(
         expect(
           await db.page.findUniqueOrThrow({ where: { id: source.id } }),
         ).toEqual(executed);
-      } finally {
-        await db.user.update({
-          where: { id: authorId },
-          data: { roleId: "b04-author" },
-        });
-      }
+      });
     }, 30000);
+
+    it("renders private HOME preview content and its authorized thumbnail", async () => {
+      await withoutExistingHomepage(async () => {
+        await startApp("admin", 49311);
+        await startApp("web", 49310);
+        const browser = await chromium.launch({ headless: true });
+        const previewActor = { id: authorId, role: "AUTHOR" as const };
+        let draftId: string | undefined;
+        let testFailure: unknown;
+
+        try {
+          const sharp = (await import("sharp")).default;
+          const { storeMedia } = await import("../services/media.server");
+
+          const source = await sharp({
+            create: {
+              width: 640,
+              height: 360,
+              channels: 3,
+              background: "royalblue",
+            },
+          })
+            .png()
+            .toBuffer();
+
+          const media = await storeMedia(
+            source,
+            "png",
+            "image/png",
+            previewActor,
+            { filename: "preview.png", width: 640, height: 360 },
+          );
+          expect(
+            (
+              await http(
+                `/api/media/${media.id}/variants/thumbnail`,
+                "GET",
+                undefined,
+                "",
+              )
+            ).status,
+          ).toBe(404);
+          expect(
+            (await http(`/api/media/${media.id}`, "GET", undefined, "")).status,
+          ).toBe(404);
+          const page = await browser.newPage();
+          configureBrowserPage(page);
+          await observePreviewSnapshots(page);
+          const errors = captureBrowserErrors(page);
+          await signIn(page);
+
+          const canonical = await http(`/api/media/${media.id}`);
+          expect(canonical.status).toBe(200);
+          expect(canonical.headers.get("Content-Type")).toBe("image/png");
+          expect(canonical.headers.get("Cache-Control")).toContain("no-store");
+
+          const draft = await db.page.create({
+            data: {
+              type: "PAGE",
+              title: "Private preview source",
+              slug: `private-preview-${randomUUID()}`,
+              content: "Preview editorial introduction",
+              authorId,
+              status: "DRAFT",
+              layout: "HOME",
+              pageDocument: JSON.stringify({
+                version: 1,
+                blocks: [
+                  {
+                    id: "preview-thumbnail",
+                    version: 1,
+                    type: "image",
+                    props: { mediaId: media.id, alt: "Preview thumbnail" },
+                  },
+                ],
+              }),
+            },
+          });
+          draftId = draft.id;
+          await page.goto(`${adminOrigin}/admin/pages/${draft.id}`);
+          const recover = page.getByRole("button", {
+            name: "Recover private draft",
+          });
+
+          if (await recover.isVisible()) {
+            await recover.click();
+          }
+
+          await page
+            .getByRole("button", { name: "Live Preview", exact: true })
+            .click();
+          await browserExpect(
+            page.getByLabel("Page type", { exact: true }),
+          ).toHaveValue("HOME");
+
+          const frame = page.frameLocator(
+            'iframe[title="Public frontend preview"]',
+          );
+          await browserExpect(frame.locator("html")).toHaveAttribute(
+            "data-preview-layout",
+            "HOME",
+          );
+          await browserExpect(frame.locator("[data-blog-home]")).toBeVisible();
+          const previewImage = frame.getByRole("img", {
+            name: "Preview thumbnail",
+          });
+          const thumbnailResponse = page.waitForResponse((response) =>
+            response
+              .url()
+              .includes(`/api/media/${media.id}/variants/thumbnail`),
+          );
+          await previewImage.scrollIntoViewIfNeeded();
+
+          const thumbnail = await thumbnailResponse.catch(
+            async (error: Error) => {
+              throw new Error(
+                `${error.message}\n${await browserDiagnostics(page, errors)}`,
+              );
+            },
+          );
+          expect(thumbnail.status()).toBe(200);
+          expect(thumbnail.headers()["content-type"]).toContain("image/webp");
+          expect(thumbnail.headers()["cache-control"]).toContain("no-store");
+          await browserExpect(previewImage).toBeVisible();
+          await browserExpect(previewImage).toHaveJSProperty("width", 160);
+          await browserExpect(
+            frame.getByText("Preview editorial introduction"),
+          ).toBeVisible();
+          expect(
+            (
+              await http(
+                `/api/public/pages/${draft.slug}`,
+                "GET",
+                undefined,
+                "",
+              )
+            ).status,
+          ).toBe(404);
+        } catch (error) {
+          testFailure = error;
+        }
+
+        const cleanupFailures: unknown[] = [];
+
+        try {
+          await browser.close();
+        } catch (error) {
+          cleanupFailures.push(error);
+        }
+
+        if (draftId) {
+          try {
+            await db.page.delete({ where: { id: draftId } });
+          } catch (error) {
+            cleanupFailures.push(error);
+          }
+        }
+
+        if (testFailure !== undefined) {
+          cleanupFailures.unshift(testFailure);
+        }
+
+        if (cleanupFailures.length === 1) {
+          throw cleanupFailures[0];
+        }
+
+        if (cleanupFailures.length > 1) {
+          throw new AggregateError(
+            cleanupFailures,
+            "Private preview test or cleanup failed",
+          );
+        }
+      });
+    }, 60000);
 
     it("runs authenticated Page and Post autosave/reload/discard browser flows against the non-owner API", async () => {
       await startApp("admin", 49311);
+      await startApp("web", 49310);
       const browser = await chromium.launch({ headless: true });
 
       try {
         const context = await browser.newContext();
         const page = await context.newPage();
-        page.setDefaultTimeout(20_000);
+        configureBrowserPage(page);
+        await observePreviewSnapshots(page);
+        const errors = captureBrowserErrors(page);
         const rememberedEmail = "remembered@example.invalid";
-        await page.addInitScript(
-          ({ origin, remembered }) => {
-            if (location.origin === origin) {
-              localStorage.setItem(
-                "nextpress.admin.remembered-email",
-                remembered,
-              );
-            }
-          },
-          { origin: adminOrigin, remembered: rememberedEmail },
-        );
-
-        await page.goto(`${adminOrigin}/auth/sign-in`);
-        const emailInput = page.getByLabel("Email", { exact: true });
-        // The server renders an empty value. The remembered email appears after hydration.
-        await browserExpect(emailInput).toHaveValue(rememberedEmail, {
-          timeout: 20_000,
-        });
-        await emailInput.fill(email);
-        await page.getByLabel("Password", { exact: true }).fill(password);
-        const signIn = page.getByRole("button", {
-          name: "Sign in",
-          exact: true,
-        });
-
-        const [signInResponse] = await Promise.all([
-          page.waitForResponse(
-            (response) =>
-              response.url() === `${adminOrigin}/api/auth/sign-in/email` &&
-              response.request().method() === "POST",
-          ),
-          signIn.click(),
-        ]);
-
-        expect(signInResponse.status()).toBe(200);
-        await page.waitForURL(`${adminOrigin}/admin`);
+        await signIn(page, rememberedEmail);
 
         for (const kind of ["PAGE", "POST"] as const) {
           await page.setViewportSize(
@@ -730,11 +999,18 @@ describe.skipIf(!ownerUrl || !appUrl)(
           await browserExpect(
             page.getByLabel("Status", { exact: true }),
           ).toBeDisabled();
+          const initialWorkingRevisions = await db.nPWorkingRevision.count({
+            where: { pageId: source.id },
+          });
+          expect(initialWorkingRevisions).toBe(0);
           await page
             .getByLabel("Title", { exact: true })
             .fill(`Browser private ${kind}`);
           await browserExpect(
-            page.getByText(/Private draft saved · revision 1/),
+            page.getByText(
+              `Private draft saved · revision ${initialWorkingRevisions + 1}`,
+              { exact: true },
+            ),
           ).toBeVisible();
           await page.reload();
           const recovery = page.getByRole("region", {
@@ -901,14 +1177,28 @@ describe.skipIf(!ownerUrl || !appUrl)(
 
           if (kind === "PAGE") {
             const staleTab = await context.newPage();
+            configureBrowserPage(staleTab);
             await staleTab.goto(page.url(), { waitUntil: "domcontentloaded" });
             const staleTitle = staleTab.getByLabel("Title", { exact: true });
             await browserExpect(staleTitle).toHaveValue(legacy.title);
 
+            const revisionsBeforeWinningTab = await db.nPWorkingRevision.count({
+              where: { pageId: source.id },
+            });
+
+            const expectedWinningRevision = revisionsBeforeWinningTab + 1;
             await page.getByLabel("Title", { exact: true }).fill("Winning tab");
             await browserExpect(
-              page.getByText(/Private draft saved.*revision 11/),
+              page.getByText(
+                `Private draft saved · revision ${expectedWinningRevision}`,
+                { exact: true },
+              ),
             ).toBeVisible();
+            expect(
+              await db.nPWorkingRevision.count({
+                where: { pageId: source.id },
+              }),
+            ).toBe(expectedWinningRevision);
             await staleTitle.fill("Stale tab local edit");
             await browserExpect(
               staleTab
@@ -931,13 +1221,13 @@ describe.skipIf(!ownerUrl || !appUrl)(
           }
         }
 
-        await startApp("web", 49310);
+        const previewSlug = `preview-draft-${randomUUID()}`;
         const previewPage = await db.page.create({
           data: {
             type: "PAGE",
             layout: "STANDARD",
             title: "Preview saved title",
-            slug: "preview-draft-only",
+            slug: previewSlug,
             content: "Preview editorial introduction",
             authorId,
             status: "DRAFT",
@@ -948,126 +1238,140 @@ describe.skipIf(!ownerUrl || !appUrl)(
           'iframe[title="Public frontend preview"]',
         );
 
-        for (const preset of ["classic", "modern", "minimal"] as const) {
-          const settings = { stylePreset: preset, postsPerPage: 1 };
-          await db.siteSettings.upsert({
-            where: { id: "default" },
-            create: settings,
-            update: settings,
-          });
-          await page.setViewportSize(
-            preset === "minimal"
-              ? { width: 390, height: 844 }
-              : { width: 1440, height: 900 },
-          );
-          await page.goto(editorUrl);
-          const recover = page.getByRole("button", {
-            name: "Recover private draft",
-          });
-          await browserExpect(
-            page.getByRole("region", {
-              name: /Private draft|Recover private draft/i,
-            }),
-          ).toBeVisible();
-
-          if (await recover.isVisible()) {
-            await recover.click();
-          }
-
-          await page
-            .getByRole("button", { name: "Live Preview", exact: true })
-            .click();
-
-          if (preset === "minimal") {
-            await page.getByLabel("Preview language").selectOption("hu");
-            await page.getByRole("button", { name: "Show editing" }).click();
-          }
-
-          const layoutField = page.getByLabel("Page type", { exact: true });
-          const titleField = page.getByLabel("Title", { exact: true });
-
-          for (const layout of [
-            "STANDARD",
-            "HOME",
-            "POSTS",
-            "GALLERY",
-          ] as const) {
-            await browserExpect(
-              layoutField.locator(`option[value="${layout}"]`),
-              `${preset} preview: ${layout} should be selectable`,
-            ).toBeEnabled();
-            await layoutField.selectOption(layout);
-            const title = `${preset} ${layout} editorial preview`;
-            await titleField.fill(title);
-
-            if (preset === "minimal") {
-              await page.getByRole("button", { name: "Show preview" }).click();
-            }
-
-            await browserExpect(frame.locator("html")).toHaveAttribute(
-              "data-style-preset",
-              preset,
-            );
-
-            if (layout === "HOME") {
-              await browserExpect(
-                frame.locator("[data-blog-home]"),
-              ).toBeVisible();
-              await browserExpect(
-                frame.locator("[data-blog-home-lead]"),
-              ).toBeVisible();
-              await browserExpect(
-                frame.locator("[data-blog-home-support]"),
-              ).toBeVisible();
-              await browserExpect(
-                frame.getByRole("heading", { name: title }),
-              ).toHaveCount(0);
-            } else {
-              await browserExpect(
-                frame.getByRole("heading", { name: title }),
-              ).toBeVisible();
-            }
-
-            await browserExpect(
-              frame.getByText("Preview editorial introduction"),
-            ).toBeVisible();
-
-            if (layout === "POSTS") {
-              await browserExpect(
-                frame.locator("[data-blog-posts-archive]"),
-              ).toBeVisible();
-              await browserExpect(
-                frame.locator("[data-blog-posts-archive] a").first(),
-              ).toBeVisible();
-            }
-
-            if (layout === "GALLERY") {
-              await browserExpect(
-                frame.getByText(
-                  preset === "minimal" ? /Ez a gal/ : /gallery is empty/i,
-                ),
-              ).toBeVisible();
-            }
-
-            if (preset === "minimal") {
-              await browserExpect(frame.locator("html")).toHaveAttribute(
-                "lang",
-                "hu",
+        await withoutExistingHomepage(() =>
+          withTemporaryAppearance(async () => {
+            for (const preset of ["classic", "modern", "minimal"] as const) {
+              const settings = { stylePreset: preset, postsPerPage: 1 };
+              await db.siteSettings.upsert({
+                where: { id: "default" },
+                create: settings,
+                update: settings,
+              });
+              await page.setViewportSize(
+                preset === "minimal"
+                  ? { width: 390, height: 844 }
+                  : { width: 1440, height: 900 },
               );
-              await page.getByRole("button", { name: "Show editing" }).click();
+              await page.goto(editorUrl);
+              const recover = page.getByRole("button", {
+                name: "Recover private draft",
+              });
+              await browserExpect(
+                page.getByRole("region", {
+                  name: /Private draft|Recover private draft/i,
+                }),
+              ).toBeVisible();
+
+              if (await recover.isVisible()) {
+                await recover.click();
+              }
+
+              await page
+                .getByRole("button", { name: "Live Preview", exact: true })
+                .click();
+
+              if (preset === "minimal") {
+                await page.getByLabel("Preview language").selectOption("hu");
+                await page
+                  .getByRole("button", { name: "Show editing" })
+                  .click();
+              }
+
+              const layoutField = page.getByLabel("Page type", { exact: true });
+              const titleField = page.getByLabel("Title", { exact: true });
+
+              for (const layout of [
+                "STANDARD",
+                "HOME",
+                "POSTS",
+                "GALLERY",
+              ] as const) {
+                await browserExpect(
+                  layoutField.locator(`option[value="${layout}"]`),
+                  `${preset} preview: ${layout} should be selectable`,
+                ).toBeEnabled();
+                await layoutField.selectOption(layout);
+                await browserExpect(layoutField).toHaveValue(layout);
+                const title = `${preset} ${layout} editorial preview`;
+                await titleField.fill(title);
+
+                if (preset === "minimal") {
+                  await page
+                    .getByRole("button", { name: "Show preview" })
+                    .click();
+                }
+
+                await browserExpect(frame.locator("html")).toHaveAttribute(
+                  "data-style-preset",
+                  preset,
+                );
+                await browserExpect(
+                  frame.locator("html"),
+                  `${preset} preview: received ${layout} snapshot`,
+                ).toHaveAttribute("data-preview-layout", layout);
+                await browserExpect(frame.locator("html")).toHaveAttribute(
+                  "data-preview-title",
+                  title,
+                );
+
+                if (layout === "HOME") {
+                  await browserExpect(
+                    frame.locator("[data-blog-home]"),
+                    await browserDiagnostics(page, errors),
+                  ).toBeVisible();
+                  await browserExpect(
+                    frame.locator("[data-blog-home-lead]"),
+                  ).toBeVisible();
+                  await browserExpect(
+                    frame.locator("[data-blog-home-support]"),
+                  ).toBeVisible();
+                  await browserExpect(
+                    frame.getByRole("heading", { name: title }),
+                  ).toHaveCount(0);
+                } else {
+                  await browserExpect(
+                    frame.getByRole("heading", { name: title }),
+                  ).toBeVisible();
+                }
+
+                await browserExpect(
+                  frame.getByText("Preview editorial introduction"),
+                ).toBeVisible();
+
+                if (layout === "POSTS") {
+                  await browserExpect(
+                    frame.locator("[data-blog-posts-archive]"),
+                  ).toBeVisible();
+                  await browserExpect(
+                    frame.locator("[data-blog-posts-archive] a").first(),
+                  ).toBeVisible();
+                }
+
+                if (layout === "GALLERY") {
+                  await browserExpect(
+                    frame.getByText(
+                      preset === "minimal" ? /Ez a gal/ : /gallery is empty/i,
+                    ),
+                  ).toBeVisible();
+                }
+
+                if (preset === "minimal") {
+                  await browserExpect(frame.locator("html")).toHaveAttribute(
+                    "lang",
+                    "hu",
+                  );
+                  await page
+                    .getByRole("button", { name: "Show editing" })
+                    .click();
+                }
+              }
             }
-          }
-        }
+          }),
+        );
 
         expect(
-          (
-            await http(
-              "/api/public/pages/preview-draft-only",
-              "GET",
-              undefined,
-              "",
-            )
-          ).status,
+          (await http(`/api/public/pages/${previewSlug}`, "GET", undefined, ""))
+            .status,
         ).toBe(404);
         expect(
           (await db.page.findUniqueOrThrow({ where: { id: previewPage.id } }))
