@@ -16,7 +16,7 @@ import {
 } from "./rehearsal-app-processes";
 
 import type { WorkingAggregateEnvelope } from "@nextpress/shared/working-aggregate";
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 
 const ownerUrl = process.env.NEXTPRESS_CONTENT_TEST_DATABASE_URL;
 const appUrl = process.env.NEXTPRESS_PRIVATE_TEST_DATABASE_URL;
@@ -33,6 +33,7 @@ let db: typeof import("@nextpress/db/src/client").prisma;
 let client: Client;
 let cookie = "";
 let previewStorageRoot: string | undefined;
+let sharedBrowser: Browser | undefined;
 const originalMediaStorageRoot = process.env.MEDIA_STORAGE_ROOT;
 
 async function startApp(workspace: "api" | "admin" | "web", port: number) {
@@ -51,6 +52,12 @@ async function startApp(workspace: "api" | "admin" | "web", port: number) {
     NEXT_PUBLIC_PREVIEW_ORIGIN: webOrigin,
     PREVIEW_ADMIN_ORIGIN: adminOrigin,
   });
+}
+
+async function browserForRehearsal() {
+  sharedBrowser ??= await chromium.launch({ headless: true });
+
+  return sharedBrowser;
 }
 
 function http(
@@ -379,6 +386,7 @@ describe.skipIf(!ownerUrl || !appUrl)(
       const failures: unknown[] = [];
 
       for (const cleanup of [
+        async () => sharedBrowser?.close(),
         stopRehearsalApps,
         async () => client?.end(),
         async () => db?.$disconnect(),
@@ -967,21 +975,21 @@ describe.skipIf(!ownerUrl || !appUrl)(
       });
     }, 60000);
 
-    it("runs authenticated Page and Post autosave/reload/discard browser flows against the non-owner API", async () => {
-      await startApp("admin", 49311);
-      await startApp("web", 49310);
-      const browser = await chromium.launch({ headless: true });
-
-      try {
+    it.each(["PAGE", "POST"] as const)(
+      "recovers and restores the %s private draft",
+      async (kind) => {
+        await startApp("admin", 49311);
+        await startApp("web", 49310);
+        const browser = await browserForRehearsal();
         const context = await browser.newContext();
-        const page = await context.newPage();
-        configureBrowserPage(page);
-        await observePreviewSnapshots(page);
-        const errors = captureBrowserErrors(page);
-        const rememberedEmail = "remembered@example.invalid";
-        await signIn(page, rememberedEmail);
 
-        for (const kind of ["PAGE", "POST"] as const) {
+        try {
+          const page = await context.newPage();
+          configureBrowserPage(page);
+          await observePreviewSnapshots(page);
+          const rememberedEmail = "remembered@example.invalid";
+          await signIn(page, rememberedEmail);
+
           await page.setViewportSize(
             kind === "PAGE"
               ? { width: 1280, height: 800 }
@@ -1112,6 +1120,43 @@ describe.skipIf(!ownerUrl || !appUrl)(
           expect(
             await db.nPWorkingRevision.count({ where: { pageId: source.id } }),
           ).toBe(4);
+        } finally {
+          await context.close();
+        }
+      },
+      180000,
+    );
+
+    it.each(["PAGE", "POST"] as const)(
+      "publishes and schedules the %s private draft",
+      async (kind) => {
+        await startApp("admin", 49311);
+        const browser = await browserForRehearsal();
+        const context = await browser.newContext();
+
+        try {
+          const page = await context.newPage();
+          configureBrowserPage(page);
+          await signIn(page);
+          await page.setViewportSize(
+            kind === "PAGE"
+              ? { width: 1280, height: 800 }
+              : { width: 390, height: 844 },
+          );
+          const source = await seed(kind);
+          const legacy = { title: `Legacy browser ${kind}` };
+          await page.goto(
+            `${adminOrigin}/admin/${kind === "PAGE" ? "pages" : "posts"}/${source.id}`,
+          );
+          await browserExpect(
+            page.getByRole("region", { name: "Private draft" }),
+          ).toBeVisible();
+          await page.getByLabel("Title", { exact: true }).fill(legacy.title);
+          await browserExpect(
+            page.getByText("Private draft saved \u00b7 revision 1", {
+              exact: true,
+            }),
+          ).toBeVisible();
           await page
             .getByRole("button", { name: "Publish Changes", exact: true })
             .click();
@@ -1231,28 +1276,58 @@ describe.skipIf(!ownerUrl || !appUrl)(
             await browserExpect(staleTitle).toHaveValue("Winning tab");
             await staleTab.close();
           }
+        } finally {
+          await context.close();
         }
+      },
+      180000,
+    );
 
-        const previewSlug = `preview-draft-${randomUUID()}`;
-        const previewPage = await db.page.create({
-          data: {
-            type: "PAGE",
-            layout: "STANDARD",
-            title: "Preview saved title",
-            slug: previewSlug,
-            content: "Preview editorial introduction",
-            authorId,
-            status: "DRAFT",
-          },
-        });
-        const editorUrl = `${adminOrigin}/admin/pages/${previewPage.id}`;
-        const frame = page.frameLocator(
-          'iframe[title="Public frontend preview"]',
-        );
+    it.each(
+      (["classic", "modern", "minimal"] as const).flatMap((preset) =>
+        (["STANDARD", "HOME", "POSTS", "GALLERY"] as const).map((layout) => ({
+          preset,
+          layout,
+        })),
+      ),
+    )(
+      "renders $preset $layout private preview",
+      async ({ preset, layout }) => {
+        await startApp("admin", 49311);
+        await startApp("web", 49310);
+        const browser = await browserForRehearsal();
+        const context = await browser.newContext();
 
-        await withoutExistingHomepage(() =>
-          withTemporaryAppearance(async () => {
-            for (const preset of ["classic", "modern", "minimal"] as const) {
+        try {
+          const page = await context.newPage();
+          configureBrowserPage(page);
+          await observePreviewSnapshots(page);
+          const errors = captureBrowserErrors(page);
+          await signIn(page);
+          const previewSlug = `preview-draft-${randomUUID()}`;
+          const previewPage = await db.page.create({
+            data: {
+              type: "PAGE",
+              layout: "STANDARD",
+              title: "Preview saved title",
+              slug: previewSlug,
+              content: "Preview editorial introduction",
+              authorId,
+              status: "DRAFT",
+            },
+          });
+
+          if (layout === "POSTS") {
+            await seed("POST");
+          }
+
+          const editorUrl = `${adminOrigin}/admin/pages/${previewPage.id}`;
+          const frame = page.frameLocator(
+            'iframe[title="Public frontend preview"]',
+          );
+
+          await withoutExistingHomepage(() =>
+            withTemporaryAppearance(async () => {
               const settings = { stylePreset: preset, postsPerPage: 1 };
               await db.siteSettings.upsert({
                 where: { id: "default" },
@@ -1292,107 +1367,107 @@ describe.skipIf(!ownerUrl || !appUrl)(
               const layoutField = page.getByLabel("Page type", { exact: true });
               const titleField = page.getByLabel("Title", { exact: true });
 
-              for (const layout of [
-                "STANDARD",
-                "HOME",
-                "POSTS",
-                "GALLERY",
-              ] as const) {
-                await browserExpect(
-                  layoutField.locator(`option[value="${layout}"]`),
-                  `${preset} preview: ${layout} should be selectable`,
-                ).toBeEnabled();
-                await layoutField.selectOption(layout);
-                await browserExpect(layoutField).toHaveValue(layout);
-                const title = `${preset} ${layout} editorial preview`;
-                await titleField.fill(title);
+              await browserExpect(layoutField).toBeEnabled();
+              await browserExpect(
+                layoutField.locator(`option[value="${layout}"]`),
+                `${preset} preview: ${layout} should be selectable`,
+              ).toBeEnabled();
+              await layoutField.selectOption(layout);
+              await browserExpect(layoutField).toHaveValue(layout);
+              const title = `${preset} ${layout} editorial preview`;
+              await titleField.fill(title);
 
-                if (preset === "minimal") {
-                  await page
-                    .getByRole("button", { name: "Show preview" })
-                    .click();
-                }
-
-                await browserExpect(frame.locator("html")).toHaveAttribute(
-                  "data-style-preset",
-                  preset,
-                );
-                await browserExpect(
-                  frame.locator("html"),
-                  `${preset} preview: received ${layout} snapshot`,
-                ).toHaveAttribute("data-preview-layout", layout);
-                await browserExpect(frame.locator("html")).toHaveAttribute(
-                  "data-preview-title",
-                  title,
-                );
-
-                if (layout === "HOME") {
-                  await browserExpect(
-                    frame.locator("[data-blog-home]"),
-                    await browserDiagnostics(page, errors),
-                  ).toBeVisible();
-                  await browserExpect(
-                    frame.locator("[data-blog-home-lead]"),
-                  ).toBeVisible();
-                  await browserExpect(
-                    frame.locator("[data-blog-home-support]"),
-                  ).toBeVisible();
-                  await browserExpect(
-                    frame.getByRole("heading", { name: title }),
-                  ).toHaveCount(0);
-                } else {
-                  await browserExpect(
-                    frame.getByRole("heading", { name: title }),
-                  ).toBeVisible();
-                }
-
-                await browserExpect(
-                  frame.getByText("Preview editorial introduction"),
-                ).toBeVisible();
-
-                if (layout === "POSTS") {
-                  await browserExpect(
-                    frame.locator("[data-blog-posts-archive]"),
-                  ).toBeVisible();
-                  await browserExpect(
-                    frame.locator("[data-blog-posts-archive] a").first(),
-                  ).toBeVisible();
-                }
-
-                if (layout === "GALLERY") {
-                  await browserExpect(
-                    frame.getByText(
-                      preset === "minimal" ? /Ez a gal/ : /gallery is empty/i,
-                    ),
-                  ).toBeVisible();
-                }
-
-                if (preset === "minimal") {
-                  await browserExpect(frame.locator("html")).toHaveAttribute(
-                    "lang",
-                    "hu",
-                  );
-                  await page
-                    .getByRole("button", { name: "Show editing" })
-                    .click();
-                }
+              if (preset === "minimal") {
+                await page
+                  .getByRole("button", { name: "Show preview" })
+                  .click();
               }
-            }
-          }),
-        );
 
-        expect(
-          (await http(`/api/public/pages/${previewSlug}`, "GET", undefined, ""))
-            .status,
-        ).toBe(404);
-        expect(
-          (await db.page.findUniqueOrThrow({ where: { id: previewPage.id } }))
-            .title,
-        ).toBe("Preview saved title");
-        await context.close();
-      } finally {
-        await browser.close();
-      }
-    }, 180000);
+              await browserExpect(frame.locator("html")).toHaveAttribute(
+                "data-style-preset",
+                preset,
+              );
+              await browserExpect(
+                frame.locator("html"),
+                `${preset} preview: received ${layout} snapshot`,
+              ).toHaveAttribute("data-preview-layout", layout);
+              await browserExpect(frame.locator("html")).toHaveAttribute(
+                "data-preview-title",
+                title,
+              );
+
+              if (layout === "HOME") {
+                await browserExpect(
+                  frame.locator("[data-blog-home]"),
+                  await browserDiagnostics(page, errors),
+                ).toBeVisible();
+                await browserExpect(
+                  frame.locator("[data-blog-home-lead]"),
+                ).toBeVisible();
+                await browserExpect(
+                  frame.locator("[data-blog-home-support]"),
+                ).toBeVisible();
+                await browserExpect(
+                  frame.getByRole("heading", { name: title }),
+                ).toHaveCount(0);
+              } else {
+                await browserExpect(
+                  frame.getByRole("heading", { name: title }),
+                ).toBeVisible();
+              }
+
+              await browserExpect(
+                frame.getByText("Preview editorial introduction"),
+              ).toBeVisible();
+
+              if (layout === "POSTS") {
+                await browserExpect(
+                  frame.locator("[data-blog-posts-archive]"),
+                ).toBeVisible();
+                await browserExpect(
+                  frame.locator("[data-blog-posts-archive] a").first(),
+                ).toBeVisible();
+              }
+
+              if (layout === "GALLERY") {
+                await browserExpect(
+                  frame.getByText(
+                    preset === "minimal" ? /Ez a gal/ : /gallery is empty/i,
+                  ),
+                ).toBeVisible();
+              }
+
+              if (preset === "minimal") {
+                await browserExpect(frame.locator("html")).toHaveAttribute(
+                  "lang",
+                  "hu",
+                );
+                await page
+                  .getByRole("button", { name: "Show editing" })
+                  .click();
+              }
+            }),
+          );
+
+          expect(
+            (
+              await http(
+                `/api/public/pages/${previewSlug}`,
+                "GET",
+                undefined,
+                "",
+              )
+            ).status,
+          ).toBe(404);
+          expect(
+            (await db.page.findUniqueOrThrow({ where: { id: previewPage.id } }))
+              .title,
+          ).toBe("Preview saved title");
+        } finally {
+          await context.close();
+        }
+      },
+      180000,
+    );
   },
 );
