@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
@@ -33,8 +33,55 @@ export function formatFiles(
   files,
   { cwd, write = false, log, verbose = false } = {},
 ) {
+  // CI selects workspaces before installing dependencies.
+  let formatter;
+
+  try {
+    formatter = path.join(
+      path.dirname(require.resolve("oxfmt/package.json")),
+      "bin/oxfmt",
+    );
+  } catch (error) {
+    throw new Error(
+      "Oxfmt is required for formatting. Run npm ci before formatting checks or writes.",
+      { cause: error },
+    );
+  }
+
+  const ignore = require("ignore");
+  const config = JSON.parse(
+    readFileSync(path.join(cwd, ".oxfmtrc.json"), "utf8"),
+  );
+  const configIgnores = ignore({ ignorecase: false }).add(
+    config.ignorePatterns ?? [],
+  );
+  const fileIgnores = ignore({ ignorecase: false });
+
+  for (const name of [".gitignore", ".prettierignore"]) {
+    try {
+      fileIgnores.add(readFileSync(path.join(cwd, name), "utf8"));
+    } catch (error) {
+      if (error.code !== "ENOENT") {
+        throw error;
+      }
+    }
+  }
+
   const selected = [...new Set(files)].filter((file) => {
     if (!/\.(?:[cm]?[jt]sx?|css|scss|jsonc?|ya?ml|mdx?|html)$/.test(file)) {
+      return false;
+    }
+
+    const relative = path
+      .relative(cwd, path.resolve(cwd, file))
+      .split(path.sep)
+      .join("/");
+
+    if (
+      !relative.startsWith("../") &&
+      !path.isAbsolute(relative) &&
+      (configIgnores.ignores(relative) || fileIgnores.ignores(relative))
+    ) {
       return false;
     }
 
@@ -51,21 +98,6 @@ export function formatFiles(
 
   if (!selected.length) {
     return selected;
-  }
-
-  // CI selects workspaces before installing dependencies.
-  let formatter;
-
-  try {
-    formatter = path.join(
-      path.dirname(require.resolve("oxfmt/package.json")),
-      "bin/oxfmt",
-    );
-  } catch (error) {
-    throw new Error(
-      "Oxfmt is required for formatting. Run npm ci before formatting checks or writes.",
-      { cause: error },
-    );
   }
 
   // Without paths the CLI targets cwd. Never allow that implicit full write.

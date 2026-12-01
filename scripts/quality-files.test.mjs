@@ -136,6 +136,39 @@ test("formatter rejects drift, writes only selected paths with spaces, ignores g
   assert.deepEqual(formatFiles([], { cwd, write: true }), []);
 });
 
+test("formatter skips lockfiles and ignored files while checking eligible files", (t) => {
+  const cwd = fixture(t);
+  mkdirSync(path.join(cwd, "generated"));
+  writeFileSync(path.join(cwd, ".gitignore"), "ignored.json\n");
+  writeFileSync(path.join(cwd, ".prettierignore"), "also-ignored.json\n");
+  const ignored = [
+    "package-lock.json",
+    "generated/client.ts",
+    "ignored.json",
+    "also-ignored.json",
+  ];
+
+  for (const file of ignored) {
+    writeFileSync(path.join(cwd, file), "invalid content");
+    assert.deepEqual(formatFiles([file], { cwd, write: true }), []);
+    assert.deepEqual(formatFiles([file], { cwd }), []);
+  }
+
+  writeFileSync(path.join(cwd, "source.ts"), "export const value={a:1}\n");
+  assert.throws(
+    () => formatFiles([...ignored, "source.ts"], { cwd }),
+    /check failed/,
+  );
+  assert.deepEqual(
+    formatFiles([...ignored, "source.ts"], { cwd, write: true }),
+    ["source.ts"],
+  );
+  assert.equal(
+    readFileSync(path.join(cwd, "package-lock.json"), "utf8"),
+    "invalid content",
+  );
+});
+
 test("staged runner uses owning configs across React, server, shared and root files", (t) => {
   const cwd = fixture(t);
   const workspaces = [
@@ -212,6 +245,13 @@ test("staged runner uses owning configs across React, server, shared and root fi
     );
   const valid = run(files);
   assert.equal(valid.status, 0, valid.stdout + valid.stderr);
+  writeFileSync(path.join(cwd, "package-lock.json"), "invalid content");
+
+  for (const file of ["package-lock.json", files.at(-1)]) {
+    const ignored = run([file]);
+    assert.equal(ignored.status, 0, ignored.stdout + ignored.stderr);
+  }
+
   const duplicate = run([files[0], files[0]]);
   assert.equal(duplicate.status, 0, duplicate.stdout + duplicate.stderr);
   assert.match(duplicate.stdout, /Inspected 1 source files/);
