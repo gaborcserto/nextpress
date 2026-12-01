@@ -788,6 +788,7 @@ describe.skipIf(!ownerUrl || !appUrl)(
         const browser = await chromium.launch({ headless: true });
         const previewActor = { id: authorId, role: "AUTHOR" as const };
         let draftId: string | undefined;
+        let mediaId: string | undefined;
         let testFailure: unknown;
 
         try {
@@ -812,6 +813,7 @@ describe.skipIf(!ownerUrl || !appUrl)(
             previewActor,
             { filename: "preview.png", width: 640, height: 360 },
           );
+          mediaId = media.id;
           expect(
             (
               await http(
@@ -933,6 +935,16 @@ describe.skipIf(!ownerUrl || !appUrl)(
         if (draftId) {
           try {
             await db.page.delete({ where: { id: draftId } });
+          } catch (error) {
+            cleanupFailures.push(error);
+          }
+        }
+
+        if (mediaId) {
+          try {
+            const { deleteMedia } = await import("../services/media.server");
+            await deleteMedia(mediaId, previewActor);
+            await db.mediaVariantAttemptFile.deleteMany({ where: { mediaId } });
           } catch (error) {
             cleanupFailures.push(error);
           }

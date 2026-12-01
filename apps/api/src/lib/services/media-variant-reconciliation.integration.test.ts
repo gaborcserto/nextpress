@@ -14,8 +14,10 @@ describe.skipIf(!url)(
   () => {
     let db: typeof import("@nextpress/db/src/client").prisma;
     let root: string;
+    const mediaIds: string[] = [];
 
     async function createMedia(mediaId: string, sourceKey: string) {
+      mediaIds.push(mediaId);
       await db.media.create({
         data: {
           id: mediaId,
@@ -41,14 +43,45 @@ describe.skipIf(!url)(
     });
 
     afterAll(async () => {
+      const failures: unknown[] = [];
       vi.unstubAllEnvs();
 
-      if (root) {
-        await rm(root, { recursive: true, force: true });
+      if (db) {
+        for (const mediaId of mediaIds) {
+          for (const cleanup of [
+            () => db.mediaVariantAttemptFile.deleteMany({ where: { mediaId } }),
+            () => db.mediaVariantLease.deleteMany({ where: { mediaId } }),
+            () => db.mediaVariant.deleteMany({ where: { mediaId } }),
+            () => db.media.deleteMany({ where: { id: mediaId } }),
+          ]) {
+            try {
+              await cleanup();
+            } catch (error) {
+              failures.push(error);
+            }
+          }
+        }
+
+        try {
+          await db.$disconnect();
+        } catch (error) {
+          failures.push(error);
+        }
       }
 
-      if (db) {
-        await db.$disconnect();
+      if (root) {
+        try {
+          await rm(root, { recursive: true, force: true });
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+
+      if (failures.length) {
+        throw new AggregateError(
+          failures,
+          "Media reconciliation cleanup failed",
+        );
       }
     });
 
