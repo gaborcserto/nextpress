@@ -52,7 +52,7 @@ execution, after completing independent, unblocked work.
 
 - For behavior changes, run focused tests in the owning workspace, then relevant lint and typecheck. Follow [NextPress testing](../nextpress-testing/SKILL.md) for test design.
 - For OpenAPI contract changes, run `npm run openapi:validate`. For database schema changes, follow the repository's Prisma workflow and do not edit generated artifacts.
-- For database-backed verification, apply migrations through the verified migrator-owned target, then exercise application behavior using the actual restricted runtime role. Verify both targets independently; never grant the runtime role access to migrator-owned objects to make a rehearsal pass.
+- For database-backed verification, apply migrations as the verified migrator, then exercise application behavior as the restricted runtime role. Verify both identities independently. Use the intended grants on application objects; do not grant runtime ownership, DDL rights, or access to migration history to make a rehearsal pass.
 - For validation/error changes, cover valid and invalid boundary values, stable status/error/field mapping, and authorization independently. For shared schema changes, verify affected API, Shared, Admin and Web consumers; for OpenAPI changes, check documented methods, inputs and responses against runtime behavior. Scale the checks to the consumers and security sensitivity actually changed.
 - For agent resources or repository configuration, validate local links, scripts, workflow syntax, and `git diff --check` as applicable.
 - Broader root checks include `npm test`, `npm run coverage`, `npm run lint`, `npm run typecheck`, and `npm run build`; choose those required by scope rather than running unrelated costly checks automatically.

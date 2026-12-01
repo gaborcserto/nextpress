@@ -6,6 +6,58 @@ STR-01.1–STR-01.8 and CI-OPT-01 are completed and accepted with GO. STR-01.9�
 
 Phase status is based on repository evidence and user-confirmed outcomes. This is a sequence, not a promise of dates. Audit phases produce findings; they do not authorize implementation by themselves.
 
+## Remediation planning boundaries
+
+The following groups organize remaining work without replacing the established
+task IDs or implying that an incomplete audit has been accepted:
+
+1. **Security and functional remediation:** investigate and address confirmed
+   authorization, media-reference, editorial and data-integrity problems
+   first, with focused regression coverage. Verify suspected problems before
+   classifying them as defects.
+2. **DB-BASELINE-01 — Persistence consolidation:** inventory active and
+   transitional editorial storage, migrations and runtime callers; establish
+   the target and safe upgrade, backup and recovery paths before retiring
+   mechanisms or considering a migration baseline. Production private-editor
+   activation and scheduling retain their independent readiness gates.
+3. **Engineering quality and performance:** use the existing STR-01, TEST-01,
+   PERF-01 and related workstreams. Measure performance before optimization and
+   avoid investing in mechanisms selected for retirement.
+4. **Independent verification and GIT-01:** assess release readiness and
+   investigate repository hygiene, history and potential exposure without
+   rewriting history or removing references absent separate authorization.
+
+These are planning boundaries rather than rigid sequencing: urgent fixes can
+precede persistence work, and dependencies may alter the order. The existing
+product and design work remains in scope as already recorded; optional
+enhancements are not made release requirements by this grouping.
+
+Before public release, validate the media reference and deletion boundaries,
+including legacy rich content, and resolve any confirmed authorization or data
+integrity defects. Verify the small-image thumbnail response contract across API
+and Web. These checks precede performance tuning and must preserve published
+media revocation, protected previews, revision retention and transactional
+locking. Production readiness also requires the existing security, deployment,
+backup and recovery gates; a roadmap entry alone is not evidence that they pass.
+
+DB-BASELINE-01 is an assessment and staged migration plan, not authorization to
+remove tables or squash applied migrations. Compare clean installation and
+supported upgrades, preserve custom PostgreSQL objects and retained data, and
+rehearse backup and restore before proposing a cutover. GIT-01 evaluates
+repository and history hygiene; history rewriting or branch removal requires
+separate authorization.
+
+The first release remains a usable blog and simple CMS. Keep the existing Page
+publication authority and guarded editorial workflow. SEC-01 and FUNC-01 own
+media authorization and reference integrity; remediation requires deterministic
+save/delete verification. MEDIA-02B owns thumbnail contract and consumer
+verification before MEDIA-02C integration. TEST-01 and CI-01 retain historical
+preview reliability follow-up; PERF-01 owns measurement before optimization.
+Database cutover and production private-editor or scheduler activation require
+separate decisions, target-specific privilege and upgrade verification, and
+demonstrated database/media recovery. GIT-01 release verification includes
+distributed artifacts and hosted controls.
+
 | Phase            | Objective and deliverables                                             | Status / dependencies                                                                                                                                                                                                                                                                                                                              |
 | ---------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | SEC-01A          | Security logging and request correlation                               | Completed; see [current state](current-state.md) and `packages/shared/src/request-correlation.ts`, API logging tests. Limitations: logs/correlation do not replace monitoring or tracing.                                                                                                                                                          |
