@@ -1,0 +1,451 @@
+import { WorkingAggregateEnvelopeSchema } from "@nextpress/shared/working-aggregate";
+import { chromium, expect as playwrightExpect } from "@playwright/test";
+import { hash } from "bcryptjs";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Client } from "pg";
+import { afterAll, beforeAll, expect } from "vitest";
+
+import { disposableDatabaseName } from "./disposable-database";
+import { verifyDisposableDatabase } from "./docker-database";
+import {
+  startRehearsalApp,
+  stopRehearsalApps,
+} from "./rehearsal-app-processes";
+
+import type { WorkingAggregateEnvelope } from "@nextpress/shared/working-aggregate";
+import type { Browser, Page } from "@playwright/test";
+
+const ownerUrl = process.env.NEXTPRESS_CONTENT_TEST_DATABASE_URL;
+const appUrl = process.env.NEXTPRESS_PRIVATE_TEST_DATABASE_URL;
+const apiOrigin = "http://localhost:49312";
+const adminOrigin = "http://localhost:49311";
+const webOrigin = "http://localhost:49310";
+const browserTimeoutMs = 20_000;
+const browserExpect = playwrightExpect.configure({ timeout: browserTimeoutMs });
+const password = "Disposable private rehearsal passphrase 2026";
+const email = `private-${randomUUID()}@example.invalid`;
+const authorId = `private-${randomUUID()}`;
+const tagId = `private-tag-${randomUUID()}`;
+let db: typeof import("@nextpress/db/src/client").prisma;
+let client: Client;
+let cookie = "";
+let previewStorageRoot: string | undefined;
+let browserLaunch: Promise<Browser> | undefined;
+const originalMediaStorageRoot = process.env.MEDIA_STORAGE_ROOT;
+
+async function startApp(workspace: "api" | "admin" | "web", port: number) {
+  await startRehearsalApp(workspace, port, {
+    ...process.env,
+    NODE_ENV: "development",
+    NEXTPRESS_E2E: "1",
+    DATABASE_URL: appUrl,
+    NEXTPRESS_BACKFILL_DATABASE_ROLE: "np_private_app",
+    NEXTPRESS_PRIVATE_DRAFT_REHEARSAL: "enabled",
+    BETTER_AUTH_URL: adminOrigin,
+    NEXT_PUBLIC_BETTER_AUTH_URL: adminOrigin,
+    NEXT_PUBLIC_ADMIN_URL: adminOrigin,
+    BETTER_AUTH_SECRET: "private-rehearsal-disposable-auth-secret-2026",
+    API_INTERNAL_ORIGIN: apiOrigin,
+    NEXT_PUBLIC_PREVIEW_ORIGIN: webOrigin,
+    PREVIEW_ADMIN_ORIGIN: adminOrigin,
+  });
+}
+
+async function browserForRehearsal() {
+  browserLaunch ??= chromium
+    .launch({ headless: true })
+    .catch((error: unknown) => {
+      browserLaunch = undefined;
+      throw error;
+    });
+
+  const browser = await browserLaunch;
+
+  if (!browser.isConnected()) {
+    throw new Error("The shared rehearsal browser disconnected");
+  }
+
+  return browser;
+}
+
+function http(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  session = cookie,
+  origin = adminOrigin,
+) {
+  return fetch(`${apiOrigin}${path}`, {
+    method,
+    headers: {
+      origin,
+      ...(session ? { cookie: session } : {}),
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(30000),
+  });
+}
+
+async function seed(kind: "PAGE" | "POST") {
+  return db.page.create({
+    data: {
+      type: kind,
+      title: "Public original",
+      slug: `private-http-${randomUUID()}`,
+      content: "Historical bytes",
+      status: "PUBLISHED",
+      publishedAt: new Date("2020-01-01T00:00:00Z"),
+      authorId,
+      layout: "EVENT_PAGE",
+      eventLocation: "Historical location",
+      taxonomies: { create: { taxonomyId: tagId } },
+      inHeaderMenu: true,
+    },
+  });
+}
+
+async function load(id: string) {
+  const response = await http(`/api/private-drafts/${id}`);
+  expect(response.status).toBe(200);
+
+  return WorkingAggregateEnvelopeSchema.parse(await response.json());
+}
+
+function command(draft: WorkingAggregateEnvelope, patch = {}) {
+  return {
+    requestId: randomUUID(),
+    expectedDraftVersion: draft.version,
+    expectedSourceVersion: draft.sourceVersion,
+    edit: {
+      expectedVersion: draft.aggregate.baseVersion,
+      expectedFingerprint: draft.aggregate.baseFingerprint,
+      patch,
+    },
+  };
+}
+
+async function withUserRole<T>(roleId: string, run: () => Promise<T>) {
+  const user = await db.user.findUniqueOrThrow({
+    where: { id: authorId },
+    select: { roleId: true },
+  });
+
+  try {
+    await db.user.update({ where: { id: authorId }, data: { roleId } });
+
+    return await run();
+  } finally {
+    await db.user.update({
+      where: { id: authorId },
+      data: { roleId: user.roleId },
+    });
+  }
+}
+
+async function withPageAuthor<T>(
+  pageId: string,
+  authorIdValue: string | null,
+  run: () => Promise<T>,
+) {
+  const page = await db.page.findUniqueOrThrow({
+    where: { id: pageId },
+    select: { authorId: true },
+  });
+
+  try {
+    await db.page.update({
+      where: { id: pageId },
+      data: { authorId: authorIdValue },
+    });
+
+    return await run();
+  } finally {
+    await db.page.update({
+      where: { id: pageId },
+      data: { authorId: page.authorId },
+    });
+  }
+}
+
+async function withTemporaryAppearance<T>(run: () => Promise<T>) {
+  const original = await db.siteSettings.findUnique({
+    where: { id: "default" },
+    select: { stylePreset: true, postsPerPage: true },
+  });
+
+  try {
+    return await run();
+  } finally {
+    if (original) {
+      await db.siteSettings.update({
+        where: { id: "default" },
+        data: original,
+      });
+    } else {
+      await db.siteSettings.deleteMany({ where: { id: "default" } });
+    }
+  }
+}
+
+async function withoutExistingHomepage<T>(run: () => Promise<T>) {
+  const homepages = await db.page.findMany({
+    where: { layout: "HOME" },
+    select: { id: true },
+  });
+
+  const pageIds = homepages.map(({ id }) => id);
+
+  try {
+    if (pageIds.length) {
+      await db.page.updateMany({
+        where: { id: { in: pageIds } },
+        data: { layout: "STANDARD" },
+      });
+    }
+
+    return await run();
+  } finally {
+    if (pageIds.length) {
+      await db.page.updateMany({
+        where: { id: { in: pageIds } },
+        data: { layout: "HOME" },
+      });
+    }
+  }
+}
+
+async function signIn(page: Page, rememberedEmail?: string) {
+  if (rememberedEmail) {
+    await page.addInitScript(
+      ({ origin, emailValue }) => {
+        if (location.origin === origin) {
+          localStorage.setItem("nextpress.admin.remembered-email", emailValue);
+        }
+      },
+      { origin: adminOrigin, emailValue: rememberedEmail },
+    );
+  }
+
+  await page.goto(`${adminOrigin}/auth/sign-in`);
+  const emailInput = page.getByLabel("Email", { exact: true });
+
+  if (rememberedEmail) {
+    await browserExpect(emailInput).toHaveValue(rememberedEmail, {
+      timeout: browserTimeoutMs,
+    });
+  }
+
+  await emailInput.fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  const signInButton = page.getByRole("button", {
+    name: "Sign in",
+    exact: true,
+  });
+
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (candidate) =>
+        candidate.url() === `${adminOrigin}/api/auth/sign-in/email` &&
+        candidate.request().method() === "POST",
+    ),
+    signInButton.click(),
+  ]);
+
+  expect(response.status()).toBe(200);
+  await page.waitForURL(`${adminOrigin}/admin`);
+}
+
+function configureBrowserPage(page: Page) {
+  page.setDefaultTimeout(browserTimeoutMs);
+  page.setDefaultNavigationTimeout(browserTimeoutMs);
+}
+
+async function observePreviewSnapshots(page: Page) {
+  await page.addInitScript(() => {
+    window.addEventListener("message", ({ data }) => {
+      if (
+        data?.type === "nextpress:preview" &&
+        typeof data.snapshot?.layout === "string"
+      ) {
+        document.documentElement.dataset.previewLayout = data.snapshot.layout;
+        document.documentElement.dataset.previewTitle = data.snapshot.title;
+      }
+    });
+  });
+}
+
+function captureBrowserErrors(page: Page) {
+  const errors: string[] = [];
+
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(`console: ${message.text()}`);
+    }
+  });
+  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  page.on("requestfailed", (request) => {
+    errors.push(
+      `request failed: ${request.url()} (${request.failure()?.errorText ?? "unknown"})`,
+    );
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 400) {
+      errors.push(`HTTP ${response.status()}: ${response.url()}`);
+    }
+  });
+
+  return errors;
+}
+
+async function browserDiagnostics(page: Page, errors: string[]) {
+  const frames = await Promise.all(
+    page.frames().map(async (frame) => {
+      let body = "unavailable";
+
+      try {
+        body = (await frame.locator("body").innerText({ timeout: 1_000 }))
+          .slice(0, 500)
+          .replace(/\s+/g, " ");
+      } catch {
+        // A frame may navigate or close while diagnostics are collected.
+      }
+
+      return `${frame.url()}: ${body}`;
+    }),
+  );
+
+  return [...errors.slice(-30), ...frames].join("\n");
+}
+
+export function usePrivateDraftRehearsal() {
+  beforeAll(async () => {
+    const name = disposableDatabaseName(
+      ownerUrl,
+      process.env.DATABASE_URL,
+      "content",
+    );
+    db = (await import("@nextpress/db/src/client")).prisma;
+    await verifyDisposableDatabase(name, db);
+    const target = new URL(appUrl ?? "");
+    expect(target.pathname).toBe(`/${name}`);
+    expect(target.username).toBe("np_private_app");
+    client = new Client({ connectionString: appUrl });
+    await client.connect();
+    const identity = await client.query<{
+      role: string;
+      canCreateInPublicSchema: boolean;
+      hasElevatedRoleAttributes: boolean;
+    }>(`SELECT current_user AS role,
+      has_schema_privilege('public','CREATE') AS "canCreateInPublicSchema",
+      (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls) AS "hasElevatedRoleAttributes"
+      FROM pg_roles WHERE rolname=current_user`);
+    expect(identity.rows).toEqual([
+      {
+        role: "np_private_app",
+        canCreateInPublicSchema: false,
+        hasElevatedRoleAttributes: false,
+      },
+    ]);
+    await expect(
+      client.query('ALTER TABLE "NPWorkingRevision" DISABLE TRIGGER ALL'),
+    ).rejects.toMatchObject({ code: "42501" });
+    await db.user.create({
+      data: {
+        id: authorId,
+        email,
+        name: "Private rehearsal author",
+        roleId: "b04-author",
+        accounts: {
+          create: {
+            provider: "credential",
+            providerAccountId: authorId,
+            password: await hash(password, 12),
+          },
+        },
+      },
+    });
+    await db.taxonomy.create({
+      data: { id: tagId, type: "TAG", name: "Rehearsal tag", slug: tagId },
+    });
+    previewStorageRoot = await mkdtemp(
+      join(tmpdir(), "nextpress-private-preview-"),
+    );
+    process.env.MEDIA_STORAGE_ROOT = previewStorageRoot;
+    await startApp("api", 49312);
+    const signIn = await http(
+      "/api/auth/sign-in/email",
+      "POST",
+      { email, password },
+      "",
+    );
+    expect(signIn.status).toBe(200);
+    cookie =
+      signIn.headers
+        .getSetCookie()
+        .find((value) => value.startsWith("better-auth.session_token="))
+        ?.split(";")[0] ?? "";
+    expect(cookie.length).toBeGreaterThan(20);
+  }, 120000);
+
+  afterAll(async () => {
+    const failures: unknown[] = [];
+
+    for (const cleanup of [
+      async () => (await browserLaunch)?.close(),
+      stopRehearsalApps,
+      async () => client?.end(),
+      async () => db?.$disconnect(),
+      async () => {
+        if (previewStorageRoot) {
+          await rm(previewStorageRoot, { recursive: true, force: true });
+        }
+      },
+    ]) {
+      try {
+        await cleanup();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+
+    if (originalMediaStorageRoot === undefined) {
+      delete process.env.MEDIA_STORAGE_ROOT;
+    } else {
+      process.env.MEDIA_STORAGE_ROOT = originalMediaStorageRoot;
+    }
+
+    if (failures.length) {
+      throw new AggregateError(failures, "Private rehearsal cleanup failed");
+    }
+  }, 60000);
+}
+
+export {
+  ownerUrl,
+  appUrl,
+  adminOrigin,
+  browserExpect,
+  authorId,
+  tagId,
+  db,
+  cookie,
+  startApp,
+  browserForRehearsal,
+  http,
+  seed,
+  load,
+  command,
+  withUserRole,
+  withPageAuthor,
+  withTemporaryAppearance,
+  withoutExistingHomepage,
+  signIn,
+  configureBrowserPage,
+  observePreviewSnapshots,
+  captureBrowserErrors,
+  browserDiagnostics,
+};

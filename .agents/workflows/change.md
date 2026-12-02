@@ -1,6 +1,6 @@
 # Repository change workflow
 
-Use this workflow for a feature, bug fix, or refactor. `../../AGENTS.md` remains authoritative.
+Use this workflow for a feature, bug fix, or refactor. `../../AGENTS.md` remains authoritative. For complex or long-running work, follow [execution continuity](execution.md).
 
 1. Check `git status` and the relevant diff. Identify existing user changes that must be preserved.
 2. Locate the owning workspace and inspect its manifest, configuration, implementation, types, validation, tests, and callers. Treat each application's local conventions as application-specific unless existing cross-application use proves otherwise. Search before introducing a new pattern.

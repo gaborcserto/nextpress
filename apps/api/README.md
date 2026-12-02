@@ -67,12 +67,18 @@ Run these **from `apps/api`**, serially:
 
 ```sh
 npx tsx scripts/b04-postgres.ts content
+npx tsx scripts/b04-postgres.ts content --working-aggregate-only
+npx tsx scripts/b04-postgres.ts content --legacy-backfill-fence-only
+npx tsx scripts/b04-postgres.ts content --private-draft-http-only
+npx tsx scripts/b04-postgres.ts content --private-draft-http-after-persistence
 npx tsx scripts/b04-postgres.ts content --media-variant-backfill-only
 npx tsx scripts/b04-postgres.ts security
 ```
 
 The content family includes database transactions, writer fencing, private-draft HTTP tests with real Better Auth sessions and Chromium editor flows. HTTP/browser processes use a non-owner application role. The security family exercises the isolated authentication lifecycle. The runner sets its own database/test environment and uses an identity manifest; do not hand-configure the opt-in database URLs to bypass it.
 
-Keep ports `55432` (content database), `55433` (security database), `49312` (test API) and `49311` (test admin) free. Run the content family without simultaneous dev/build processes for the same apps. If interrupted, preserve its `.b04-disposable.json` evidence and inspect exact resource identity before recovery; do not prune unrelated Docker resources or delete the manifest to bypass admission.
+Add `--shuffle` to the content integration run to shuffle files and cases with seed 42. The after-persistence mode runs the private-draft rehearsal in a separate Vitest invocation after the persistence suites finish, using the same guarded cluster.
+
+Keep ports `55432` (content database), `55433` (security database), `49312` (test API), `49311` (test Admin) and `49310` (test Web) free. Run the content family without simultaneous dev/build processes for the same apps. If interrupted, preserve its `.b04-disposable.json` evidence and inspect exact resource identity before recovery; do not prune unrelated Docker resources or delete the manifest to bypass admission.
 
 The separate root `npm run test:e2e` command runs the broader Playwright suite with its own disposable database on port `55441`; it does not replace these backend families. Its server ports are defined in [playwright.config.ts](../../playwright.config.ts). Do not run the runners concurrently. A skipped opt-in suite is not a passing database or browser test.

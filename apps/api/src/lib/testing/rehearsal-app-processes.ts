@@ -1,9 +1,11 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 import { waitForRehearsalApp } from "./rehearsal-app-readiness";
+import { subprocessFailureMetadata } from "./verification-process";
 
 import type { ChildProcess } from "node:child_process";
 
@@ -12,6 +14,7 @@ type RehearsalWorkspace = "api" | "admin" | "web";
 type RunningApp = {
   child?: ChildProcess;
   key: string;
+  port: number;
   diagnostics: string;
   stopping: boolean;
   unexpectedExit?: string;
@@ -22,6 +25,7 @@ type RunningApp = {
 const repositoryRoot = fileURLToPath(
   new URL("../../../../..", import.meta.url),
 );
+const runFile = promisify(execFile);
 const ownedApps = new Map<string, RunningApp>();
 const startedApps = new Set<RunningApp>();
 const unexpectedExits = new Map<string, string>();
@@ -73,25 +77,35 @@ function waitForExit(child: ChildProcess, timeoutMs: number) {
   });
 }
 
-function terminateOwnedApp(child: ChildProcess) {
+async function terminateOwnedApp(child: ChildProcess) {
   if (!child.pid || !isRunning(child)) {
-    return Promise.resolve();
+    return;
   }
 
   if (process.platform === "win32") {
+    let terminationError: unknown;
+
     try {
-      execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
-        stdio: "ignore",
+      await runFile("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
         windowsHide: true,
         timeout: 10_000,
       });
     } catch (error) {
-      if (isRunning(child)) {
-        throw error;
-      }
+      // taskkill can report a disappearing descendant while the tree exits.
+      terminationError = error;
     }
 
-    return waitForExit(child, 10_000);
+    try {
+      await waitForExit(child, 10_000);
+    } catch (error) {
+      throw new Error(
+        "Application process tree did not terminate " +
+          subprocessFailureMetadata(terminationError),
+        { cause: error },
+      );
+    }
+
+    return;
   }
 
   try {
@@ -106,7 +120,7 @@ function terminateOwnedApp(child: ChildProcess) {
     }
   }
 
-  return waitForExit(child, 10_000).catch(async () => {
+  await waitForExit(child, 10_000).catch(async () => {
     try {
       process.kill(-child.pid!, "SIGKILL");
     } catch (error) {
@@ -195,6 +209,7 @@ export async function startRehearsalApp(
 
   const app: RunningApp = {
     key,
+    port,
     diagnostics: "",
     stopping: false,
     cancellation: new AbortController(),
@@ -269,6 +284,7 @@ export async function stopRehearsalApps() {
     try {
       if (app.child) {
         await terminateOwnedApp(app.child);
+        await assertPortAvailable(app.port);
       }
 
       if (app.unexpectedExit) {
@@ -276,9 +292,15 @@ export async function stopRehearsalApps() {
       }
     } catch (error) {
       failures.push(
-        new Error(`Could not stop suite-owned application ${app.key}`, {
-          cause: error,
-        }),
+        new Error(
+          "Could not stop suite-owned application " +
+            app.key +
+            ": " +
+            (error instanceof Error ? error.message : String(error)),
+          {
+            cause: error,
+          },
+        ),
       );
     } finally {
       startedApps.delete(app);
@@ -294,7 +316,7 @@ export async function stopRehearsalApps() {
   if (failures.length) {
     throw new AggregateError(
       failures,
-      "One or more rehearsal apps did not stop cleanly",
+      failures.map((error) => error.message).join("; "),
     );
   }
 }

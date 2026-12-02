@@ -459,40 +459,79 @@ async function verifyFamily(family: "content" | "security") {
         `,
         );
         process.env.NEXTPRESS_PRIVATE_TEST_DATABASE_URL = `postgresql://np_private_app:${password}@127.0.0.1:${port}/${database}`;
-        const integrationTests = process.argv.includes(
-          "--private-draft-preview-only",
-        )
-          ? [
-              "src/lib/testing/private-draft-http.integration.test.ts",
-              "--testNamePattern=authorized.thumbnail",
-            ]
-          : process.argv.includes("--private-draft-http-only")
-            ? ["src/lib/testing/private-draft-http.integration.test.ts"]
-            : process.argv.includes("--private-draft-http-after-persistence")
+        const workingAggregateSuites = [
+          "working-aggregate-persistence",
+          "working-aggregate-persistence.history",
+          "working-aggregate-persistence.publication",
+          "working-aggregate-persistence.readiness",
+          "working-aggregate-persistence.scheduling",
+          "working-aggregate-persistence.writers",
+        ].map((name) => "src/lib/testing/" + name + ".integration.test.ts");
+        const legacyFenceSuites = [
+          "legacy-backfill-fence",
+          "legacy-backfill-fence.execution",
+          "legacy-backfill-fence.ownership",
+        ].map((name) => "src/lib/testing/" + name + ".integration.test.ts");
+        const privateDraftSuite =
+          "src/lib/testing/private-draft-http.integration.test.ts";
+        const legacyBackfillSuite =
+          "src/lib/testing/legacy-backfill.integration.test.ts";
+        const focusedSuites = {
+          "--working-aggregate-only": workingAggregateSuites,
+          "--legacy-backfill-fence-only": legacyFenceSuites,
+          "--private-draft-http-only": [privateDraftSuite],
+          "--private-draft-preview-only": [
+            privateDraftSuite,
+            "--testNamePattern=authorized.thumbnail",
+          ],
+        };
+        const selection = Object.entries(focusedSuites).find(([flag]) =>
+          process.argv.includes(flag),
+        );
+
+        const runContentTests = (tests: string[]) =>
+          npm([
+            "--workspace",
+            "api",
+            "test",
+            "--",
+            ...tests,
+            ...(process.argv.includes("--shuffle")
               ? [
-                  "src/lib/testing/working-aggregate-persistence.integration.test.ts",
-                  "src/lib/testing/legacy-backfill.integration.test.ts",
-                  "src/lib/testing/private-draft-http.integration.test.ts",
+                  "--sequence.shuffle.files",
+                  "--sequence.shuffle.tests",
+                  "--sequence.seed=42",
                 ]
-              : [
-                  "src/lib/testing/postgres-feasibility.integration.test.ts",
-                  "src/lib/testing/working-aggregate-persistence.integration.test.ts",
-                  "src/lib/testing/editorial-persistence.integration.test.ts",
-                  "src/lib/testing/legacy-backfill.integration.test.ts",
-                  "src/lib/testing/legacy-backfill-fence.integration.test.ts",
-                  "src/lib/testing/private-draft-http.integration.test.ts",
-                  "src/lib/services/media-variant-reconciliation.integration.test.ts",
-                  "src/lib/services/media-variant-backfill.integration.test.ts",
-                ];
-        npm([
-          "--workspace",
-          "api",
-          "test",
-          "--",
-          ...integrationTests,
-          "--maxWorkers=1",
-          "--testTimeout=30000",
-        ]);
+              : []),
+            "--maxWorkers=1",
+            "--testTimeout=30000",
+          ]);
+
+        if (selection) {
+          runContentTests(selection[1]);
+        } else if (
+          process.argv.includes("--private-draft-http-after-persistence")
+        ) {
+          // Vitest sorts files independently of the order of its path filters.
+          runContentTests([
+            ...workingAggregateSuites,
+            legacyBackfillSuite,
+            ...legacyFenceSuites,
+          ]);
+          await interruption.checkpoint();
+          runContentTests([privateDraftSuite]);
+        } else {
+          runContentTests([
+            "src/lib/testing/postgres-feasibility.integration.test.ts",
+            ...workingAggregateSuites,
+            "src/lib/testing/editorial-persistence.integration.test.ts",
+            legacyBackfillSuite,
+            ...legacyFenceSuites,
+            privateDraftSuite,
+            "src/lib/services/media-variant-reconciliation.integration.test.ts",
+            "src/lib/services/media-variant-backfill.integration.test.ts",
+          ]);
+        }
       } else {
         npm([
           "--workspace",
@@ -590,11 +629,13 @@ if (
     mediaVariantBackfillOnly ||
     privateDraftPreviewOnly ||
     privateDraftHttpOnly ||
-    privateDraftHttpAfterPersistence) &&
+    privateDraftHttpAfterPersistence ||
+    process.argv.includes("--working-aggregate-only") ||
+    process.argv.includes("--legacy-backfill-fence-only")) &&
   family !== "content"
 ) {
   throw new Error(
-    "Focused media and private-preview verification require the content family",
+    "Focused integration verification requires the content family",
   );
 }
 

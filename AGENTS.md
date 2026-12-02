@@ -56,9 +56,9 @@ Before implementing:
 4. Follow an existing good pattern when it fits; if the pattern is unsafe, obsolete, incorrectly typed, or inconsistent, fix the underlying issue rather than copying it.
 
 Prefer a small, direct change with readable control flow. Avoid speculative refactors and cross-package coupling.
-Existing staged or unstaged changes are expected context, not a blocker. Build on them incrementally; never reset, restore, stash, or overwrite existing work. Stop only when a concrete technical blocker prevents safe progress.
+Existing staged or unstaged changes are expected context, not a blocker. Build on them incrementally; never reset, restore, stash, or overwrite existing work.
 
-Treat authorized implementation as work to execute through verification, not as a request for another plan. Resolve routine decisions within scope. For complex tasks, maintain a concise checklist of mandatory deliverables and verification, updating it as work progresses; a checklist or preliminary assessment is not a completed deliverable. Before finishing, compare the actual result with the original requirements and acceptance criteria and continue feasible work. Follow the verification skill for recovery, evidence, and blocker reporting.
+Carry authorized work through verification. For complex or long-running tasks, follow the [execution workflow](.agents/workflows/execution.md) for staged work, local checkpoints, and recovery.
 Preserve existing behavior unless the task intentionally changes it, and make that behavior change explicit in tests and the final report.
 
 ## TypeScript and data flow
@@ -153,7 +153,7 @@ Avoid generic boilerplate, wrapper layers, fragmented helpers, speculative abstr
 ## Testing and dependencies
 
 - Add or update focused tests when behavior changes. Bug fixes should normally include a regression test that fails for the original defect.
-- Apply the [testing skill](.agents/skills/nextpress-testing/SKILL.md) to new and substantially modified tests and dedicated test reviews. Keep ordinary feature work scoped to the affected tests and their support code.
+- Apply the [testing skill](.agents/skills/nextpress-testing/SKILL.md) when creating, extending, reviewing, or refactoring tests. Review cohesion before adding cases and again at completion. Keep ordinary work scoped to the affected suites and support code.
 - Run targeted workspace checks while developing, then the relevant root checks before completion. Do not weaken or delete a meaningful test to make a change pass.
 - Prefer the platform and existing dependencies. Add or upgrade a dependency only when the task requires it and the benefit justifies the maintenance and security cost.
 - Change dependencies in the owning workspace and let npm update `package-lock.json`; do not hand-edit the lockfile.

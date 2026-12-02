@@ -154,20 +154,31 @@ Further deferred test work retains the TEST-01 sequence; the previously complete
 - **TEST-01D — Integration and E2E reliability:** improve application lifecycle management and readiness diagnostics, address confirmed flake causes, and maintain deterministic synchronization and justified timeouts. Parallelize only with established isolation and capacity; retries and longer timeouts do not replace fixes.
 - **TEST-01E — Performance and execution strategy:** measure setup, startup, execution, database operations, contention and cleanup separately; establish baselines and optimize infrastructure before removing valuable tests. Define local, pull-request, CI, full-rehearsal and release tiers, keeping critical integration and security checks at suitable pre-merge gates; evaluate parallelization with measurements.
 
-The private-draft rehearsal now separates Page and Post recovery from publication
-and schedules, and runs each appearance/layout preview combination with its own
-draft and browser context. A guarded focused run passed 26 tests and the complete
-guarded content suite passed 151 tests. The original CI timeout was not
-reproduced with its exact state; a recovered HOME draft can
-disable the page-type control, so the former shared preview draft was an
-order-dependent risk. TEST-01C and TEST-01D remain open for the rest of the
-rehearsal and for reliability evidence. A lightweight structural screen also
-identified candidates in the Admin design, navigation, CMS and authorization
-E2E suites and the quality-tooling tests; assess their actual responsibilities
-under TEST-01B/C rather than treating callback length as a defect. Evaluate a
-non-blocking AST-based review report there before introducing a quality gate.
-The separate
-PostgreSQL adapter concurrent-query deprecation remains unresolved.
+TEST-01B/C/D remediation is complete for the working aggregate persistence,
+private-draft rehearsal, and legacy backfill fence suites. Working aggregate
+checks now run in focused save, history, publication, scheduling, readiness,
+and writer suites. The readiness regression puts 100 rows before its target
+and follows the inventory cursor for both the original and drifted source.
+Legacy backfill checks separate SQL writer fences, operator execution, and
+ownership and preflight. Fence cleanup is scoped to the acquired generation.
+
+The private-draft rehearsal registers separate HTTP history, HTTP publication,
+browser recovery, browser publication, and preview suites under one guarded
+application lifecycle. Each preview uses its own draft and browser context.
+The thumbnail case retains disposable media storage and owned media cleanup.
+Shuffled focused runs passed 42 aggregate, 38 fence, and 28 private-draft tests.
+The complete guarded content run passed 172 tests across both batches.
+All 28 private-draft tests also passed after 94 persistence tests in the same
+guarded cluster.
+
+A recovered HOME draft can disable the page-type control. The earlier CI
+browser timeout was not reproduced with its exact state.
+TEST-01C and TEST-01D remain open for other suites. A lightweight structural
+screen identified candidates in the Admin design, navigation, CMS and
+authorization E2E suites and the quality-tooling tests. Assess their
+responsibilities under TEST-01B/C and evaluate a non-blocking AST-based review
+report before introducing a quality gate. The PostgreSQL adapter
+concurrent-query deprecation remains unresolved.
 
 The next media sequence remains UI-01B (minimal shared media UI foundation), MEDIA-02B (shared Admin and Public lightbox), MEDIA-02C (thumbnail and lightbox integration), MEDIA-02D (media library improvements), MEDIA-02E (dedicated gallery functionality), MEDIA-02F (safe video and social embeds), and MEDIA-02G (editor integration). MEDIA-02C depends on the backend and lightbox; no future phase is implemented by MEDIA-02A.
 

@@ -1,6 +1,6 @@
 # Repository review workflow
 
-Use this workflow when the primary output is an architecture, security, accessibility, performance, rendering, caching, SEO, reliability, or final-audit report. `../../AGENTS.md` remains authoritative.
+Use this workflow when the primary output is an architecture, security, accessibility, performance, rendering, caching, SEO, reliability, or final-audit report. `../../AGENTS.md` remains authoritative. For complex or long-running work, follow [execution continuity](execution.md).
 
 1. Check `git status` and relevant diffs so findings distinguish the baseline from uncommitted work.
 2. Define the review surface and acceptance criteria from the request. Map the owning workspaces, entry points, configuration, data flow, and existing tests before drawing conclusions.

@@ -21,6 +21,7 @@
 - `skills/nextpress-ci-performance/SKILL.md`: use when evaluating CI runtime or optimization proposals.
 - `skills/nextpress-readability/SKILL.md`: mandatory when creating or modifying maintained JS/TS/JSX/TSX, including tooling and tests; combine with the owning implementation skill.
 - `skills/nextpress-testing/SKILL.md`: use when adding, changing, diagnosing, or reviewing tests and coverage.
+- [Execution continuity](workflows/execution.md) covers staged work, checkpoints, and recovery for complex or long-running tasks.
 - `workflows/change.md`: use for features, bug fixes, and refactors.
 - `workflows/review.md`: use for architecture, security, accessibility, performance, rendering, caching, SEO, reliability, or final audits where findings are the primary output.
 - `workflows/dependency-update.md`: use when intentionally updating dependencies; includes security and workspace verification.

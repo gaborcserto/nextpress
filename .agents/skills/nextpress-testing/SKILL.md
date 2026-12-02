@@ -13,13 +13,25 @@ establish that scenario. Do not combine unrelated feature areas merely to reuse
 expensive setup. Keep a cohesive integration journey together when splitting it
 would repeat expensive setup with no diagnostic gain.
 
-Treat unusually long test bodies, deeply nested scenario loops, multiple unrelated
-workflows, and recurring timeouts as mandatory review signals. Review cases over
-approximately 100 lines for cohesion, duplication, fixture isolation, and
-decomposition opportunities; this is a review threshold, not a hard limit. Also
-review unclear action sequences, branching, setup noise, and failure diagnostics. Split
-oversized scenarios when a failure prevents verification of unrelated behavior.
-Prefer parameterized tests to manually nested loops when cases can run independently.
+Before creating or extending a suite, check where the scenario belongs. Review
+responsibility boundaries again during substantial modifications, dedicated
+reviews, and final review of affected files. Separate distinct functional,
+security, persistence, lifecycle, or integration boundaries. Prefer named
+parameterized cases to nested loops when each case can execute independently.
+Keep complete journeys when later actions are needed to prove the same behavior.
+
+Use size to prioritize review of new or expanded suites and callbacks:
+
+- Around 100 lines per callback, review cohesion, setup noise, nesting, fixture isolation, and failure diagnostics.
+- Around 300 to 500 lines per file, evaluate cohesion and growth.
+- Around 500 to 800 lines, explicitly review responsibility boundaries.
+- Around 800 to 1,000 lines, prioritize decomposition review.
+- Above roughly 1,000 lines, document why the suite remains cohesive and isolated or decompose it by responsibility.
+
+These ranges guide review without imposing size limits. Small tests still need
+cohesive responsibilities. Split where unrelated behavior can fail independently. Keep actions and meaningful assertions visible,
+and extract support code only for a clear responsibility. Use the existing
+[roadmap](../../../docs/roadmap.md) for planned lightweight review signals.
 
 Name tests for the observable behavior and relevant condition. A reader should
 be able to identify the failed scenario from the test name and assertion. Keep
@@ -79,17 +91,16 @@ work with the runner or React's `act` as needed, and restore real timers.
 Mock external boundaries with realistic responses and errors while preserving
 the behavior under test. Restore mocks, timers, globals, environment, and shared
 state and clean up rendered UI and resources, including when assertions fail.
-Register cleanup as soon as a
-resource is acquired, before additional fixture setup can fail. Restore original
-property descriptors and environment values when replacing existing state. Share
-expensive infrastructure lifecycle through appropriate suite setup and teardown,
-while isolating mutable scenario state. Each case must run independently without
-depending on another case's order or resulting state.
+Restore original property descriptors when replacing existing state.
 
-For every acquired process, server, port, database connection/transaction,
+### Resource lifecycle
+
+Register cleanup immediately after acquiring a resource, before further setup
+can fail. For every acquired process, server, port, database connection/transaction,
 temporary file/directory, browser/context/page, stream, timer, or other resource,
 make ownership explicit and clean up only resources owned by the test/run. Cleanup
-must cover success, failure, cancellation, and partial initialization; be bounded,
+must cover success, partial initialization, failed assertions or operations,
+timeouts, and interruptions where cleanup hooks can still run; be bounded,
 awaited when correctness depends on completion, continue after an individual
 cleanup failure, and retain actionable diagnostics. Reusable shared infrastructure
 may be initialized once, but guard concurrent initialization, prevent duplicate
@@ -108,23 +119,34 @@ cause before changing a timeout. Budget cold application initialization separate
 from steady-state test work where the runner permits; justify each bound from
 observed startup and operation times rather than raising a whole-suite timeout.
 
-For singleton rows and globally constrained entities, fixture isolation must
-account for every matching record that can affect the behavior, not just the first
-match. Restore each record's actual prior values even when intermediate setup or
-assertions fail. Share expensive infrastructure only when its lifecycle is
-suite-owned and concurrency-safe; isolate each scenario's mutable database,
-browser, and authentication state. Initialize dependent applications sequentially
-when startup order or contention requires it, while reusing an existing
-suite-owned process through a guarded lifecycle helper.
+### Shared infrastructure and scenario state
 
-Make expectations independent of execution order: establish initial state,
-explicitly own fixtures, isolate mutable scenario data even when infrastructure
-is shared, and use unique identities when collisions are possible. Keep
-multi-step tests together only when they represent one deliberate journey.
-Match complete values when partial matches could accept a defect. Derive counters,
-versions, and sequence expectations from fixture state before the action plus the
-specified transition; do not use unjustified constants or derive expected values
-from the result under test. Preserve intentional exact contract values.
+Reuse suite-owned database servers, disposable clusters, connections, application
+and browser processes, authentication infrastructure, and fixture builders where
+safe. Isolate records, browser contexts and pages, files and media storage,
+sessions, roles, ownership, singleton settings, environments, scheduled work,
+and temporary resources per scenario. Coordinate only the shared resource that
+requires it. Sequence dependent startup when needed and keep parallelism where
+isolation and capacity allow. When splitting files, check runner discovery of
+files and registered modules, fixed ports, process ownership, environment
+handling, and how often the infrastructure starts.
+
+Set up each case's preconditions explicitly. Use unique fixture identities,
+query owned records, and derive counts, versions, and sequence expectations
+from pre-action state and the expected transition. For global operations, account
+for all matching records or establish an isolated dataset explicitly. Match the
+complete observable value when a partial match could accept a defect.
+
+For paginated reconciliation, enumeration, and similar operations, select the
+fixture by identity and follow the returned cursor until it is found or results
+end. Exercise the ordering and page boundary with earlier unrelated rows so the
+target falls outside the first page. Preserve production limits and contracts.
+
+Restore the actual prior values of every affected record or setting. Cleanup
+uses current versions and ownership through supported lifecycle operations,
+including cancellation of pending work. Preserve authorization, constraints,
+writer fences, and immutable history. If retained history stays until disposable
+teardown, document its lifetime and make later cases work with it present.
 
 Resolve paths from the module or an explicitly established repository root, and
 keep bind addresses, readiness URLs, and browser origins consistent. Use
@@ -141,8 +163,10 @@ suite and test how the UI validates or commits the result.
 
 ### Review coverage and cost
 
-Before consolidating or removing a test, record the original regression, the
-surviving test, and evidence that the survivor fails for the same regression.
+Before substantial restructuring, map the original scenarios and meaningful
+assertions to the intended surviving cases. Record the guarantees at each
+boundary. For consolidation or removal, show how the survivor detects the same
+regression. Review the mapping against the resulting assertions and checks.
 Compare initial state, input representation, event path, intermediate state and
 side effects. A shared result can conceal different regressions, such as creating
 from empty state, editing an existing value or reselecting it. Use parameterized
@@ -158,17 +182,7 @@ timing, cancellation, cleanup, and async lifecycle coverage.
 Use coverage reports to find potentially missing paths and inspect the
 assertions that exercise them. Judge value by the behavior protected. Test
 counts, assertion counts, source length, and coverage percentages are supporting
-information. Measure per-test and total suite runtime in comparable runs before
-and after performance-related refactoring, including whole-file cost when splitting
-an expensive test. Separate test time from setup, environment, worker contention,
-and instrumentation where relevant. Preserve meaningful assertions and isolation. When reproducing
-a flake, record the runner, seed or order, load, and failure diagnostics.
-Fix the observed cause and preserve existing gates, timeout, and retry policies.
-Do not increase timeouts or retries to compensate for oversized scenarios,
-unreliable fixtures, or incorrect synchronization. Distinguish assertion, probe,
-and overall test or startup deadlines. Use
-[verification guidance](../nextpress-verification/SKILL.md) to report historical
-failures that remain unresolved.
+information. Use the [verification skill](../nextpress-verification/SKILL.md) for staged integration checks, order variations, and comparable timing evidence.
 
 ### Cohesion examples
 

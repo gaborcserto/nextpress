@@ -11,6 +11,8 @@ Apply the [import-path policy](references/source-conventions.md#import-paths-and
 
 Apply [structural organization](references/source-conventions.md#structural-organization) to new and substantially modified modules. Use the [Structural Convention Review](references/source-conventions.md#structural-convention-review) workflow only for explicit structural review, cleanup or alignment requests; it supports repository, workspace, feature and changed-file scope, and distinguishes review-only from review-and-fix.
 
+For test files and callbacks, apply the [testing review signals](../nextpress-testing/SKILL.md#design-and-review-standard) before adding scenarios and during final review. Evaluate extracted fixture modules by their own responsibilities and keep the behavior under test visible at the call site.
+
 Oxfmt owns layout, shared ESLint owns braces, quality and imports, and TypeScript owns types. The readability checker owns structural blank lines, including the initializer boundaries described in the source conventions. Format task-owned files and run the narrowest relevant checks; use `npm run check:changed` only when its aggregate working-tree scope is intended. Include `-- --base <ref>` for committed branch scope. Use explicit `-- --files path...` when unrelated user changes exist. Report contextual exceptions because green checks cannot establish cohesive architecture.
 
 Make the control flow and domain intent easier to understand without introducing abstraction for its own sake. First inspect nearby code and follow its established naming and organization.
