@@ -1,5 +1,7 @@
 import "server-only";
 
+import { prisma } from "@nextpress/db/src/client";
+
 import {
   OAUTH_PROVIDERS,
   isOAuthProviderName,
@@ -80,6 +82,28 @@ export function getOAuthProviderStatus(row: OAuthProviderRow): {
       credentials.clientSecret
     ),
   };
+}
+
+export async function readOAuthProviderRows(): Promise<OAuthProviderRow[]> {
+  const rows = await prisma.oAuthProvider.findMany({
+    where: { provider: { in: [...OAUTH_PROVIDERS] } },
+    select: {
+      provider: true,
+      enabled: true,
+      clientId: true,
+      clientSecret: true,
+    },
+  });
+
+  if (rows.length) {
+    return rows;
+  }
+
+  return OAUTH_PROVIDERS.map((provider) => {
+    const row = { provider, enabled: true, clientId: null, clientSecret: null };
+
+    return { ...row, enabled: getOAuthProviderStatus(row).operational };
+  });
 }
 
 export function buildSocialProviders(

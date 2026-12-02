@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { PageDestinationSchema, RichDocumentSchema } from "./content";
+import {
+  PageDestinationSchema,
+  RichDocumentSchema,
+  richContentMediaIds,
+  richContentDocumentIds,
+} from "./content";
 
 export { PageDestinationSchema } from "./content";
 
@@ -101,7 +106,10 @@ export const PageDocumentSchema = z
 export type PageDocument = z.infer<typeof PageDocumentSchema>;
 export type PageBlock = z.infer<typeof PageBlockSchema>;
 
-export function pageMediaIds(document: PageDocument): string[] {
+export function pageMediaIds(
+  document: PageDocument,
+  { includeRichTextImages = true } = {},
+): string[] {
   const blocks = document.blocks.flatMap((block) =>
     block.type === "columns" ? block.regions.flat() : [block],
   );
@@ -109,15 +117,21 @@ export function pageMediaIds(document: PageDocument): string[] {
   return [
     ...new Set(
       blocks.flatMap((block) =>
-        (block.type === "image" || block.type === "hero") && block.props.mediaId
-          ? [block.props.mediaId]
-          : [],
+        includeRichTextImages && block.type === "rich-text"
+          ? richContentMediaIds(block.props.document)
+          : (block.type === "image" || block.type === "hero") &&
+              block.props.mediaId
+            ? [block.props.mediaId]
+            : [],
       ),
     ),
   ];
 }
 
-export function pageDocumentIds(document: PageDocument): string[] {
+export function pageDocumentIds(
+  document: PageDocument,
+  { includeRichTextLinks = true } = {},
+): string[] {
   const blocks = document.blocks.flatMap((block) =>
     block.type === "columns" ? block.regions.flat() : [block],
   );
@@ -125,7 +139,11 @@ export function pageDocumentIds(document: PageDocument): string[] {
   return [
     ...new Set(
       blocks.flatMap((block) =>
-        block.type === "document" ? [block.props.documentId] : [],
+        block.type === "document"
+          ? [block.props.documentId]
+          : includeRichTextLinks && block.type === "rich-text"
+            ? richContentDocumentIds(block.props.document)
+            : [],
       ),
     ),
   ];

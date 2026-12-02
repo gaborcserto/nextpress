@@ -399,9 +399,22 @@ describe.skipIf(!testDatabaseUrl)(
         const response = await GET(new Request(url), context);
         expect(response.status).toBe(200);
         const settings = SettingsResponseSchema.parse(await response.json());
-        await prisma.oAuthProvider.update({
-          where: { provider: "github" },
-          data: { clientId: "synthetic-stored-client", clientSecret: null },
+        expect(
+          settings.oauthProviders.find((row) => row.provider === "github"),
+        ).toMatchObject({ enabled: true, clientId: "", operational: true });
+        expect(await prisma.oAuthProvider.count()).toBe(0);
+        expect(await prisma.siteSettings.count()).toBe(0);
+
+        await prisma.siteSettings.create({
+          data: {
+            id: "default",
+            oauthProviders: {
+              create: {
+                provider: "github",
+                clientId: "synthetic-stored-client",
+              },
+            },
+          },
         });
         const saved = await PUT(
           new Request(url, {

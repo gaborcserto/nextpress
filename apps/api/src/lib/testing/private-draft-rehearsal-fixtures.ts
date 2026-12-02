@@ -11,6 +11,7 @@ import { afterAll, beforeAll, expect } from "vitest";
 import { disposableDatabaseName } from "./disposable-database";
 import { verifyDisposableDatabase } from "./docker-database";
 import {
+  rehearsalAppDiagnostics,
   startRehearsalApp,
   stopRehearsalApps,
 } from "./rehearsal-app-processes";
@@ -339,8 +340,14 @@ export function usePrivateDraftRehearsal() {
       role: string;
       canCreateInPublicSchema: boolean;
       hasElevatedRoleAttributes: boolean;
+      canDeleteMediaLeases: boolean;
+      canDeleteVariants: boolean;
+      canReadMediaLeases: boolean;
     }>(`SELECT current_user AS role,
       has_schema_privilege('public','CREATE') AS "canCreateInPublicSchema",
+      has_table_privilege(current_user, 'public."MediaVariantLease"', 'DELETE') AS "canDeleteMediaLeases",
+      has_table_privilege(current_user, 'public."MediaVariantLease"', 'SELECT') AS "canReadMediaLeases",
+      has_table_privilege(current_user, 'public."MediaVariant"', 'DELETE') AS "canDeleteVariants",
       (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls) AS "hasElevatedRoleAttributes"
       FROM pg_roles WHERE rolname=current_user`);
     expect(identity.rows).toEqual([
@@ -348,6 +355,9 @@ export function usePrivateDraftRehearsal() {
         role: "np_private_app",
         canCreateInPublicSchema: false,
         hasElevatedRoleAttributes: false,
+        canDeleteMediaLeases: true,
+        canDeleteVariants: true,
+        canReadMediaLeases: true,
       },
     ]);
     await expect(
@@ -389,6 +399,8 @@ export function usePrivateDraftRehearsal() {
         .find((value) => value.startsWith("better-auth.session_token="))
         ?.split(";")[0] ?? "";
     expect(cookie.length).toBeGreaterThan(20);
+    await startApp("admin", 49311);
+    await startApp("web", 49310);
   }, 120000);
 
   afterAll(async () => {
@@ -428,12 +440,14 @@ export {
   ownerUrl,
   appUrl,
   adminOrigin,
+  webOrigin,
   browserExpect,
   authorId,
   tagId,
   db,
   cookie,
   startApp,
+  rehearsalAppDiagnostics,
   browserForRehearsal,
   http,
   seed,

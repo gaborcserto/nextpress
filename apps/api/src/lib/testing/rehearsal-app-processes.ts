@@ -1,6 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -77,8 +78,10 @@ function waitForExit(child: ChildProcess, timeoutMs: number) {
   });
 }
 
-async function terminateOwnedApp(child: ChildProcess) {
+async function terminateOwnedApp(child: ChildProcess, port: number) {
   if (!child.pid || !isRunning(child)) {
+    await waitForPortRelease(port);
+
     return;
   }
 
@@ -104,6 +107,8 @@ async function terminateOwnedApp(child: ChildProcess) {
         { cause: error },
       );
     }
+
+    await waitForPortRelease(port);
 
     return;
   }
@@ -135,6 +140,28 @@ async function terminateOwnedApp(child: ChildProcess) {
 
     await waitForExit(child, 5_000);
   });
+  await waitForPortRelease(port);
+}
+
+async function waitForPortRelease(port: number) {
+  const deadline = Date.now() + 5_000;
+  let lastError: unknown;
+
+  while (Date.now() < deadline) {
+    try {
+      await assertPortAvailable(port);
+
+      return;
+    } catch (error) {
+      lastError = error;
+      await delay(100);
+    }
+  }
+
+  throw new Error(
+    `Port ${port} remained occupied after the owned application exited`,
+    { cause: lastError },
+  );
 }
 
 function launchOwnedApp(
@@ -237,7 +264,7 @@ export async function startRehearsalApp(
 
       try {
         if (app.child) {
-          await terminateOwnedApp(app.child);
+          await terminateOwnedApp(app.child, app.port);
           stopped = true;
         }
       } catch (cleanupError) {
@@ -265,6 +292,13 @@ export async function startRehearsalApp(
   await app.ready;
 }
 
+export function rehearsalAppDiagnostics(
+  workspace: RehearsalWorkspace,
+  port: number,
+) {
+  return ownedApps.get(`${workspace}:${port}`)?.diagnostics ?? "";
+}
+
 export async function stopRehearsalApps() {
   const apps = [...new Set([...ownedApps.values(), ...startedApps])].reverse();
   const failures: Error[] = [];
@@ -283,8 +317,7 @@ export async function stopRehearsalApps() {
 
     try {
       if (app.child) {
-        await terminateOwnedApp(app.child);
-        await assertPortAvailable(app.port);
+        await terminateOwnedApp(app.child, app.port);
       }
 
       if (app.unexpectedExit) {

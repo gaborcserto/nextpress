@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   adminOrigin,
+  webOrigin,
   browserExpect,
   authorId,
   db,
   startApp,
+  rehearsalAppDiagnostics,
   browserForRehearsal,
   http,
   seed,
@@ -19,6 +21,73 @@ import {
   browserDiagnostics,
 } from "./private-draft-rehearsal-fixtures";
 
+async function verifyPublicMediaLifecycle(
+  mediaId: string,
+  source: Buffer,
+  storageKey: string,
+) {
+  const { mediaStorage } = await import("../services/media-storage.server");
+  const page = await seed("POST");
+
+  try {
+    await db.page.update({
+      where: { id: page.id },
+      data: {
+        content: JSON.stringify([
+          {
+            type: "image",
+            mediaId,
+            alt: "Published media",
+            children: [{ text: "" }],
+          },
+        ]),
+      },
+    });
+
+    const protectedDeletion = await http(`/api/media/${mediaId}`, "DELETE");
+    expect(protectedDeletion.status).toBe(409);
+    expect(await db.media.findUnique({ where: { id: mediaId } })).not.toBe(
+      null,
+    );
+    await expect(mediaStorage.read(storageKey)).resolves.toEqual(source);
+
+    const publicOriginal = await fetch(`${webOrigin}/media/${mediaId}`);
+    expect(publicOriginal.status).toBe(200);
+    expect(publicOriginal.headers.get("content-type")).toBe("image/png");
+    expect(publicOriginal.headers.get("cache-control")).toBe("no-store");
+    expect(publicOriginal.headers.get("x-content-type-options")).toBe(
+      "nosniff",
+    );
+
+    const publicThumbnail = await fetch(
+      `${webOrigin}/media/${mediaId}/variants/thumbnail`,
+    );
+    expect(publicThumbnail.status).toBe(200);
+    expect(publicThumbnail.headers.get("content-type")).toBe("image/webp");
+    expect(publicThumbnail.headers.get("cache-control")).toBe("no-store");
+
+    await db.page.update({
+      where: { id: page.id },
+      data: { status: "DRAFT" },
+    });
+    expect((await fetch(`${webOrigin}/media/${mediaId}`)).status).toBe(404);
+    expect(
+      (await fetch(`${webOrigin}/media/${mediaId}/variants/thumbnail`)).status,
+    ).toBe(404);
+
+    const ownerOriginal = await http(`/api/media/${mediaId}`);
+    expect(ownerOriginal.status).toBe(200);
+    expect(ownerOriginal.headers.get("Cache-Control")).toContain("no-store");
+    const ownerThumbnail = await http(
+      `/api/media/${mediaId}/variants/thumbnail`,
+    );
+    expect(ownerThumbnail.status).toBe(200);
+    expect(ownerThumbnail.headers.get("Cache-Control")).toContain("no-store");
+  } finally {
+    await db.page.delete({ where: { id: page.id } });
+  }
+}
+
 export function registerPreview() {
   describe("Private draft browser previews", () => {
     it("renders private HOME preview content and its authorized thumbnail", async () => {
@@ -30,11 +99,14 @@ export function registerPreview() {
         const previewActor = { id: authorId, role: "AUTHOR" as const };
         let draftId: string | undefined;
         let mediaId: string | undefined;
+        let mediaDeleted = false;
         let testFailure: unknown;
 
         try {
           const sharp = (await import("sharp")).default;
           const { storeMedia } = await import("../services/media.server");
+          const { mediaStorage } =
+            await import("../services/media-storage.server");
 
           const source = await sharp({
             create: {
@@ -55,6 +127,15 @@ export function registerPreview() {
             { filename: "preview.png", width: 640, height: 360 },
           );
           mediaId = media.id;
+          const storedMedia = await db.media.findUniqueOrThrow({
+            where: { id: media.id },
+            select: { key: true },
+          });
+
+          if (!storedMedia.key) {
+            throw new Error("Stored rehearsal media has no storage key");
+          }
+
           expect(
             (
               await http(
@@ -111,6 +192,11 @@ export function registerPreview() {
             await recover.click();
           }
 
+          const thumbnailResponse = page.waitForResponse((response) =>
+            response
+              .url()
+              .includes(`/api/media/${media.id}/variants/thumbnail`),
+          );
           await page
             .getByRole("button", { name: "Live Preview", exact: true })
             .click();
@@ -129,11 +215,6 @@ export function registerPreview() {
           const previewImage = frame.getByRole("img", {
             name: "Preview thumbnail",
           });
-          const thumbnailResponse = page.waitForResponse((response) =>
-            response
-              .url()
-              .includes(`/api/media/${media.id}/variants/thumbnail`),
-          );
           await previewImage.scrollIntoViewIfNeeded();
 
           const thumbnail = await thumbnailResponse.catch(
@@ -161,6 +242,26 @@ export function registerPreview() {
               )
             ).status,
           ).toBe(404);
+
+          await verifyPublicMediaLifecycle(media.id, source, storedMedia.key);
+          await db.page.delete({ where: { id: draft.id } });
+          draftId = undefined;
+
+          const deletion = await http(`/api/media/${media.id}`, "DELETE");
+          const deletionBody = await deletion.text();
+          expect(
+            deletion.status,
+            `${deletionBody}\n${rehearsalAppDiagnostics("api", 49312)}`,
+          ).toBe(200);
+          mediaDeleted = true;
+          expect(await db.media.findUnique({ where: { id: media.id } })).toBe(
+            null,
+          );
+          await expect(
+            mediaStorage.read(storedMedia.key),
+          ).rejects.toMatchObject({
+            code: "ENOENT",
+          });
         } catch (error) {
           testFailure = error;
         }
@@ -181,7 +282,7 @@ export function registerPreview() {
           }
         }
 
-        if (mediaId) {
+        if (mediaId && !mediaDeleted) {
           try {
             const { deleteMedia } = await import("../services/media.server");
             await deleteMedia(mediaId, previewActor);

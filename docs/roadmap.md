@@ -48,10 +48,14 @@ repository and history hygiene; history rewriting or branch removal requires
 separate authorization.
 
 The first release remains a usable blog and simple CMS. Keep the existing Page
-publication authority and guarded editorial workflow. SEC-01 and FUNC-01 own
-media authorization and reference integrity; remediation requires deterministic
-save/delete verification. MEDIA-02B owns thumbnail contract and consumer
-verification before MEDIA-02C integration. TEST-01 and CI-01 retain historical
+publication authority and guarded editorial workflow. Phase 2 local remediation
+is complete: MED-C04A and MED-C04B acceptance passed with guarded session,
+proxy, restricted-role, retention and concurrency coverage; confirmed SEC-01
+application findings and the reported development dependency advisory are
+remediated. Production ingress, storage isolation, deployment permissions,
+recovery and independent release review remain release gates. MEDIA-02B owns
+thumbnail consumer contract and UI verification; MED-C03 remains deferred there
+before MEDIA-02C integration. TEST-01 and CI-01 retain historical
 preview reliability follow-up; PERF-01 owns measurement before optimization.
 Database cutover and production private-editor or scheduler activation require
 separate decisions, target-specific privilege and upgrade verification, and

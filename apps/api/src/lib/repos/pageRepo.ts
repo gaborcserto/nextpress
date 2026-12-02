@@ -2,6 +2,8 @@ import { prisma } from "@nextpress/db/src/client";
 import {
   ContentLayoutSchema,
   resolvePageType,
+  richContentMediaIds,
+  richContentDocumentIds,
 } from "@nextpress/shared/content";
 import { documentMime } from "@nextpress/shared/media";
 import {
@@ -402,16 +404,30 @@ export async function updatePageWithTags(
 
 async function validateMediaSelection(
   tx: Prisma.TransactionClient,
-  selection: Pick<PageUpdateInput, "coverId" | "galleryIds" | "pageDocument">,
+  selection: Pick<
+    PageUpdateInput,
+    "coverId" | "galleryIds" | "pageDocument" | "content" | "excerpt"
+  >,
   actor: ContentActor,
   pageId?: string,
 ) {
-  const { coverId, galleryIds, pageDocument } = selection;
+  const { coverId, galleryIds, pageDocument, content, excerpt } = selection;
+
+  const richImages = [
+    ...richContentMediaIds(content ?? null),
+    ...richContentMediaIds(excerpt ?? null),
+  ];
+  const richDocuments = [
+    ...richContentDocumentIds(content ?? null),
+    ...richContentDocumentIds(excerpt ?? null),
+  ];
 
   if (
-    coverId === undefined &&
-    galleryIds === undefined &&
-    pageDocument === undefined
+    !coverId &&
+    !galleryIds?.length &&
+    !pageDocument &&
+    !richImages.length &&
+    !richDocuments.length
   ) {
     return;
   }
@@ -449,12 +465,20 @@ async function validateMediaSelection(
       ...(coverId ? [coverId] : []),
       ...(galleryIds ?? []),
       ...documentIds,
+      ...richImages,
     ]),
   ];
 
-  const pdfIds = pageDocument
-    ? pageDocumentIds(pageDocument).filter((id) => !existingDocuments.has(id))
-    : [];
+  const pdfIds = [
+    ...new Set([
+      ...(pageDocument
+        ? pageDocumentIds(pageDocument).filter(
+            (id) => !existingDocuments.has(id),
+          )
+        : []),
+      ...richDocuments,
+    ]),
+  ];
 
   if (pdfIds.length) {
     const count = await tx.media.count({

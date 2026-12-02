@@ -438,7 +438,7 @@ async function verifyFamily(family: "content" | "security") {
           GRANT EXECUTE ON FUNCTION pg_control_system() TO np_private_app;
           GRANT SELECT ON "User","Role","Account","Session","OAuthProvider","SiteSettings",
             "Page","PageRevision","PageOnTaxonomy","PageMedia","Taxonomy","Media",
-            "MediaVariant",
+            "MediaVariant","MediaVariantLease","ContentRevision","ContentRevisionMedia",
             "NavigationMenu","NavigationItem","NavigationAssignment",
             "ContentEditorialState","LegacyBackfillFence","NPContentFence","NPWorkingRevision",
             "NPWorkingMedia","NPWorkingTaxonomy","NPWorkingPage" TO np_private_app;
@@ -455,6 +455,7 @@ async function verifyFamily(family: "content" | "security") {
             "inHeaderMenu","inFooterMenu","status","publishedAt","workingVersion","updatedAt") ON "Page" TO np_private_app;
           GRANT INSERT ON "PageRevision","PageOnTaxonomy" TO np_private_app;
           GRANT DELETE ON "PageOnTaxonomy" TO np_private_app;
+          GRANT DELETE ON "Media","MediaVariant","MediaVariantLease" TO np_private_app;
 
         `,
         );

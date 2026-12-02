@@ -3,7 +3,6 @@ import "server-only";
 import { pageLayouts } from "@nextpress/shared/content";
 import { canonicalEditorialJson } from "@nextpress/shared/editorial-contracts";
 import { documentMime } from "@nextpress/shared/media";
-import { pageDocumentIds } from "@nextpress/shared/page-document";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 
@@ -508,12 +507,16 @@ export async function saveWorkingAggregate(
           aggregate.snapshot,
         );
 
-        const previousDocument = current.aggregate.snapshot.fields.pageDocument;
-        const retainedDocuments = new Set(
-          previousDocument ? pageDocumentIds(previousDocument) : [],
-        );
-        const restrictNewDocuments =
+        const restrictNewMedia =
           actor.role === "AUTHOR" && command.operation === undefined;
+        const retainedMedia = new Set(
+          restrictNewMedia
+            ? mapEditorialReferenceEdges(
+                revisionId,
+                current.aggregate.snapshot,
+              ).edges.media.map(({ mediaId }) => mediaId)
+            : [],
+        );
 
         // Stable table/id order. Retained foreign keys also protect references after commit.
         for (const id of [
@@ -526,14 +529,15 @@ export async function saveWorkingAggregate(
 
           if (
             !asset ||
-            (restrictNewDocuments &&
-              asset.mime === documentMime &&
+            (restrictNewMedia &&
               asset.uploadedById !== actor.id &&
-              !retainedDocuments.has(id)) ||
+              !retainedMedia.has(id)) ||
             edges.media.some(
               (edge) =>
                 edge.mediaId === id &&
-                edge.path.endsWith(".documentId") !==
+                (edge.path.endsWith(".documentId") ||
+                  edge.path.startsWith("content.document.") ||
+                  edge.path.startsWith("excerpt.document.")) !==
                   (asset.mime === documentMime),
             )
           ) {

@@ -195,14 +195,32 @@ export function richContentText(document: RichDocument): string {
     .join("\n");
 }
 
-export function richContentMediaIds(value: string | null): string[] {
-  return readRichContent(value).blocks.flatMap((block) =>
+export function richContentMediaIds(
+  value: RichDocument | string | null,
+): string[] {
+  const document =
+    typeof value === "string" || value === null
+      ? readRichContent(value)
+      : value;
+
+  return document.blocks.flatMap((block) =>
     block.type === "image" ? [block.mediaId] : [],
   );
 }
 
-export function richContentDocumentIds(value: string | null): string[] {
-  return readRichContent(value).blocks.flatMap((block) => {
+export function richContentDocumentIds(
+  value: RichDocument | string | null,
+): string[] {
+  const document =
+    typeof value === "string" || value === null
+      ? readRichContent(value)
+      : value;
+
+  return document.blocks.flatMap((block) => {
+    if (block.type === "code-block") {
+      return [];
+    }
+
     const leaves =
       block.type === "bulleted-list" || block.type === "numbered-list"
         ? block.children.flatMap((item) => item.children)

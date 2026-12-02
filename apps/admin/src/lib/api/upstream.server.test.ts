@@ -122,6 +122,34 @@ it("preserves separate cookies, logout deletions and OAuth redirects without cac
   expect(response.headers.get("cache-control")).toBe("private, no-store");
 });
 
+it("removes response fields scoped to the upstream connection", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      new Response("ok", {
+        headers: {
+          connection: "Keep-Alive, X-Connection-Metadata, invalid option",
+          "keep-alive": "timeout=5",
+          "x-connection-metadata": "upstream only",
+          trailer: "Server-Timing",
+          "content-language": "en",
+        },
+      }),
+    ),
+  );
+
+  const response = await forwardApiRequest(
+    new Request("http://localhost/api/post"),
+  );
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-language")).toBe("en");
+  expect(response.headers.has("connection")).toBe(false);
+  expect(response.headers.has("keep-alive")).toBe(false);
+  expect(response.headers.has("x-connection-metadata")).toBe(false);
+  expect(response.headers.has("trailer")).toBe(false);
+});
+
 it.each([401, 404, 409, 429, 500])(
   "propagates status %s and Retry-After",
   async (status) => {

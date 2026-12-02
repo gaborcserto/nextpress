@@ -13,6 +13,7 @@ import { withAuth } from "@/lib/auth/auth-server";
 import { OAUTH_PROVIDERS } from "@/lib/auth/oauth-providers";
 import {
   getOAuthProviderStatus,
+  readOAuthProviderRows,
   type OAuthProviderRow,
 } from "@/lib/auth/oauth-providers.server";
 import { isRole } from "@/lib/auth/roles";
@@ -41,13 +42,10 @@ function validOptionalUrl(value: string) {
   }
 }
 
-async function ensureSettings() {
-  const settings = await prisma.siteSettings.upsert({
+async function readSettings() {
+  return prisma.siteSettings.findUnique({
     where: { id: SITE_SETTINGS_ID },
-    create: { id: SITE_SETTINGS_ID },
-    update: {},
     select: {
-      id: true,
       siteName: true,
       siteDescription: true,
       siteUrl: true,
@@ -60,59 +58,39 @@ async function ensureSettings() {
       timeFormat: true,
     },
   });
-
-  await Promise.all(
-    OAUTH_PROVIDERS.map((provider) =>
-      prisma.oAuthProvider.upsert({
-        where: { provider },
-        create: { provider, settingsId: settings.id },
-        update: {},
-        select: { id: true },
-      }),
-    ),
-  );
-
-  return settings;
 }
 
 export const GET = withAuth(["ADMIN"], async () => {
   try {
-    const settings = await ensureSettings();
-
-    const providers = await prisma.oAuthProvider.findMany({
-      where: {
-        settingsId: settings.id,
-        provider: { in: [...OAUTH_PROVIDERS] },
-      },
-      select: {
-        provider: true,
-        enabled: true,
-        clientId: true,
-        clientSecret: true,
-      },
-    });
+    const [settings, providers] = await Promise.all([
+      readSettings(),
+      readOAuthProviderRows(),
+    ]);
     const byName = new Map(
       providers.map((provider) => [provider.provider, provider]),
     );
 
     return ok({
       dateTime: readSiteDateTime(settings),
-      siteName: settings.siteName,
-      siteDescription: settings.siteDescription ?? "",
-      siteUrl: settings.siteUrl ?? "",
-      ogImageUrl: settings.ogImageUrl ?? "",
-      defaultUserRole: isRole(settings.defaultUserRole)
+      siteName: settings?.siteName ?? "NextPress",
+      siteDescription: settings?.siteDescription ?? "",
+      siteUrl: settings?.siteUrl ?? "",
+      ogImageUrl: settings?.ogImageUrl ?? "",
+      defaultUserRole: isRole(settings?.defaultUserRole)
         ? settings.defaultUserRole
         : FALLBACK_USER_ROLE,
-      postListingMode: PostListingModeSchema.safeParse(settings.postListingMode)
-        .success
-        ? settings.postListingMode
-        : "PAGINATION",
-      postsPerPage: PostsPerPageSchema.safeParse(settings.postsPerPage).success
-        ? settings.postsPerPage
-        : 10,
+      postListingMode:
+        PostListingModeSchema.safeParse(settings?.postListingMode).data ??
+        "PAGINATION",
+      postsPerPage:
+        PostsPerPageSchema.safeParse(settings?.postsPerPage).data ?? 10,
       oauthProviders: OAUTH_PROVIDERS.map((provider) => {
-        const row = byName.get(provider)!;
+        const row = byName.get(provider) ?? {
+          provider,
+          enabled: false,
+          clientId: null,
+          clientSecret: null,
+        };
 
         return {
           provider,

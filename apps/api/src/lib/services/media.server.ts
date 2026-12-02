@@ -10,10 +10,6 @@ import {
   MediaInputMimeSchema,
   MediaUploadSchema,
 } from "@nextpress/shared/media";
-import {
-  pageMediaIds,
-  readPageDocument,
-} from "@nextpress/shared/page-document";
 import { writeServerLog } from "@nextpress/shared/server-logging";
 import { randomUUID } from "node:crypto";
 
@@ -36,6 +32,9 @@ import {
   libraryMetadata,
   isMediaReferenced,
   isPdfPublic,
+  hasRichMediaReference,
+  hasPageDocumentReference,
+  richMediaCandidates,
 } from "./media-library.server";
 import {
   acquireImageProcessingSlot,
@@ -97,9 +96,7 @@ async function hasPublicMediaReference(id: string) {
           layout: "GALLERY",
           gallery: { some: { mediaId: id } },
         },
-        { pageDocument: { contains: JSON.stringify(id) } },
-        { content: { contains: id } },
-        { excerpt: { contains: id } },
+        ...richMediaCandidates(id, "image"),
       ],
     },
     select: {
@@ -121,17 +118,10 @@ async function hasPublicMediaReference(id: string) {
       return true;
     }
 
-    const document = page.pageDocument
-      ? readPageDocument(page.pageDocument)
-      : null;
-    const richContentContainsAsset =
-      page.content?.includes(id) || page.excerpt?.includes(id);
-
     return (
-      Boolean(richContentContainsAsset) ||
-      Boolean(
-        document?.supported && pageMediaIds(document.document).includes(id),
-      )
+      hasPageDocumentReference(page.pageDocument, id, "image") ||
+      hasRichMediaReference(page.content, id, "image") ||
+      hasRichMediaReference(page.excerpt, id, "image")
     );
   });
 }

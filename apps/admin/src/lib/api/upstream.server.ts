@@ -93,18 +93,30 @@ export async function forwardApiRequest(request: Request): Promise<Response> {
       signal,
     });
     const responseHeaders = new Headers(upstream.headers);
+    const connectionFields = (responseHeaders.get("connection") ?? "")
+      .split(",")
+      .map((field) => field.trim().toLowerCase())
+      .filter((field) => /^[!#$%&'*+.^_`|~0-9a-z-]+$/.test(field));
     responseHeaders.delete("set-cookie");
 
-    for (const cookie of upstream.headers.getSetCookie()) {
-      responseHeaders.append("set-cookie", cookie);
+    if (!connectionFields.includes("set-cookie")) {
+      for (const cookie of upstream.headers.getSetCookie()) {
+        responseHeaders.append("set-cookie", cookie);
+      }
     }
 
-    // Fetch decodes compressed bodies; these upstream metadata are no longer valid.
+    // Omit hop-by-hop fields and the metadata for the original encoded body.
     for (const name of [
+      ...connectionFields,
       "content-encoding",
       "content-length",
       "transfer-encoding",
       "connection",
+      "keep-alive",
+      "proxy-connection",
+      "te",
+      "trailer",
+      "upgrade",
       requestSignatureHeader,
     ]) {
       responseHeaders.delete(name);

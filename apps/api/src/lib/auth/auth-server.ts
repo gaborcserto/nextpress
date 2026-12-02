@@ -29,9 +29,9 @@ import {
 
 import { limitAccountCreation } from "./abuse-policy.server";
 import { accountPolicy } from "./account-policy.server";
-import { OAUTH_PROVIDERS } from "./oauth-providers";
 import {
   buildSocialProviders,
+  readOAuthProviderRows,
   operationalProviderNames,
   type OAuthProviderRow,
 } from "./oauth-providers.server";
@@ -175,29 +175,6 @@ function createAuth(providerRows: readonly OAuthProviderRow[]) {
 }
 
 export type AppAuth = ReturnType<typeof createAuth>;
-
-async function readOAuthProviderRows(): Promise<OAuthProviderRow[]> {
-  const rows = await prisma.oAuthProvider.findMany({
-    where: { provider: { in: [...OAUTH_PROVIDERS] } },
-    select: {
-      provider: true,
-      enabled: true,
-      clientId: true,
-      clientSecret: true,
-    },
-  });
-
-  if (rows.length) {
-    return rows;
-  }
-
-  return OAUTH_PROVIDERS.map((provider) => ({
-    provider,
-    enabled: true,
-    clientId: null,
-    clientSecret: null,
-  }));
-}
 
 export async function getAuth(): Promise<AppAuth> {
   return createAuth(await readOAuthProviderRows());

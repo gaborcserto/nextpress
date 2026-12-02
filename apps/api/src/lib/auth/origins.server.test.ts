@@ -54,4 +54,26 @@ describe("authentication environment configuration", () => {
     vi.stubEnv("NEXT_PUBLIC_ADMIN_URL", "http://other.example.com");
     expect(() => getTrustedOrigins()).toThrow(/HTTPS/);
   });
+
+  it.each(["https://*.example.com", "https://%2A.example.com"])(
+    "rejects the pattern origin %s",
+    (value) => {
+      clearURLs();
+      vi.stubEnv("BETTER_AUTH_URL", value);
+
+      expect(getAuthBaseURL).toThrow(/Invalid authentication application URL/);
+      expect(getTrustedOrigins).toThrow(
+        /Invalid authentication application URL/,
+      );
+    },
+  );
+
+  it("normalizes explicit aliases while retaining non-default ports", () => {
+    clearURLs();
+    vi.stubEnv("BETTER_AUTH_URL", "https://ADMIN.example.com:443/");
+    vi.stubEnv("NEXT_PUBLIC_ADMIN_URL", "https://preview.example.com:9443/");
+
+    expect(getAuthBaseURL()).toBe("https://admin.example.com");
+    expect(getTrustedOrigins()).toContain("https://preview.example.com:9443");
+  });
 });

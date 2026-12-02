@@ -272,17 +272,7 @@ describe("secure media boundaries", () => {
         where: {
           status: "PUBLISHED",
           publishedAt: { not: null, lte: expect.any(Date) },
-          OR: [
-            { coverId: "asset" },
-            {
-              type: "PAGE",
-              layout: "GALLERY",
-              gallery: { some: { mediaId: "asset" } },
-            },
-            { pageDocument: { contains: '"asset"' } },
-            { content: { contains: "asset" } },
-            { excerpt: { contains: "asset" } },
-          ],
+          OR: expect.arrayContaining([{ coverId: "asset" }]),
         },
       }),
     );
@@ -303,6 +293,9 @@ describe("secure media boundaries", () => {
     db.page.findMany.mockResolvedValue([
       {
         coverId: null,
+        content: "An incidental mention of private",
+        excerpt:
+          '{"version":1,"blocks":[{"type":"image","mediaId":"private"}]}',
         pageDocument: JSON.stringify({
           version: 1,
           blocks: [
@@ -317,7 +310,11 @@ describe("secure media boundaries", () => {
       },
     ]);
     await expect(serveMedia("private")).rejects.toThrow();
+    await expect(
+      serveMediaVariant("private", "thumbnail"),
+    ).rejects.toBeInstanceOf(ContentNotFoundError);
     expect(storage.read).not.toHaveBeenCalled();
+    expect(db.mediaVariant.findUnique).not.toHaveBeenCalled();
   });
 
   it("serves only current-source variants after checking public eligibility", async () => {
@@ -347,6 +344,32 @@ describe("secure media boundaries", () => {
       "private-opaque-key",
       8_388_608,
     );
+  });
+
+  it("accepts a legacy rich image in published content and revokes eligibility when it is removed", async () => {
+    db.media.findUnique.mockResolvedValue({
+      key: "asset.png",
+      mime: "image/png",
+      uploadedById: actor.id,
+    });
+    const content = JSON.stringify([
+      { type: "image", mediaId: "asset", alt: "", children: [{ text: "" }] },
+    ]);
+    db.page.findMany.mockResolvedValueOnce([{ content }]).mockResolvedValue([]);
+    storage.read.mockResolvedValue(Buffer.from("image"));
+
+    const published = await serveMedia("asset");
+
+    expect(published.headers.get("Cache-Control")).toBe("private, no-store");
+    await expect(
+      serveMedia("asset", { id: "other", role: "AUTHOR" }),
+    ).rejects.toBeInstanceOf(ContentNotFoundError);
+    await expect(serveMedia("asset", actor)).resolves.toMatchObject({
+      status: 200,
+    });
+    await expect(
+      serveMedia("asset", { id: "editor", role: "EDITOR" }),
+    ).resolves.toMatchObject({ status: 200 });
   });
 
   it("uses bounded canonical fallback only for a thumbnail-sized asset", async () => {
@@ -608,11 +631,12 @@ describe("media deletion transaction characterization", () => {
   let filePresent: boolean;
   const tx = {
     $executeRaw: vi.fn(),
+    $queryRaw: vi.fn(),
     media: { findUnique: vi.fn(), delete: vi.fn(), count: vi.fn() },
     mediaVariant: { findMany: vi.fn(), deleteMany: vi.fn() },
     mediaVariantLease: { deleteMany: vi.fn() },
-    page: { count: vi.fn() },
-    pageRevision: { count: vi.fn() },
+    page: { count: vi.fn(), findMany: vi.fn() },
+    pageRevision: { findMany: vi.fn() },
   };
 
   beforeEach(() => {
@@ -628,7 +652,9 @@ describe("media deletion transaction characterization", () => {
     tx.mediaVariant.deleteMany.mockResolvedValue({ count: 0 });
     tx.mediaVariantLease.deleteMany.mockResolvedValue({ count: 0 });
     tx.page.count.mockResolvedValue(0);
-    tx.pageRevision.count.mockResolvedValue(0);
+    tx.page.findMany.mockResolvedValue([]);
+    tx.pageRevision.findMany.mockResolvedValue([]);
+    tx.$queryRaw.mockResolvedValue([]);
     storage.remove.mockImplementation(async () => {
       expect(metadataPresent).toBe(false);
       filePresent = false;
@@ -742,10 +768,14 @@ describe("media deletion transaction characterization", () => {
   it.each(["page", "revision"])(
     "blocks a %s reference without removing metadata or bytes",
     async (reference) => {
-      (reference === "page"
-        ? tx.page.count
-        : tx.pageRevision.count
-      ).mockResolvedValue(1);
+      if (reference === "page") {
+        tx.page.count.mockResolvedValue(1);
+      } else {
+        tx.pageRevision.findMany.mockResolvedValue([
+          { pageDocument: '{"version":0,"mediaId":"asset"}' },
+        ]);
+      }
+
       await expect(deleteMedia("asset", actor)).rejects.toBeInstanceOf(
         MediaReferencedError,
       );
@@ -765,4 +795,22 @@ describe("media deletion transaction characterization", () => {
     expect(tx.media.delete).not.toHaveBeenCalled();
     expect(storage.remove).not.toHaveBeenCalled();
   });
+
+  it.each(["content", "excerpt"] as const)(
+    "protects a historical rich image in %s",
+    async (field) => {
+      const rich = JSON.stringify([
+        { type: "image", mediaId: "asset", alt: "", children: [{ text: "" }] },
+      ]);
+      tx.pageRevision.findMany.mockResolvedValue([
+        { content: null, excerpt: null, [field]: rich },
+      ]);
+
+      await expect(deleteMedia("asset", actor)).rejects.toBeInstanceOf(
+        MediaReferencedError,
+      );
+      expect(tx.media.delete).not.toHaveBeenCalled();
+      expect(storage.remove).not.toHaveBeenCalled();
+    },
+  );
 });

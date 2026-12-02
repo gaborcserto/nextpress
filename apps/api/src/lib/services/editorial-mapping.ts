@@ -118,6 +118,23 @@ export function mapEditorialReferenceEdges(
         `${path}.props.documentId`,
         0,
       );
+    } else if (block.type === "rich-text") {
+      richContentMediaIds(block.props.document).forEach((id, position) =>
+        addMedia(
+          id,
+          "DOCUMENT",
+          `${path}.props.document.image.${position}`,
+          position,
+        ),
+      );
+      richContentDocumentIds(block.props.document).forEach((id, position) =>
+        addMedia(
+          id,
+          "DOCUMENT",
+          `${path}.props.document.link.${position}.documentId`,
+          position,
+        ),
+      );
     } else if (block.type === "content-listing" && block.props.taxonomyId) {
       listingIds.add(block.props.taxonomyId);
     }

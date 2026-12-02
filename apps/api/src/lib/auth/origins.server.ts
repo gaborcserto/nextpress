@@ -31,6 +31,8 @@ function applicationOrigin(value: string): string {
 
   if (
     !["http:", "https:"].includes(url.protocol) ||
+    /[*?]/.test(value) ||
+    url.hostname.includes("*") ||
     url.username ||
     url.password ||
     url.pathname !== "/" ||
@@ -60,10 +62,7 @@ export function getAuthBaseURL(): string {
     throw new Error("BETTER_AUTH_URL is required in production");
   }
 
-  const resolved = value ?? "http://localhost:49101";
-  applicationOrigin(resolved);
-
-  return resolved;
+  return applicationOrigin(value ?? "http://localhost:49101");
 }
 
 export function getTrustedOrigins(): string[] {

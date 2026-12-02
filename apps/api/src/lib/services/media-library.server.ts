@@ -1,9 +1,15 @@
 import "server-only";
 
 import { prisma } from "@nextpress/db/src/client";
+import {
+  readRichContent,
+  richContentDocumentIds,
+  richContentMediaIds,
+} from "@nextpress/shared/content";
 import { documentMime } from "@nextpress/shared/media";
 import {
   pageDocumentIds,
+  pageMediaIds,
   readPageDocument,
 } from "@nextpress/shared/page-document";
 
@@ -101,19 +107,12 @@ export async function isMediaReferenced(
   id: string,
   db: Prisma.TransactionClient,
 ) {
-  const reference = JSON.stringify(id);
-
-  const [pages, revisions, retainedMedia] = await Promise.all([
+  const [pages, retainedMedia] = await Promise.all([
     db.page.count({
       where: {
-        OR: [
-          { coverId: id },
-          { gallery: { some: { mediaId: id } } },
-          { pageDocument: { contains: reference } },
-        ],
+        OR: [{ coverId: id }, { gallery: { some: { mediaId: id } } }],
       },
     }),
-    db.pageRevision.count({ where: { pageDocument: { contains: reference } } }),
     db.media.count({
       where: {
         id,
@@ -125,23 +124,147 @@ export async function isMediaReferenced(
     }),
   ]);
 
-  return Boolean(pages || revisions || retainedMedia);
+  if (pages || retainedMedia) {
+    return true;
+  }
+
+  const query = {
+    where: { OR: richMediaCandidates(id, "retention") },
+    select: { content: true, excerpt: true, pageDocument: true },
+  };
+  const [current, historical] = await Promise.all([
+    db.page.findMany(query),
+    db.pageRevision.findMany(query),
+  ]);
+
+  const legacyReference = [...current, ...historical].some(
+    ({ content, excerpt, pageDocument }) =>
+      hasPageDocumentReference(pageDocument, id, "retention") ||
+      hasRichMediaReference(content, id, "retention") ||
+      hasRichMediaReference(excerpt, id, "retention"),
+  );
+
+  if (legacyReference) {
+    return true;
+  }
+
+  // Older immutable snapshots did not index references inside rich-text blocks.
+  const retainedDocuments = await db.$queryRaw<{ document: string }[]>`
+    SELECT document
+    FROM (
+      SELECT aggregate #>> '{snapshot,fields,pageDocument}' AS document
+      FROM "NPWorkingRevision"
+      UNION ALL
+      SELECT aggregate #>> '{fields,pageDocument}' AS document
+      FROM "ContentRevision"
+    ) AS snapshots
+    WHERE strpos(document, ${id}) > 0 OR strpos(document, '/media/') > 0
+  `;
+
+  return retainedDocuments.some(({ document }) =>
+    hasPageDocumentReference(document, id, "retention"),
+  );
+}
+
+export function richMediaCandidates(
+  id: string,
+  purpose: "image" | "retention",
+) {
+  const values = [id, "\\u"];
+
+  if (purpose !== "image") {
+    values.push("/media/", "\\/");
+  }
+
+  return values
+    .map(escapeListSearch)
+    .flatMap((contains) => [
+      { content: { contains } },
+      { excerpt: { contains } },
+      { pageDocument: { contains } },
+    ]);
+}
+
+function mayReferenceUnreadableMedia(value: string | null, id: string) {
+  if (!value) {
+    return false;
+  }
+
+  const decoded = value
+    .replace(/\\u([\da-f]{4})/gi, (_, code: string) =>
+      String.fromCharCode(Number.parseInt(code, 16)),
+    )
+    .replace(/%([\da-f]{2})/gi, (_, code: string) =>
+      String.fromCharCode(Number.parseInt(code, 16)),
+    );
+
+  return value.includes(id) || decoded.includes(id);
+}
+
+export function hasRichMediaReference(
+  value: string | null,
+  id: string,
+  purpose: "image" | "retention",
+) {
+  try {
+    const rich = readRichContent(value);
+
+    return (
+      richContentMediaIds(rich).includes(id) ||
+      (purpose === "retention" && richContentDocumentIds(rich).includes(id))
+    );
+  } catch {
+    // Keep possible references in unreadable historical data available for repair.
+    return purpose === "retention" && mayReferenceUnreadableMedia(value, id);
+  }
+}
+
+export function hasPageDocumentReference(
+  value: string | null,
+  id: string,
+  purpose: "image" | "document" | "retention",
+) {
+  if (!value) {
+    return false;
+  }
+
+  try {
+    const parsed = readPageDocument(value);
+
+    if (parsed.supported) {
+      return (
+        (purpose !== "document" &&
+          pageMediaIds(parsed.document, {
+            includeRichTextImages: purpose === "retention",
+          }).includes(id)) ||
+        (purpose !== "image" &&
+          pageDocumentIds(parsed.document, {
+            includeRichTextLinks: purpose === "retention",
+          }).includes(id))
+      );
+    }
+  } catch {
+    // Oversized legacy documents are unreadable as well.
+  }
+
+  return purpose === "retention" && mayReferenceUnreadableMedia(value, id);
 }
 
 export async function isPdfPublic(id: string) {
   const candidates = await prisma.page.findMany({
     where: {
       ...publicPublicationWhere(new Date()),
-      pageDocument: { contains: JSON.stringify(id) },
+      OR: [
+        { pageDocument: { contains: escapeListSearch(id) } },
+        { pageDocument: { contains: escapeListSearch("\\u") } },
+      ],
     },
     select: { pageDocument: true },
   });
 
-  return candidates.some(({ pageDocument }) => {
-    const parsed = pageDocument ? readPageDocument(pageDocument) : null;
-
-    return parsed?.supported && pageDocumentIds(parsed.document).includes(id);
-  });
+  return candidates.some(({ pageDocument }) =>
+    hasPageDocumentReference(pageDocument, id, "document"),
+  );
 }
 
 export async function mediaDetails(id: string, actor: ContentActor) {
