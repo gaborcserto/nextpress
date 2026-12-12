@@ -79,6 +79,24 @@ correct confirmed inconsistencies within scope and run proportionate verificatio
 If no justified changes are needed, say so. Do not run this workflow during
 ordinary development unless the requested change calls for it.
 
+### Review signals
+
+Size and complexity signals prompt a contextual responsibility review of new
+or materially changed code; they are not limits or design targets. Review a
+production or tooling module above about 500 counted lines (excluding blank and
+comment-only lines), a function or component body above about 50 lines, control
+flow nested deeper than 3 levels, or more than 4 positional parameters. Tests
+use the [testing skill's size ranges](../../nextpress-testing/SKILL.md#design-and-review-standard).
+Small code can still have structural defects.
+
+When a signal applies, identify the construct, its responsibilities,
+dependencies and control flow. Correct confirmed in-scope problems, or record
+why the construct stays cohesive. Do not split solely to satisfy a signal, move
+complexity into poorly named helpers, add forwarding layers or barrels, or
+compress readable code. None of these signals is an automated gate; the
+measured baseline and any future enforcement are tracked in the
+[roadmap](../../../../docs/roadmap.md).
+
 - Imports: external and workspace packages first, app aliases second, relatives last, with one blank line between groups. Follow ESLint ordering/type-import policy. Preserve directives, side-effect import order and CSS cascade; do not blindly sort or delete potentially effectful imports.
 - State/hooks: group related state and refs, derived setup, effects, handlers and render where dependencies allow. Preserve hook execution order. Separate independent effects and meaningful stages without spacing every declaration.
 - Functions/methods: separate independent functions, function-valued declarations and adjacent multiline object or class methods with a blank line, whether synchronous or asynchronous. Keep overloads together and comments attached. Prefer descriptive names and focused responsibilities; extract helpers only when they clarify meaningful work. Avoid ambiguous boolean arguments and unnecessary one-line helpers.

@@ -95,6 +95,8 @@ Workspace validation retains lint, typecheck, and coverage. Selected unit-test-o
 
 The stable `Quality Gates` check requires successful selection and production dependency audit, and checks that the agent and workspace jobs either succeeded or were correctly skipped. CI persists a dedicated Turbo workspace lint cache across runs. Only pushes to `master` publish it. Other Turbo task artifacts remain local to the runner.
 
+[ADR-007](decisions/007-quality-gates-and-verification.md) summarizes which rules each gate enforces and why size and complexity remain review signals. UI changes follow the WCAG 2.2 AA target in [ADR-008](decisions/008-accessibility-target.md); `e2e/accessibility.spec.ts` provides scoped axe checks, and manual keyboard, zoom and screen-reader verification remains required where the change affects interaction.
+
 ## Troubleshooting
 
 - Wrong database target: inspect with `npm run db:target`; check process overrides before editing API `.env`.

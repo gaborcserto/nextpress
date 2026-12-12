@@ -32,15 +32,15 @@ Snapshot based on source, tests, configuration, and Prisma models in this reposi
 
 ## Public Web
 
-| Area                                           | Status      | Evidence and limits                                                                                                                                |
-| ---------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Homepage, post archives/details, managed pages | Implemented | App Router pages at `apps/web/src/app`, server content loaders, and route tests.                                                                   |
-| Template/preset rendering                      | Partial     | Blog template registry and classic/modern/minimal presets exist. This is not a general-purpose page-builder system.                                |
-| Header/footer/navigation                       | Complete    | Database-managed nested Header and Footer menus and the optional Minimal Sidebar are implemented. See the FUNC-04 roadmap for verification status. |
-| Search and taxonomy archives                   | Implemented | Search and tag/category routes, query actions, and tests exist. Search is not semantic.                                                            |
-| SEO                                            | Implemented | Metadata, sitemap, robots, canonical/Open Graph behavior and tests exist.                                                                          |
-| Accessibility/responsive behavior              | Partial     | Semantic controls, skip link, responsive CSS, and focused tests exist; no complete WCAG audit is recorded.                                         |
-| Public content isolation                       | Implemented | Web consumes anonymous `/api/public/*`; validation rejects private fields. Requests currently use `no-store`, limiting caching opportunities.      |
+| Area                                           | Status      | Evidence and limits                                                                                                                                                                      |
+| ---------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Homepage, post archives/details, managed pages | Implemented | App Router pages at `apps/web/src/app`, server content loaders, and route tests.                                                                                                         |
+| Template/preset rendering                      | Partial     | Blog template registry and classic/modern/minimal presets exist. This is not a general-purpose page-builder system.                                                                      |
+| Header/footer/navigation                       | Complete    | Database-managed nested Header and Footer menus and the optional Minimal Sidebar are implemented. See the FUNC-04 roadmap for verification status.                                       |
+| Search and taxonomy archives                   | Implemented | Search and tag/category routes, query actions, and tests exist. Search is not semantic.                                                                                                  |
+| SEO                                            | Implemented | Metadata, sitemap, robots, canonical/Open Graph behavior and tests exist.                                                                                                                |
+| Accessibility/responsive behavior              | Partial     | Semantic controls, skip link, responsive CSS, and focused tests exist. WCAG 2.2 AA is the target ([ADR-008](decisions/008-accessibility-target.md)); no complete WCAG audit is recorded. |
+| Public content isolation                       | Implemented | Web consumes anonymous `/api/public/*`; validation rejects private fields. Requests currently use `no-store`, limiting caching opportunities.                                            |
 
 ## Engineering and readiness
 

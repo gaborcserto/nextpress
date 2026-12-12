@@ -6,6 +6,8 @@ Use this workflow for complex or long-running implementation, refactoring, migra
 
 Define acceptance criteria, dependencies, and an execution order. Work through one logical unit at a time and verify it before moving on. Run broader integration checks when related stages are complete. Continue through authorized stages and resolve routine choices within scope. Ask for input when an unresolved decision materially affects correctness, security, architecture, scope, or safe continuation.
 
+Stages are internal steps, not approval gates. After investigation, planning or a progress update, continue with the next stage in the same task. A failed command, a large file, a long-running verification process or a temporary implementation difficulty is a problem to diagnose, not a reason to stop: inspect the output, correct the cause, use an appropriate alternative, and continue independent stages while one is blocked.
+
 Load the evidence needed for the current stage. Reuse earlier investigations and valid checks. Prefer bounded reads, targeted searches, and concise diagnostics. Batch independent operations when safe and parallelize only when changes and resource use can be isolated. Avoid redundant installs, builds, processes, and checks. Diagnose the cause of repeated failures before retrying and keep required gates intact.
 
 ## Keep a recoverable checkpoint

@@ -40,6 +40,10 @@ Do not invent historical rationale or dates. Existing architecture is summarized
 
 Add a numbered ADR when a new choice needs durable context. A decision rationale or date belongs in a record only when verified from evidence.
 
+- [ADR-001: Editorial mapping and backfill dependencies](001-editorial-mapping-and-backfill.md) (shares number 001 with page type designations; both numbers are kept so existing links remain valid)
 - [ADR-003: PDF documents use the existing asset store](003-pdf-document-assets.md)
 - [ADR-004: Page paths and navigation menus](004-navigation-and-page-hierarchy.md)
+- [ADR-005: Site timezone and publication instants](005-site-timezone-and-publication-instants.md)
 - [ADR-006: Design system foundations and application ownership](006-design-system-foundations.md)
+- [ADR-007: Quality gates and verification layers](007-quality-gates-and-verification.md)
+- [ADR-008: Accessibility target](008-accessibility-target.md)

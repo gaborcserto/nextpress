@@ -96,8 +96,9 @@ export function createBaseConfig({ registerPlugins = true } = {}) {
         "no-restricted-syntax": [
           "error",
           {
+            // Also covers chained forms such as Playwright's `test.describe.only`.
             selector:
-              "CallExpression[callee.object.name=/^(describe|it|test)$/][callee.property.name='only']",
+              "MemberExpression[property.name='only']:matches([object.name=/^(describe|it|test|suite)$/], [object.object.name=/^(describe|it|test|suite)$/], [object.object.object.name=/^(describe|it|test|suite)$/])",
             message: "Focused tests must not be committed.",
           },
         ],

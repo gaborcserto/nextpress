@@ -61,6 +61,22 @@ test("reports invalid metadata, missing links, and unknown scripts", async (t) =
   );
 });
 
+test("reports skill directories missing from the registry", async (t) => {
+  const root = await fixture(t);
+  const unregistered = path.join(root, ".agents/skills/unlisted");
+
+  await mkdir(unregistered);
+  await writeFile(
+    path.join(unregistered, "SKILL.md"),
+    "---\nname: unlisted\ndescription: Unlisted skill.\n---\n",
+  );
+  const errors = await validateAgentResources(root);
+
+  assert.deepEqual(errors, [
+    ".agents/README.md: skill unlisted is not registered",
+  ]);
+});
+
 test("validates workflow contents, nested references and Claude imports", async (t) => {
   const root = await fixture(t);
 

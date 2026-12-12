@@ -45,6 +45,7 @@ export async function validateAgentResources(base = root) {
   }
 
   const skillRoot = path.join(base, ".agents", "skills");
+  const skillNames = [];
 
   for (const dirent of await readdir(skillRoot, { withFileTypes: true })) {
     if (!dirent.isDirectory()) {
@@ -53,6 +54,7 @@ export async function validateAgentResources(base = root) {
 
     const filename = path.join(".agents", "skills", dirent.name, "SKILL.md");
     resources.push(filename);
+    skillNames.push(dirent.name);
     let body;
 
     try {
@@ -124,6 +126,12 @@ export async function validateAgentResources(base = root) {
       await readFile(path.join(base, ".agents", match[1]));
     } catch {
       errors.push(`.agents/README.md: missing resource ${match[1]}`);
+    }
+  }
+
+  for (const name of skillNames) {
+    if (!index.includes(`\`skills/${name}/SKILL.md\``)) {
+      errors.push(`.agents/README.md: skill ${name} is not registered`);
     }
   }
 
