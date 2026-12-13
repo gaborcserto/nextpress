@@ -15,7 +15,7 @@
   "dependencies": {
     "@nextpress/media-ui": "*",
     "@nextpress/shared": "*",
-    "next": "^16.4.5",
+    "next": "^16.5.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-icons": "^5.7.0",
