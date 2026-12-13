@@ -26,6 +26,10 @@ export { BackfillConflictError, mapLegacyRevisionHistory };
 
 type BackfillClient = PrismaClient | Prisma.TransactionClient;
 
+function isPrismaClient(db: BackfillClient): db is PrismaClient {
+  return "$transaction" in db;
+}
+
 const include = {
   taxonomies: { include: { taxonomy: true } },
   gallery: true,
@@ -50,16 +54,31 @@ export async function planLegacyPage(db: BackfillClient, pageId: string) {
     include,
   });
 
-  const [media, taxonomies, pages, users, sources, imports] = await Promise.all(
-    [
-      db.media.findMany({ select: { id: true } }),
-      db.taxonomy.findMany({ select: { id: true } }),
-      db.page.findMany({ select: { id: true } }),
-      db.user.findMany({ select: { id: true } }),
-      db.pageRevision.findMany({ where: { pageId } }),
-      db.contentLegacyRevisionImport.findMany({ where: { pageId } }),
-    ],
-  );
+  const reads = [
+    () => db.media.findMany({ select: { id: true } }),
+    () => db.taxonomy.findMany({ select: { id: true } }),
+    () => db.page.findMany({ select: { id: true } }),
+    () => db.user.findMany({ select: { id: true } }),
+    () => db.pageRevision.findMany({ where: { pageId } }),
+    () => db.contentLegacyRevisionImport.findMany({ where: { pageId } }),
+  ] as const;
+  const [media, taxonomies, pages, users, sources, imports] = isPrismaClient(db)
+    ? await Promise.all([
+        reads[0](),
+        reads[1](),
+        reads[2](),
+        reads[3](),
+        reads[4](),
+        reads[5](),
+      ])
+    : [
+        await reads[0](),
+        await reads[1](),
+        await reads[2](),
+        await reads[3](),
+        await reads[4](),
+        await reads[5](),
+      ];
   const targets = {
     mediaIds: new Set(media.map((item) => item.id)),
     taxonomyIds: new Set(taxonomies.map((item) => item.id)),
@@ -264,12 +283,25 @@ export async function inspectLegacyPage(db: BackfillClient, pageId: string) {
     }
   }
 
-  const extras = await Promise.all([
-    db.contentScheduledRelease.count({ where }),
-    db.contentEditLease.count({ where }),
-    db.contentEditLeaseEvent.count({ where }),
-    db.editorialOperation.count({ where }),
-  ]);
+  const countReads = [
+    () => db.contentScheduledRelease.count({ where }),
+    () => db.contentEditLease.count({ where }),
+    () => db.contentEditLeaseEvent.count({ where }),
+    () => db.editorialOperation.count({ where }),
+  ];
+  const extras = isPrismaClient(db)
+    ? await Promise.all([
+        countReads[0](),
+        countReads[1](),
+        countReads[2](),
+        countReads[3](),
+      ])
+    : [
+        await countReads[0](),
+        await countReads[1](),
+        await countReads[2](),
+        await countReads[3](),
+      ];
 
   if (extras.some(Boolean)) {
     populated = true;

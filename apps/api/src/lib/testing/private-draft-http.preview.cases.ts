@@ -228,7 +228,16 @@ export function registerPreview() {
           expect(thumbnail.headers()["content-type"]).toContain("image/webp");
           expect(thumbnail.headers()["cache-control"]).toContain("no-store");
           await browserExpect(previewImage).toBeVisible();
-          await browserExpect(previewImage).toHaveJSProperty("width", 160);
+          // The canvas preserves the 1200:800 layout box after its 1024px cap;
+          // the 16:9 source is letterboxed inside that reserved space.
+          await browserExpect(previewImage).toHaveJSProperty("width", 1024);
+          await browserExpect(previewImage).toHaveJSProperty("height", 683);
+          const renderedGeometry = await previewImage.evaluate((canvas) => {
+            const { width, height } = canvas.getBoundingClientRect();
+
+            return { aspectRatio: width / height };
+          });
+          expect(renderedGeometry.aspectRatio).toBeCloseTo(1.5, 2);
           await browserExpect(
             frame.getByText("Preview editorial introduction"),
           ).toBeVisible();

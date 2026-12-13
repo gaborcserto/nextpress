@@ -54,17 +54,36 @@ describe.skipIf(!url)("isolated transactional legacy backfill", () => {
     }
   });
 
-  it("persists a complete page atomically and repeats without new records or legacy changes", async () => {
+  it("persists atomically without overlapping client queries or changing legacy data", async () => {
     const id = prefix + "initial";
     const page = await seed(id, true);
-    expect(await persistLegacyPageInDisposableDatabase(db, id)).toBe("created");
-    const before = await db.contentRevision.findMany({ where: { pageId: id } });
-    expect(await persistLegacyPageInDisposableDatabase(db, id)).toBe(
-      "existing",
-    );
-    expect(
-      await db.contentRevision.findMany({ where: { pageId: id } }),
-    ).toEqual(before);
+    const queryWarnings: string[] = [];
+
+    const collectQueryWarning = (warning: Error) => {
+      if (warning.message.includes("client.query()")) {
+        queryWarnings.push(warning.message);
+      }
+    };
+    process.on("warning", collectQueryWarning);
+
+    try {
+      expect(await persistLegacyPageInDisposableDatabase(db, id)).toBe(
+        "created",
+      );
+      const before = await db.contentRevision.findMany({
+        where: { pageId: id },
+      });
+      expect(await persistLegacyPageInDisposableDatabase(db, id)).toBe(
+        "existing",
+      );
+      expect(
+        await db.contentRevision.findMany({ where: { pageId: id } }),
+      ).toEqual(before);
+    } finally {
+      process.off("warning", collectQueryWarning);
+    }
+
+    expect(queryWarnings).toEqual([]);
     expect(await db.page.findUnique({ where: { id } })).toEqual(page);
     expect(
       await db.contentPublication.findFirst({ where: { pageId: id } }),

@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { z } from "zod";
 
 import { disposableDatabaseName } from "../src/lib/testing/disposable-database";
@@ -69,14 +69,28 @@ function npm(args: string[]) {
         ]
       : []),
   ];
-  const result = spawnSync("npm", command, {
-    shell: process.platform === "win32",
-    // Prisma and test diagnostics can contain generated database identities.
-    stdio: ["ignore", "pipe", "pipe"],
-    encoding: "utf8",
-    maxBuffer: 4 * 1024 * 1024,
-    env: process.env,
-  });
+  const npmCli =
+    process.platform === "win32"
+      ? join(
+          dirname(process.execPath),
+          "node_modules",
+          "npm",
+          "bin",
+          "npm-cli.js",
+        )
+      : "npm";
+
+  const result = spawnSync(
+    process.platform === "win32" ? process.execPath : npmCli,
+    process.platform === "win32" ? [npmCli, ...command] : command,
+    {
+      // Prisma and test diagnostics can contain generated database identities.
+      stdio: ["ignore", "pipe", "pipe"],
+      encoding: "utf8",
+      maxBuffer: 4 * 1024 * 1024,
+      env: process.env,
+    },
+  );
 
   let reportOutput = "";
 
@@ -483,7 +497,7 @@ async function verifyFamily(family: "content" | "security") {
           "--private-draft-http-only": [privateDraftSuite],
           "--private-draft-preview-only": [
             privateDraftSuite,
-            "--testNamePattern=authorized.thumbnail",
+            "--testNamePattern=authorized thumbnail",
           ],
         };
         const selection = Object.entries(focusedSuites).find(([flag]) =>
