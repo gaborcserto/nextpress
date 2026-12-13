@@ -11,11 +11,13 @@ export function pathLocale(pathname: string): Locale | undefined {
 }
 
 export function stripLocalePrefix(pathname: string): string {
-  if (!pathLocale(pathname)) {
+  const locale = pathLocale(pathname);
+
+  if (!locale) {
     return pathname;
   }
 
-  return pathname.replace(/^\/(en|hu)(?=\/|$)/, "") || "/";
+  return pathname.slice(locale.length + 1) || "/";
 }
 
 export function isPublicPath(pathname: string): boolean {

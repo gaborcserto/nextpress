@@ -9,6 +9,8 @@ import {
   useState,
 } from "react";
 
+import { AdminButton } from "../Buttons";
+
 import type {
   KeyboardEvent,
   MouseEvent as ReactMouseEvent,
@@ -136,14 +138,12 @@ export function DropdownTrigger({
   };
 
   return (
-    <button
+    <AdminButton
       ref={triggerRef}
       type="button"
-      className={cx(
-        "btn",
-        appearance === "primary" ? "btn-primary" : "btn-ghost",
-        className,
-      )}
+      color={appearance === "primary" ? "primary" : "default"}
+      variant={appearance === "primary" ? "solid" : "ghost"}
+      className={className}
       aria-haspopup="menu"
       aria-expanded={open}
       aria-controls={menuId}
@@ -157,7 +157,7 @@ export function DropdownTrigger({
       }}
     >
       {children}
-    </button>
+    </AdminButton>
   );
 }
 
@@ -264,7 +264,7 @@ export function DropdownItem({
     triggerRef.current?.focus();
   };
 
-  const colorCls = color === "danger" ? "text-error" : "";
+  const colorCls = color === "danger" ? "text-(--danger-text)" : "";
 
   return (
     <li role="none">
@@ -274,7 +274,7 @@ export function DropdownItem({
         tabIndex={-1}
         className={cx(
           "flex w-full items-center justify-between gap-2 px-3 py-2 min-h-11 rounded-(--radius-control) text-sm",
-          "hover:bg-base-200",
+          "hover:bg-(--surface-subtle)",
           disabled && "opacity-50 pointer-events-none",
           colorCls,
           className,
@@ -312,7 +312,7 @@ export function DropdownDivider({ className }: DropdownDividerProps) {
   return (
     <li
       role="separator"
-      className={cx("my-1 border-t border-base-300", className)}
+      className={cx("my-1 border-t border-(--surface-border)", className)}
     />
   );
 }

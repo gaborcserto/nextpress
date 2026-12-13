@@ -28,14 +28,20 @@ export function SignInFormFooter({
           <span className="label-text">{translate("auth.rememberEmail")}</span>
         </label>
 
-        <Link href="/auth/forgot-password" className="link link-hover">
+        <Link
+          href="/auth/forgot-password"
+          className="underline decoration-transparent hover:decoration-current focus-visible:decoration-current"
+        >
           {translate("auth.forgotPasswordQuestion")}
         </Link>
       </div>
 
       <p className="text-center text-sm text-(--text-muted)">
         {translate("auth.noAccount")}{" "}
-        <Link href="/auth/sign-up" className="font-semibold link link-primary">
+        <Link
+          href="/auth/sign-up"
+          className="font-semibold text-(--accent-text) underline"
+        >
           {translate("auth.signUpLink")}
         </Link>
       </p>

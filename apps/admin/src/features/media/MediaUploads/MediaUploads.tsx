@@ -174,7 +174,7 @@ export function MediaUploads({
 
   return (
     <section
-      className={`block w-full min-w-0 rounded-(--radius-surface) border border-dashed p-4 text-center transition-colors sm:p-6 ${dragging ? "border-primary bg-primary/10" : "border-(--field-border) bg-(--surface-rail)"}`}
+      className={`block w-full min-w-0 rounded-(--radius-surface) border border-dashed p-4 text-center transition-colors sm:p-6 ${dragging ? "border-(--accent-solid) bg-(--accent-solid)/10" : "border-(--field-border) bg-(--surface-rail)"}`}
       onDragEnter={(event) => {
         event.preventDefault();
         setDragging(true);
@@ -195,7 +195,7 @@ export function MediaUploads({
       }}
     >
       <div className="grid min-w-0 justify-items-center gap-2">
-        <span className="grid size-12 place-items-center rounded-full bg-base-200 text-primary">
+        <span className="grid size-12 place-items-center rounded-full bg-(--surface-subtle) text-(--accent-text)">
           <FaCloudUploadAlt aria-hidden className="size-6" />
         </span>
         <p className="font-semibold text-base">
@@ -209,7 +209,7 @@ export function MediaUploads({
         </p>
         <button
           type="button"
-          className="group inline-flex min-h-11 items-center justify-center rounded-sm px-2 font-semibold text-(--accent-text) transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-color) disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+          className="group inline-flex min-h-11 items-center justify-center rounded-sm px-2 font-semibold text-(--accent-text) transition-colors hover:text-(--accent-solid) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-color) disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
           disabled={running}
           aria-describedby={inputId + "-hint"}
           onClick={() => inputRef.current?.click()}
@@ -222,7 +222,7 @@ export function MediaUploads({
       </div>
       {running && (
         <progress
-          className="progress progress-primary mt-4 block w-full"
+          className="admin-progress mt-4 block w-full"
           aria-label={text("uploading")}
           max={uploads.length}
           value={
@@ -255,7 +255,7 @@ export function MediaUploads({
           {uploads.map((item) => (
             <li
               key={item.id}
-              className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-base-300 p-2"
+              className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-(--surface-border) p-2"
             >
               <UploadThumbnail file={item.file} />
               <div className="min-w-0 flex-1 wrap-anywhere">
@@ -269,7 +269,7 @@ export function MediaUploads({
                 </p>
                 {item.status === "uploading" && (
                   <progress
-                    className="progress progress-primary w-full"
+                    className="admin-progress w-full"
                     aria-label={`${text("uploading")} ${item.file.name}`}
                   />
                 )}
@@ -303,7 +303,7 @@ export function MediaUploads({
         </ul>
       )}
       {tooMany && (
-        <p role="alert" className="mt-3 w-full text-error">
+        <p role="alert" className="mt-3 w-full text-(--danger-text)">
           {multiple ? text("tooMany") : text("oneFile")}
         </p>
       )}

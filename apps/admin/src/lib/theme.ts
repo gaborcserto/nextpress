@@ -1,4 +1,4 @@
-/** An absent cookie leaves DaisyUI's OS preference in control. */
+/** With no preference cookie, CSS follows the operating system. */
 export function normalizeThemeCookie(
   value: unknown,
 ): "light" | "dark" | undefined {

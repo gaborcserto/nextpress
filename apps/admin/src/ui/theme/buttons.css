@@ -1,0 +1,118 @@
+@layer components {
+  .admin-button {
+    --button-size: var(--control-min-height);
+    --button-fill: var(--surface-subtle);
+    --button-edge: var(--surface-border);
+    --button-ink: var(--text-primary);
+    --button-tint: var(--surface-hover);
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    min-block-size: var(--button-size);
+    padding: 0.5em 1em;
+    border: var(--border-width) solid var(--button-edge);
+    border-radius: var(--radius-control);
+    background: var(--button-fill);
+    color: var(--button-ink);
+    font-size: var(--text-ui-size);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.25;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color var(--motion-fast),
+      color var(--motion-fast);
+  }
+
+  .admin-button-primary {
+    --button-fill: var(--accent-solid);
+    --button-edge: var(--accent-solid);
+    --button-ink: var(--accent-foreground);
+    --button-tint: var(--accent-text);
+  }
+
+  .admin-button-neutral {
+    --button-fill: var(--text-primary);
+    --button-edge: var(--text-primary);
+    --button-ink: var(--surface-bg);
+  }
+
+  .admin-button-error {
+    --button-fill: var(--danger-fill);
+    --button-edge: var(--danger-fill);
+    --button-ink: var(--accent-foreground);
+    --button-tint: var(--danger-text);
+  }
+
+  .admin-button-outline,
+  .admin-button-ghost,
+  .admin-button-soft {
+    color: var(--text-primary);
+    background: transparent;
+  }
+
+  :is(.admin-button-outline, .admin-button-ghost, .admin-button-soft):is(
+    .admin-button-primary,
+    .admin-button-error
+  ) {
+    color: var(--button-tint);
+  }
+
+  .admin-button-ghost,
+  .admin-button-soft {
+    border-color: transparent;
+  }
+
+  .admin-button-soft {
+    background: var(--accent-soft);
+  }
+
+  .admin-button:not(:disabled, [aria-disabled="true"]):is(
+      :hover,
+      :active,
+      [aria-pressed="true"],
+      .admin-button-active
+    ) {
+    background: color-mix(in srgb, var(--button-fill), var(--text-primary) 12%);
+  }
+
+  :is(.admin-button-outline, .admin-button-ghost, .admin-button-soft):not(
+      :disabled,
+      [aria-disabled="true"]
+    ):is(:hover, :active, [aria-pressed="true"], .admin-button-active) {
+    background: var(--surface-hover);
+  }
+
+  .admin-button:is(:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  .admin-button-xs {
+    --button-size: 1.5rem;
+    font-size: 0.75rem;
+  }
+
+  .admin-button-sm {
+    --button-size: 2rem;
+    font-size: var(--text-help-size);
+  }
+
+  .admin-button-lg {
+    --button-size: 3rem;
+    font-size: 1rem;
+  }
+
+  .admin-button-square,
+  .admin-button-circle {
+    inline-size: var(--button-size);
+    block-size: var(--button-size);
+  }
+
+  .admin-button-circle {
+    border-radius: 50%;
+  }
+}

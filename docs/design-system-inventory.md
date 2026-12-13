@@ -4,6 +4,8 @@ This is the migration inventory for reusable interaction families. Sources are t
 
 KEEP preserves the existing primitive, REFINE improves it in place, CONSOLIDATE aligns established consumers, CREATE fills a bounded gap, REPLACE would retire an existing control, and DEFER waits for stronger evidence. No wholesale replacement is proposed.
 
+The tables retain the DS-01 baseline and review targets. The [UI-01C implementation](design-system-plan.md#ui-01c-consolidation-sequence) records the current foundation.
+
 ## Actions
 
 | Component   | Existing implementation and consumers                               | Issue or accessibility check             | Required variants, states and responsive behavior                                | Action         |

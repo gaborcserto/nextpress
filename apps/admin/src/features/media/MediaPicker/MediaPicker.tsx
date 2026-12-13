@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useSWRConfig } from "swr";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
-import tabStyles from "@/ui/components/TabStrip.module.css";
+import { TabPanel, TabStrip } from "@/ui/components/TabStrip";
 import { AdminButton } from "@/ui/primitives";
 
 import { isMediaBrowseKey } from "../media-browse-key";
@@ -42,6 +42,9 @@ export function MediaPicker({
   const text = useTranslations("media");
   const documentText = useTranslations("documents");
   const { mutate } = useSWRConfig();
+  const panelPrefix = useId();
+  const libraryId = `${panelPrefix}-library`;
+  const uploadId = `${panelPrefix}-upload`;
   const [query, setQuery] = useState(initialMediaQuery);
   const [selected, setSelected] = useState<MediaAsset[]>([]);
   const [view, setView] = useState<"library" | "upload">("library");
@@ -91,33 +94,31 @@ export function MediaPicker({
       onClose={onCancel}
     >
       <div className="admin-tab-stack">
-        <div
-          aria-label={documents ? text("documents") : text("library")}
-          className={tabStyles.tabs}
-          role="tablist"
+        <TabStrip
+          label={documents ? text("documents") : text("library")}
+          active={view}
+          tabs={[
+            {
+              id: "library",
+              panelId: libraryId,
+              label: documents ? text("documents") : text("library"),
+            },
+            {
+              id: "upload",
+              panelId: uploadId,
+              label:
+                uploadLabel ??
+                (documents ? documentText("upload") : text("upload")),
+            },
+          ]}
+          onSelect={setView}
+        />
+        <TabPanel
+          className="admin-media-dialog-content min-h-64"
+          id={libraryId}
+          active={view === "library"}
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === "library"}
-            tabIndex={view === "library" ? 0 : -1}
-            onClick={() => setView("library")}
-          >
-            {documents ? text("documents") : text("library")}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === "upload"}
-            tabIndex={view === "upload" ? 0 : -1}
-            onClick={() => setView("upload")}
-          >
-            {uploadLabel ??
-              (documents ? documentText("upload") : text("upload"))}
-          </button>
-        </div>
-        <div className="admin-media-dialog-content min-h-64">
-          {view === "library" ? (
+          {view === "library" && (
             <MediaBrowser
               query={query}
               documents={documents}
@@ -128,7 +129,14 @@ export function MediaPicker({
               selected={selected.map(({ id }) => id)}
               showUploads={false}
             />
-          ) : (
+          )}
+        </TabPanel>
+        <TabPanel
+          className="admin-media-dialog-content min-h-64"
+          id={uploadId}
+          active={view === "upload"}
+        >
+          {view === "upload" && (
             <MediaUploads
               documents={documents}
               all={mixed}
@@ -136,7 +144,7 @@ export function MediaPicker({
               onUploaded={handleUpload}
             />
           )}
-        </div>
+        </TabPanel>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         {view === "library" && (

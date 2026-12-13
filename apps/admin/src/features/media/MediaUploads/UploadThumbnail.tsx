@@ -57,7 +57,7 @@ export function UploadThumbnail({ file }: { file: File }) {
   const Icon = file.type === documentMime ? BsFileEarmarkPdf : BsFileEarmark;
 
   return (
-    <span className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-md bg-base-200">
+    <span className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-md bg-(--surface-subtle)">
       <Icon aria-hidden className="size-5" />
       {canPreview && (
         <canvas

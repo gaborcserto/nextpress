@@ -131,8 +131,8 @@ test("Settings layout adapts across themes and viewport widths", async ({
   await expect(page.getByLabel("Időformátum")).toBeVisible();
   await expect(page.getByText("Előnézet", { exact: false })).toBeVisible();
 
-  for (const theme of ["Light", "Dark"]) {
-    await page.getByRole("button", { name: /^Theme:/ }).click();
+  for (const theme of ["Világos", "Sötét"]) {
+    await page.getByRole("button", { name: /^Téma:/ }).click();
     await page.getByRole("menuitemradio", { name: theme, exact: true }).click();
 
     for (const width of viewports) {
@@ -180,22 +180,24 @@ test("Settings layout adapts across themes and viewport widths", async ({
     fullPage: true,
   });
   await authenticationTab.press("Home");
-  await expect(tablist.getByRole("tab", { name: "General" })).toBeFocused();
+  const generalTab = tablist.getByRole("tab", { name: "General" });
+  await expect(generalTab).toBeFocused();
+  await generalTab.press("Enter");
+  await expect(generalTab).toHaveAttribute("aria-selected", "true");
 
-  for (const label of ["Save changes"]) {
-    const button = page.getByRole("button", { name: label });
-    expect(
-      await button.evaluate((element) => {
-        const text = element.querySelector("span > span");
+  const save = page.getByRole("button", { name: "Save changes" });
+  await expect(save).toBeVisible();
+  expect(
+    await save.evaluate((button) => {
+      const text = document.createRange();
+      text.selectNodeContents(button);
 
-        return (
-          !!text &&
-          text.getBoundingClientRect().right <=
-            element.getBoundingClientRect().right + 1
-        );
-      }),
-    ).toBe(true);
-  }
+      return (
+        text.getBoundingClientRect().right <=
+        button.getBoundingClientRect().right + 1
+      );
+    }),
+  ).toBe(true);
 
   const overflow = await page.evaluate(() =>
     Array.from(document.querySelectorAll("body *"))

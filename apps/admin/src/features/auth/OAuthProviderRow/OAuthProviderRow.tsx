@@ -73,8 +73,8 @@ export function OAuthProviderRow({
               onClick={() => handleProviderClick(provider)}
               loading={isLoading}
               className={[
-                "rounded-xl border border-base-300 bg-base-100",
-                "hover:bg-base-200 transition-colors",
+                "rounded-xl border border-(--surface-border) bg-(--surface-bg)",
+                "hover:bg-(--surface-subtle) transition-colors",
                 "flex items-center justify-center",
                 itemSize,
                 "px-5",

@@ -16,67 +16,21 @@ import type {
 const cx = (...xs: Array<string | false | undefined>) =>
   xs.filter(Boolean).join(" ");
 
-const COLOR_MAP: Record<string, string> = {
-  primary: "btn-primary",
-  secondary: "btn-secondary",
-  accent: "btn-accent",
-  neutral: "btn-neutral",
-  info: "btn-info",
-  success: "btn-success",
-  warning: "btn-warning",
-  error: "btn-error",
-  default: "",
-};
-
 function buildClasses({
   variant = "solid",
   color = "default",
   size = "md",
   fullWidth,
-  wide,
   active,
   className,
 }: ButtonAppearance) {
-  const base = "btn admin-button";
-
-  const sizeCls =
-    size === "xs"
-      ? "btn-xs"
-      : size === "sm"
-        ? "btn-sm"
-        : size === "lg"
-          ? "btn-lg"
-          : size === "xl"
-            ? "btn-xl"
-            : "";
-
-  const colorCls = COLOR_MAP[color ?? "primary"] ?? "";
-
-  const varCls =
-    variant === "outline"
-      ? "btn-outline"
-      : variant === "ghost"
-        ? "btn-ghost"
-        : variant === "link"
-          ? "btn-link"
-          : variant === "soft"
-            ? "btn-soft"
-            : variant === "dashed"
-              ? "btn-dash"
-              : "";
-
-  const fullWidthCls = fullWidth ? "btn-block" : "";
-  const wideCls = wide ? "btn-wide" : "";
-  const activeCls = active ? "btn-active" : "";
-
   return cx(
-    base,
-    sizeCls,
-    colorCls,
-    varCls,
-    fullWidthCls,
-    wideCls,
-    activeCls,
+    "admin-button",
+    size !== "md" && `admin-button-${size}`,
+    color !== "default" && `admin-button-${color}`,
+    variant !== "solid" && `admin-button-${variant}`,
+    fullWidth && "w-full",
+    active && "admin-button-active",
     className,
   );
 }
@@ -87,7 +41,7 @@ function BaseButton({
   color,
   size,
   fullWidth,
-  wide,
+
   type = "button",
   ...props
 }: NativeAdminButtonProps) {
@@ -100,7 +54,7 @@ function BaseButton({
         color,
         size,
         fullWidth,
-        wide,
+
         className,
       })}
     />
@@ -133,7 +87,7 @@ export function AdminIconButton({
       icon={icon}
       className={cx(
         "admin-icon-button",
-        shape === "circle" && "btn-circle",
+        shape === "circle" && "admin-button-circle",
         className,
       )}
     />
@@ -166,7 +120,7 @@ export function AdminAsyncButton({
   // Both states keep their grid space so translated loading labels do not resize the button.
   const spinner = loading && (
     <span
-      className="loading loading-spinner size-4 shrink-0"
+      className="admin-spinner size-4 shrink-0"
       style={
         hasSeparateLoadingState
           ? undefined
@@ -224,7 +178,7 @@ export function LinkButton({
   color,
   size,
   fullWidth,
-  wide,
+
   active,
   disabled,
   loading,
@@ -239,12 +193,8 @@ export function LinkButton({
     color,
     size,
     fullWidth,
-    wide,
     active,
-    className: cx(
-      className,
-      isDisabled && "btn-disabled pointer-events-none opacity-60",
-    ),
+    className: cx(className, isDisabled && "pointer-events-none"),
   });
 
   return (
@@ -284,7 +234,6 @@ export function LinkIconButton({
   color,
   size,
   fullWidth,
-  wide,
   active,
   disabled,
   loading,
@@ -300,12 +249,8 @@ export function LinkIconButton({
     color,
     size,
     fullWidth,
-    wide,
     active,
-    className: cx(
-      className,
-      isDisabled && "btn-disabled pointer-events-none opacity-60",
-    ),
+    className: cx(className, isDisabled && "pointer-events-none"),
   });
 
   return (

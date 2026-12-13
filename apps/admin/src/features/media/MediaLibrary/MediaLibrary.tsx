@@ -8,11 +8,11 @@ import {
   type MediaBrowse,
 } from "@nextpress/shared/media";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useSWRConfig } from "swr";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
-import styles from "@/ui/components/TabStrip.module.css";
+import { TabPanel, TabStrip } from "@/ui/components/TabStrip";
 import { Section } from "@/ui/primitives";
 import { AdminPageLayout } from "@/ui/shell/AdminPageLayout";
 
@@ -25,6 +25,7 @@ export function MediaLibrary() {
   const params = useSearchParams();
   const { mutate } = useSWRConfig();
   const text = useTranslations("media");
+  const panelPrefix = useId();
   const [notice, setNotice] = useState("");
   const {
     view,
@@ -89,49 +90,48 @@ export function MediaLibrary() {
         />
       </Section>
       <div className="admin-tab-stack">
-        <nav
-          aria-label={text("library")}
-          role="tablist"
-          className={styles.tabs}
-        >
-          {AssetKindSchema.options.map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              aria-selected={kind === tab}
-              tabIndex={kind === tab ? 0 : -1}
-              onClick={() =>
-                setLocation(
-                  { ...query, page: 1, mime: undefined },
-                  view,
-                  undefined,
-                  tab,
-                )
-              }
-            >
-              {text(`assetKinds.${tab}`)}
-            </button>
+        <TabStrip
+          label={text("library")}
+          active={kind}
+          tabs={AssetKindSchema.options.map((id) => ({
+            id,
+            panelId: `${panelPrefix}-${id}`,
+            label: text(`assetKinds.${id}`),
+          }))}
+          onSelect={(tab) =>
+            setLocation(
+              { ...query, page: 1, mime: undefined },
+              view,
+              undefined,
+              tab,
+            )
+          }
+        />
+        {AssetKindSchema.options
+          .filter((tab) => tab !== kind)
+          .map((tab) => (
+            <TabPanel key={tab} id={`${panelPrefix}-${tab}`} active={false} />
           ))}
-        </nav>
-        <Section title={text("mediaFiles")}>
-          {notice && (
-            <p className="mb-2" role="status">
-              {notice}
-            </p>
-          )}
-          <MediaBrowser
-            library
-            showUploads={false}
-            all={kind === "all"}
-            documents={documents}
-            query={query}
-            onQuery={(next) => setLocation(next, view)}
-            view={view === "list" ? "list" : "grid"}
-            onView={(next) => setLocation(query, next)}
-            onAsset={(asset) => setLocation(query, view, asset.id)}
-          />
-        </Section>
+        <TabPanel id={`${panelPrefix}-${kind}`} active>
+          <Section title={text("mediaFiles")}>
+            {notice && (
+              <p className="mb-2" role="status">
+                {notice}
+              </p>
+            )}
+            <MediaBrowser
+              library
+              showUploads={false}
+              all={kind === "all"}
+              documents={documents}
+              query={query}
+              onQuery={(next) => setLocation(next, view)}
+              view={view === "list" ? "list" : "grid"}
+              onView={(next) => setLocation(query, next)}
+              onAsset={(asset) => setLocation(query, view, asset.id)}
+            />
+          </Section>
+        </TabPanel>
       </div>
       {assetId.success && (
         <MediaDetails

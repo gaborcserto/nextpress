@@ -36,7 +36,7 @@ it("opens the shared picker from a centered ghost button and selects an image", 
     name: "Select from Media Library",
   });
 
-  expect(selectButton).toHaveClass("btn-ghost");
+  expect(selectButton).toHaveClass("admin-button-ghost");
   expect(selectButton.querySelector("svg")).toHaveAttribute(
     "aria-hidden",
     "true",

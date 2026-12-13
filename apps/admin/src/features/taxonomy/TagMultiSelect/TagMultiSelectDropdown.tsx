@@ -35,14 +35,9 @@ function underlineMatch(label: string, query?: string) {
   );
 }
 
-/**
- * Dropdown with search results and optional "Create …" CTA.
- * Positioned absolutely under the input (overlay) so it does NOT
- * push down the layout.
- */
 export function TagMultiSelectDropdown({
   open,
-  loading,
+  activeId,
   options,
   showCreate,
   createLabel,
@@ -53,51 +48,46 @@ export function TagMultiSelectDropdown({
 }: TagMultiSelectDropdownProps) {
   const translate = useTranslations();
 
-  if (!open || (!loading && options.length === 0 && !showCreate)) {
+  if (!open) {
     return null;
   }
 
   return (
-    <div
+    <ul
       id={listboxId}
-      role="group"
+      role="listbox"
       aria-label={translate("taxonomy.availableTags")}
-      className="absolute left-0 top-full mt-1 w-full rounded-xl border border-base-300 bg-base-100 shadow z-50 max-h-64 overflow-auto"
+      className="absolute left-0 top-full z-50 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-(--surface-border) bg-(--surface-bg) shadow"
     >
-      {loading && (
-        <div className="px-3 py-2 text-sm text-base-content/60">
-          {translate("taxonomy.searching")}
-        </div>
-      )}
+      {options.map((option, index) => {
+        const id = `${listboxId}-${index}`;
 
-      {options.map((option) => (
-        <button
-          key={option.id ?? option.slug}
-          type="button"
-          disabled={loading}
-          className="block w-full text-left px-3 py-2 text-sm hover:bg-base-200"
-          onMouseDown={(e) => {
-            // Prevent focus/blur quirks from swallowing the click.
-            e.preventDefault();
-          }}
-          onClick={() => onSelectOptionAction(option)}
-        >
-          {underlineMatch(option.name, query)}
-        </button>
-      ))}
-
+        return (
+          <li
+            key={option.id}
+            id={id}
+            role="option"
+            aria-selected={activeId === id}
+            className="cursor-pointer px-3 py-2 text-sm hover:bg-(--surface-subtle) aria-selected:bg-(--accent-soft)"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => onSelectOptionAction(option)}
+          >
+            {underlineMatch(option.name, query)}
+          </li>
+        );
+      })}
       {showCreate && (
-        <button
-          type="button"
-          className="block w-full text-left px-3 py-2 text-sm text-primary hover:bg-base-200"
-          onMouseDown={(e) => {
-            e.preventDefault();
-          }}
+        <li
+          id={`${listboxId}-${options.length}`}
+          role="option"
+          aria-selected={activeId === `${listboxId}-${options.length}`}
+          className="cursor-pointer px-3 py-2 text-sm text-(--accent-text) hover:bg-(--surface-subtle) aria-selected:bg-(--accent-soft)"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => void onCreateOptionAction()}
         >
-          {createLabel ?? "Create"}
-        </button>
+          {createLabel}
+        </li>
       )}
-    </div>
+    </ul>
   );
 }

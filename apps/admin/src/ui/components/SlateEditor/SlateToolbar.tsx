@@ -68,8 +68,11 @@ function SlateToolbarButton({
   children: ReactNode;
 }) {
   return (
-    <button
+    <AdminButton
       type="button"
+      size="sm"
+      variant={active ? "solid" : "ghost"}
+      color={active ? "primary" : "default"}
       title={title}
       aria-label={title}
       aria-pressed={active}
@@ -77,13 +80,10 @@ function SlateToolbarButton({
         e.preventDefault();
       }}
       onClick={onClick}
-      className={[
-        "btn btn-sm btn-square",
-        active ? "btn-primary" : "btn-ghost",
-      ].join(" ")}
+      className="admin-button-square"
     >
       {children}
-    </button>
+    </AdminButton>
   );
 }
 
@@ -144,7 +144,7 @@ export default function SlateToolbar({
         </div>
 
         <div
-          className="hidden h-6 w-px shrink-0 bg-base-300 sm:block"
+          className="hidden h-6 w-px shrink-0 bg-(--surface-recessed) sm:block"
           aria-hidden="true"
         />
 
@@ -192,7 +192,7 @@ export default function SlateToolbar({
         </div>
 
         <div
-          className="hidden h-6 w-px shrink-0 bg-base-300 sm:block"
+          className="hidden h-6 w-px shrink-0 bg-(--surface-recessed) sm:block"
           aria-hidden="true"
         />
 
@@ -224,7 +224,7 @@ export default function SlateToolbar({
         </div>
 
         <div
-          className="hidden h-6 w-px shrink-0 bg-base-300 sm:block"
+          className="hidden h-6 w-px shrink-0 bg-(--surface-recessed) sm:block"
           aria-hidden="true"
         />
 
@@ -264,12 +264,12 @@ export default function SlateToolbar({
         </div>
 
         <div
-          className="hidden h-6 w-px shrink-0 bg-base-300 sm:block"
+          className="hidden h-6 w-px shrink-0 bg-(--surface-recessed) sm:block"
           aria-hidden="true"
         />
         <SlateInsertFileAction />
         <div
-          className="hidden h-6 w-px shrink-0 bg-base-300 sm:block"
+          className="hidden h-6 w-px shrink-0 bg-(--surface-recessed) sm:block"
           aria-hidden="true"
         />
 

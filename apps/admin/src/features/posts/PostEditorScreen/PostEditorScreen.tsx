@@ -55,7 +55,7 @@ function LegacyPostEditorScreen({ postId }: PostEditorScreenProps) {
     return (
       <AdminPageLayout title={title} description={subtitle}>
         <div className="flex items-center gap-2" role="status">
-          <span className="loading loading-spinner" />
+          <span className="admin-spinner" aria-hidden="true" />
           <span>{translate("posts.loading")}</span>
         </div>
       </AdminPageLayout>
@@ -65,7 +65,7 @@ function LegacyPostEditorScreen({ postId }: PostEditorScreenProps) {
   if (isEdit && notFound) {
     return (
       <AdminPageLayout title={title} description={subtitle}>
-        <div className="py-10 text-center text-base-content/70">
+        <div className="py-10 text-center text-(--text-muted)">
           {translate("posts.notFound")}
         </div>
       </AdminPageLayout>

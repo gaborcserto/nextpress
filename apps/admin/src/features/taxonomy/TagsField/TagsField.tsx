@@ -1,9 +1,7 @@
 "use client";
 
-import { pluralCategory } from "@nextpress/shared/i18n";
 import { useEffect, useRef, useState } from "react";
 
-import { useAdminLocale } from "@/lib/i18n/admin-locale";
 import { useTranslations } from "@/lib/i18n/use-translations";
 
 import { TagMultiSelect } from "../TagMultiSelect";
@@ -27,7 +25,6 @@ export default function TagsField({
   const translate = useTranslations();
   const label = providedLabel ?? translate("taxonomy.tags");
   const placeholder = providedPlaceholder ?? translate("taxonomy.addTag");
-  const locale = useAdminLocale();
 
   const isControlled = typeof value !== "undefined";
   const onChangeRef = useRef(onChangeAction);
@@ -139,6 +136,7 @@ export default function TagsField({
     <div className="w-full space-y-1">
       <fieldset disabled={loadingInitial || saving}>
         <TagMultiSelect
+          disabled={loadingInitial || saving}
           label={label}
           value={tags}
           onChangeAction={(next) => void setTags(next)}
@@ -148,32 +146,22 @@ export default function TagsField({
         />
       </fieldset>
       {error && (
-        <p role="alert" className="text-sm text-error">
+        <p role="alert" className="text-sm text-(--danger-text)">
           {translate(error)}
         </p>
       )}
 
       {loadingInitial && (
-        <div className="text-xs text-base-content/60">
+        <div className="text-xs text-(--text-muted)">
           {translate("taxonomy.loadingTags")}
         </div>
       )}
 
       {saving && !loadingInitial && (
-        <div className="text-xs text-base-content/60">
+        <div className="text-xs text-(--text-muted)">
           {translate("general.saving")}
         </div>
       )}
-
-      {/* Screen reader helper: */}
-      <div className="sr-only" aria-live="polite">
-        {translate(
-          pluralCategory(locale, tags.length) === "one"
-            ? "taxonomy.selectedOne"
-            : "taxonomy.selectedOther",
-          { count: tags.length },
-        )}
-      </div>
     </div>
   );
 }

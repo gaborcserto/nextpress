@@ -79,7 +79,10 @@ export function EditorActions({
           )}
           {preview}
           {privateDraft && (
-            <a className="btn btn-ghost" href="#private-publication">
+            <a
+              className="admin-button admin-button-ghost"
+              href="#private-publication"
+            >
               <FaCalendarAlt aria-hidden="true" />
               {translate("content.publication")}
             </a>

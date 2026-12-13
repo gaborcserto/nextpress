@@ -17,7 +17,7 @@ async function verifyGeometry(titleLink: Locator) {
     const toolbar = surface.querySelector(".admin-list-toolbar")!;
     const search = toolbar.querySelector('input[type="search"]')!;
     const actions = Array.from(
-      row.querySelectorAll(".admin-table-actions .btn"),
+      row.querySelectorAll(".admin-table-actions .admin-button"),
     );
     const badges = Array.from(
       table.querySelectorAll(".admin-table-identity .admin-badge"),
@@ -130,7 +130,7 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
   for (const heading of ["Pages", "Posts"]) {
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto(`/admin/${heading.toLowerCase()}`);
-    const table = page.getByRole("table", { name: heading });
+    const table = page.getByRole("main").getByRole("table");
     const row = table
       .getByRole("row")
       .filter({ has: page.getByRole("link", { name: title, exact: true }) });

@@ -42,6 +42,8 @@ provisioner or modify `_prisma_migrations` manually.
 
 ## Useful checks
 
+Admin component CSS is built from Tailwind, the semantic roles in `apps/admin/src/ui/theme/tokens.css`, and the owning component styles. Run `npm --workspace admin test` to cover the rendered controls and the compiled stylesheet's image CSP regression.
+
 ```sh
 npm run lint
 npm run typecheck

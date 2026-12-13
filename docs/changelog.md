@@ -4,20 +4,21 @@ A concise milestone history, not a commit log. Commits are listed where verified
 
 ## Foundation and quality
 
-| Milestone        | Outcome                                                                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SEC-01A          | Added security request logging and correlation support.                                                                                           |
-| QUAL-01B         | Completed documented code-quality and correctness improvements.                                                                                   |
-| ENV-01 / ENV-01B | Consolidated development configuration and API-owned database URL resolution.                                                                     |
-| README-01        | Reduced the root README to project introduction, architecture, verified Quick Start, and workspace guide links.                                   |
-| DOC-01           | Established tracked product, implementation, architecture, workflow, deployment, roadmap, and decision documentation.                             |
-| TEST-01, TEST-02 | Stabilized private-draft boundary tests, improved isolation, and audited test quality and reliability.                                            |
-| CI-01, CI-OPT-01 | Reduced CI time with affected-workspace selection and Turbo caching (`ee63f3a`).                                                                  |
-| NATIVE-01        | Audited native capabilities; converted Web styles to CSS Modules and simplified ESLint ownership (`cc11e90` to `7d48495`).                        |
-| STR-01.1–8       | Reorganized monorepo structure, runtime boundaries and test architecture; accepted at `567d63c`.                                                  |
-| ENG-01           | Consolidated agent instructions and skills, strengthened agent-resource and focused-test gates, and reconciled the audit and roadmap (`693b0c1`). |
-| DOC-02           | Reconciled current state, roadmap and release criteria for v1.0.                                                                                  |
-| UI-01C.0         | Reviewed the UI foundation; narrowed daisyUI to rendered Admin components and recorded the component library policy (ADR-011).                    |
+| Milestone        | Outcome                                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| SEC-01A          | Added security request logging and correlation support.                                                                                                |
+| QUAL-01B         | Completed documented code-quality and correctness improvements.                                                                                        |
+| ENV-01 / ENV-01B | Consolidated development configuration and API-owned database URL resolution.                                                                          |
+| README-01        | Reduced the root README to project introduction, architecture, verified Quick Start, and workspace guide links.                                        |
+| DOC-01           | Established tracked product, implementation, architecture, workflow, deployment, roadmap, and decision documentation.                                  |
+| TEST-01, TEST-02 | Stabilized private-draft boundary tests, improved isolation, and audited test quality and reliability.                                                 |
+| CI-01, CI-OPT-01 | Reduced CI time with affected-workspace selection and Turbo caching (`ee63f3a`).                                                                       |
+| NATIVE-01        | Audited native capabilities; converted Web styles to CSS Modules and simplified ESLint ownership (`cc11e90` to `7d48495`).                             |
+| STR-01.1–8       | Reorganized monorepo structure, runtime boundaries and test architecture; accepted at `567d63c`.                                                       |
+| ENG-01           | Consolidated agent instructions and skills, strengthened agent-resource and focused-test gates, and reconciled the audit and roadmap (`693b0c1`).      |
+| DOC-02           | Reconciled current state, roadmap and release criteria for v1.0.                                                                                       |
+| UI-01C.0         | Reviewed the UI foundation; narrowed daisyUI to rendered Admin components and recorded the component library policy (ADR-011).                         |
+| UI-01C           | Removed daisyUI from Admin and moved controls to project-owned styles. Shared tabs and form dialogs, and added keyboard navigation to tag suggestions. |
 
 ## Product
 

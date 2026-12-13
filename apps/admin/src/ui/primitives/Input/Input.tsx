@@ -152,7 +152,7 @@ function Input(props: InputProps) {
             type="button"
             aria-label={translate("general.clearInput")}
             disabled={inputProps.disabled || inputProps.readOnly}
-            className="btn btn-ghost btn-circle absolute end-1 top-1/2 -translate-y-1/2"
+            className="admin-button admin-button-ghost admin-button-circle absolute end-1 top-1/2 -translate-y-1/2"
             onClick={clear}
           >
             <FaTimes size={16} aria-hidden="true" />

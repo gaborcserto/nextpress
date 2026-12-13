@@ -1,5 +1,5 @@
 .api-docs .swagger-ui {
-  color: var(--color-base-content);
+  color: var(--text-primary);
 }
 
 .api-docs .swagger-ui .info,
@@ -26,12 +26,12 @@
 .api-docs .swagger-ui .prop-format,
 .api-docs .swagger-ui .markdown,
 .api-docs .swagger-ui .renderedMarkdown {
-  color: var(--color-base-content);
+  color: var(--text-primary);
 }
 
 .api-docs .swagger-ui .info a,
 .api-docs .swagger-ui .renderedMarkdown a {
-  color: var(--color-primary);
+  color: var(--accent-solid);
 }
 
 .api-docs .swagger-ui .info .base-url,
@@ -47,19 +47,19 @@
 .api-docs .swagger-ui .model-container,
 .api-docs .swagger-ui .model-box,
 .api-docs .swagger-ui .model-example {
-  color: var(--color-base-content);
+  color: var(--text-primary);
 }
 
 .api-docs .swagger-ui .opblock .opblock-section-header,
 .api-docs .swagger-ui .responses-wrapper,
 .api-docs .swagger-ui .model-box,
 .api-docs .swagger-ui .model-example {
-  background: var(--color-base-200);
+  background: var(--surface-subtle);
 }
 
 .api-docs .swagger-ui section.models .model-container {
-  color: var(--color-base-content);
-  background: var(--color-base-200);
+  color: var(--text-primary);
+  background: var(--surface-subtle);
 }
 
 .api-docs .swagger-ui .opblock .opblock-section-header,
@@ -68,7 +68,7 @@
 .api-docs .swagger-ui .model-container,
 .api-docs .swagger-ui table thead tr td,
 .api-docs .swagger-ui table thead tr th {
-  border-color: var(--color-base-300);
+  border-color: var(--surface-recessed);
 }
 
 /* Keep Swagger's method backgrounds and override its more-specific dark text color. */
@@ -84,7 +84,7 @@
 .api-docs .swagger-ui .opblock .opblock-summary-description,
 .api-docs .swagger-ui .opblock .opblock-summary-path,
 .api-docs .swagger-ui .opblock .opblock-summary-path__deprecated {
-  color: var(--color-base-content);
+  color: var(--text-primary);
 }
 
 .api-docs .swagger-ui .opblock-description-wrapper,
@@ -107,15 +107,15 @@
 .api-docs .swagger-ui table thead tr td,
 .api-docs .swagger-ui table thead tr th,
 .api-docs .swagger-ui .headers-wrapper h4 {
-  color: var(--color-base-content);
+  color: var(--text-primary);
 }
 
 .api-docs .swagger-ui input,
 .api-docs .swagger-ui select,
 .api-docs .swagger-ui textarea {
-  color: var(--color-base-content);
-  background-color: var(--color-base-100);
-  border-color: var(--color-base-300);
+  color: var(--text-primary);
+  background-color: var(--surface-bg);
+  border-color: var(--surface-recessed);
 }
 
 .api-docs .swagger-ui input::placeholder,
@@ -127,22 +127,18 @@
 .api-docs .swagger-ui .highlight-code,
 .api-docs .swagger-ui .microlight,
 .api-docs .swagger-ui pre.microlight {
-  color: var(--color-base-content);
-  background: var(--color-base-200);
+  color: var(--text-primary);
+  background: var(--surface-subtle);
 }
 
 .api-docs .swagger-ui .btn,
 .api-docs .swagger-ui .model-toggle,
 .api-docs .swagger-ui .response-control-media-type__accept-message {
-  color: var(--color-base-content);
+  color: var(--text-primary);
 }
 
 .api-docs .swagger-ui .btn {
-  border-color: var(--color-base-300);
-}
-
-.api-docs .swagger-ui .btn.try-out__btn {
-  color: var(--color-neutral);
+  border-color: var(--surface-recessed);
 }
 
 .api-docs .swagger-ui .opblock .execute-wrapper .btn.execute {
@@ -152,15 +148,15 @@
 .api-docs .swagger-ui .btn.try-out__btn.cancel,
 .api-docs .swagger-ui .btn.try-out__btn.reset,
 .api-docs .swagger-ui .btn.btn-clear {
-  color: var(--color-base-content);
-  border-color: var(--color-base-300);
-  background: var(--color-base-100);
+  color: var(--text-primary);
+  border-color: var(--surface-recessed);
+  background: var(--surface-bg);
 }
 
 .api-docs .swagger-ui .download-contents {
-  color: var(--color-base-content);
-  background: var(--color-base-100);
-  border-color: var(--color-base-300);
+  color: var(--text-primary);
+  background: var(--surface-bg);
+  border-color: var(--surface-recessed);
 }
 
 .api-docs .swagger-ui button:focus-visible,
@@ -168,13 +164,13 @@
 .api-docs .swagger-ui input:focus-visible,
 .api-docs .swagger-ui select:focus-visible,
 .api-docs .swagger-ui textarea:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--accent-solid);
   outline-offset: 2px;
 }
 
 .api-docs .swagger-ui .scheme-container {
-  color: var(--color-base-content);
-  background: var(--color-base-100);
+  color: var(--text-primary);
+  background: var(--surface-bg);
 }
 
 /* Browser session cookies are sent automatically to this same-origin API. */

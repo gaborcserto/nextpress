@@ -27,7 +27,7 @@ export function FieldFeedback({ id, hint, error }: FieldFeedbackProps) {
       )}
       {error && (
         <span
-          className="label-text-alt text-error"
+          className="label-text-alt text-(--danger-text)"
           id={`${id}-error`}
           role="alert"
         >

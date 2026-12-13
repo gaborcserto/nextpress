@@ -34,7 +34,6 @@ import {
 } from "@/ui/components/DataList/SortableHeader";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { TruncatedText } from "@/ui/components/TruncatedText/TruncatedText";
-import { useModalDialog } from "@/ui/hooks/useModalDialog";
 import {
   AdminAsyncButton,
   AdminButton,
@@ -45,7 +44,7 @@ import {
   Field,
   Input,
 } from "@/ui/primitives";
-import { AdminDialogHeader } from "@/ui/primitives/AdminDialogHeader/AdminDialogHeader";
+import { AdminFormDialog } from "@/ui/primitives/AdminDialogHeader/AdminFormDialog";
 import { AdminPageLayout } from "@/ui/shell";
 import { showToast } from "@/ui/utils";
 
@@ -114,7 +113,6 @@ export default function TaxonomyScreen() {
   const searching = Boolean(query.values.get("q")?.trim());
 
   const [createOpen, setCreateOpen] = useState(false);
-  const createDialogRef = useModalDialog(createOpen);
   const [name, setName] = useState("");
   const slug = slugify(name);
 
@@ -128,7 +126,6 @@ export default function TaxonomyScreen() {
   const [editName, setEditName] = useState("");
   const [editSlug, setEditSlug] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
-  const editDialogRef = useModalDialog(Boolean(editingTag));
 
   const confirm = useConfirmDialog<ConfirmPayload>();
 
@@ -486,22 +483,13 @@ export default function TaxonomyScreen() {
 
       <DataListPagination heading={heading} pagination={pagination} />
 
-      <dialog
-        ref={createDialogRef}
-        className="admin-dialog taxonomy-dialog"
-        aria-labelledby="create-tag-title"
-        onCancel={(event) => {
-          event.preventDefault();
-          closeCreateDialog();
-        }}
+      <AdminFormDialog
+        open={createOpen}
+        title={createLabel}
+        pending={creating}
+        onClose={closeCreateDialog}
+        className="taxonomy-dialog"
       >
-        <AdminDialogHeader
-          title={createLabel}
-          titleId="create-tag-title"
-          closeLabel={translate("general.closeDialog")}
-          disabled={creating}
-          onClose={closeCreateDialog}
-        />
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -517,6 +505,7 @@ export default function TaxonomyScreen() {
               >
                 <Input
                   id="tag-name"
+                  autoFocus
                   fullWidth
                   value={name}
                   onChange={(event) => setName(event.target.value)}
@@ -550,28 +539,19 @@ export default function TaxonomyScreen() {
             </div>
           </fieldset>
         </form>
-      </dialog>
+      </AdminFormDialog>
 
-      <dialog
-        ref={editDialogRef}
-        className="admin-dialog taxonomy-dialog"
-        aria-labelledby="edit-tag-title"
-        onCancel={(event) => {
-          event.preventDefault();
-          closeEditDialog();
-        }}
+      <AdminFormDialog
+        open={Boolean(editingTag)}
+        title={
+          isCategory
+            ? translate("taxonomy.editCategory")
+            : translate("taxonomy.editTag")
+        }
+        pending={savingEdit}
+        onClose={closeEditDialog}
+        className="taxonomy-dialog"
       >
-        <AdminDialogHeader
-          title={
-            isCategory
-              ? translate("taxonomy.editCategory")
-              : translate("taxonomy.editTag")
-          }
-          titleId="edit-tag-title"
-          closeLabel={translate("general.closeDialog")}
-          disabled={savingEdit}
-          onClose={closeEditDialog}
-        />
         <form onSubmit={saveTagEdit}>
           <fieldset disabled={savingEdit}>
             <FormGrid12>
@@ -582,6 +562,7 @@ export default function TaxonomyScreen() {
               >
                 <Input
                   id="edit-tag-name"
+                  autoFocus
                   fullWidth
                   value={editName}
                   onChange={(event) => setEditName(event.target.value)}
@@ -620,7 +601,7 @@ export default function TaxonomyScreen() {
             </div>
           </fieldset>
         </form>
-      </dialog>
+      </AdminFormDialog>
 
       <ConfirmDialog
         open={confirm.open}

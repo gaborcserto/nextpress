@@ -82,7 +82,7 @@ function ProtectedPageDeleteButton({
 
 /**
  * Reusable admin list view for content items (Pages, Posts, etc.).
- * Renders a DaisyUI table with optional columns.
+ * Renders the Admin content table with optional columns.
  *
  * Layout/behavior is loosely inspired by the WordPress admin lists.
  */

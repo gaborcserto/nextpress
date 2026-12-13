@@ -1,5 +1,11 @@
 import { ContentRecordSchema } from "@nextpress/shared/api-contracts";
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from "@playwright/test";
 
 const screenshotDirectory = ".notes/admin-redesign/screenshots-post-ds-01j1";
 const widths = [320, 390, 768, 1023, 1024, 1280, 1440, 1920];
@@ -98,6 +104,18 @@ test("@cross-browser sign-in keeps credentials out of navigation URLs", async ({
   ).toBe(true);
 });
 
+async function systemSurface(root: Locator) {
+  return root.evaluate((element) => {
+    const probe = element.ownerDocument.createElement("span");
+    probe.style.color = "var(--surface-subtle)";
+    element.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+
+    return color;
+  });
+}
+
 async function selectTheme(page: Page, mode: "Light" | "Dark" | "System") {
   await page.getByRole("button", { name: /^Theme:/ }).click();
   await page.getByRole("menuitemradio", { name: mode, exact: true }).click();
@@ -122,7 +140,10 @@ async function expectNoPageOverflow(page: Page) {
                 element.getBoundingClientRect().right > window.innerWidth + 1,
             )
             .slice(0, 8)
-            .map((element) => element.id || element.tagName)
+            .map(
+              (element) =>
+                `${element.tagName}.${element.className} ${element.textContent?.trim().slice(0, 60)}`,
+            )
         : [];
 
     return { overflow, elements };
@@ -137,8 +158,9 @@ async function expectHeaderAligned(page: Page) {
   const alignment = await page.evaluate(() => {
     const header = document.querySelector<HTMLElement>(".admin-topbar");
     const content = document.querySelector<HTMLElement>(".admin-content");
+    const workspace = document.querySelector<HTMLElement>(".admin-workspace");
 
-    if (!header || !content) {
+    if (!header || !content || !workspace) {
       throw new Error("Expected the Admin header and content workspace");
     }
 
@@ -152,11 +174,21 @@ async function expectHeaderAligned(page: Page) {
       contentLeft: contentBounds.left + Number.parseFloat(styles.paddingLeft),
       contentRight:
         contentBounds.right - Number.parseFloat(styles.paddingRight),
+      workspaceLeft: workspace.getBoundingClientRect().left,
+      workspaceRight: workspace.getBoundingClientRect().right,
+      viewportWidth: window.innerWidth,
     };
   });
 
-  expect(alignment.headerLeft).toBeCloseTo(alignment.contentLeft, 0);
-  expect(alignment.headerRight).toBeCloseTo(alignment.contentRight, 0);
+  if (alignment.viewportWidth < 1024) {
+    expect(alignment.headerLeft).toBeCloseTo(alignment.workspaceLeft, 0);
+    expect(alignment.headerRight).toBeCloseTo(alignment.workspaceRight, 0);
+    expect(alignment.contentLeft).toBeGreaterThan(alignment.headerLeft);
+    expect(alignment.contentRight).toBeLessThan(alignment.headerRight);
+  } else {
+    expect(alignment.headerLeft).toBeCloseTo(alignment.contentLeft, 0);
+    expect(alignment.headerRight).toBeCloseTo(alignment.contentRight, 0);
+  }
 }
 
 async function inspectSidebarDividers(page: Page) {
@@ -261,9 +293,16 @@ async function expectCollapsedSidebarCentered(page: Page) {
 
 async function inspectHeaderUtilities(page: Page) {
   const controls = page.locator(
-    ".admin-topbar-controls > .admin-dropdown > .btn",
+    ".admin-topbar-controls > .admin-dropdown > .admin-button",
   );
   await expect(controls).toHaveCount(3);
+  await expect
+    .poll(async () =>
+      controls
+        .first()
+        .evaluate((button) => getComputedStyle(button).borderRadius),
+    )
+    .not.toBe("0px");
 
   const metrics = await controls.evaluateAll((buttons) =>
     buttons.map((button) => {
@@ -279,7 +318,10 @@ async function inspectHeaderUtilities(page: Page) {
     }),
   );
 
-  expect(new Set(metrics.map(({ width }) => width)).size).toBe(1);
+  expect(
+    new Set(metrics.map(({ width }) => width)).size,
+    JSON.stringify(metrics),
+  ).toBe(1);
   expect(new Set(metrics.map(({ height }) => height)).size).toBe(1);
   expect(new Set(metrics.map(({ radius }) => radius)).size).toBe(1);
   expect(new Set(metrics.map(({ transition }) => transition)).size).toBe(1);
@@ -310,11 +352,9 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
   const theme = page.getByRole("button", { name: /^Theme:/ });
   await expect(theme).toHaveAccessibleName("Theme: System");
   const root = page.locator("html");
-  expect(
-    await root.evaluate((element) =>
-      getComputedStyle(element).getPropertyValue("--color-base-200").trim(),
-    ),
-  ).toMatch(/^oklch\(23\.26% 0?\.014 253\.1\)$/);
+  await expect
+    .poll(() => systemSurface(root))
+    .toBe("oklch(0.2326 0.014 253.1)");
   await expectNoPageOverflow(page);
   await screenshot(page, "sign-in-dark-320");
   await selectTheme(page, "Light");
@@ -344,6 +384,7 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
   await expect(page.getByRole("button", { name: "Collapse" })).toBeVisible();
 
   for (const [path, heading] of screens) {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/admin${path}`);
     await expect(
       page.getByRole("heading", { name: heading, exact: true, level: 1 }),
@@ -353,8 +394,12 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
       await expect(
         page.getByRole("heading", { name: "Recently updated content" }),
       ).toBeVisible();
-      await expect(page.getByText("Total Posts")).toBeVisible();
-      await expect(page.getByText("Total Pages")).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: /^Posts: \d+$/ }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: /^Pages: \d+$/ }),
+      ).toBeVisible();
     }
 
     if (["/posts", "/pages", "/users", "/taxonomy"].includes(path)) {
@@ -370,18 +415,17 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
 
     if (["/posts", "/pages", "/taxonomy"].includes(path)) {
       const sort = path === "/taxonomy" ? "slug" : "title";
-      const sortBy = page.getByRole("combobox", { name: "Sort by" });
-      const direction = page.getByRole("combobox", { name: "Sort direction" });
-      await sortBy.selectOption(sort);
-      await direction.selectOption("asc");
-      await page.getByRole("button", { name: "Apply filters" }).click();
+      const column = page.getByRole("columnheader", {
+        name: path === "/taxonomy" ? "Slug" : "Title",
+        exact: true,
+      });
+      await column.getByRole("button").click();
       await expect(page).toHaveURL(
         (url) =>
           url.searchParams.get("sort") === sort &&
           url.searchParams.get("direction") === "asc",
       );
-      await expect(sortBy).toHaveValue(sort);
-      await expect(direction).toHaveValue("asc");
+      await expect(column).toHaveAttribute("aria-sort", "ascending");
     }
 
     if (path === "/users") {
@@ -498,9 +542,12 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
       }
 
       const visibleText = await currentCrumb.evaluate((crumb) => ({
+        width: crumb.clientWidth,
+        fullWidth: crumb.scrollWidth,
         height: crumb.clientHeight,
         fullHeight: crumb.scrollHeight,
       }));
+      expect(visibleText.width).toBe(visibleText.fullWidth);
       expect(visibleText.height).toBe(visibleText.fullHeight);
 
       const quickActions = page
@@ -523,6 +570,18 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
           }),
         );
       expect(overflowingActions).toEqual([]);
+      const overflowingStatistics = await page
+        .getByRole("region", { name: "Content statistics" })
+        .getByRole("article")
+        .evaluateAll((cards) =>
+          cards.flatMap((card) =>
+            card.scrollHeight > card.clientHeight ||
+            card.scrollWidth > card.clientWidth
+              ? [card.querySelector("h3")?.textContent]
+              : [],
+          ),
+        );
+      expect(overflowingStatistics).toEqual([]);
       await screenshot(page, "dashboard-dark-320-text-200");
     }
 
@@ -531,12 +590,14 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
     );
   }
 
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/admin/posts");
   await page.getByRole("button", { name: "Admin language: English" }).click();
   await page.getByRole("menuitemradio", { name: "Magyar" }).click();
   await expect(
     page.getByRole("columnheader", { name: "Szerző", exact: true }),
   ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 900 });
   await expect(
     page.locator(".admin-content-author .admin-cell-label").first(),
   ).toHaveText("Szerző");
@@ -570,17 +631,18 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
       const status = document.querySelector<HTMLElement>(
         'select[id$="-status"]',
       );
-      const date = document.querySelector<HTMLElement>('input[id$="-date"]');
-      const time = document.querySelector<HTMLElement>('input[id$="-time"]');
+      const date = document.querySelector<HTMLElement>(
+        'input[aria-label="Publish date and Publish time"]',
+      );
       const tags = document.querySelector<HTMLElement>(
         ".admin-writing-layout aside .admin-multivalue-control",
       );
 
-      if (!status || !date || !time || !tags) {
+      if (!status || !date || !tags) {
         throw new Error("Expected shared publication and tags controls");
       }
 
-      return [status, date, time, tags].map((control) => ({
+      return [status, date, tags].map((control) => ({
         height: control.getBoundingClientRect().height,
         border: getComputedStyle(control).borderTopColor,
       }));
@@ -691,17 +753,96 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
   await selectTheme(page, "System");
   await page.reload();
   await expect(theme).toHaveAccessibleName("Theme: System");
-  expect(
-    await root.evaluate((element) =>
-      getComputedStyle(element).getPropertyValue("--color-base-200").trim(),
-    ),
-  ).toMatch(/^oklch\(23\.26% 0?\.014 253\.1\)$/);
+  await expect
+    .poll(() => systemSurface(root))
+    .toBe("oklch(0.2326 0.014 253.1)");
   await page.emulateMedia({ colorScheme: "light" });
-  expect(
-    await root.evaluate((element) =>
-      getComputedStyle(element).getPropertyValue("--color-base-200").trim(),
-    ),
-  ).toBe("oklch(98% 0 0)");
+  await expect.poll(() => systemSurface(root)).toBe("oklch(0.98 0 0)");
+});
+
+test("adds and removes a tag using the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto("/auth/sign-in");
+  await signIn(page);
+  const runtimeErrors: string[] = [];
+  page.on("pageerror", (error) => runtimeErrors.push(error.message));
+  page.on("console", (message) => {
+    if (
+      message.type() === "error" ||
+      /hydration|content security policy/i.test(message.text())
+    ) {
+      runtimeErrors.push(message.text());
+    }
+  });
+  await page.route("**/api/tags?query=ne", (route) =>
+    route.fulfill({
+      json: [
+        { id: "keyboard-news", name: "News", slug: "news" },
+        { id: "keyboard-newsletter", name: "Newsletter", slug: "newsletter" },
+      ],
+    }),
+  );
+  await page.goto("/admin/posts/new");
+  const search = page.getByRole("combobox", { name: "Tags", exact: true });
+
+  await search.fill("ne");
+  const option = page.getByRole("option", { name: "Newsletter", exact: true });
+  await expect(option).toBeVisible();
+  const suggestions = page.getByRole("listbox");
+
+  const [fieldBounds, suggestionBounds] = await Promise.all([
+    search.boundingBox(),
+    suggestions.boundingBox(),
+  ]);
+  expect(suggestionBounds?.width ?? 0).toBeGreaterThanOrEqual(
+    fieldBounds?.width ?? Infinity,
+  );
+  await search.press("ArrowDown");
+  await search.press("ArrowDown");
+  await expect(option).toHaveAttribute("aria-selected", "true");
+  await expect(search).toBeFocused();
+  await screenshot(page, "post-tags-keyboard-light-390");
+  await search.press("Enter");
+
+  await expect(
+    page.getByRole("button", { name: "Remove tag Newsletter" }),
+  ).toBeVisible();
+  await expect(search).toHaveAttribute("aria-expanded", "false");
+  await search.press("Backspace");
+  await expect(
+    page.getByRole("button", { name: "Remove tag Newsletter" }),
+  ).toHaveCount(0);
+  await expect(search).toBeFocused();
+  expect(runtimeErrors).toEqual([]);
+});
+
+test("protects menu edits when a keyboard user changes tabs", async ({
+  page,
+}) => {
+  await page.goto("/auth/sign-in");
+  await signIn(page);
+  await page.goto("/admin/settings/menus");
+  const locations = page.getByRole("tablist", { name: "Menu locations" });
+  const header = locations.getByRole("tab", { name: "Header" });
+  const footer = locations.getByRole("tab", { name: "Footer" });
+  await page.getByRole("button", { name: "Custom link", exact: true }).click();
+
+  await header.press("ArrowRight");
+  await expect(footer).toBeFocused();
+  await expect(header).toHaveAttribute("aria-selected", "true");
+  await footer.press("Enter");
+  const dialog = page.getByRole("dialog", {
+    name: "Discard unsaved menu changes?",
+  });
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(footer).toBeFocused();
+  await expect(header).toHaveAttribute("aria-selected", "true");
+
+  await footer.press("Enter");
+  await dialog.getByRole("button", { name: "Confirm" }).click();
+  await expect(footer).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel", { name: "Footer" })).toBeVisible();
 });
 
 test("mobile overlays and native confirmation support keyboard dismissal and restore focus", async ({
@@ -776,12 +917,31 @@ test("mobile overlays and native confirmation support keyboard dismissal and res
   await page.keyboard.press("ArrowDown");
   const menu = page.getByRole("menu", { name: "User menu" });
   await expect(menu.getByRole("menuitem", { name: "Profile" })).toBeFocused();
-  const topbarWidth = await page
-    .locator(".admin-topbar")
-    .evaluate((topbar) => topbar.clientWidth);
+  const topbar = await page.locator(".admin-topbar").evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+
+    return {
+      left:
+        bounds.left +
+        parseFloat(style.borderLeftWidth) +
+        parseFloat(style.paddingLeft),
+      right:
+        bounds.right -
+        parseFloat(style.borderRightWidth) -
+        parseFloat(style.paddingRight),
+    };
+  });
 
   const menuBounds = await menu.boundingBox();
-  expect(menuBounds?.width).toBeCloseTo(topbarWidth - 16, 0);
+
+  if (!menuBounds) {
+    throw new Error("User menu is not visible");
+  }
+
+  expect(menuBounds.x).toBeGreaterThanOrEqual(topbar.left - 1);
+  expect(menuBounds.x + menuBounds.width).toBeLessThanOrEqual(topbar.right + 1);
+  expect(menuBounds.width).toBeCloseTo(topbar.right - topbar.left, 0);
   await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("menuitem", { name: "Sign out" })).toBeFocused();
   await screenshot(page, "account-mobile-390");
@@ -888,45 +1048,19 @@ test("mobile overlays and native confirmation support keyboard dismissal and res
 
   try {
     await page.goto(`/admin/pages/${record.id}`);
-    const hierarchySummary = page.getByText("Page hierarchy", {
-      exact: true,
-    });
-    await screenshot(page, "page-hierarchy-collapsed-light-1280");
-    await hierarchySummary.press("Enter");
-    const hierarchyPanel = page.locator(".admin-hierarchy-panel");
-    await expect(hierarchyPanel).toHaveAttribute("open", "");
-    await expect(
-      hierarchyPanel.getByRole("combobox", { name: "Parent Page" }),
-    ).toBeVisible();
-    const hierarchyOrder = hierarchyPanel.getByRole("spinbutton", {
-      name: "Sibling order",
-    });
-    await hierarchyOrder.fill("17");
-    const saveHierarchy = hierarchyPanel.getByRole("button", {
-      name: "Save hierarchy",
-    });
-    await expect(saveHierarchy).toBeEnabled();
-    await screenshot(page, "page-hierarchy-expanded-light-1280");
-    await saveHierarchy.click();
-    await expect(
-      hierarchyPanel
-        .getByRole("status")
-        .filter({ hasText: "Page hierarchy saved." }),
-    ).toBeVisible();
-    await hierarchySummary.press("Enter");
-    await expect(hierarchyPanel).not.toHaveAttribute("open", "");
-
     const revisionsLink = page.getByRole("link", { name: "Working revisions" });
     await expect(revisionsLink).toBeVisible({ timeout: 25_000 });
     await revisionsLink.click();
     await expect(page).toHaveURL(/\/revisions$/);
-    await expect(page.getByText("No saved revisions yet.")).toBeVisible();
+    await expect(
+      page.getByText("No saved revisions yet", { exact: true }),
+    ).toBeVisible();
     await selectTheme(page, "Light");
     await page.setViewportSize({ width: 1280, height: 900 });
     await screenshot(page, "revisions-empty-light-1280");
-    const workingTitle = page.getByRole("textbox", { name: "Working title" });
-    await expect(workingTitle).toHaveValue(fixtureTitle);
-    await workingTitle.fill(`${fixtureTitle} - Working copy`);
+    await expect(
+      page.getByText(fixtureTitle, { exact: true }).first(),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Save working revision" }).click();
     await expect(
       page.getByRole("status").filter({ hasText: "Working revision saved." }),
@@ -974,12 +1108,10 @@ test("mobile overlays and native confirmation support keyboard dismissal and res
     await page
       .getByRole("combobox", { name: "Status", exact: true })
       .selectOption("PUBLISHED");
-    await page.getByRole("button", { name: "Apply filters" }).click();
     await expect(table.getByText("No items found.")).toBeVisible();
     await page
       .getByRole("combobox", { name: "Status", exact: true })
       .selectOption("DRAFT");
-    await page.getByRole("button", { name: "Apply filters" }).click();
     await expect(
       table.getByRole("link", { name: fixtureTitle, exact: true }),
     ).toBeVisible();

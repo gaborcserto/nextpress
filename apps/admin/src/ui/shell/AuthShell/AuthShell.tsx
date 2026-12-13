@@ -14,7 +14,7 @@ export function AuthShell({
     <>
       <header>
         {icon && (
-          <span className="mb-3 block text-primary" aria-hidden="true">
+          <span className="mb-3 block text-(--accent-text)" aria-hidden="true">
             {icon}
           </span>
         )}

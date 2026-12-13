@@ -46,7 +46,7 @@ export default function UserMenu({ name, image, role }: UserMenuProps) {
     <Dropdown align="end">
       <DropdownTrigger
         ariaLabel={translate("general.openUserMenu")}
-        className="admin-account-trigger btn-square"
+        className="admin-account-trigger admin-button-square"
       >
         <UserAvatar name={name} image={image} size="sm" />
       </DropdownTrigger>

@@ -79,7 +79,7 @@ it("renders records, slugs, and zero, single, and multiple post usage counts", a
   const deleteButton = await screen.findByRole("button", {
     name: "Delete tag Many",
   });
-  expect(deleteButton).toHaveClass("btn-error", "btn-ghost");
+  expect(deleteButton).toHaveClass("admin-button-error", "admin-button-ghost");
   const rows = screen.getAllByRole("row").slice(1);
   expect(rows).toHaveLength(3);
 
@@ -206,7 +206,7 @@ it("edits a tag name and slug in place and refreshes the list", async () => {
   expect(dialog.firstElementChild).toHaveClass("admin-dialog-header");
   expect(screen.getByRole("heading", { name: "Edit tag" })).toHaveAttribute(
     "id",
-    "edit-tag-title",
+    dialog.getAttribute("aria-labelledby"),
   );
   const closeButton = within(dialog).getByRole("button", {
     name: "Close dialog",
@@ -334,7 +334,7 @@ it("keeps the category form open and displays a duplicate rejection", async () =
   expect(dialog.firstElementChild).toHaveClass("admin-dialog-header");
   expect(
     screen.getByRole("heading", { name: "Create category" }),
-  ).toHaveAttribute("id", "create-tag-title");
+  ).toHaveAttribute("id", dialog.getAttribute("aria-labelledby"));
   expect(
     within(dialog).getByRole("button", { name: "Close dialog" }),
   ).toBeVisible();

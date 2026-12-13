@@ -71,8 +71,8 @@ export function DataListLoading({
         </span>
         {[0, 1, 2].map((row) => (
           <div key={row} className="admin-skeleton-row" aria-hidden="true">
-            <div className="skeleton h-4 w-3/5" />
-            <div className="skeleton h-4 w-20 max-w-full" />
+            <div className="admin-skeleton h-4 w-3/5" />
+            <div className="admin-skeleton h-4 w-20 max-w-full" />
           </div>
         ))}
       </div>

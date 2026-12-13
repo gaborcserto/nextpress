@@ -3,6 +3,10 @@
   --field-edge: var(--field-border);
   --field-focus: var(--focus-color);
   box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-inline: var(--space-control-inline);
+  border-style: solid;
   border-width: var(--border-width);
   border-color: var(--field-edge);
   background-color: var(--field-background);
@@ -10,6 +14,39 @@
   font-size: var(--text-ui-size);
   line-height: var(--text-ui-leading);
   box-shadow: none;
+}
+
+.textarea {
+  min-block-size: 4rem;
+  padding-block: var(--space-2);
+}
+
+.input-xs,
+.select-xs {
+  block-size: 1.5rem;
+}
+
+.input-sm,
+.select-sm {
+  block-size: 2rem;
+}
+
+.input-lg,
+.input-xl {
+  block-size: 3rem;
+}
+
+@layer components {
+  .label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-ui-size);
+  }
+
+  .form-control > label.label:not(.admin-choice-label) {
+    margin-block-end: var(--space-1);
+  }
 }
 
 :is(.input, .select, .file-input):not(
@@ -179,62 +216,70 @@ input.input:autofill {
   border-color: var(--field-edge);
 }
 
-.admin-toggle.toggle {
-  --admin-toggle-track: var(--field-border);
-  --input-color: var(--palette-white);
-  border-color: transparent;
-  color: var(--palette-white);
-  background-color: var(--admin-toggle-track);
-  transition:
-    background-color var(--motion-fast) var(--easing-standard),
-    color var(--motion-fast) var(--easing-standard),
-    grid-template-columns var(--motion-fast) var(--easing-standard);
+input.checkbox {
+  appearance: auto;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  accent-color: var(--accent-solid);
 }
 
-.admin-toggle.toggle::before {
-  background-color: var(--palette-white);
+input.checkbox-xs {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+input.checkbox-sm {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+input.checkbox-lg {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
 }
 
-.admin-toggle.toggle:checked {
-  --input-color: var(--palette-white);
-  --admin-toggle-track: var(--accent-solid);
-  background-color: var(--admin-toggle-track);
+.admin-toggle {
+  appearance: none;
+  display: inline-grid;
+  align-items: center;
+  inline-size: 2.5rem;
+  block-size: 1.5rem;
+  flex: none;
+  padding: 0.125rem;
+  border: var(--border-width) solid var(--control-border);
+  border-radius: 100vw;
+  background: var(--surface-rail);
+  color: var(--text-secondary);
 }
 
-.admin-toggle.toggle-primary:checked {
-  --admin-toggle-track: var(--color-primary);
+.admin-toggle::before {
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
 }
 
-.admin-toggle.toggle-secondary:checked {
-  --admin-toggle-track: var(--color-secondary);
-}
-
-.admin-toggle.toggle-accent:checked {
-  --admin-toggle-track: var(--color-accent);
-}
-
-.admin-toggle.toggle-neutral:checked {
-  --admin-toggle-track: var(--color-neutral);
-}
-
-.admin-toggle.toggle-info:checked {
-  --admin-toggle-track: var(--color-info);
-}
-
-.admin-toggle.toggle-success:checked {
-  --admin-toggle-track: var(--color-success);
-}
-
-.admin-toggle.toggle-warning:checked {
-  --admin-toggle-track: var(--color-warning);
-}
-
-.admin-toggle.toggle-error:checked {
-  --admin-toggle-track: var(--color-error);
+.admin-toggle:checked {
+  justify-items: end;
+  background: var(--accent-solid);
+  color: var(--accent-foreground);
 }
 
 .admin-toggle.toggle-sm {
-  --size: 1.375rem;
+  inline-size: 2.25rem;
+  block-size: 1.375rem;
+}
+
+:is(.admin-toggle, input.checkbox):disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  .admin-toggle:checked {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
 }
 
 input.input:autofill:focus {
@@ -255,7 +300,7 @@ input.input:autofill:focus {
   overflow-wrap: anywhere;
 }
 
-.form-control > .label-text-alt.text-error {
+.form-control > .label-text-alt[role="alert"] {
   color: var(--danger-text);
 }
 
@@ -270,6 +315,8 @@ input.input:autofill:focus {
 }
 
 .admin-select-trigger > .select {
+  appearance: none;
+  display: block;
   inline-size: 100%;
   padding-inline: var(--select-icon-inset)
     calc(var(--select-icon-inset) + 1.5rem);
@@ -298,6 +345,15 @@ input.input:autofill:focus {
 }
 
 @supports (appearance: base-select) {
+  .admin-select-trigger > .select,
+  .admin-select-trigger > .select::picker(select) {
+    appearance: base-select;
+  }
+
+  .admin-select-trigger > .select::picker-icon {
+    display: none;
+  }
+
   /* The browser's implicit selected text can overflow its end padding. */
   .admin-select-trigger::after {
     position: absolute;
@@ -352,7 +408,7 @@ input.input:autofill:focus {
 
   .select option:enabled:is(:hover, :focus-visible) {
     background-color: var(--surface-rail);
-    color: var(--color-base-content);
+    color: var(--text-primary);
     outline: 1px solid var(--focus-color);
     outline-offset: -1px;
   }

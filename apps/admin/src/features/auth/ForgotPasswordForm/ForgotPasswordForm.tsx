@@ -106,13 +106,14 @@ export function ForgotPasswordForm() {
           </AuthSubmitButton>
 
           {sent && (
-            <div className="alert alert-info" role="status">
-              <span>{translate("auth.checkInbox")}</span>
-            </div>
+            <Alert status="info" message={translate("auth.checkInbox")} />
           )}
 
           <p className="text-sm text-center">
-            <Link className="link link-hover" href="/auth/sign-in">
+            <Link
+              className="underline decoration-transparent hover:decoration-current focus-visible:decoration-current"
+              href="/auth/sign-in"
+            >
               {translate("auth.backToSignIn")}
             </Link>
           </p>

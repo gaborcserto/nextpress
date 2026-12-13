@@ -4,7 +4,7 @@ import {
   MIN_PASSWORD_LENGTH,
   MAX_PASSWORD_LENGTH,
 } from "@nextpress/shared/auth-policy";
-import { useState, type FormEvent, type SyntheticEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { FaEdit, FaPlus, FaTrash } from "react-icons/fa";
 
 import { ROLES, roleMessageKeys } from "@/lib/auth/roles";
@@ -25,7 +25,6 @@ import {
 import { ToolbarSearch } from "@/ui/components/DataList/ToolbarSearch";
 import { RoleBadge } from "@/ui/components/RoleBadge";
 import { TruncatedText } from "@/ui/components/TruncatedText/TruncatedText";
-import { useModalDialog } from "@/ui/hooks/useModalDialog";
 import {
   AdminAsyncButton,
   AdminButton,
@@ -38,6 +37,7 @@ import {
   Select,
   useConfirmDialog,
 } from "@/ui/primitives";
+import { AdminFormDialog } from "@/ui/primitives/AdminDialogHeader/AdminFormDialog";
 import { Badge } from "@/ui/primitives/Badge";
 import { AdminPageLayout } from "@/ui/shell/AdminPageLayout";
 
@@ -86,7 +86,6 @@ export default function UsersScreen() {
   );
   const confirm = useConfirmDialog<ConfirmPayload>();
   const [createOpen, setCreateOpen] = useState(false);
-  const createDialogRef = useModalDialog(createOpen);
 
   function openCreateUser() {
     clearCreateError();
@@ -95,14 +94,6 @@ export default function UsersScreen() {
 
   function closeCreateUser() {
     setCreateOpen(false);
-  }
-
-  function cancelCreateDialog(event: SyntheticEvent<HTMLDialogElement>) {
-    event.preventDefault();
-
-    if (!creating) {
-      closeCreateUser();
-    }
   }
 
   async function submitUser(event: FormEvent<HTMLFormElement>) {
@@ -300,15 +291,12 @@ export default function UsersScreen() {
           </DataListScrollableResults>
         </DataListSurface>
       )}
-      <dialog
-        ref={createDialogRef}
-        className="admin-dialog"
-        aria-labelledby="create-user-title"
-        onCancel={cancelCreateDialog}
+      <AdminFormDialog
+        open={createOpen}
+        title={translate("users.create")}
+        pending={creating}
+        onClose={closeCreateUser}
       >
-        <h2 id="create-user-title" className="mb-4 text-lg font-semibold">
-          {translate("users.create")}
-        </h2>
         <form onSubmit={(event) => void submitUser(event)}>
           <fieldset disabled={creating}>
             <FormGrid12>
@@ -319,6 +307,7 @@ export default function UsersScreen() {
               >
                 <Input
                   id="create-user-email"
+                  autoFocus
                   fullWidth
                   type="email"
                   required
@@ -422,7 +411,7 @@ export default function UsersScreen() {
             </div>
           </fieldset>
         </form>
-      </dialog>
+      </AdminFormDialog>
 
       <ConfirmDialog
         open={confirm.open}

@@ -23,24 +23,30 @@ UI-01C.0 reviewed whether daisyUI remains justified and whether a component libr
 | HeroUI                     | 3.2.9, Apache-2.0  | Styled components on React Aria with its own Tailwind styles and `tailwind-variants`; would compete with the Admin tokens and overlap daisyUI.                                                              | Not measured; at least the React Aria cost                                  |
 | shadcn/ui                  | Generator, MIT     | Copies styled source built on Radix or Base UI into the app; brings another styling vocabulary without adding capabilities beyond the underlying primitives.                                                | Underlying primitive cost                                                   |
 
-## Decision
+## UI-01C.0 decision
 
 - **Admin keeps daisyUI 5 as a narrowed CSS-only layer.** `globals.css` lists the rendered components with the plugin's `include` option, so source words no longer emit unused component CSS. Project tokens remain the source of truth; daisyUI theme blocks are an adapter. Adding a component to the allowlist requires a rendered consumer.
 - **No headless component library is adopted in UI-01C.0.** The working native and project-owned overlays, dialogs, tabs and the tested PublicationDatePicker (27 component tests, site timezone rules from ADR-005) do not justify a 50–75 KB client cost per route or a migration.
-- **Base UI is the designated candidate** if a widget meets the adoption gate: a missing or defective WAI-ARIA pattern that the project would otherwise build from scratch, a measured route-level cost, and no regression in CSP, localization or tests. It is preferred over React Aria Components because it is MIT-licensed, smaller for the Admin combobox case, supports a CSP nonce, and accepts host-supplied labels like `@nextpress/media-ui`. React Aria Components remains the fallback when date or locale behavior is the main need. Only one headless library may be introduced.
+- **Base UI is the designated candidate** if a widget meets the adoption gate: a missing or defective WAI-ARIA pattern that the project would otherwise build from scratch, a measured route-level cost, and no regression in CSP, localization or tests. It is preferred over React Aria Components because it is MIT-licensed, smaller for the Admin combobox case, supports a CSP nonce, and accepts host-supplied labels like `@nextpress/media-ui`. React Aria Components remains the fallback when date or locale behavior is the main need. Evaluate each proposed library against this gate and existing capabilities.
 - **Public Web uses no component library or daisyUI.** It keeps CSS Modules, Server Components and small client islands. A library adopted for Admin is not added to Web without a separate measured need.
 - **Shared code stays limited** to `@nextpress/media-ui` (modal lifecycle, image viewer) and CSS role names. Tokens stay app-owned per ADR-006.
 
-## Alternatives
+### UI-01C implementation
+
+Admin removed the daisyUI plugin, theme adapters and dependency. Tailwind and the existing primitives remain. Admin tokens now own the light, dark and system palette roles. The compiled stylesheet test checks the owned button selector and rejects disallowed image data URLs.
+
+Tag selection remains project-owned. The editable input keeps focus, uses `aria-activedescendant` for Arrow-key navigation, and adds a tag on Enter. This uses the [ARIA combobox listbox interaction](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/) for one suggestion at a time. Enter also retains the existing shortcut to accept the first result or create a tag when no suggestion is active. Selected tags use separate named removal controls and one localized count announcement. Existing search cancellation and pending guards remain. Base UI remains a candidate for a future requirement that meets this ADR's adoption criteria.
+
+## UI-01C.0 alternatives
 
 - **Remove daisyUI now.** It ships no JavaScript, so removal would only replace about 60 KB of retained component CSS with project CSS and repeat interaction and state parity checks on every Admin screen in both themes. It is the planned end state of UI-01C rather than a UI-01C.0 change.
 - **Replace daisyUI with HeroUI or shadcn/ui.** Both bring a second styling vocabulary and design defaults that conflict with the Admin tokens. The behavior they add comes from the same primitives evaluated above.
 - **Adopt React Aria Components or Base UI broadly.** Rejected for now: most Admin behavior already uses native elements (`<dialog>`, `<select>`, inputs) or tested owned primitives, and a broad migration would not change visible behavior.
 - **Radix Primitives or Headless UI.** Radix lacks the combobox and date widgets that are the plausible adoption targets. Headless UI adds fewer capabilities than Base UI, with slower release activity.
 
-## Consequences
+## UI-01C.0 outcomes
 
 - Admin global CSS shrank from 197.7 KB to 142.7 KB minified (31.8 KB to 24.3 KB gzip) with no change to computed styles of rendered Admin markup. On the development-only API docs page, Swagger UI's response tabs lose a 40 px minimum height that the dead Admin `.tab` override had added.
-- `src/app/globals.test.ts` compiles the stylesheet and fails if unrendered components return or if CSP-blocked `data:` images appear outside the overridden loading spinner. The obsolete tooltip mask asset and its test were removed.
-- UI-01C retires daisyUI per primitive: replace raw daisyUI color utilities with semantic tokens, move each primitive's base CSS into project CSS, then remove entries from the allowlist. When the allowlist is empty, remove the plugin and the theme adapter. The [design system plan](../design-system-plan.md#ui-01c-consolidation-sequence) tracks the sequence.
+- `src/app/globals.test.ts` replaced the obsolete tooltip asset test. UI-01C subsequently removed the loading spinner exception when Admin moved to an owned spinner.
+- The [design system plan](../design-system-plan.md#ui-01c-consolidation-sequence) records the sequence used to migrate Admin to owned tokens and primitive styles.
 - A future headless-library adoption needs a proof of concept on its first widget and an update to this record.

@@ -1,49 +1,32 @@
 @layer components {
-  .btn,
+  .admin-button,
   .input,
   .select,
   .textarea {
     border-radius: var(--radius-control);
   }
 
-  .btn {
-    min-block-size: var(--target-min);
+  .admin-button {
+    min-block-size: var(--button-size);
     block-size: auto;
     padding-block: 0.5em;
     white-space: normal;
     overflow-wrap: anywhere;
   }
 
-  .btn-square,
-  .btn-circle {
+  .admin-button-square,
+  .admin-button-circle {
     padding: 0;
   }
 
-  .input,
-  .select,
-  .textarea {
-    min-block-size: var(--control-min-height);
-  }
-
-  .tabs-box {
-    background: var(--surface-rail);
-  }
-
-  .tab {
-    min-block-size: var(--control-min-height);
-    block-size: auto;
-    padding-block: 0.4em;
-    white-space: normal;
-  }
-
-  .badge {
-    block-size: auto;
-    min-block-size: 1.5rem;
-    line-height: 1.3;
-  }
-
   .table {
+    width: 100%;
+    text-align: start;
     font-size: var(--text-ui-size);
+  }
+
+  .table :is(th, td) {
+    padding: var(--space-3) var(--space-4);
   }
 
   .table thead {
@@ -52,25 +35,38 @@
   }
 
   .table :where(thead, tbody) tr {
-    border-color: var(--surface-border);
+    border-block-end: var(--border-width) solid var(--surface-border);
   }
 
   .table tbody tr:hover:not(:where(:has([data-empty-state="plain"]))) {
     background: var(--surface-hover);
   }
-
-  .alert {
-    overflow-wrap: anywhere;
-    grid-template-columns: auto minmax(0, 1fr);
-    border-radius: var(--radius-surface);
-  }
-
-  .toast {
-    max-inline-size: calc(100vw - 1rem);
-  }
 }
 
 /* Shared Admin surfaces and feedback use the same roles as overlays and fields. */
+.admin-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.admin-divider::before,
+.admin-divider::after {
+  flex: 1;
+  border-block-start: var(--border-width) solid var(--surface-border);
+  content: "";
+}
+
+.admin-skeleton {
+  border-radius: var(--radius-control);
+  background: var(--surface-recessed);
+}
+
+.admin-progress {
+  block-size: 0.5rem;
+  accent-color: var(--accent-solid);
+}
+
 .admin-surface {
   min-inline-size: 0;
   border: var(--border-width) solid var(--surface-border);
@@ -153,7 +149,11 @@
   gap: var(--space-2);
 }
 
-.admin-button:not(.admin-icon-button) {
+.admin-button:not(
+  .admin-icon-button,
+  .admin-button-square,
+  .admin-button-circle
+) {
   position: relative;
   block-size: auto;
   max-inline-size: 100%;
@@ -161,18 +161,13 @@
 
 .admin-button:not(
   .admin-icon-button,
-  .btn-square,
-  .btn-circle,
-  .btn-xs,
-  .btn-sm,
-  .btn-lg,
-  .btn-xl
+  .admin-button-square,
+  .admin-button-circle,
+  .admin-button-xs,
+  .admin-button-sm,
+  .admin-button-lg
 ) {
   padding-inline: min(var(--space-control-inline), 4vi);
-}
-
-.admin-button:not(.admin-icon-button, .btn-xs, .btn-sm, .btn-lg, .btn-xl) {
-  min-block-size: var(--control-min-height);
 }
 
 .admin-async-button-content,
@@ -202,35 +197,8 @@
   flex: none;
 }
 
-/* Keep DaisyUI's active fill feedback without changing the button border. */
-.admin-button:active:not(
-    .btn-active,
-    [aria-pressed="true"],
-    [aria-checked="true"],
-    [aria-current]:not([aria-current="false"], [aria-current=""])
-  ) {
-  --btn-border: color-mix(
-    in oklab,
-    var(--btn-color, var(--color-base-200)),
-    #000 calc(var(--depth) * 5%)
-  );
-}
-
-.admin-button.btn-outline:active:not(.btn-active, [aria-pressed="true"]),
-.admin-button.btn-dash:active:not(.btn-active, [aria-pressed="true"]) {
-  --btn-border: var(--btn-color, var(--color-base-content));
-}
-
-.admin-button.btn-dash:active:not(.btn-active, [aria-pressed="true"]) {
-  --btn-border-style: dashed;
-}
-
-.admin-button.btn-ghost:active:not(.btn-active, [aria-pressed="true"]) {
-  --btn-border: transparent;
-}
-
 .admin-button.admin-icon-button {
-  --icon-button-size: var(--size, var(--control-min-height));
+  --icon-button-size: var(--button-size);
 
   box-sizing: border-box;
   display: inline-grid;
@@ -246,22 +214,22 @@
   max-block-size: 100%;
 }
 
-.admin-plain-icon-button.btn-ghost {
+.admin-plain-icon-button.admin-button-ghost {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
   border-radius: var(--radius-control);
 }
 
-.admin-plain-icon-button.btn-ghost:enabled {
+.admin-plain-icon-button.admin-button-ghost:enabled {
   color: var(--control-icon);
 }
 
-.admin-plain-icon-button.btn-ghost:enabled:hover {
+.admin-plain-icon-button.admin-button-ghost:enabled:hover {
   color: var(--control-icon-hover);
 }
 
-.admin-plain-icon-button.btn-ghost[aria-pressed="true"]:enabled {
+.admin-plain-icon-button.admin-button-ghost[aria-pressed="true"]:enabled {
   color: var(--accent-solid);
 }
 
@@ -285,10 +253,7 @@
   }
 
   .admin-button.admin-icon-button:not(.admin-search-submit) {
-    --icon-button-size: max(
-      var(--size, var(--control-min-height)),
-      var(--target-touch)
-    );
+    --icon-button-size: max(var(--button-size), var(--target-touch));
   }
 }
 
@@ -313,19 +278,11 @@
   overflow-wrap: anywhere;
 }
 
-.badge-soft.badge-success {
-  color: var(--status-success-text);
-}
-
-.badge-soft.badge-warning {
-  color: var(--status-warning-text);
-}
-
 .checkbox {
   border-radius: var(--radius-tight);
 }
 
-:is(.checkbox, .radio, .toggle):not(:disabled) {
+:is(.checkbox, .toggle):not(:disabled) {
   border-color: var(--control-border);
 }
 
@@ -689,6 +646,30 @@ dialog::backdrop {
   overflow-wrap: anywhere;
 }
 
+@container dashboard-statistics (max-width: 18rem) {
+  .admin-dashboard-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-dashboard-stat {
+    block-size: auto;
+  }
+
+  .admin-dashboard-stat-header,
+  .admin-dashboard-stat-secondary {
+    position: static;
+    transform: none;
+  }
+
+  .admin-dashboard-stat-header {
+    flex-wrap: wrap;
+  }
+
+  .admin-dashboard-stat-secondary {
+    margin-block-start: var(--space-2);
+  }
+}
+
 .admin-overview-list .admin-dashboard-timing time {
   display: inline;
   margin-block-start: 0;
@@ -707,7 +688,7 @@ dialog::backdrop {
   overflow-wrap: anywhere;
 }
 
-.admin-table-actions .btn {
+.admin-table-actions .admin-button {
   flex: none;
   white-space: nowrap;
   overflow-wrap: normal;
@@ -853,12 +834,12 @@ html:has(.admin-settings-workspace) {
   padding-block: 0.375rem;
 }
 
-.admin-settings-save .btn {
+.admin-settings-save .admin-button {
   max-inline-size: 100%;
   min-inline-size: 0;
 }
 
-.admin-settings-save .btn > span {
+.admin-settings-save .admin-button > span {
   min-inline-size: 0;
   flex-wrap: wrap;
 }
@@ -1209,10 +1190,18 @@ html:has(.admin-settings-workspace) {
 
 .admin-revision-card-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  min-inline-size: 0;
   gap: var(--space-2);
   font-size: var(--text-ui-size);
   font-weight: 600;
+}
+
+.admin-revision-card-heading > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
 }
 
 .admin-revision-latest {
@@ -1254,6 +1243,8 @@ html:has(.admin-settings-workspace) {
     grid-column: 2;
     grid-row: 1;
     padding: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .admin-revision-marker {
@@ -1518,7 +1509,7 @@ html:has(.admin-settings-workspace) {
     inline-size: 100%;
   }
 
-  .admin-responsive-table .admin-table-actions .btn {
+  .admin-responsive-table .admin-table-actions .admin-button {
     min-inline-size: 0;
     min-block-size: var(--control-height-md, 2.75rem);
     justify-content: center;
@@ -1556,7 +1547,9 @@ html:has(.admin-settings-workspace) {
     gap: var(--space-1);
   }
 
-  .admin-responsive-table:not(.admin-content-table) .admin-table-actions .btn {
+  .admin-responsive-table:not(.admin-content-table)
+    .admin-table-actions
+    .admin-button {
     flex: 0 0 auto;
     inline-size: var(--control-height-sm, 2.5rem);
     min-inline-size: var(--control-height-sm, 2.5rem);
@@ -1567,7 +1560,7 @@ html:has(.admin-settings-workspace) {
 
   .admin-responsive-table:not(.admin-content-table)
     .admin-table-actions
-    .btn
+    .admin-button
     svg {
     inline-size: 1rem;
     block-size: 1rem;
@@ -1668,14 +1661,14 @@ html:has(.admin-settings-workspace) {
     gap: var(--space-1);
   }
 
-  .admin-content-table .admin-table-actions .btn {
+  .admin-content-table .admin-table-actions .admin-button {
     inline-size: var(--control-height-sm, 2.5rem);
     min-inline-size: var(--control-height-sm, 2.5rem);
     padding-inline: 0;
     font-size: 0;
   }
 
-  .admin-content-table .admin-table-actions .btn svg {
+  .admin-content-table .admin-table-actions .admin-button svg {
     inline-size: 1rem;
     block-size: 1rem;
   }
@@ -1702,14 +1695,9 @@ html:has(.admin-settings-workspace) {
 
 @media (pointer: coarse) {
   .admin-sort-button,
-  .admin-table-actions .btn {
+  .admin-table-actions .admin-button {
     min-block-size: var(--target-touch);
   }
-}
-
-.btn-error.btn-soft:not(:disabled):not(:active):not(:hover),
-.admin-account-menu .text-error {
-  color: var(--danger-text);
 }
 
 .admin-revision-empty-state {

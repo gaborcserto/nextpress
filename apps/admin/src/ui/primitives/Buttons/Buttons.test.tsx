@@ -53,7 +53,7 @@ it("keeps the idle label centered without an empty leading indicator", () => {
   expect(idleGroup).toHaveAttribute("aria-hidden", "true");
   expect(
     button.querySelector(
-      '.admin-async-button-state[aria-hidden="false"] .loading-spinner',
+      '.admin-async-button-state[aria-hidden="false"] .admin-spinner',
     ),
   ).toBeInTheDocument();
 });
@@ -72,7 +72,7 @@ it("reserves space for localized loading content and replaces the idle icon", ()
   const content = button.querySelector(".admin-async-button-content");
 
   expect(content?.children).toHaveLength(2);
-  expect(content?.querySelector(".loading-spinner")).toBeNull();
+  expect(content?.querySelector(".admin-spinner")).toBeNull();
 
   rerender(
     <AdminAsyncButton loading loadingLabel="Saving changes..." icon={FaSave}>
@@ -88,7 +88,7 @@ it("reserves space for localized loading content and replaces the idle icon", ()
   expect(content?.children[0]).toHaveAttribute("aria-hidden", "true");
   expect(content?.children[1]).toHaveAttribute("aria-hidden", "false");
   expect(
-    content?.children[1].querySelector(".loading-spinner"),
+    content?.children[1].querySelector(".admin-spinner"),
   ).toBeInTheDocument();
 });
 

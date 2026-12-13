@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
-
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { AdminButton } from "@/ui/primitives/Buttons";
+import { AdminButton, LinkButton } from "@/ui/primitives/Buttons";
 
 const statusMessages = {
   404: ["errors.notFoundTitle", "errors.notFoundDescription"],
@@ -26,7 +24,7 @@ export function AdminErrorPage({
   const content = (
     <section aria-labelledby="admin-error-title">
       {!insideShell && <p className="admin-wordmark">NextPress</p>}
-      <p className="my-3 text-5xl font-bold text-primary">{status}</p>
+      <p className="my-3 text-5xl font-bold text-(--accent-text)">{status}</p>
       <h1 id="admin-error-title" className="admin-page-title">
         {translate(title)}
       </h1>
@@ -37,9 +35,9 @@ export function AdminErrorPage({
             {translate("general.tryAgain")}
           </AdminButton>
         )}
-        <Link href="/admin" className="btn btn-outline" prefetch={false}>
+        <LinkButton href="/admin" variant="outline" prefetch={false}>
           {translate("general.backToDashboard")}
-        </Link>
+        </LinkButton>
       </div>
     </section>
   );
@@ -51,7 +49,7 @@ export function AdminErrorPage({
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-base-200 p-6 text-center">
+    <main className="grid min-h-dvh place-items-center bg-(--surface-subtle) p-6 text-center">
       {content}
     </main>
   );

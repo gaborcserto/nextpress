@@ -626,6 +626,8 @@
   "taxonomy.selectedOne": "{count} tag selected",
   "taxonomy.selectedOther": "{count} tags selected",
   "taxonomy.selectTag": "Tag selector",
+  "taxonomy.tagKeyboardHelp": "Type to search. Use the arrow keys to browse suggestions and Enter to add a tag. Use Backspace in the empty field to remove the last tag.",
+  "taxonomy.noTagMatches": "No matching tags.",
   "taxonomy.createNamed": "Create “{name}”",
   "menus.itemMoved": "{label} moved.",
   "menus.itemCountOne": "{count} item · Drag items to reorder.",

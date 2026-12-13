@@ -19,6 +19,7 @@ import {
 
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminLogo } from "@/ui/components/AdminLogo";
+import { AdminButton } from "@/ui/primitives/Buttons";
 
 import { NavItem } from "../NavItem";
 
@@ -111,14 +112,15 @@ export default function Sidebar({
         <div className="admin-sidebar-heading">
           <AdminLogo collapsed={collapsed} />
           {onCloseAction && (
-            <button
+            <AdminButton
               type="button"
               aria-label={translate("general.closeNavigation")}
-              className="btn btn-ghost btn-square admin-nav-trigger"
+              variant="ghost"
+              className="admin-button-square admin-nav-trigger"
               onClick={onCloseAction}
             >
               <FaTimes size={18} aria-hidden="true" />
-            </button>
+            </AdminButton>
           )}
         </div>
         {groups.map(({ label, items }) => (

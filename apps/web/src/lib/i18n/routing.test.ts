@@ -1,6 +1,8 @@
 ﻿import { describe, expect, it } from "vitest";
 
+import { messages } from "./messages";
 import { localizedHref, pathLocale, stripLocalePrefix } from "./routing";
+
 describe("public locale routing", () => {
   it.each([
     "/",
@@ -42,5 +44,13 @@ describe("public locale routing", () => {
     expect(pathLocale("/hu/posts")).toBe("hu");
     expect(pathLocale("/hungarian/posts")).toBeUndefined();
     expect(stripLocalePrefix("/hu/posts/story")).toBe("/posts/story");
+  });
+
+  it.each(Object.keys(messages))("strips the supported %s prefix", (locale) => {
+    expect(stripLocalePrefix(`/${locale}`)).toBe("/");
+    expect(stripLocalePrefix(`/${locale}/posts/story`)).toBe("/posts/story");
+    expect(stripLocalePrefix(`/${locale}-other/posts`)).toBe(
+      `/${locale}-other/posts`,
+    );
   });
 });

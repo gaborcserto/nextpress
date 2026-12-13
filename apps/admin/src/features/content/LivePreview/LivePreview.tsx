@@ -21,7 +21,7 @@ import {
   previewMediaIds,
 } from "@/features/media/preview-media";
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { AdminIconButton } from "@/ui/primitives";
+import { AdminButton, AdminIconButton } from "@/ui/primitives";
 import { Select } from "@/ui/primitives/Select";
 
 import styles from "./LivePreview.module.css";
@@ -463,9 +463,9 @@ export default function LivePreview({
   }
 
   const previewAction = (
-    <button
+    <AdminButton
       type="button"
-      className="btn btn-ghost"
+      variant="ghost"
       aria-expanded={open}
       onClick={() => {
         if (!open) {
@@ -480,7 +480,7 @@ export default function LivePreview({
     >
       {open ? <FaEyeSlash aria-hidden="true" /> : <FaEye aria-hidden="true" />}
       {open ? text("close") : text("title")}
-    </button>
+    </AdminButton>
   );
 
   return (
@@ -519,10 +519,12 @@ export default function LivePreview({
                     onClick={openPreviewTab}
                   />
                 )}
-                <button
+                <AdminButton
                   ref={fullscreenTrigger}
                   type="button"
-                  className="btn btn-ghost btn-sm btn-square"
+                  variant="ghost"
+                  size="sm"
+                  className="admin-button-square"
                   title={
                     fullscreen ? text("exitFullscreen") : text("fullscreen")
                   }
@@ -536,18 +538,19 @@ export default function LivePreview({
                   ) : (
                     <FaExpand aria-hidden="true" />
                   )}
-                </button>
+                </AdminButton>
               </div>
             </header>
             <div className={styles.previewControls}>
               {children && (
-                <button
+                <AdminButton
                   type="button"
-                  className="btn btn-ghost min-[75rem]:hidden"
+                  variant="ghost"
+                  className="min-[75rem]:hidden"
                   onClick={() => setMobilePreview(!mobilePreview)}
                 >
                   {mobilePreview ? text("showEditor") : text("showPreview")}
-                </button>
+                </AdminButton>
               )}
               <Select
                 label={text("viewport")}
@@ -594,13 +597,9 @@ export default function LivePreview({
                 : text("missingOrigin")}
             </p>
             {previewUnavailable && (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={retryPreview}
-              >
+              <AdminButton type="button" variant="ghost" onClick={retryPreview}>
                 {text("retry")}
-              </button>
+              </AdminButton>
             )}
             {origin && !previewUnavailable && (!values || live || saved) && (
               <iframe

@@ -21,12 +21,7 @@ export type UiStatus = "success" | "error" | "warning" | "info";
 export type UiVariantBase = "solid" | "ghost";
 
 // Button-specific variants (extends base)
-export type ButtonVariant =
-  | UiVariantBase
-  | "outline"
-  | "link"
-  | "soft"
-  | "dashed";
+export type ButtonVariant = UiVariantBase | "outline" | "soft";
 
 // Input-specific variants (only base)
 export type InputVariant = UiVariantBase;

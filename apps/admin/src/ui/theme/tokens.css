@@ -1,7 +1,7 @@
 :root {
   color-scheme: light dark;
 
-  /* Palette anchors shared with the daisyUI theme adapter. */
+  /* Palette anchors for the Admin semantic roles. */
   --palette-white: oklch(100% 0 0);
   --palette-ink: oklch(21% 0.006 285.885);
   --palette-slate-surface: oklch(25.33% 0.016 252.42);
@@ -9,10 +9,12 @@
   --palette-blue-light: oklch(53% 0.169 248.814);
   --palette-blue-dark: oklch(0.658 0.169 248.814);
 
-  --surface-bg: var(--color-base-100);
+  --surface-bg: light-dark(var(--palette-white), var(--palette-slate-surface));
+  --surface-subtle: light-dark(oklch(98% 0 0), oklch(23.26% 0.014 253.1));
+  --surface-recessed: light-dark(oklch(95% 0 0), oklch(21.15% 0.012 254.09));
   --surface-elevated: var(--surface-bg);
   --surface-tooltip: #64748b;
-  --text-primary: var(--color-base-content);
+  --text-primary: light-dark(var(--palette-ink), var(--palette-slate-text));
   --text-tooltip: var(--palette-white);
   --brand-foreground: light-dark(#171717, #f5f5f5);
   --brand-accent: light-dark(#c47740, #e5a36f);
@@ -20,9 +22,17 @@
   --surface-border: light-dark(#dedfe3, #3b4250);
   --surface-rail: light-dark(#f4f5f7, #1b2028);
   --text-muted: light-dark(#4b5563, #b2bdca);
-  --accent-text: light-dark(var(--color-primary), #95c8ff);
+  --accent-text: light-dark(var(--palette-blue-light), #95c8ff);
   --danger-text: light-dark(#a82628, #ff9e99);
-  --accent-solid: var(--color-primary);
+  --danger-fill: light-dark(oklch(53% 0.215 28.806), oklch(64% 0.215 28.806));
+  --accent-solid: light-dark(
+    var(--palette-blue-light),
+    var(--palette-blue-dark)
+  );
+  --accent-foreground: light-dark(
+    var(--palette-white),
+    oklch(14% 0.005 285.823)
+  );
   --accent-soft: light-dark(#e9f1fc, #283953);
   --control-icon: var(--text-muted);
   --control-icon-hover: var(--text-primary);

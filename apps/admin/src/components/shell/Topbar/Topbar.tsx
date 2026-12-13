@@ -9,6 +9,7 @@ import { useLanguage } from "@/lib/i18n/admin-locale";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { ThemeToggle } from "@/ui/components/ThemeToggle";
 import { useStickyScrolled } from "@/ui/hooks/useStickyScrolled";
+import { AdminButton } from "@/ui/primitives/Buttons";
 import {
   Dropdown,
   DropdownItem,
@@ -83,9 +84,10 @@ export default function Topbar({
         {translate("general.skipToContent")}
       </a>
       <div className="admin-topbar-row">
-        <button
+        <AdminButton
           type="button"
-          className="btn btn-ghost btn-square admin-nav-trigger"
+          variant="ghost"
+          className="admin-button-square admin-nav-trigger"
           aria-label={translate("general.openNavigation")}
           aria-haspopup="dialog"
           aria-expanded={mobileNavOpen}
@@ -93,7 +95,7 @@ export default function Topbar({
           onClick={openNavigation}
         >
           <FaBars size={18} aria-hidden="true" />
-        </button>
+        </AdminButton>
         <Breadcrumbs />
         <div className="admin-topbar-controls">
           <Dropdown>
@@ -101,7 +103,7 @@ export default function Topbar({
               ariaLabel={translate("general.language.current", {
                 language: locale === "hu" ? "Magyar" : "English",
               })}
-              className="btn-square"
+              className="admin-button-square"
             >
               <FiGlobe size={19} aria-hidden="true" />
             </DropdownTrigger>

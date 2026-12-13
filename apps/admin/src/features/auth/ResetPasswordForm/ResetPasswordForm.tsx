@@ -89,7 +89,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
         icon={<FaUserAlt size={20} />}
       >
         <div className="mt-4 text-center">
-          <Link className="link link-hover" href="/auth/forgot-password">
+          <Link
+            className="underline decoration-transparent hover:decoration-current focus-visible:decoration-current"
+            href="/auth/forgot-password"
+          >
             {translate("auth.requestNewLink")}
           </Link>
         </div>
@@ -171,13 +174,17 @@ export function ResetPasswordForm({ token }: { token: string }) {
           </AuthSubmitButton>
 
           {done && (
-            <div className="alert alert-success" role="status">
-              <span>{translate("auth.passwordUpdated")}</span>
-            </div>
+            <Alert
+              status="success"
+              message={translate("auth.passwordUpdated")}
+            />
           )}
 
           <p className="text-sm text-center">
-            <Link className="link link-hover" href="/auth/sign-in">
+            <Link
+              className="underline decoration-transparent hover:decoration-current focus-visible:decoration-current"
+              href="/auth/sign-in"
+            >
               {translate("auth.backToSignIn")}
             </Link>
           </p>

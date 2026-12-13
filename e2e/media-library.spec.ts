@@ -423,7 +423,7 @@ test("uploads media, edits metadata and browses the same assets on desktop and m
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("button", { name: "List", exact: true }).click();
   await page
-    .getByRole("button", { name: "Árvíztűrő.png", exact: true })
+    .getByRole("button", { name: /^Árvíztűrő\.png image\/png\b/ })
     .click();
   const details = page.getByRole("dialog", { name: "Media details" });
   await details.getByLabel("Alternative text").fill("Őszi táj");

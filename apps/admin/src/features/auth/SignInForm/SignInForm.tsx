@@ -221,7 +221,7 @@ export default function SignInForm({ providers }: SignInFormProps) {
 
       {providers.length ? (
         <div className="my-4">
-          <div className="divider text-xs text-base-content/60">
+          <div className="admin-divider text-xs text-(--text-muted)">
             {translate("auth.or")}
           </div>
         </div>

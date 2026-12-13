@@ -97,7 +97,7 @@ export default function SlateEditor({
           <blockquote
             {...attributes}
             style={style}
-            className="border-s-4 border-base-300 ps-4 italic"
+            className="border-s-4 border-(--surface-border) ps-4 italic"
           >
             {children}
           </blockquote>
@@ -125,7 +125,7 @@ export default function SlateEditor({
           <pre
             {...attributes}
             style={style}
-            className="rounded-md border border-base-300 bg-base-200 p-3 overflow-auto"
+            className="rounded-md border border-(--surface-border) bg-(--surface-subtle) p-3 overflow-auto"
           >
             <code>{children}</code>
           </pre>
@@ -177,7 +177,7 @@ export default function SlateEditor({
 
     if (leaf.code) {
       out = (
-        <code className="px-1 rounded bg-base-200 border border-base-300">
+        <code className="px-1 rounded bg-(--surface-subtle) border border-(--surface-border)">
           {out}
         </code>
       );
@@ -185,7 +185,11 @@ export default function SlateEditor({
 
     if (leaf.href) {
       return (
-        <a {...attributes} href={leaf.href} className="underline text-primary">
+        <a
+          {...attributes}
+          href={leaf.href}
+          className="underline text-(--accent-text)"
+        >
           {out}
         </a>
       );
@@ -230,7 +234,7 @@ export default function SlateEditor({
             <textarea
               readOnly={readOnly}
               id={codeId}
-              className="textarea textarea-bordered w-full font-mono text-sm min-h-55"
+              className="textarea w-full font-mono text-sm min-h-55"
               value={codeDraft}
               aria-invalid={Boolean(codeError)}
               aria-describedby={codeError ? `${codeId}-error` : undefined}
@@ -272,7 +276,7 @@ export default function SlateEditor({
               <p
                 id={`${codeId}-error`}
                 role="alert"
-                className="mt-2 text-sm text-error"
+                className="mt-2 text-sm text-(--danger-text)"
               >
                 {codeError && translate(codeError)}
               </p>
@@ -288,7 +292,7 @@ export default function SlateEditor({
             placeholder={translate("editor.placeholder")}
             renderElement={renderElement}
             renderLeaf={renderLeaf}
-            className={`${styles.content} p-4 focus-visible:outline-2 focus-visible:outline-primary`}
+            className={`${styles.content} p-4 focus-visible:outline-2 focus-visible:outline-(--focus-color)`}
             style={{
               minHeight: compact ? "5rem" : "clamp(13rem, 34dvh, 24rem)",
             }}

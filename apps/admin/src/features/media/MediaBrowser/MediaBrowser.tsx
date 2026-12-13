@@ -384,7 +384,7 @@ export function MediaBrowser({
                           <MediaThumbnail asset={{ ...asset, alt: "" }} />
                         )
                       }
-                      className={`w-full rounded-lg border p-2 text-start hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary ${active ? "border-primary bg-base-200" : "border-base-300"}`}
+                      className={`w-full rounded-lg border p-2 text-start hover:bg-(--surface-subtle) focus-visible:outline-2 focus-visible:outline-(--focus-color) ${active ? "border-(--accent-solid) bg-(--surface-subtle)" : "border-(--surface-border)"}`}
                     >
                       {view === "list" && (
                         <small className="block text-(--text-muted)">

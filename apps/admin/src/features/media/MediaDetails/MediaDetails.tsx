@@ -165,7 +165,10 @@ function MetadataForm({
     <div className="grid gap-4 sm:grid-cols-2">
       <section className="min-w-0 space-y-3">
         {documents ? (
-          <a className="link link-primary" href={`/api/media/${asset.id}`}>
+          <a
+            className="text-(--accent-text) underline"
+            href={`/api/media/${asset.id}`}
+          >
             {text("download")}
           </a>
         ) : (
@@ -322,7 +325,7 @@ function MetadataForm({
         </label>
         {notice && <p role="status">{notice}</p>}
         {failure && (
-          <p role="alert" className="text-error">
+          <p role="alert" className="text-(--danger-text)">
             {failure}
           </p>
         )}

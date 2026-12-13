@@ -127,7 +127,7 @@ export function SignUpForm({ providers }: SignUpFormProps) {
 
       {providers.length ? (
         <div className="my-4">
-          <div className="divider text-xs text-base-content/60">
+          <div className="admin-divider text-xs text-(--text-muted)">
             {translate("auth.or")}
           </div>
         </div>
@@ -212,7 +212,7 @@ export function SignUpForm({ providers }: SignUpFormProps) {
           <p className="text-sm text-center">
             {translate("auth.hasAccount")}{" "}
             <Link
-              className="link link-hover"
+              className="underline decoration-transparent hover:decoration-current focus-visible:decoration-current"
               href={`/auth/sign-in?callbackUrl=${encodeURIComponent(callbackURL)}`}
             >
               {translate("auth.signIn")}

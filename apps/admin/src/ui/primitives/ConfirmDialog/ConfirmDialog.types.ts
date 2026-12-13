@@ -10,10 +10,7 @@ export type ConfirmDialogProps = {
   confirmLabel?: string;
   cancelLabel?: string;
 
-  confirmColor?: Extract<
-    UiColor,
-    "primary" | "error" | "success" | "warning" | "neutral"
-  >;
+  confirmColor?: Extract<UiColor, "primary" | "error" | "neutral">;
   loading?: boolean;
   error?: string | null;
   disableClose?: boolean;

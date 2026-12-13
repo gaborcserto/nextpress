@@ -56,7 +56,7 @@ function LegacyPageEditorScreen({ id }: PageEditorScreenProps) {
     return (
       <AdminPageLayout title={title} description={subtitle}>
         <div className="flex items-center gap-2" role="status">
-          <span className="loading loading-spinner" />
+          <span className="admin-spinner" aria-hidden="true" />
           <span>{translate("pages.loading")}</span>
         </div>
       </AdminPageLayout>
@@ -66,7 +66,7 @@ function LegacyPageEditorScreen({ id }: PageEditorScreenProps) {
   if (isEdit && (notFound || !item)) {
     return (
       <AdminPageLayout title={title} description={subtitle}>
-        <div className="py-10 text-center text-base-content/70">
+        <div className="py-10 text-center text-(--text-muted)">
           {translate("pages.notFound")}
         </div>
       </AdminPageLayout>

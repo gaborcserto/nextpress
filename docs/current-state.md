@@ -36,15 +36,15 @@ A route, component, model or test alone does not make a capability implemented.
 
 ## Admin application
 
-| Area                        | Status      | Evidence and limits                                                                                                                                                                                                                                         |
-| --------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shell and design system     | Implemented | DS-01A–D components, shell, navigation and workspaces; light and dark themes; DS-01F scoped axe checks in Chromium.                                                                                                                                         |
-| Dashboard                   | Implemented | API-backed editorial summary scoped by role (FUNC-05B).                                                                                                                                                                                                     |
-| Content lists               | Implemented | Server-side search, filters, sorting, pagination and URL state for Posts, Pages, Tags and Categories (FUNC-02B); adaptive table and card layouts.                                                                                                           |
-| Users, Settings and Profile | Partial     | Working API-backed screens. Consistency, field-level validation and OAuth settings UX are open (ADMIN-04).                                                                                                                                                  |
-| UI consistency              | Partial     | POST-DS-01J.5 interaction work and Posts/Pages editor consistency remain (UI-01C). Large-component findings ARCH-004/ARCH-006 are open.                                                                                                                     |
-| UI foundation               | Implemented | Owned components on native HTML; daisyUI is a CSS-only layer limited to 15 rendered components, guarded by a compiled-stylesheet test ([ADR-011](decisions/011-ui-foundation.md)). No headless library. `TagMultiSelect` lacks combobox semantics (UI-01C). |
-| Global search               | Planned     | Optional SEARCH-01.                                                                                                                                                                                                                                         |
+| Area                        | Status                  | Evidence and limits                                                                                                                                                                                                                                                  |
+| --------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shell and design system     | Implemented             | DS-01A–D components, shell, navigation and workspaces; light and dark themes; DS-01F scoped axe checks in Chromium.                                                                                                                                                  |
+| Dashboard                   | Implemented             | API-backed editorial summary scoped by role (FUNC-05B).                                                                                                                                                                                                              |
+| Content lists               | Implemented             | Server-side search, filters, sorting, pagination and URL state for Posts, Pages, Tags and Categories (FUNC-02B); adaptive table and card layouts.                                                                                                                    |
+| Users, Settings and Profile | Partial                 | Working API-backed screens. Consistency, field-level validation and OAuth settings UX are open (ADMIN-04).                                                                                                                                                           |
+| UI consistency              | Consolidated foundation | Admin uses owned tokens, buttons, form fields and feedback styles. Settings, Menus and Media share keyboard tab handling. The larger Menus and date picker structures remain QUAL-02 findings.                                                                       |
+| UI foundation               | Implemented             | Admin-owned Tailwind CSS and native controls. daisyUI has been removed. Settings, Menus and media share a tab strip. Tag selection uses an editable combobox with keyboard navigation and a localized selection summary ([ADR-011](decisions/011-ui-foundation.md)). |
+| Global search               | Planned                 | Optional SEARCH-01.                                                                                                                                                                                                                                                  |
 
 ## Editorial workflows
 
@@ -94,11 +94,11 @@ Live Preview plays GIFs only for Gallery images and covers; rich-text and struct
 
 ## Design system
 
-Admin and Web own separate token sets ([ADR-006](decisions/006-design-system-foundations.md)). Admin builds on Tailwind with a narrowed daisyUI layer; Web uses CSS Modules and Server Components without a component library ([ADR-011](decisions/011-ui-foundation.md)). DS-01A–F are implemented with scoped Chromium verification; see the [design system plan](design-system-plan.md). The public token roles cover the three current presets; Magazine needs new preset values and the role mapping used by `@nextpress/media-ui`.
+Admin and Web own separate token sets ([ADR-006](decisions/006-design-system-foundations.md)). Admin uses Tailwind with project-owned tokens and component styles; Web uses CSS Modules and Server Components without a component library ([ADR-011](decisions/011-ui-foundation.md)). DS-01A–F are implemented with scoped Chromium verification; see the [design system plan](design-system-plan.md). The public token roles cover the three current presets; Magazine needs new preset values and the role mapping used by `@nextpress/media-ui`.
 
 ## Internationalization
 
-Admin and Web interfaces are localized in English and Hungarian with typed message catalogs and localized error contracts (I18N-01). Content itself is single-language. Locale-prefix drift (CODE-009) remains open.
+Admin and Web interfaces are localized in English and Hungarian with typed message catalogs and localized error contracts (I18N-01). Content itself is single-language. Web route detection and prefix removal now use the same locale check (CODE-009). Admin locale consumers use provider state, with a cookie-backed fallback for provider-free tests.
 
 ## SEO and accessibility
 
@@ -110,13 +110,13 @@ Admin and Web interfaces are localized in English and Hungarian with typed messa
 
 ## Testing and CI/CD
 
-| Area           | Status              | Evidence and limits                                                                                                                                                                                    |
-| -------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Unit/component | Implemented         | Vitest and Testing Library in every workspace.                                                                                                                                                         |
-| DB integration | Implemented, opt-in | Guarded disposable PostgreSQL suites; ordinary `npm test` does not provision a database.                                                                                                               |
-| Browser E2E    | Partial             | Playwright specs in `e2e/` through the guarded runner; Chromium only. `document-library.spec.ts` still uses the removed “Add PDF document” action and needs updating (TEST-01D).                       |
-| CI             | Implemented         | GitHub Actions: affected-workspace validation, agent-resource validation, production dependency audit and CodeQL. CI-01/CI-OPT-01 accepted.                                                            |
-| Quality gates  | Implemented         | Oxfmt, ESLint, readability checks, typecheck and a Husky pre-commit hook ([ADR-007](decisions/007-quality-gates-and-verification.md)). The 48 non-null assertions and structural hotspots are QUAL-02. |
+| Area           | Status              | Evidence and limits                                                                                                                                                                                       |
+| -------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit/component | Implemented         | Vitest and Testing Library in every workspace.                                                                                                                                                            |
+| DB integration | Implemented, opt-in | Guarded disposable PostgreSQL suites; ordinary `npm test` does not provision a database.                                                                                                                  |
+| Browser E2E    | Partial             | Guarded Playwright runs use Chromium for the main suite and Firefox and WebKit for tagged cross-browser journeys. `document-library.spec.ts` still uses the removed “Add PDF document” action (TEST-01D). |
+| CI             | Implemented         | GitHub Actions: affected-workspace validation, agent-resource validation, production dependency audit and CodeQL. CI-01/CI-OPT-01 accepted.                                                               |
+| Quality gates  | Implemented         | Oxfmt, ESLint, readability checks, typecheck and a Husky pre-commit hook ([ADR-007](decisions/007-quality-gates-and-verification.md)). The 48 non-null assertions and structural hotspots are QUAL-02.    |
 
 ## Database and deployment readiness
 

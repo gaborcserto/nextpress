@@ -62,7 +62,7 @@ export default function ThemeToggle({ className = "" }: ThemeToggleProps) {
         ariaLabel={translate("general.currentTheme", {
           mode: translate(mode.label),
         })}
-        className="admin-theme-trigger btn-square"
+        className="admin-theme-trigger admin-button-square"
       >
         <Icon size={19} aria-hidden="true" />
       </DropdownTrigger>

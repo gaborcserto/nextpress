@@ -1,107 +1,33 @@
 @import "tailwindcss";
 @import "../ui/theme/tokens.css";
+@import "../ui/theme/buttons.css";
 @import "../ui/theme/foundation.css";
 @import "../ui/theme/form-controls.css";
 @import "../ui/shell/shell.css";
 
-@plugin "daisyui/theme" {
-  name: "light";
-  default: true;
-  prefersdark: false;
-  color-scheme: "light";
-  --color-base-100: var(--palette-white);
-  --color-base-200: oklch(98% 0 0);
-  --color-base-300: oklch(95% 0 0);
-  --color-base-content: var(--palette-ink);
-  --color-primary: var(--palette-blue-light);
-  --color-primary-content: oklch(100% 0 0);
-  --color-secondary: oklch(96% 0.007 247.896);
-  --color-secondary-content: oklch(0% 0 0);
-  --color-accent: oklch(50% 0.152 181.912);
-  --color-accent-content: oklch(100% 0 0);
-  --color-neutral: oklch(14% 0.005 285.823);
-  --color-neutral-content: oklch(92% 0.004 286.32);
-  --color-info: oklch(53% 0.16 232.661);
-  --color-info-content: oklch(100% 0 0);
-  --color-success: oklch(53% 0.162 144.208);
-  --color-success-content: oklch(100% 0 0);
-  --color-warning: oklch(87% 0.169 91.605);
-  --color-warning-content: oklch(41% 0.112 45.904);
-  --color-error: oklch(53% 0.215 28.806);
-  --color-error-content: oklch(100% 0 0);
-  --radius-selector: 1rem;
-  --radius-field: var(--radius-control);
-  --radius-box: 0.5rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: var(--border-width);
-  --depth: 0;
-  --noise: 0;
-}
-
-@plugin "daisyui/theme" {
-  name: "dark";
-  default: false;
-  prefersdark: true;
-  color-scheme: "dark";
-  --color-base-100: var(--palette-slate-surface);
-  --color-base-200: oklch(23.26% 0.014 253.1);
-  --color-base-300: oklch(21.15% 0.012 254.09);
-  --color-base-content: var(--palette-slate-text);
-  --color-primary: var(--palette-blue-dark);
-  --color-primary-content: oklch(14% 0.005 285.823);
-  --color-secondary: oklch(96% 0.007 247.896);
-  --color-secondary-content: oklch(0% 0 0);
-  --color-accent: oklch(77% 0.152 181.912);
-  --color-accent-content: oklch(14% 0.005 285.823);
-  --color-neutral: oklch(14% 0.005 285.823);
-  --color-neutral-content: oklch(92% 0.004 286.32);
-  --color-info: oklch(0.699 0.157 238.994);
-  --color-info-content: oklch(14% 0.005 285.823);
-  --color-success: oklch(0.673 0.162 144.208);
-  --color-success-content: oklch(14% 0.005 285.823);
-  --color-warning: oklch(82% 0.189 84.429);
-  --color-warning-content: oklch(41% 0.112 45.904);
-  --color-error: oklch(64% 0.215 28.806);
-  --color-error-content: oklch(14% 0.005 285.823);
-  --radius-selector: 1rem;
-  --radius-field: var(--radius-control);
-  --radius-box: 0.5rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: var(--border-width);
-  --depth: 0;
-  --noise: 0;
-}
-
-@plugin "daisyui" {
-  themes: false;
-}
-
 html,
 body {
+  background: var(--surface-bg);
+  color: var(--text-primary);
   min-height: 100%;
   margin: 0;
   padding: 0;
 }
 
-/* Keep DaisyUI's tooltip shape without its CSP-blocked SVG data URL. */
-.tooltip::after {
-  mask-image: url("/tooltip-tail.svg");
-}
-
-/* DaisyUI's spinner mask embeds an SVG data URL blocked by our image policy. */
-.loading.loading-spinner {
-  mask-image: none;
-  background-image: none;
-  background-color: transparent;
-  border: 3px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
+@layer components {
+  .admin-spinner {
+    display: inline-block;
+    flex: none;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    border: 0.15em solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .loading.loading-spinner {
+  .admin-spinner {
     animation: admin-spinner var(--motion-spinner) linear infinite;
   }
 }
@@ -110,9 +36,4 @@ body {
   to {
     transform: rotate(360deg);
   }
-}
-
-:root {
-  /* Both themes disable noise; avoid DaisyUI's unused data-URL image request. */
-  --fx-noise: none;
 }

@@ -139,15 +139,16 @@ test("renders menu toggle colors, alignment, and rounded page option hover", asy
       return pixelFor(cssColor);
     }
 
-    const primaryPixel = await tokenPixel("--color-primary");
-    const neutralPixel = await tokenPixel("--field-border");
-    const whitePixel = await tokenPixel("--palette-white");
+    const primaryPixel = await tokenPixel("--accent-solid");
+    const neutralPixel = await tokenPixel("--surface-rail");
+    const checkedThumb = await tokenPixel("--accent-foreground");
+    const uncheckedThumb = await tokenPixel("--text-secondary");
 
     await toggle.check();
 
     await expect.poll(() => actualPixel()).toEqual(primaryPixel);
     expect(await actualPixel("::before"), `${theme} checked thumb`).toEqual(
-      whitePixel,
+      checkedThumb,
     );
 
     const bounds = await toggle.boundingBox();
@@ -165,7 +166,7 @@ test("renders menu toggle colors, alignment, and rounded page option hover", asy
 
     await expect.poll(() => actualPixel()).toEqual(neutralPixel);
     expect(await actualPixel("::before"), `${theme} unchecked thumb`).toEqual(
-      whitePixel,
+      uncheckedThumb,
     );
   }
 

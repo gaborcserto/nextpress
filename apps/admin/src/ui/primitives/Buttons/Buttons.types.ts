@@ -1,6 +1,6 @@
 import type {
   AnchorHTMLAttributes,
-  ButtonHTMLAttributes,
+  ComponentPropsWithRef,
   ComponentType,
   SVGProps,
   ReactNode,
@@ -10,10 +10,9 @@ import type { ButtonVariant, UiColor, UiSize } from "@/ui/theme/types";
 
 export type ButtonAppearance = {
   variant?: ButtonVariant;
-  color?: UiColor;
-  size?: UiSize;
+  color?: Extract<UiColor, "default" | "primary" | "neutral" | "error">;
+  size?: Exclude<UiSize, "xl">;
   fullWidth?: boolean;
-  wide?: boolean;
   active?: boolean;
   className?: string;
 };
@@ -26,7 +25,7 @@ export type IconProps = {
   iconSize?: number;
 };
 
-export type NativeAdminButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
+export type NativeAdminButtonProps = ComponentPropsWithRef<"button"> &
   Omit<ButtonAppearance, "active">;
 
 export type AdminButtonProps = NativeAdminButtonProps &
@@ -58,6 +57,7 @@ export type AdminAsyncButtonProps = Omit<AdminButtonProps, "aria-busy"> & {
 
 type LinkBaseProps = AnchorHTMLAttributes<HTMLAnchorElement> &
   ButtonAppearance & {
+    prefetch?: boolean;
     disabled?: boolean;
     loading?: boolean;
   };

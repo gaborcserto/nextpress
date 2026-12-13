@@ -30,7 +30,7 @@ The existing Page projection remains authoritative for public delivery. Public c
 
 ## Tech stack
 
-TypeScript, Next.js App Router, React, Better Auth, Prisma, PostgreSQL and Zod. The admin uses Slate, Tailwind CSS and daisyUI. Verification uses ESLint, Oxfmt, Vitest, React Testing Library and Playwright.
+TypeScript, Next.js App Router, React, Better Auth, Prisma, PostgreSQL and Zod. The admin uses Slate, Tailwind CSS and project-owned component styles. Verification uses ESLint, Oxfmt, Vitest, React Testing Library and Playwright.
 
 ## Quick start
 

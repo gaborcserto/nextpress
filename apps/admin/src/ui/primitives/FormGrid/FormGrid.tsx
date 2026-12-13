@@ -45,7 +45,7 @@ export function Field({
 
       {hint && (
         <div className="label">
-          <span className="label-text-alt text-xs text-base-content/60 whitespace-normal wrap-break-word">
+          <span className="label-text-alt text-xs text-(--text-muted) whitespace-normal wrap-break-word">
             {hint}
           </span>
         </div>

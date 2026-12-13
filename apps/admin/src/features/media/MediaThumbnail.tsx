@@ -27,14 +27,14 @@ export function MediaThumbnail({
 
   if (asset.mime === "image/gif" && !showGif) {
     return (
-      <span className="grid aspect-[4/3] place-items-center rounded-md bg-base-200">
+      <span className="grid aspect-[4/3] place-items-center rounded-md bg-(--surface-subtle)">
         GIF
       </span>
     );
   }
 
   return (
-    <span className="relative block aspect-[4/3] w-full overflow-hidden rounded-md bg-base-200">
+    <span className="relative block aspect-[4/3] w-full overflow-hidden rounded-md bg-(--surface-subtle)">
       <Image
         src={url}
         alt={asset.alt ?? ""}

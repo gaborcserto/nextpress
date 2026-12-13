@@ -33,12 +33,20 @@ function readLocale(): AdminLocale {
     : "en";
 }
 
+function subscribeToNothing() {
+  return () => {};
+}
+
+function defaultLocale(): AdminLocale {
+  return "en";
+}
+
 export function useLanguage(): LanguageContextValue {
   const context = useContext(LanguageContext);
   const fallback = useSyncExternalStore<AdminLocale>(
-    subscribe,
-    readLocale,
-    () => "en",
+    context ? subscribeToNothing : subscribe,
+    context ? defaultLocale : readLocale,
+    defaultLocale,
   );
 
   if (context) {
@@ -86,13 +94,8 @@ export function AdminLocaleProvider({
     };
   }, []);
 
-  function changeLocale(nextLocale: AdminLocale) {
-    setLocaleState(nextLocale);
-    setAdminLocale(nextLocale);
-  }
-
   return (
-    <LanguageContext.Provider value={{ locale, setLocale: changeLocale }}>
+    <LanguageContext.Provider value={{ locale, setLocale: setAdminLocale }}>
       {children}
     </LanguageContext.Provider>
   );

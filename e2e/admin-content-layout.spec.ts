@@ -37,7 +37,7 @@ async function getBounds(page: Page, selector: string) {
   });
 }
 
-test("Posts and Pages share aligned responsive layouts and link to menu settings", async ({
+test("Posts and Pages share aligned responsive layouts and keyboard navigation", async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -91,7 +91,7 @@ test("Posts and Pages share aligned responsive layouts and link to menu settings
           if (width === 390) {
             const record = records
               .getByRole("row")
-              .filter({ has: records.getByRole("rowheader") })
+              .filter({ has: page.getByRole("rowheader") })
               .first();
             await expect(
               record.getByText("Last modified", { exact: true }),
@@ -158,16 +158,13 @@ test("Posts and Pages share aligned responsive layouts and link to menu settings
 
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/admin/pages/new");
-  await expect(
-    page.getByRole("heading", { name: "Navigation", exact: true }),
-  ).toBeVisible();
-  const managePlacement = page.getByRole("link", {
-    name: "Manage menu placement",
+  await page.getByRole("button", { name: "Open navigation" }).press("Enter");
+  const menuSettings = page.getByRole("dialog").getByRole("link", {
+    name: "Menus",
+    exact: true,
   });
-  await expect(managePlacement).toBeVisible();
-  await managePlacement.focus();
-  await expect(managePlacement).toBeFocused();
-  await page.keyboard.press("Enter");
+  await expect(menuSettings).toBeVisible();
+  await menuSettings.press("Enter");
   await expect(page).toHaveURL(/\/admin\/settings\/menus$/);
   await expect(
     page.getByRole("heading", { name: "Menus", exact: true }),
@@ -191,18 +188,23 @@ test("Posts and Pages share aligned responsive layouts and link to menu settings
   await openCalendar.click();
   const calendar = page.getByRole("dialog");
   await expect(calendar).toBeVisible();
-  const dayLabelsFit = await calendar
+  const clippedDays = await calendar
     .getByRole("group", { name: "Choose day" })
     .getByRole("button")
     .evaluateAll((days) =>
-      days.every((day) => {
+      days.flatMap((day) => {
         const label = document.createRange();
         label.selectNodeContents(day);
 
-        return label.getBoundingClientRect().width <= day.clientWidth;
+        const text = label.getBoundingClientRect();
+        const button = day.getBoundingClientRect();
+
+        return text.left < button.left || text.right > button.right
+          ? [day.getAttribute("aria-label")]
+          : [];
       }),
     );
-  expect(dayLabelsFit).toBe(true);
+  expect(clippedDays).toEqual([]);
 
   const bounds = await calendar.boundingBox();
   expect(bounds?.x).toBeGreaterThanOrEqual(0);

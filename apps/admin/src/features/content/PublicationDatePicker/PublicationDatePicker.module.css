@@ -42,7 +42,7 @@
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-control);
   background: var(--surface-bg);
-  color: var(--color-base-content);
+  color: var(--text-primary);
 }
 .grid button:hover {
   background: var(--surface-rail);
@@ -75,14 +75,14 @@
   cursor: pointer;
 }
 .iconControl:hover:not(:disabled) {
-  color: var(--color-base-content);
+  color: var(--text-primary);
   background: var(--surface-rail) !important;
   box-shadow: none !important;
 }
 .todayButton {
   width: auto;
   padding-inline: var(--space-2);
-  color: var(--color-base-content);
+  color: var(--text-primary);
 }
 .iconControl:disabled,
 .iconButton:disabled {
@@ -112,7 +112,7 @@
   overscroll-behavior: contain;
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-surface);
-  color: var(--color-base-content);
+  color: var(--text-primary);
   background: var(--surface-bg);
   box-shadow: var(--shadow-overlay);
   color-scheme: inherit;
@@ -192,7 +192,7 @@
 .selectionGrid button[aria-pressed="true"] {
   border-color: var(--accent-solid);
   background: var(--accent-solid);
-  color: var(--color-primary-content);
+  color: var(--accent-foreground);
 }
 .weekday {
   display: grid;
@@ -226,7 +226,7 @@
 .grid button[aria-pressed="true"] {
   border-color: var(--accent-solid);
   background: var(--accent-solid);
-  color: var(--color-primary-content);
+  color: var(--accent-foreground);
 }
 .dialog button:focus-visible,
 .iconButton:focus-visible {
@@ -273,7 +273,7 @@
   align-items: center;
   gap: 0.125rem;
 }
-.periodControl :global(.btn) {
+.periodControl :global(.admin-button) {
   min-height: 1.75rem;
   height: 1.75rem;
   padding-inline: 0.375rem;
@@ -300,7 +300,7 @@
   border: var(--border-width) solid var(--field-border);
   border-radius: var(--radius-control);
   background: var(--field-background);
-  color: var(--color-base-content);
+  color: var(--text-primary);
   text-align: center;
   font-variant-numeric: tabular-nums;
   font-size: var(--text-ui-size);
@@ -319,9 +319,10 @@
 
 @media (max-width: 30rem) {
   .dialog:modal {
-    width: min(19rem, calc(100vw - 1rem));
+    width: min(19rem, calc(100vw - min(1rem, 5vi)));
+    max-width: calc(100vw - min(1rem, 5vi));
     max-height: calc(100dvh - 1rem);
-    padding: 0.75rem;
+    padding: min(0.75rem, 3vi);
   }
 
   .grid button {
@@ -340,7 +341,7 @@
     min-height: var(--target-touch);
   }
 
-  .periodControl :global(.btn) {
+  .periodControl :global(.admin-button) {
     min-height: var(--target-touch);
     height: var(--target-touch);
   }

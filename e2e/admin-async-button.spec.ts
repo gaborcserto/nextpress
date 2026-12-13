@@ -86,12 +86,26 @@ test("centers Menus Save and Cancel across widths and keeps Save stable while pe
     page.getByRole("heading", { name: "Menus", exact: true }),
   ).toBeVisible({ timeout: 30_000 });
 
-  for (const { theme, saveLabel, cancelLabel } of [
-    { theme: "Light", saveLabel: "Save", cancelLabel: "Cancel" },
-    { theme: "Dark", saveLabel: "Mentés", cancelLabel: "Mégse" },
+  for (const { theme, themeButton, themeOption, saveLabel, cancelLabel } of [
+    {
+      theme: "Light",
+      themeButton: /^Theme:/,
+      themeOption: "Light",
+      saveLabel: "Save",
+      cancelLabel: "Cancel",
+    },
+    {
+      theme: "Dark",
+      themeButton: /^Téma:/,
+      themeOption: "Sötét",
+      saveLabel: "Mentés",
+      cancelLabel: "Mégse",
+    },
   ]) {
-    await page.getByRole("button", { name: /^Theme:/ }).click();
-    await page.getByRole("menuitemradio", { name: theme, exact: true }).click();
+    await page.getByRole("button", { name: themeButton }).click();
+    await page
+      .getByRole("menuitemradio", { name: themeOption, exact: true })
+      .click();
     const save = page.getByRole("button", { name: saveLabel, exact: true });
     const cancel = page.getByRole("button", { name: cancelLabel, exact: true });
     const idleSizes = [];
@@ -121,7 +135,7 @@ test("centers Menus Save and Cancel across widths and keeps Save stable while pe
       await save.click();
       await expect(save).toHaveAttribute("aria-busy", "true");
       await expect(save).toBeDisabled();
-      await expect(save.locator(".loading-spinner")).toBeVisible();
+      await expect(save.locator(".admin-spinner")).toBeVisible();
 
       for (const [index, width] of widths.entries()) {
         await page.setViewportSize({ width, height: 1024 });
@@ -145,10 +159,10 @@ test("centers Menus Save and Cancel across widths and keeps Save stable while pe
 
   await page.goto("/admin/posts/new");
   await page
-    .getByRole("textbox", { name: /^Title/ })
+    .getByRole("textbox", { name: "Cím", exact: true })
     .fill("Button alignment fixture");
   await page
-    .getByRole("textbox", { name: /^Slug/ })
+    .getByRole("textbox", { name: /^URL-azonosító/ })
     .fill("button-alignment-fixture");
   await page
     .locator('[contenteditable="true"]')

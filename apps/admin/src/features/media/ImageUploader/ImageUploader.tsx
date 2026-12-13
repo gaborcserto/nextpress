@@ -96,7 +96,7 @@ export default function ImageUploader({
         className={cx(
           "border border-dashed rounded-xl p-4 flex flex-col gap-3 items-center justify-center text-sm cursor-pointer transition-colors",
           !dragOver && "bg-(--surface-rail)",
-          dragOver && "border-primary bg-primary/5",
+          dragOver && "border-(--accent-solid) bg-(--accent-solid)/5",
           uploading && "opacity-70 cursor-progress",
           !uploadAvailable && "opacity-70 cursor-not-allowed",
         )}
@@ -118,7 +118,7 @@ export default function ImageUploader({
 
         {value ? (
           <div className="flex flex-col items-center gap-2 w-full">
-            <div className="w-full max-h-48 overflow-hidden rounded-lg border border-base-300 bg-base-200">
+            <div className="w-full max-h-48 overflow-hidden rounded-lg border border-(--surface-border) bg-(--surface-subtle)">
               {imageURL ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -157,7 +157,7 @@ export default function ImageUploader({
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-1 text-center text-base-content/70">
+          <div className="flex flex-col items-center gap-1 text-center text-(--text-muted)">
             <span className="font-medium">
               {uploadAvailable
                 ? translate("media.dropOrBrowse")
@@ -170,7 +170,7 @@ export default function ImageUploader({
         )}
 
         {uploading ? (
-          <span className="text-xs text-base-content/70">
+          <span className="text-xs text-(--text-muted)">
             {translate("media.uploadingImage")}
           </span>
         ) : null}

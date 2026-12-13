@@ -626,6 +626,8 @@
   "taxonomy.selectedOne": "{count} címke kiválasztva",
   "taxonomy.selectedOther": "{count} címke kiválasztva",
   "taxonomy.selectTag": "Címkeválasztó",
+  "taxonomy.tagKeyboardHelp": "Írjon a kereséshez. A nyílbillentyűkkel böngészhet, az Enterrel hozzáadhat egy címkét. Üres mezőben a Backspace törli az utolsó címkét.",
+  "taxonomy.noTagMatches": "Nincs egyező címke.",
   "taxonomy.createNamed": "„{name}” létrehozása",
   "menus.itemMoved": "A(z) „{label}” menüpont áthelyezve.",
   "menus.itemCountOne": "{count} menüpont · Húzza a pontokat az átrendezéshez.",

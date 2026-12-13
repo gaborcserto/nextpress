@@ -14,10 +14,12 @@ export type TagMultiSelectProps = {
   loadOptionsAction: TagLoadOptionsFn;
   createTagAction?: TagCreateFn;
   placeholder?: string;
+  disabled?: boolean;
 };
 
 export type TagMultiSelectChipProps = {
   tag: TagValue;
+  disabled?: boolean;
   onRemoveAction: (tag: TagValue) => void;
 };
 
@@ -37,13 +39,12 @@ export type TagMultiSelectInputProps = Omit<
 
 export type TagMultiSelectDropdownProps = {
   open: boolean;
-  loading: boolean;
+  activeId?: string;
   options: TagValue[];
   showCreate: boolean;
   createLabel?: string;
 
-  /** Optional ARIA listbox id */
-  listboxId?: string;
+  listboxId: string;
 
   /** Current query for highlighting matches */
   query?: string;

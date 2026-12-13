@@ -17,7 +17,7 @@ export type ToggleVariant = "toggle" | "checkbox";
 
 /**
  * Shared props for Toggle / Checkbox style.
- * Uses DaisyUI classes: `toggle` or `checkbox`.
+ * Renders a native checkbox with either switch or checkbox styling.
  */
 export type ToggleProps = Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -34,13 +34,13 @@ export type ToggleProps = Omit<
   /** Optional error shown under the control. */
   error?: string;
 
-  /** DaisyUI style: toggle (default) or checkbox. */
+  /** Switch (default) or checkbox appearance. */
   variant?: ToggleVariant;
 
-  /** DaisyUI color class. */
+  /** Existing appearance option. Admin switches use the semantic accent. */
   color?: ToggleColor;
 
-  /** DaisyUI size class. */
+  /** Control size. */
   size?: ToggleSize;
 
   /**

@@ -1,13 +1,7 @@
-﻿import {
-  useState,
-  useSyncExternalStore,
-  type FocusEvent,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+﻿import { useSyncExternalStore, type ReactNode } from "react";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
-import styles from "@/ui/components/TabStrip.module.css";
+import { TabPanel, TabStrip } from "@/ui/components/TabStrip";
 
 const sectionIds = [
   "settings-general",
@@ -68,88 +62,31 @@ export function SettingsTabs({ active }: { active: SectionId }) {
     { id: sectionIds[1], label: text("publishingTab") },
     { id: sectionIds[2], label: text("authenticationTab") },
   ];
-  const [focused, setFocused] = useState<SectionId | null>(null);
-
-  function moveFocus(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    let target: number;
-
-    switch (event.key) {
-      case "ArrowLeft":
-        target = (index + sections.length - 1) % sections.length;
-        break;
-      case "ArrowRight":
-        target = (index + 1) % sections.length;
-        break;
-      case "Home":
-        target = 0;
-        break;
-      case "End":
-        target = sections.length - 1;
-        break;
-      default:
-        return;
-    }
-
-    event.preventDefault();
-    document.getElementById(`${sections[target].id}-tab`)?.focus();
-  }
-
-  function resetFocus(event: FocusEvent<HTMLDivElement>) {
-    if (!event.currentTarget.contains(event.relatedTarget)) {
-      setFocused(null);
-    }
-  }
 
   return (
-    <div
-      role="tablist"
-      aria-label={text("sectionsLabel")}
-      className={styles.tabs}
-      onBlur={resetFocus}
-    >
-      {sections.map(({ id, label }, index) => (
-        <button
-          key={id}
-          id={`${id}-tab`}
-          type="button"
-          role="tab"
-          aria-selected={id === active}
-          aria-controls={id}
-          tabIndex={id === (focused ?? active) ? 0 : -1}
-          onFocus={() => setFocused(id)}
-          onClick={() => selectSettingsSection(id)}
-          onKeyDown={(event) => moveFocus(event, index)}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <TabStrip
+      label={text("sectionsLabel")}
+      active={active}
+      tabs={sections.map((section) => ({ ...section, panelId: section.id }))}
+      onSelect={selectSettingsSection}
+    />
   );
 }
-
-type SettingsPanelProps = {
-  id: SectionId;
-  active: SectionId;
-  className?: string;
-  children: ReactNode;
-};
 
 export function SettingsPanel({
   id,
   active,
   className,
   children,
-}: SettingsPanelProps) {
+}: {
+  id: SectionId;
+  active: SectionId;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <div
-      id={id}
-      role="tabpanel"
-      aria-labelledby={`${id}-tab`}
-      tabIndex={0}
-      hidden={id !== active}
-      className={className}
-    >
+    <TabPanel id={id} active={id === active} className={className}>
       {children}
-    </div>
+    </TabPanel>
   );
 }

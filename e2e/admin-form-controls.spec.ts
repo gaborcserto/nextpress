@@ -29,7 +29,12 @@ test("Admin form controls use the browser picker and reflow at large text sizes"
   const email = page.getByLabel("Email", { exact: true });
   const password = page.getByLabel("Password", { exact: true });
   await email.focus();
+  await expect
+    .poll(() => email.evaluate((field) => getComputedStyle(field).boxShadow))
+    .not.toBe("none");
+  await page.emulateMedia({ forcedColors: "active" });
   await expect(email).toHaveCSS("outline-style", "solid");
+  await page.emulateMedia({ forcedColors: "none" });
   await capture(page, "sign-in-light");
   await email.fill("admin@example.invalid");
   await password.fill("Disposable browser passphrase 2026");

@@ -54,7 +54,7 @@ describe("TagMultiSelect", () => {
       );
 
       expect(screen.getByText(summary)).toHaveAttribute("aria-live", "polite");
-      expect(screen.getByRole("textbox", { name: search })).toBeVisible();
+      expect(screen.getByRole("combobox", { name: search })).toBeVisible();
       expect(screen.getByText("News")).toBeVisible();
     },
   );
@@ -71,7 +71,7 @@ describe("TagMultiSelect", () => {
         createTagAction={createTag}
       />,
     );
-    const input = screen.getByRole("textbox", { name: "Tag selector" });
+    const input = screen.getByRole("combobox", { name: "Tag selector" });
     fireEvent.change(input, { target: { value: "news" } });
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Unable to search tags.",
@@ -79,7 +79,7 @@ describe("TagMultiSelect", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     expect(createTag).not.toHaveBeenCalled();
   });
-  it("selects a search result through native button activation", async () => {
+  it("selects a search result by pointer", async () => {
     const tag = { id: "tag-1", name: "News", slug: "news" };
     const onChange = vi.fn();
     render(
@@ -90,13 +90,51 @@ describe("TagMultiSelect", () => {
         createTagAction={vi.fn()}
       />,
     );
-    fireEvent.change(screen.getByRole("textbox", { name: "Tag selector" }), {
+    fireEvent.change(screen.getByRole("combobox", { name: "Tag selector" }), {
       target: { value: "ne" },
     });
-    const option = await screen.findByRole("button", { name: "News" });
+    const option = await screen.findByRole("option", { name: "News" });
     await waitFor(() => expect(option).not.toBeDisabled());
     fireEvent.click(option);
     expect(onChange).toHaveBeenCalledExactlyOnceWith([tag]);
+  });
+
+  it("navigates suggestions without moving input focus and adds the active tag", async () => {
+    const news = { id: "news", name: "News", slug: "news" };
+    const newsletter = { id: "letter", name: "Newsletter", slug: "newsletter" };
+    const onChange = vi.fn();
+    render(
+      <TagMultiSelect
+        value={[news]}
+        onChangeAction={onChange}
+        loadOptionsAction={async () => [news, newsletter]}
+      />,
+    );
+    const input = screen.getByRole("combobox", { name: "Tag selector" });
+    input.focus();
+    fireEvent.change(input, { target: { value: "news" } });
+
+    const option = await screen.findByRole("option", { name: "Newsletter" });
+    expect(screen.queryByRole("option", { name: /^News$/ })).toBeNull();
+    expect(screen.getByRole("listbox")).toHaveAttribute(
+      "id",
+      input.getAttribute("aria-controls"),
+    );
+
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute("aria-activedescendant", option.id);
+    expect(option).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith([news, newsletter]);
+    expect(input).toHaveFocus();
   });
 
   it("prevents duplicate creation and reports failure", async () => {
@@ -114,17 +152,17 @@ describe("TagMultiSelect", () => {
         createTagAction={createTag}
       />,
     );
-    const input = screen.getByRole("textbox", { name: "Tag selector" });
+    const input = screen.getByRole("combobox", { name: "Tag selector" });
     fireEvent.change(input, { target: { value: "x" } });
     fireEvent.keyDown(input, { key: "Enter" });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(createTag).toHaveBeenCalledExactlyOnceWith("x");
-    expect(input).toBeDisabled();
+    expect(input).toHaveAttribute("readonly");
     rejectRequest(new Error("offline"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Unable to create tag.",
     );
-    expect(input).not.toBeDisabled();
+    expect(input).not.toHaveAttribute("readonly");
   });
 
   it("aborts superseded and unmounted tag searches and ignores late results", async () => {
@@ -147,7 +185,7 @@ describe("TagMultiSelect", () => {
         />,
       );
 
-      const input = screen.getByRole("textbox", { name: "Tag selector" });
+      const input = screen.getByRole("combobox", { name: "Tag selector" });
       fireEvent.change(input, { target: { value: "old" } });
       await act(async () => vi.advanceTimersByTimeAsync(200));
       const oldSignal = loadOptions.mock.calls[0]?.[1];
@@ -159,9 +197,9 @@ describe("TagMultiSelect", () => {
       );
 
       expect(oldSignal?.aborted).toBe(true);
-      expect(screen.getByRole("button", { name: "Newest" })).toBeVisible();
+      expect(screen.getByRole("option", { name: "Newest" })).toBeVisible();
       expect(
-        screen.queryByRole("button", { name: "Older" }),
+        screen.queryByRole("option", { name: "Older" }),
       ).not.toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 

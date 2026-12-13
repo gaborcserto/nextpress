@@ -8,7 +8,7 @@
   min-block-size: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  background: var(--color-base-200);
+  background: var(--surface-subtle);
 }
 
 .admin-rail {
@@ -95,8 +95,8 @@ html:has(.admin-topbar[data-tall]) {
   inset-block-start: 0.5rem;
   z-index: 1;
   padding: 0.5rem 1rem;
-  background: var(--color-primary);
-  color: var(--color-primary-content);
+  background: var(--accent-solid);
+  color: var(--accent-foreground);
   border-radius: var(--radius-control);
   clip-path: inset(50%);
 }
@@ -134,7 +134,7 @@ html:has(.admin-topbar[data-tall]) {
   block-size: var(--target-touch);
 }
 
-.admin-topbar-controls > .admin-dropdown > .btn {
+.admin-topbar-controls > .admin-dropdown > .admin-button {
   inline-size: 100%;
   block-size: 100%;
   padding: 0;
@@ -149,12 +149,12 @@ html:has(.admin-topbar[data-tall]) {
 
 .admin-topbar-controls
   > .admin-dropdown
-  > .btn:is(:hover, [aria-expanded="true"]) {
+  > .admin-button:is(:hover, [aria-expanded="true"]) {
   background: var(--surface-hover);
-  color: var(--color-base-content);
+  color: var(--text-primary);
 }
 
-.admin-topbar-controls > .admin-dropdown > .btn:focus-visible {
+.admin-topbar-controls > .admin-dropdown > .admin-button:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
@@ -166,11 +166,11 @@ html:has(.admin-topbar[data-tall]) {
   block-size: var(--target-touch);
   flex: none;
   place-items: center;
-  color: var(--color-base-content);
+  color: var(--text-primary);
 }
 
 .admin-language-control:has(select:focus-visible) {
-  outline: 2px solid var(--color-focus-ring);
+  outline: var(--focus-width) solid var(--focus-color);
   outline-offset: 2px;
 }
 
@@ -184,7 +184,7 @@ html:has(.admin-topbar[data-tall]) {
 }
 
 .admin-language-control:hover {
-  color: var(--color-link-hover);
+  color: var(--accent-text);
 }
 
 .admin-topbar .admin-dropdown:has(.admin-theme-trigger) > .admin-dropdown-menu {
@@ -235,7 +235,7 @@ html:has(.admin-topbar[data-tall]) {
 
 .admin-breadcrumbs [aria-current="page"] {
   font-weight: 600;
-  color: var(--color-base-content);
+  color: var(--text-primary);
 }
 
 .admin-breadcrumbs a:hover {
@@ -362,7 +362,7 @@ html:has(.admin-topbar[data-tall]) {
 
 .admin-nav-link:hover {
   background: var(--surface-hover);
-  color: var(--color-base-content);
+  color: var(--text-primary);
 }
 
 .admin-nav-link[aria-current] {
@@ -407,14 +407,14 @@ html:has(.admin-topbar[data-tall]) {
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--surface-bg);
-  color: var(--color-base-content);
+  color: var(--text-primary);
 }
 
 .admin-avatar {
   display: inline-grid;
   place-items: center;
   padding: 2px;
-  border: 1px solid var(--color-primary);
+  border: 1px solid var(--accent-solid);
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent-text);
@@ -555,6 +555,7 @@ html:has(.admin-topbar[data-tall]) {
   }
 
   .admin-topbar-row {
+    flex-wrap: wrap;
     gap: var(--space-1);
   }
 
@@ -569,6 +570,24 @@ html:has(.admin-topbar[data-tall]) {
     inset-block-start: calc(100% + var(--space-1));
     inset-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     inline-size: auto;
+  }
+
+  .admin-breadcrumbs {
+    flex-basis: 4rem;
+  }
+
+  .admin-breadcrumbs ol {
+    flex-wrap: wrap;
+  }
+
+  .admin-breadcrumbs li:last-child {
+    flex: 0 1 auto;
+  }
+
+  .admin-breadcrumbs li,
+  .admin-breadcrumbs [aria-current="page"] {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .admin-breadcrumbs li::before {
@@ -656,7 +675,7 @@ html:has(.admin-topbar[data-tall]) {
   min-block-size: 100dvh;
   display: grid;
   grid-template-rows: auto 1fr;
-  background: var(--color-base-200);
+  background: var(--surface-subtle);
 }
 
 .admin-auth-header {
@@ -681,5 +700,5 @@ html:has(.admin-topbar[data-tall]) {
 
 .admin-auth-panel > header {
   padding-block: 1.25rem 1.5rem;
-  border-block-start: 3px solid var(--color-primary);
+  border-block-start: 3px solid var(--accent-solid);
 }

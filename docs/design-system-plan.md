@@ -35,7 +35,42 @@ The trial retained the existing Dropdown. The native prototype handled Escape an
 
 ## UI-01C consolidation sequence
 
-[ADR-011](decisions/011-ui-foundation.md) records the UI foundation: project-owned Admin components on native HTML, daisyUI narrowed to an allowlist of rendered components and retired per primitive, no headless library until a widget meets the adoption gate, and no component library in Public Web. UI-01C.0 inventory (Admin, excluding tests):
+[ADR-011](decisions/011-ui-foundation.md) records the UI foundation. Admin now uses its own CSS on the existing native controls. Buttons and forms retain their primitives. Status, loading, tables and surfaces use project styles. Settings, Media Library, Media Picker and Menus share keyboard handling and tab-panel associations. Users and Taxonomy share a native form dialog. Menus uses the existing confirmation dialog. TagMultiSelect uses an editable combobox with a listbox of suggestions and separate removal buttons for selected tags. No replacement library was required.
+
+The UI-01C.0 inventory below is the implementation baseline, before removal.
+
+The production comparison sums the emitted static CSS and JavaScript chunks and
+gzips each file separately. The existing pre-removal build contained 174,206
+CSS bytes (31,138 gzip) and 1,943,259 JavaScript bytes (607,094 gzip). The
+consolidated Admin build emitted 121,061 CSS bytes (23,908 gzip) and 1,923,325
+JavaScript bytes (603,125 gzip). Global CSS went from 24,560 to 17,336 gzip
+bytes. Web CSS remained at 62,166 bytes (12,844 gzip). Web JavaScript went
+from 821,533 bytes (252,026 gzip) to 821,526 (252,025 gzip) after the locale
+prefix cleanup. Web has no dependency on Admin styles.
+
+UI-01C verified the original browser regressions through localized theme
+controls, linked dashboard counts, responsive header and menu bounds, visible
+keyboard focus in both normal and forced-colors modes, and pending buttons.
+Keyboard tests cover tab activation with unsaved edits and tag selection and
+removal. Automated accessibility evidence covers the dashboard, user creation
+dialog, and public home presets. The release-wide assistive technology review
+stays with A11Y-01.
+
+The repository unit and component run passed 2,267 tests. The guarded database
+families passed 182 checks. Admin browser checks included responsive screenshots,
+200% text, reduced motion and forced colors. Public Web layout and hydration
+passed 14 browser checks, including locale transitions in Chromium, Firefox
+and WebKit. Neither the full release browser suite nor manual screen-reader
+testing formed part of this verification.
+
+WebKit's Admin sign-in check reached the dashboard after a Next.js development
+navigation fallback. The runner also recorded a failed development stack-frame
+request. Public hydration and the Admin tag interaction passed their browser
+error assertions.
+
+Posts, Pages, Taxonomy and Users share DataList surfaces, loading and applicable
+sorting and pagination controls. Each workflow keeps its native table and
+domain-specific columns.
 
 | Area                      | Current state                                                                                                                                                                                                                                                                                   | Classification and UI-01C action                                                                                                                                                  |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -49,7 +84,7 @@ The trial retained the existing Dropdown. The native prototype handled Escape an
 | Cards and containers      | `Box`, `Section` and `admin-surface`; HealthDashboard uses daisyUI `card`.                                                                                                                                                                                                                      | Replace `card` usage with `Box`, then drop `card` from the allowlist.                                                                                                             |
 | Feedback states           | `Alert` (8 consumers), `ToastHost`, `EmptyState` (3), `SkeletonBox`; auth forms use raw `alert alert-*`; editor screens and HealthDashboard render raw spinners.                                                                                                                                | Consolidate on `Alert` and an owned spinner (the CSP override already replaces daisyUI's mask), then drop `alert` and `loading`.                                                  |
 | Editor and media controls | Slate toolbar uses raw `btn` and `bg-base-300`; media overlays use `@nextpress/media-ui`.                                                                                                                                                                                                       | Application-specific; switch toolbar to the `Buttons` primitive and semantic tokens.                                                                                              |
-| Navigation and layout     | Shell, Sidebar, Topbar, Breadcrumbs, `AdminPageLayout`, `StickyWrapper` and `FormGrid` are owned.                                                                                                                                                                                               | Application-specific; keep. Locale-prefix drift CODE-009 remains.                                                                                                                 |
+| Navigation and layout     | Shell, Sidebar, Topbar, Breadcrumbs, `AdminPageLayout`, `StickyWrapper` and `FormGrid` are owned.                                                                                                                                                                                               | Application-specific; keep.                                                                                                                                                       |
 | Tokens and theme          | 26 TSX files use daisyUI color utilities (`bg-base-*`, `text-base-content/60`, `text-error`); `tokens.css` derives `--surface-bg`, `--text-primary` and `--accent-solid` from daisyUI theme variables.                                                                                          | Replace utilities with semantic roles and make `tokens.css` define values directly; the daisyUI theme blocks then read project tokens until removal.                              |
 
 Sequence: (1) tokens and color utilities; (2) buttons and spinner; (3) form controls; (4) feedback, cards and tables; (5) dialogs and tabs; (6) the TagMultiSelect combobox decision; (7) remove daisyUI once the allowlist is empty. Each step is independently revertible.

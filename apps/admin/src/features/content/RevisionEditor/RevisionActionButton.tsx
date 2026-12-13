@@ -38,7 +38,7 @@ export function RevisionActionButton({
         icon={action === "preview" ? FaEye : FaUndo}
         size="sm"
         variant={action === "preview" ? "soft" : "outline"}
-        color={action === "preview" ? "info" : "neutral"}
+        color={action === "preview" ? "primary" : "neutral"}
         disabled={disabled}
         onClick={() => onAction(action, revision.id)}
       />

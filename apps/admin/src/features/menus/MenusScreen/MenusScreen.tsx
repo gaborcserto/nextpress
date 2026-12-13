@@ -46,11 +46,12 @@ import { useAdminLocale } from "@/lib/i18n/admin-locale";
 import { apiErrorMessageKey } from "@/lib/i18n/errors";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { EmptyState } from "@/ui/components/EmptyState";
-import tabStyles from "@/ui/components/TabStrip.module.css";
+import { TabPanel, TabStrip } from "@/ui/components/TabStrip";
 import { TruncatedText } from "@/ui/components/TruncatedText/TruncatedText";
 import {
   AdminAsyncButton,
   AdminButton,
+  ConfirmDialog,
   Input,
   Section,
   Select,
@@ -150,6 +151,9 @@ export function MenusScreen() {
   const previousPositions = useRef<Map<string, DOMRect> | null>(null);
   const [selected, setSelected] = useState("");
   const [activeLocation, setActiveLocation] = useState<Location>("header");
+  const [requestedLocation, setRequestedLocation] = useState<Location | null>(
+    null,
+  );
   const [sidebarSupported, setSidebarSupported] = useState(false);
   const [draft, setDraft] = useState(emptyMenu);
   const [destinations, setDestinations] = useState<
@@ -163,7 +167,7 @@ export function MenusScreen() {
     }[]
   >([]);
   const [loading, setLoading] = useState(true);
-  const [pending, setPending] = useState<"save" | "delete" | null>(null);
+  const [pending, setPending] = useState<"save" | null>(null);
   const busy = pending !== null;
   const [message, setMessage] = useState("");
   const [error, setError] = useState<AdminMessageKey | "">("");
@@ -447,10 +451,16 @@ export function MenusScreen() {
       return;
     }
 
-    if (dirty && !window.confirm(translate("menus.discardChanges"))) {
+    if (dirty) {
+      setRequestedLocation(location);
+
       return;
     }
 
+    activateLocation(location);
+  }
+
+  function activateLocation(location: Location) {
     setActiveLocation(location);
     const assigned = menus.find((menu) => menu.locations.includes(location));
     selectMenu(assigned?.id ?? "");
@@ -698,26 +708,18 @@ export function MenusScreen() {
     setDropProjection(null);
   }
 
-  async function persist(remove = false) {
-    if (
-      remove &&
-      (!saved ||
-        !window.confirm(translate("menus.deleteNamed", { name: saved.name })))
-    ) {
-      return;
-    }
-
-    setPending(remove ? "delete" : "save");
+  async function persist() {
+    setPending("save");
     setError("");
     setMessage("");
 
     try {
       const body = saved
         ? {
-            action: remove ? "delete" : "update",
+            action: "update",
             id: saved.id,
             version: saved.version,
-            ...(!remove && { menu: draft }),
+            menu: draft,
           }
         : { action: "create", menu: draft };
 
@@ -731,8 +733,8 @@ export function MenusScreen() {
       const available = await readMenus();
 
       setMenus(available);
-      selectMenu(remove ? "" : id, available);
-      showToast(translate(remove ? "menus.deleted" : "menus.saved"));
+      selectMenu(id, available);
+      showToast(translate("menus.saved"));
     } catch (failure) {
       showToast(
         translate(
@@ -1184,6 +1186,10 @@ export function MenusScreen() {
     return <p role="status">{translate("menus.loading")}</p>;
   }
 
+  const locations = NavigationLocationSchema.options.filter(
+    (location) => location !== "sidebar" || sidebarSupported,
+  );
+
   return (
     <AdminPageLayout
       title={translate("general.navigation.menus")}
@@ -1225,172 +1231,164 @@ export function MenusScreen() {
         </span>
       )}
       <fieldset disabled={busy} className="admin-tab-stack">
-        <nav
-          className={tabStyles.tabs}
-          role="tablist"
-          aria-label={translate("menus.menuLocations")}
-        >
-          {NavigationLocationSchema.options
-            .filter((location) => location !== "sidebar" || sidebarSupported)
-            .map((location, index, visibleLocations) => (
-              <button
-                key={location}
-                id={`menu-location-${location}`}
-                type="button"
-                role="tab"
-                aria-selected={activeLocation === location}
-                tabIndex={activeLocation === location ? 0 : -1}
-                onClick={() => selectLocation(location)}
-                onKeyDown={(event) => {
-                  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
-                    return;
-                  }
-
-                  event.preventDefault();
-                  const step = event.key === "ArrowRight" ? 1 : -1;
-                  const next =
-                    visibleLocations[
-                      (index + step + visibleLocations.length) %
-                        visibleLocations.length
-                    ];
-                  selectLocation(next);
-                  document.getElementById(`menu-location-${next}`)?.focus();
-                }}
-              >
-                {translate(`menus.location.${location}`)}
-              </button>
-            ))}
-        </nav>
-        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <Section title={translate("menus.addMenuItems")}>
-            <div className="grid gap-3">
-              <Input
-                aria-label={translate("menus.searchPages")}
-                placeholder={translate("menus.searchPages")}
-                type="search"
-                size="sm"
-                value={search}
-                fullWidth
-                leftIcon={<FaSearch size={14} />}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setChecked([]);
-                }}
-              />
-              {groups.slice(0, 1).map(({ kind, entries }) => (
-                <div key={kind}>
-                  <div className="grid max-h-48 min-w-0 gap-1 overflow-auto rounded-(--radius-control) border border-(--surface-border) p-2">
-                    {entries.map(({ id, title, status, systemPage }) => (
-                      <MenuPageOption
-                        key={id}
-                        id={id}
-                        title={title}
-                        checked={checked.includes(id)}
-                        status={status}
-                        systemPage={systemPage}
-                        onCheckedChange={(isChecked) =>
-                          setChecked(
-                            isChecked
-                              ? [...checked, id]
-                              : checked.filter((entry) => entry !== id),
-                          )
-                        }
-                      />
-                    ))}
+        <TabStrip
+          label={translate("menus.menuLocations")}
+          active={activeLocation}
+          tabs={locations.map((id) => ({
+            id,
+            panelId: `menu-location-${id}`,
+            label: translate(`menus.location.${id}`),
+          }))}
+          onSelect={selectLocation}
+        />
+        {locations
+          .filter((id) => id !== activeLocation)
+          .map((id) => (
+            <TabPanel key={id} id={`menu-location-${id}`} active={false} />
+          ))}
+        <TabPanel id={`menu-location-${activeLocation}`} active>
+          <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <Section title={translate("menus.addMenuItems")}>
+              <div className="grid gap-3">
+                <Input
+                  aria-label={translate("menus.searchPages")}
+                  placeholder={translate("menus.searchPages")}
+                  type="search"
+                  size="sm"
+                  value={search}
+                  fullWidth
+                  leftIcon={<FaSearch size={14} />}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setChecked([]);
+                  }}
+                />
+                {groups.slice(0, 1).map(({ kind, entries }) => (
+                  <div key={kind}>
+                    <div className="grid max-h-48 min-w-0 gap-1 overflow-auto rounded-(--radius-control) border border-(--surface-border) p-2">
+                      {entries.map(({ id, title, status, systemPage }) => (
+                        <MenuPageOption
+                          key={id}
+                          id={id}
+                          title={title}
+                          checked={checked.includes(id)}
+                          status={status}
+                          systemPage={systemPage}
+                          onCheckedChange={(isChecked) =>
+                            setChecked(
+                              isChecked
+                                ? [...checked, id]
+                                : checked.filter((entry) => entry !== id),
+                            )
+                          }
+                        />
+                      ))}
+                    </div>
+                    <AdminButton
+                      type="button"
+                      variant="solid"
+                      color="primary"
+                      size="md"
+                      fullWidth
+                      className="mt-3"
+                      disabled={
+                        !entries.some(({ id }) => checked.includes(id)) ||
+                        draft.items.length >= maxMenuItems
+                      }
+                      onClick={() =>
+                        addItems(
+                          kind,
+                          entries
+                            .filter(({ id }) => checked.includes(id))
+                            .map(({ id, title }) => ({
+                              label: title,
+                              value: id,
+                            })),
+                        )
+                      }
+                    >
+                      <FaPlus aria-hidden="true" />
+                      {translate("menus.addSelected")}
+                    </AdminButton>
                   </div>
+                ))}
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <AdminButton
+                    id="menu-add-item"
                     type="button"
-                    variant="solid"
+                    variant="outline"
                     color="primary"
                     size="md"
                     fullWidth
-                    className="mt-3"
-                    disabled={
-                      !entries.some(({ id }) => checked.includes(id)) ||
-                      draft.items.length >= maxMenuItems
-                    }
+                    disabled={draft.items.length >= maxMenuItems}
                     onClick={() =>
-                      addItems(
-                        kind,
-                        entries
-                          .filter(({ id }) => checked.includes(id))
-                          .map(({ id, title }) => ({
-                            label: title,
-                            value: id,
-                          })),
-                      )
+                      addItems("external", [{ label: "", value: "" }])
+                    }
+                  >
+                    <FaLink aria-hidden="true" />
+                    {translate("menus.customLink")}
+                  </AdminButton>
+                  <AdminButton
+                    type="button"
+                    variant="outline"
+                    color="primary"
+                    size="md"
+                    fullWidth
+                    disabled={draft.items.length >= maxMenuItems}
+                    onClick={() =>
+                      addItems("group", [
+                        { label: translate("menus.kind.group"), value: "" },
+                      ])
                     }
                   >
                     <FaPlus aria-hidden="true" />
-                    {translate("menus.addSelected")}
+                    {translate("menus.kind.group")}
                   </AdminButton>
                 </div>
-              ))}
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <AdminButton
-                  id="menu-add-item"
-                  type="button"
-                  variant="outline"
-                  color="primary"
-                  size="md"
-                  fullWidth
-                  disabled={draft.items.length >= maxMenuItems}
-                  onClick={() =>
-                    addItems("external", [{ label: "", value: "" }])
-                  }
-                >
-                  <FaLink aria-hidden="true" />
-                  {translate("menus.customLink")}
-                </AdminButton>
-                <AdminButton
-                  type="button"
-                  variant="outline"
-                  color="primary"
-                  size="md"
-                  fullWidth
-                  disabled={draft.items.length >= maxMenuItems}
-                  onClick={() =>
-                    addItems("group", [
-                      { label: translate("menus.kind.group"), value: "" },
-                    ])
-                  }
-                >
-                  <FaPlus aria-hidden="true" />
-                  {translate("menus.kind.group")}
-                </AdminButton>
               </div>
-            </div>
-          </Section>
-          <Section title={translate("menus.menuStructure")}>
-            {draft.items.length > 0 ? (
-              <>
-                <p className="mb-3 text-sm text-(--text-muted)">
-                  {translate(
-                    pluralCategory(locale, draft.items.length) === "one"
-                      ? "menus.itemCountOne"
-                      : "menus.itemCountOther",
-                    { count: draft.items.length },
-                  )}
-                </p>
-                <span id="menu-drag-instructions" className="sr-only">
-                  {translate("menus.dragInstructions")}
-                </span>
-                {renderItems()}
-              </>
-            ) : (
-              <EmptyState
-                icon={FaBeer}
-                heading={translate("menus.noMenuItemsYet")}
-                description={translate("menus.emptyHint")}
-              />
-            )}
-          </Section>
-        </div>
+            </Section>
+            <Section title={translate("menus.menuStructure")}>
+              {draft.items.length > 0 ? (
+                <>
+                  <p className="mb-3 text-sm text-(--text-muted)">
+                    {translate(
+                      pluralCategory(locale, draft.items.length) === "one"
+                        ? "menus.itemCountOne"
+                        : "menus.itemCountOther",
+                      { count: draft.items.length },
+                    )}
+                  </p>
+                  <span id="menu-drag-instructions" className="sr-only">
+                    {translate("menus.dragInstructions")}
+                  </span>
+                  {renderItems()}
+                </>
+              ) : (
+                <EmptyState
+                  icon={FaBeer}
+                  heading={translate("menus.noMenuItemsYet")}
+                  description={translate("menus.emptyHint")}
+                />
+              )}
+            </Section>
+          </div>
+        </TabPanel>
       </fieldset>
+      <ConfirmDialog
+        open={requestedLocation !== null}
+        title={translate("menus.discardChanges")}
+        onCancelAction={() => setRequestedLocation(null)}
+        onConfirmAction={() => {
+          if (requestedLocation) {
+            activateLocation(requestedLocation);
+            setRequestedLocation(null);
+          }
+        }}
+      />
       {activeDrag && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed z-50 rounded-(--radius-control) border border-primary bg-(--surface-raised) px-4 py-3 text-sm shadow-lg"
+          className="pointer-events-none fixed z-50 rounded-(--radius-control) border border-(--accent-solid) bg-(--surface-elevated) px-4 py-3 text-sm shadow-lg"
           style={{
             left: Math.max(
               8,

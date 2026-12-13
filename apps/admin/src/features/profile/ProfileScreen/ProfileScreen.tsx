@@ -25,8 +25,8 @@ export default function ProfileScreen() {
           role="status"
           aria-label={translate("profile.loading")}
         >
-          <div className="h-8 w-2/3 bg-base-300 rounded" />
-          <div className="h-40 bg-base-300 rounded" />
+          <div className="h-8 w-2/3 bg-(--surface-recessed) rounded" />
+          <div className="h-40 bg-(--surface-recessed) rounded" />
         </div>
       </Box>
     );
