@@ -197,7 +197,9 @@ export function PreviewPageContent({
   return (
     <BlogPage content={{ ...snapshot, cover: previewCover(snapshot.cover) }}>
       {blocks}
-      {type === "gallery" && <MediaGallery images={snapshot.gallery} />}
+      {type === "gallery" && (
+        <MediaGallery images={snapshot.gallery} previewViewer />
+      )}
     </BlogPage>
   );
 }
@@ -210,6 +212,7 @@ export function previewCover(cover?: EditorImage | null) {
         ...(cover.alt === "" ? { decorative: true as const } : {}),
         width: cover.width ?? 1200,
         height: cover.height ?? 800,
+        variants: cover.variants,
         ...(cover.mime === "image/gif" ? { gif: true as const } : {}),
       }
     : null;

@@ -1,4 +1,5 @@
 import { ContentRecordSchema } from "@nextpress/shared/api-contracts";
+import { serializeRichContent } from "@nextpress/shared/content";
 import {
   MediaAssetSchema,
   MediaCollectionSchema,
@@ -21,6 +22,14 @@ const headers = {
 
 async function signIn(page: Page) {
   await page.goto("/auth/sign-in");
+  await expect(async () => {
+    await page
+      .getByRole("button", { name: "Show password" })
+      .click({ timeout: 1000 });
+    await expect(
+      page.getByRole("button", { name: "Show password" }),
+    ).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
   await page
     .getByLabel("Password", { exact: true })
@@ -819,15 +828,31 @@ test("keeps the media details dialog modal and restores focus and scrolling on E
   ).toEqual({ scrollY: scrollBefore, overflow: overflowBefore });
 });
 
-test("views gallery images in the shared lightbox in Admin and on the published page", async ({
+test("@cross-browser views gallery images in the shared lightbox in Admin and on the published page", async ({
   page,
   request,
 }) => {
   await signIn(page);
+  const project = test.info().project.name;
   const fixtures = [
-    { name: "lightbox-landscape.png", format: "png", width: 960, height: 540 },
-    { name: "lightbox-portrait.jpg", format: "jpeg", width: 360, height: 720 },
-    { name: "lightbox-tiny.png", format: "png", width: 120, height: 90 },
+    {
+      name: `lightbox-${project}-landscape.png`,
+      format: "png",
+      width: 960,
+      height: 540,
+    },
+    {
+      name: `lightbox-${project}-portrait.jpg`,
+      format: "jpeg",
+      width: 360,
+      height: 720,
+    },
+    {
+      name: `lightbox-${project}-tiny.png`,
+      format: "png",
+      width: 120,
+      height: 90,
+    },
   ] as const;
   const assets: MediaAsset[] = [];
 
@@ -856,6 +881,20 @@ test("views gallery images in the shared lightbox in Admin and on the published 
     assets.push(MediaAssetSchema.parse(await response.json()));
   }
 
+  const privateUpload = await page.request.post("/api/media", {
+    headers,
+    data: {
+      data: png.toString("base64"),
+      mime: "image/png",
+      alt: "Unreferenced private image",
+    },
+  });
+  expect(privateUpload.status()).toBe(201);
+  const privateAsset = MediaAssetSchema.parse(await privateUpload.json());
+  expect((await request.get(`${web}/media/${privateAsset.id}`)).status()).toBe(
+    404,
+  );
+
   const created = await page.request.post("/api/pages", {
     headers,
     data: {
@@ -863,7 +902,7 @@ test("views gallery images in the shared lightbox in Admin and on the published 
       layout: "GALLERY",
       status: "PUBLISHED",
       title: "Lightbox gallery",
-      slug: "lightbox-gallery",
+      slug: `lightbox-gallery-${project}`,
     },
   });
   expect(created.status()).toBe(201);
@@ -908,6 +947,212 @@ test("views gallery images in the shared lightbox in Admin and on the published 
   await expect(adminViewer).toBeHidden();
   await expect(view).toBeFocused();
 
+  const previewRequests: string[] = [];
+
+  const recordPreviewRequest = (
+    request: import("@playwright/test").Request,
+  ) => {
+    if (
+      [...assets, privateAsset].some(({ id }) =>
+        request.url().includes(`/media/${id}`),
+      )
+    ) {
+      previewRequests.push(request.url());
+    }
+  };
+  page.on("request", recordPreviewRequest);
+  await page.getByRole("button", { name: "Live Preview", exact: true }).click();
+
+  const preview = page.frameLocator('iframe[title="Public frontend preview"]');
+  const previewOpener = preview.getByRole("button", {
+    name: "Open image 1 in the viewer: Lightbox subject 1",
+  });
+  await expect(previewOpener).toBeVisible({ timeout: 15_000 });
+  const previewTab = page.getByRole("button", {
+    name: "Open preview in new tab",
+  });
+  const fullscreen = page.getByRole("button", { name: "Fullscreen preview" });
+
+  const [tabBounds, fullscreenBounds] = await Promise.all([
+    expectCenteredIcon(previewTab),
+    expectCenteredIcon(fullscreen),
+  ]);
+  expect(tabBounds.width).toBe(fullscreenBounds.width);
+  await previewTab.hover();
+  await expect(
+    page.getByRole("tooltip").filter({ hasText: "Open preview in new tab" }),
+  ).toBeVisible();
+  await fullscreen.focus();
+  await expect(fullscreen).toBeFocused();
+  const viewportSelector = page.getByRole("combobox", { name: "Viewport" });
+  const previewFrame = page.locator('iframe[title="Public frontend preview"]');
+  await viewportSelector.selectOption("375px");
+  const mobileFrame = await bounds(previewFrame);
+  expect(mobileFrame.width).toBeCloseTo(375, 1);
+  await viewportSelector.selectOption("100%");
+  await expect
+    .poll(async () => (await bounds(previewFrame)).width)
+    .toBeGreaterThan(mobileFrame.width);
+  await preview.locator("body").evaluate((_body, id) => {
+    window.parent.postMessage(
+      {
+        type: "nextpress:media-request",
+        session: window.location.hash.slice(1),
+        id,
+        requestId: crypto.randomUUID(),
+        original: true,
+      },
+      "http://localhost:49201",
+    );
+  }, privateAsset.id);
+  await preview.locator("body").evaluate((_body, id) => {
+    window.parent.postMessage(
+      {
+        type: "nextpress:media-request",
+        session: window.location.hash.slice(1),
+        id,
+        requestId: crypto.randomUUID(),
+        variant: "xl",
+      },
+      "http://localhost:49201",
+    );
+  }, assets[0].id);
+
+  for (const width of [1440, 768, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(
+      page.getByRole("combobox", { name: "Viewport" }),
+    ).toBeVisible();
+    await page
+      .getByRole("combobox", { name: "Viewport" })
+      .scrollIntoViewIfNeeded();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await page.screenshot({
+      path: `.notes/admin-redesign/media-02c-${test.info().project.name}-en-light-${width}.png`,
+    });
+  }
+
+  const unavailableOriginal = `**/api/media/${assets[0].id}`;
+  await page.route(unavailableOriginal, (route) =>
+    route.fulfill({ status: 404, body: "Unavailable" }),
+  );
+  await previewOpener.click();
+  const previewViewer = preview.getByRole("dialog", { name: "Image viewer" });
+  await expect(previewViewer.getByText("Image 1 of 3")).toBeVisible();
+  const unavailable = previewViewer.getByRole("alert");
+  await expect(unavailable).toBeVisible();
+  await page.unroute(unavailableOriginal);
+  await unavailable.getByRole("button").click();
+  await expect
+    .poll(() =>
+      previewViewer
+        .getByRole("img", { name: "Lightbox subject 1" })
+        .evaluate((image: HTMLImageElement) => image.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await previewViewer.getByRole("button", { name: "Next image" }).click();
+  await expect(previewViewer.getByText("Image 2 of 3")).toBeVisible();
+  await page.mouse.move(5, 800);
+  await page.mouse.wheel(0, 500);
+  await previewViewer
+    .getByRole("navigation", { name: "Thumbnails" })
+    .getByRole("button", { name: "Image 3 of 3" })
+    .click();
+  await expect(previewViewer.getByText("Image 3 of 3")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(previewViewer).toBeHidden();
+  await expect(previewOpener).toBeFocused();
+  page.off("request", recordPreviewRequest);
+  expect(
+    previewRequests.some(
+      (url) => new URL(url).pathname === `/api/media/${assets[0].id}`,
+    ),
+  ).toBe(true);
+  expect(
+    previewRequests.some(
+      (url) =>
+        new URL(url).pathname === `/api/media/${assets[0].id}/variants/small`,
+    ),
+  ).toBe(true);
+  expect(previewRequests.every((url) => new URL(url).origin !== web)).toBe(
+    true,
+  );
+  expect(
+    previewRequests.some((url) => url.includes(`/media/${privateAsset.id}`)),
+  ).toBe(false);
+  expect(
+    previewRequests.some(
+      (url) =>
+        new URL(url).pathname === `/api/media/${assets[0].id}/variants/xl`,
+    ),
+  ).toBe(false);
+
+  await page.context().addCookies([
+    { name: "theme", value: "dark", url: "http://localhost:49201" },
+    { name: "admin-locale", value: "hu", url: "http://localhost:49201" },
+  ]);
+  await page.reload();
+  await page.getByRole("button", { name: "Élő előnézet", exact: true }).click();
+  await expect(
+    page.frameLocator("iframe").getByRole("button", {
+      name: "Open image 1 in the viewer: Lightbox subject 1",
+    }),
+  ).toBeVisible({ timeout: 15_000 });
+
+  for (const width of [1440, 768, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(
+      page.getByRole("combobox", { name: "Nézetméret" }),
+    ).toBeVisible();
+    await page
+      .getByRole("combobox", { name: "Nézetméret" })
+      .scrollIntoViewIfNeeded();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await page.screenshot({
+      path: `.notes/admin-redesign/media-02c-${test.info().project.name}-hu-dark-${width}.png`,
+    });
+  }
+
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  const enlargedText = await page.addStyleTag({
+    content: "html { font-size: 200% !important; }",
+  });
+
+  const viewportControl = page.getByRole("combobox", { name: "Nézetméret" });
+  await viewportControl.focus();
+  await expect(viewportControl).toBeFocused();
+  const overflow = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("body *"))
+      .filter(
+        (element) =>
+          element.getBoundingClientRect().right >
+          document.documentElement.clientWidth + 1,
+      )
+      .map((element) => ({
+        tag: element.tagName,
+        className: element.getAttribute("class"),
+        right: Math.round(element.getBoundingClientRect().right),
+      }))
+      .slice(0, 20),
+  );
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    JSON.stringify(overflow),
+  ).toBeLessThanOrEqual(320);
+  await viewportControl.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: `.notes/admin-redesign/media-02c-${test.info().project.name}-forced-colors-200.png`,
+  });
+  await enlargedText.evaluate((style) => style.parentNode?.removeChild(style));
+  await page.emulateMedia({
+    forcedColors: "none",
+    reducedMotion: "no-preference",
+  });
+
   // MED-C03: a thumbnail-sized PNG has no derivative; the API answers with
   // its canonical bytes and the Web proxy now forwards them.
   const thumbnail = await request.get(
@@ -923,6 +1168,21 @@ test("views gallery images in the shared lightbox in Admin and on the published 
 
   await page.goto(`${web}/en/pages/${gallery.slug}`);
   const opener = page.getByRole("link", { name: "Lightbox subject 1" });
+  await expect(async () => {
+    if (
+      await page.getByRole("button", { name: "Close navigation" }).isVisible()
+    ) {
+      return;
+    }
+
+    await page
+      .getByRole("button", { name: "Open navigation" })
+      .click({ timeout: 1000 });
+    await expect(
+      page.getByRole("button", { name: "Close navigation" }),
+    ).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Close navigation" }).click();
   await expect(opener).toHaveAttribute("href", `/media/${assets[0].id}`);
   await opener.click();
   const viewer = page.getByRole("dialog", { name: "Image viewer" });
@@ -959,10 +1219,214 @@ test("views gallery images in the shared lightbox in Admin and on the published 
   await expect(opener).toBeFocused();
 
   await page.goto(`${web}/hu/pages/${gallery.slug}`);
+  await expect(async () => {
+    if (await page.getByRole("button", { name: "Menü bezárása" }).isVisible()) {
+      return;
+    }
+
+    await page
+      .getByRole("button", { name: "Menü megnyitása" })
+      .click({ timeout: 1000 });
+    await expect(
+      page.getByRole("button", { name: "Menü bezárása" }),
+    ).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Menü bezárása" }).click();
   await page.getByRole("link", { name: "Lightbox subject 2" }).click();
   await expect(
     page
       .getByRole("dialog", { name: "Képnézegető" })
       .getByText("2. kép 3 közül"),
   ).toBeVisible();
+
+  for (const kind of ["rich", "structured"] as const) {
+    const slug = `media-${kind}-${project}`;
+    const response = await page.request.post("/api/post", {
+      headers,
+      data: {
+        type: "POST",
+        status: "PUBLISHED",
+        title: `Media ${kind}`,
+        slug,
+        coverId: assets[2].id,
+        ...(kind === "rich"
+          ? {
+              content: serializeRichContent([
+                {
+                  type: "image",
+                  mediaId: assets[0].id,
+                  alt: `Media ${kind}`,
+                  children: [{ text: "" }],
+                },
+              ]),
+            }
+          : {
+              pageDocument: {
+                version: 1,
+                blocks: [
+                  {
+                    id: "media-image",
+                    version: 1,
+                    type: "image",
+                    props: { mediaId: assets[0].id, alt: `Media ${kind}` },
+                  },
+                ],
+              },
+            }),
+      },
+    });
+    expect(response.status()).toBe(201);
+    await page.goto(`${web}/en/posts/${slug}`);
+    const image = page.getByRole("img", { name: `Media ${kind}` });
+    await expect(image).toBeVisible();
+    await expect(image).toHaveAttribute("srcset", /variants\/small 320w/);
+    await expect
+      .poll(() =>
+        image.evaluate((element: HTMLImageElement) => element.naturalWidth),
+      )
+      .toBeGreaterThan(0);
+    expect(
+      await image.evaluate(
+        (element: HTMLImageElement) => new URL(element.currentSrc).pathname,
+      ),
+    ).toMatch(new RegExp(`^/media/${assets[0].id}/variants/(small|medium)$`));
+
+    if (kind === "rich") {
+      const originalBounds = await image.boundingBox();
+      let failedRequests = 0;
+      const variantRoute = `**/media/${assets[0].id}/variants/**`;
+      await page.route(variantRoute, async (route) => {
+        failedRequests += 1;
+        await route.fulfill({ status: 503, body: "Unavailable" });
+      });
+      await page.reload();
+      await image.scrollIntoViewIfNeeded();
+      await expect(image).toHaveAttribute("src", `/media/${assets[0].id}`);
+      await expect(image).not.toHaveAttribute("srcset");
+      await expect
+        .poll(() =>
+          image.evaluate((element: HTMLImageElement) => element.naturalWidth),
+        )
+        .toBe(960);
+      expect(failedRequests).toBe(1);
+      const fallbackBounds = await image.boundingBox();
+      expect(fallbackBounds?.width).toBeCloseTo(originalBounds?.width ?? 0, 1);
+      expect(fallbackBounds?.height).toBeCloseTo(
+        originalBounds?.height ?? 0,
+        1,
+      );
+      await page.unroute(variantRoute);
+    }
+  }
+
+  for (const preset of ["classic", "modern", "minimal"]) {
+    const appearance = await page.request.put(
+      "/api/admin/settings/appearance",
+      {
+        headers,
+        data: {
+          websiteTemplate: "blog",
+          stylePreset: preset,
+          colorMode: "light",
+        },
+      },
+    );
+    expect(appearance.status()).toBe(200);
+    await page.goto(`${web}/en/pages/${gallery.slug}`);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-style-preset",
+      preset,
+    );
+    const galleryImage = page.getByRole("link", { name: "Lightbox subject 1" });
+    await expect(galleryImage).toBeVisible();
+    await expect(galleryImage.locator("img")).toHaveAttribute(
+      "srcset",
+      /variants\/small 320w/,
+    );
+    await expect(async () => {
+      if (
+        await page.getByRole("button", { name: "Close navigation" }).isVisible()
+      ) {
+        return;
+      }
+
+      await page
+        .getByRole("button", { name: "Open navigation" })
+        .click({ timeout: 1000 });
+      await expect(
+        page.getByRole("button", { name: "Close navigation" }),
+      ).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Close navigation" }).click();
+    await galleryImage.click();
+    await expect(
+      page.getByRole("dialog", { name: "Image viewer" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("dialog", { name: "Image viewer" }),
+    ).toBeHidden();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+    await page.screenshot({
+      path: `.notes/admin-redesign/media-02c-${project}-${preset}-gallery.png`,
+      animations: "disabled",
+    });
+
+    for (const kind of ["rich", "structured"] as const) {
+      await page.goto(`${web}/en/posts/media-${kind}-${project}`);
+      const contentImage = page.getByRole("img", { name: `Media ${kind}` });
+      await expect(contentImage).toBeVisible();
+      await expect(contentImage).toHaveAttribute(
+        "srcset",
+        /variants\/small 320w/,
+      );
+      await expect(
+        page.getByRole("img", { name: "Lightbox subject 3" }),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(320);
+      await page.screenshot({
+        path: `.notes/admin-redesign/media-02c-${project}-${preset}-${kind}.png`,
+        animations: "disabled",
+      });
+    }
+  }
+
+  await page.goto(`${web}/en/pages/${gallery.slug}`);
+  expect((await request.get(`${web}/media/${assets[1].id}`)).status()).toBe(
+    200,
+  );
+  expect(
+    (
+      await page.request.delete(`/api/pages/${gallery.id}`, { headers })
+    ).status(),
+  ).toBe(200);
+  expect(
+    await page.evaluate(
+      async (id) => (await fetch(`/media/${id}`, { cache: "no-store" })).status,
+      assets[1].id,
+    ),
+  ).toBe(404);
+  expect(
+    (
+      await request.get(`${web}/media/${assets[1].id}/variants/thumbnail`)
+    ).status(),
+  ).toBe(404);
+  expect((await page.request.get(`/api/media/${assets[1].id}`)).status()).toBe(
+    200,
+  );
+  expect(
+    (
+      await page.request.delete(`/api/media/${privateAsset.id}`, { headers })
+    ).status(),
+  ).toBe(200);
+  expect(
+    (await page.request.get(`/api/media/${privateAsset.id}`)).status(),
+  ).toBe(404);
+  expect((await request.get(`${web}/media/${privateAsset.id}`)).status()).toBe(
+    404,
+  );
 });

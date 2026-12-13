@@ -1,4 +1,5 @@
 import { PageDocument } from "@/components/PageDocument";
+import { ContentMediaProvider } from "@/components/public-content/ContentMediaImage";
 import { HomeEditorialContent } from "@/components/public-content/HomeEditorialContent";
 import { PublicWebsiteShell } from "@/components/public-shell/PublicWebsiteShell";
 import {
@@ -44,25 +45,27 @@ export default async function Home() {
 
   return (
     <PublicWebsiteShell>
-      <Home
-        siteName={settings.siteName}
-        siteDescription={settings.siteDescription}
-        posts={latest.posts}
-        tagBatch={tagBatch}
-        listVariant={appearance.listVariant}
-      >
-        {home && (
-          <>
-            <HomeEditorialContent content={home.content} />
-            {home.pageDocument && home.pageDocument.blocks.length > 0 && (
-              <PageDocument
-                document={home.pageDocument}
-                gifMediaIds={home.gifMediaIds}
-              />
-            )}
-          </>
-        )}
-      </Home>
+      <ContentMediaProvider media={home?.contentMedia}>
+        <Home
+          siteName={settings.siteName}
+          siteDescription={settings.siteDescription}
+          posts={latest.posts}
+          tagBatch={tagBatch}
+          listVariant={appearance.listVariant}
+        >
+          {home && (
+            <>
+              <HomeEditorialContent content={home.content} />
+              {home.pageDocument && home.pageDocument.blocks.length > 0 && (
+                <PageDocument
+                  document={home.pageDocument}
+                  gifMediaIds={home.gifMediaIds}
+                />
+              )}
+            </>
+          )}
+        </Home>
+      </ContentMediaProvider>
     </PublicWebsiteShell>
   );
 }

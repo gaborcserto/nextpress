@@ -1,4 +1,6 @@
+import { selectImageVariant, type ImageVariant } from "@nextpress/shared/media";
 import Image from "next/image";
+import { useState } from "react";
 
 import { safeImageUrl } from "@/lib/security/image-url";
 
@@ -14,8 +16,10 @@ export function MediaThumbnail({
     alt?: string | null;
     width?: number | null;
     height?: number | null;
+    variants?: ImageVariant[];
   };
 }) {
+  const [failedVariant, setFailedVariant] = useState<string | null>(null);
   const url =
     asset.url === `/media/${asset.id}`
       ? `/api/media/${asset.id}`
@@ -33,15 +37,27 @@ export function MediaThumbnail({
     );
   }
 
+  const variant =
+    asset.url === `/media/${asset.id}` && asset.mime !== "image/gif"
+      ? selectImageVariant(asset.variants, 320)
+      : undefined;
+  const variantUrl = variant ? `${url}/variants/${variant.id}` : null;
+  const source = variantUrl && failedVariant !== variantUrl ? variantUrl : url;
+
   return (
     <span className="relative block aspect-[4/3] w-full overflow-hidden rounded-md bg-(--surface-subtle)">
       <Image
-        src={url}
+        src={source}
         alt={asset.alt ?? ""}
         fill
         sizes="(max-width: 640px) 50vw, 240px"
         loading="lazy"
         unoptimized
+        onError={() => {
+          if (variantUrl && source === variantUrl) {
+            setFailedVariant(variantUrl);
+          }
+        }}
         className="object-contain"
       />
     </span>

@@ -1,10 +1,13 @@
 import { PreviewMediaResponseSchema } from "@nextpress/shared/revisions";
 
+import type { ImageVariantId } from "@nextpress/shared/media";
+
 export function requestPreviewMedia(
   adminOrigin: string,
   id: string,
   signal: AbortSignal,
   original = false,
+  variant?: ImageVariantId,
 ) {
   const host =
     window.opener ?? (window.parent !== window ? window.parent : null);
@@ -27,6 +30,7 @@ export function requestPreviewMedia(
         id,
         requestId,
         ...(original ? { original } : {}),
+        ...(variant ? { variant } : {}),
       },
       adminOrigin,
     );

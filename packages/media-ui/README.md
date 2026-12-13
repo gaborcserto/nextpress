@@ -53,6 +53,10 @@ Each image has a stable `id`, an authorized `src`, optional `srcSet`,
 owns the active index; out-of-range values are clamped, so a shrinking
 collection is safe, and an empty one shows only the close control.
 
+For host-loaded private media, `src: null` represents a pending image and
+`unavailable` displays the error state. The optional `onRetry(index)` callback
+lets the host request fresh authorized bytes when the user retries.
+
 - **Presentation:** the image keeps its aspect ratio and fits the viewport and
   safe areas. Its box is reserved from the intrinsic size before loading and
   never exceeds it, so small images are not enlarged. Titles and captions wrap

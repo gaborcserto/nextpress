@@ -69,6 +69,75 @@ beforeEach(() => {
 });
 
 describe("public published content boundary", () => {
+  it("projects only current variants for images referenced in published rich content", async () => {
+    findFirst.mockResolvedValue({
+      ...row,
+      content: serializeRichContent([
+        {
+          type: "image",
+          mediaId: "lake",
+          alt: "Lake",
+          children: [{ text: "" }],
+        },
+      ]),
+    });
+    findMedia.mockResolvedValue([
+      {
+        id: "lake",
+        mime: "image/jpeg",
+        key: "current",
+        width: 2400,
+        height: 1800,
+        variants: [
+          {
+            variant: "medium",
+            version: 1,
+            sourceKey: "current",
+            width: 640,
+            height: 480,
+            mime: "image/webp",
+            size: 100,
+          },
+          {
+            variant: "small",
+            version: 1,
+            sourceKey: "stale",
+            width: 320,
+            height: 240,
+            mime: "image/webp",
+            size: 50,
+          },
+        ],
+      },
+    ]);
+
+    const result = await getPublishedPost("published");
+
+    expect(findMedia).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: { in: ["lake"] } }),
+      }),
+    );
+    expect(result?.contentMedia).toEqual([
+      {
+        id: "lake",
+        width: 2400,
+        height: 1800,
+        variants: [
+          {
+            id: "medium",
+            version: 1,
+            width: 640,
+            height: 480,
+            mime: "image/webp",
+            size: 100,
+            url: "/media/lake/variants/medium",
+          },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(result)).not.toContain("current");
+  });
   it("resolves only a published Homepage at the public root", async () => {
     findFirst.mockResolvedValueOnce(row);
 

@@ -18,14 +18,20 @@ import {
 } from "./PreviewPageContent";
 import { requestPreviewMedia } from "./request-preview-media";
 
+import type { ImageVariantId } from "@nextpress/shared/media";
+
 type PreviewProps = { adminOrigin: string; appearance: PreviewAppearance };
 
 export function Preview({ adminOrigin, appearance }: PreviewProps) {
   const { kind, snapshot } = usePreviewSnapshot(adminOrigin);
 
   const loadMedia = useCallback(
-    (id: string, signal: AbortSignal, original?: boolean) =>
-      requestPreviewMedia(adminOrigin, id, signal, original),
+    (
+      id: string,
+      signal: AbortSignal,
+      original?: boolean,
+      variant?: ImageVariantId,
+    ) => requestPreviewMedia(adminOrigin, id, signal, original, variant),
     [adminOrigin],
   );
 

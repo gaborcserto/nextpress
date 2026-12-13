@@ -65,3 +65,24 @@ it("asks the host for the original only when GIF playback needs it", () => {
   expect(still).not.toHaveProperty("original");
   expect(loop).toMatchObject({ id: "loop", original: true });
 });
+
+it("sends an explicitly selected derivative through the preview channel", () => {
+  const host = { postMessage: vi.fn() };
+  vi.stubGlobal("opener", host);
+  window.location.hash = "11111111-1111-4111-8111-111111111111";
+  const abort = new AbortController();
+
+  void requestPreviewMedia(
+    "https://admin.example.invalid",
+    "lake",
+    abort.signal,
+    false,
+    "medium",
+  );
+  abort.abort();
+
+  expect(host.postMessage.mock.calls[0][0]).toMatchObject({
+    id: "lake",
+    variant: "medium",
+  });
+});

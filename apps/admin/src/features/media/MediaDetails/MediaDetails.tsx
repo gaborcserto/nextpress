@@ -179,7 +179,10 @@ function MetadataForm({
             <AdminButton
               type="button"
               variant="outline"
-              onClick={() => setViewing(true)}
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setViewing(true);
+              }}
             >
               {text("viewImage")}
             </AdminButton>

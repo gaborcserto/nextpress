@@ -19,7 +19,9 @@ it("reserves source dimensions and provides informative alternative text", () =>
   const image = screen.getByRole("img", { name: "A landscape" });
   expect(image).toHaveAttribute("width", "800");
   expect(image).toHaveAttribute("height", "600");
-  expect(image).toHaveAttribute("src", "/media/public");
+  expect(new URL(image.getAttribute("src")!, location.href).pathname).toBe(
+    "/media/public",
+  );
   expect(image).not.toHaveAttribute("srcset");
 });
 it.each([

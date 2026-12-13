@@ -340,6 +340,16 @@ export const PublicContentSchema = z.strictObject({
   pageType: PageTypeSchema.optional(),
   gallery: z.array(GalleryImageSchema).max(maxGalleryImages).optional(),
   gifMediaIds: z.array(MediaIdSchema).optional(),
+  contentMedia: z
+    .array(
+      z.object({
+        id: MediaIdSchema,
+        width: z.number().int().nullable(),
+        height: z.number().int().nullable(),
+        variants: z.array(ImageVariantSchema),
+      }),
+    )
+    .optional(),
   postsFilter: PublicTaxonomyParamsSchema.optional(),
   pageDocument: PageDocumentSchema.nullable().optional(),
   ...publicSummary,

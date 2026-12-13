@@ -2,6 +2,7 @@ import { PageDocument } from "@/components/PageDocument";
 import { PublicWebsiteShell } from "@/components/public-shell/PublicWebsiteShell";
 import { resolveWebsiteAppearance } from "@/lib/website-appearance";
 
+import { ContentMediaProvider } from "./ContentMediaImage";
 import { MediaGallery } from "./MediaGallery";
 
 import type { PublicPublishedPage } from "@/lib/content/public-content.server";
@@ -18,17 +19,19 @@ export function PublishedPage({
 
   return (
     <PublicWebsiteShell>
-      <Page content={page}>
-        {page.pageDocument && (
-          <PageDocument
-            document={page.pageDocument}
-            gifMediaIds={page.gifMediaIds}
-          />
-        )}
-        {page.pageType === "gallery" && (
-          <MediaGallery images={page.gallery} lightbox />
-        )}
-      </Page>
+      <ContentMediaProvider media={page.contentMedia}>
+        <Page content={page}>
+          {page.pageDocument && (
+            <PageDocument
+              document={page.pageDocument}
+              gifMediaIds={page.gifMediaIds}
+            />
+          )}
+          {page.pageType === "gallery" && (
+            <MediaGallery images={page.gallery} lightbox />
+          )}
+        </Page>
+      </ContentMediaProvider>
     </PublicWebsiteShell>
   );
 }

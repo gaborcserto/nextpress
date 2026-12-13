@@ -70,6 +70,8 @@ function renderBlock(block: RichBlock, mediaOrigin?: string): ReactNode {
         width={block.width ?? 800}
         height={block.height ?? 600}
         loading="lazy"
+        sizes="(max-width: 48rem) 100vw, 42rem"
+        viewer
       />
     );
   }

@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 
+import { useTranslations } from "@/lib/i18n/client";
+
 import { GifPlayback } from "./GifPlayback";
+import styles from "./PreviewImage.module.css";
+import { GalleryLightbox } from "../../MediaGallery/GalleryLightbox";
+
+import type { ImageVariantId } from "@nextpress/shared/media";
 
 import type { PreviewMediaLoader } from "../ContentMediaImage.types";
 
@@ -13,6 +19,8 @@ export function PreviewImage({
   alt,
   gif = false,
   load,
+  viewer = false,
+  variant,
 }: {
   id: string;
   width: number;
@@ -20,12 +28,29 @@ export function PreviewImage({
   alt: string;
   gif?: boolean;
   load: PreviewMediaLoader;
+  viewer?: boolean;
+  variant?: ImageVariantId;
 }) {
+  const text = useTranslations("lightbox");
   const ref = useRef<HTMLCanvasElement>(null);
+  const [viewerUrl, setViewerUrl] = useState<string | null>(null);
+  const [viewerLoading, setViewerLoading] = useState(false);
+  const [viewerError, setViewerError] = useState(false);
+  const viewerRequest = useRef<AbortController | null>(null);
   const [playback, setPlayback] = useState<{
     url: string;
     loader: typeof load;
   } | null>(null);
+
+  useEffect(() => () => viewerRequest.current?.abort(), [id, load]);
+
+  useEffect(() => {
+    return () => {
+      if (viewerUrl) {
+        URL.revokeObjectURL(viewerUrl);
+      }
+    };
+  }, [viewerUrl]);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -40,7 +65,9 @@ export function PreviewImage({
     async function draw(element: HTMLCanvasElement) {
       try {
         // GIF thumbnails are static first frames; playback needs the original.
-        const bytes = await load(id, abort.signal, gif);
+        const selected =
+          variant && !gif ? await load(id, abort.signal, false, variant) : null;
+        const bytes = selected ?? (await load(id, abort.signal, gif));
 
         if (!bytes || abort.signal.aborted) {
           return;
@@ -62,14 +89,21 @@ export function PreviewImage({
         try {
           if (!abort.signal.aborted) {
             const scale = Math.min(
-              1,
-              MAX_PREVIEW_EDGE / Math.max(image.width, image.height),
+              element.width / image.width,
+              element.height / image.height,
             );
-            element.width = Math.max(1, Math.round(image.width * scale));
-            element.height = Math.max(1, Math.round(image.height * scale));
+            const drawnWidth = image.width * scale;
+            const drawnHeight = image.height * scale;
+
             element
               .getContext("2d")
-              ?.drawImage(image, 0, 0, element.width, element.height);
+              ?.drawImage(
+                image,
+                (element.width - drawnWidth) / 2,
+                (element.height - drawnHeight) / 2,
+                drawnWidth,
+                drawnHeight,
+              );
           }
         } finally {
           image.close();
@@ -98,7 +132,7 @@ export function PreviewImage({
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [gif, id, load]);
+  }, [gif, id, load, variant]);
 
   if (playback?.loader === load) {
     return (
@@ -108,7 +142,7 @@ export function PreviewImage({
 
   const scale = Math.min(1, MAX_PREVIEW_EDGE / Math.max(width, height));
 
-  return (
+  const canvas = (
     <canvas
       ref={ref}
       role={alt ? "img" : undefined}
@@ -118,5 +152,71 @@ export function PreviewImage({
       width={Math.max(1, Math.round(width * scale))}
       height={Math.max(1, Math.round(height * scale))}
     />
+  );
+
+  async function openViewer() {
+    if (viewerLoading) {
+      return;
+    }
+
+    const abort = new AbortController();
+    viewerRequest.current = abort;
+    setViewerError(false);
+    setViewerLoading(true);
+    let bytes: ArrayBuffer | null;
+
+    try {
+      bytes = await load(id, abort.signal, true);
+    } catch {
+      bytes = null;
+    }
+
+    if (abort.signal.aborted) {
+      return;
+    }
+
+    setViewerLoading(false);
+
+    const signature = bytes && new TextDecoder().decode(bytes.slice(0, 6));
+
+    if (!bytes || signature === "GIF87a" || signature === "GIF89a") {
+      setViewerError(true);
+
+      return;
+    }
+
+    setViewerUrl(URL.createObjectURL(new Blob([bytes])));
+  }
+
+  function closeViewer() {
+    setViewerUrl(null);
+  }
+
+  if (!viewer || !alt) {
+    return canvas;
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className={styles.open}
+        onClick={(event) => {
+          event.currentTarget.focus();
+          void openViewer();
+        }}
+        aria-busy={viewerLoading}
+        aria-label={`${text("open", { current: 1 })}: ${alt}`}
+      >
+        {canvas}
+      </button>
+      {viewerError && <p role="alert">{text("error")}</p>}
+      <GalleryLightbox
+        images={viewerUrl ? [{ id, src: viewerUrl, alt, width, height }] : []}
+        index={viewerUrl ? 0 : null}
+        onIndexChange={() => {}}
+        onClose={closeViewer}
+      />
+    </>
   );
 }

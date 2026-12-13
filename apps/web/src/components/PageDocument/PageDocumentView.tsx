@@ -63,6 +63,7 @@ function Block({
               alt=""
               width={1200}
               height={800}
+              sizes="(max-width: 48rem) 100vw, 768px"
               style={{ width: "100%", height: "auto" }}
             />
           )}
@@ -87,8 +88,10 @@ function Block({
           src={`/media/${block.props.mediaId}`}
           gif={gifMediaIds?.includes(block.props.mediaId)}
           alt={block.props.alt}
+          viewer
           width={1200}
           height={800}
+          sizes="(max-width: 48rem) 100vw, 768px"
           style={{ width: "100%", height: "auto" }}
         />
       );

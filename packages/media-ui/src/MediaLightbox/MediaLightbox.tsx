@@ -66,6 +66,7 @@ function LightboxViewer({
   images,
   index,
   onIndexChange,
+  onRetry,
   onClose,
   labels,
   thumbnails = false,
@@ -163,7 +164,10 @@ function LightboxViewer({
               key={image.id}
               image={image}
               labels={labels}
-              onRetry={focusViewer}
+              onRetry={() => {
+                focusViewer();
+                onRetry?.(position);
+              }}
             />
           )}
           {multiple && (

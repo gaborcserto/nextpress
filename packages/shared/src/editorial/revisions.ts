@@ -8,6 +8,7 @@ import {
 import {
   EditorImageSchema,
   GalleryImageSchema,
+  ImageVariantIdSchema,
   MediaIdSchema,
   maxGalleryImages,
 } from "../media";
@@ -83,6 +84,7 @@ export const PreviewMediaRequestSchema = z.strictObject({
   id: MediaIdSchema,
   // GIF derivatives are static first frames; opt-in playback needs the original.
   original: z.literal(true).optional(),
+  variant: ImageVariantIdSchema.optional(),
 });
 
 export const PreviewMediaResponseSchema = PreviewMediaRequestSchema.extend({

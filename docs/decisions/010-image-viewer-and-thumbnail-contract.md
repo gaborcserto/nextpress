@@ -57,13 +57,21 @@ lifecycle:
 - An optional thumbnail strip is enabled by the host and collapsible by the
   user, without persistence.
 
-**Hosts.** Admin opens the viewer from the Gallery field and from Media
+**Hosts at MEDIA-02B.** Admin opens the viewer from the Gallery field and from Media
 details, using the authenticated same-origin `/api/media` forwarding. Public
 Web enhances published Gallery pages: each still image is a link to its public
 original, so the gallery works without JavaScript, and the link opens the
 viewer after hydration. Live Preview keeps its authorized byte loader and does
 not offer the viewer. GIFs keep their on-demand playback and are not in the
 viewer, which would otherwise start them automatically.
+
+MEDIA-02C adds viewer entry points for meaningful content
+images and article covers. Live Preview requests viewer bytes on demand through
+its authenticated, snapshot-allowlisted channel and uses temporary blob URLs.
+Preview galleries use the same viewer for navigation and load images through
+that channel. Cover, gallery and referenced content descriptors provide
+responsive public image candidates. Failed derivatives fall back through the
+authorized delivery path, including errors observed before hydration.
 
 **Nested dialogs.** React propagates a dialog's `cancel` and `close` events
 through the component tree even though the native events do not bubble.
@@ -96,6 +104,6 @@ viewer above Media details closes only the viewer.
   preview snapshot, so such a GIF still previews as its static first frame
   without playback. Published pages do not use the
   preview loader.
-- MEDIA-02C still integrates thumbnails, responsive variants and the viewer
+- MEDIA-02C integrated thumbnails, responsive variants and the viewer
   into post content, covers and Live Preview. Neighbor preloading,
   right-to-left arrow mapping, zoom and fullscreen are not implemented.

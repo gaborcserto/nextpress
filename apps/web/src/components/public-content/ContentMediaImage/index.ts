@@ -1,1 +1,5 @@
-export { ContentMediaImage, PreviewMediaContext } from "./ContentMediaImage";
+export {
+  ContentMediaImage,
+  ContentMediaProvider,
+  PreviewMediaContext,
+} from "./ContentMediaImage";

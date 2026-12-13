@@ -58,13 +58,15 @@ export function LightboxThumbnails({
               aria-current={position === index ? "true" : undefined}
               onClick={() => onSelect(position)}
             >
-              <img
-                src={image.previewSrc ?? image.src}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                draggable={false}
-              />
+              {(image.previewSrc ?? image.src) && (
+                <img
+                  src={image.previewSrc ?? image.src ?? undefined}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                />
+              )}
             </button>
           </li>
         ))}

@@ -10,6 +10,8 @@ Admin uses Tailwind 4, CSS custom properties and local modules. Its [tokens](../
 
 Map primitive values to semantic roles in each owning stylesheet, then alias them for named component needs such as control border or navigation selection. Use the existing Admin semantic roles for colors, borders and focus. [ADR-011](decisions/011-ui-foundation.md) records the library policy and completed daisyUI removal. Share naming, the spacing vocabulary and a contrast/interaction checklist across apps. Introduce a shared CSS artifact only after both apps demonstrate identical values and ownership needs. Keep theme values CSS-driven, with initial SSR preference attributes and isolated preview roots matching hydration. Check first paint for system, light and dark in both apps. Font choices favor existing system or self-hosted fonts with Latin Extended coverage and existing CSP.
 
+The Live Preview shell uses Admin buttons, selects, toggles, tooltips and semantic surface tokens. The iframe retains the selected public template and its own styles; Admin control styles do not define the previewed website.
+
 ## Typography
 
 Values are proposed CSS px equivalents at a 16px root. Use rem and allow text wrapping.

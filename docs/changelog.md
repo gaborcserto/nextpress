@@ -2,6 +2,16 @@
 
 A concise milestone history, not a commit log. Commits are listed where verified. Status and remaining work are in the [roadmap](roadmap.md); decisions are indexed in [decisions](decisions/README.md).
 
+MEDIA-02C is complete: Admin thumbnails and preview controls reuse existing
+components; public content uses projected image variants; and preview galleries
+use the shared viewer through the authenticated preview channel. Guarded browser checks exercised
+gallery and preview navigation in Chromium, Firefox and WebKit. A diagnostic
+run associated a React destination-stream error with an aborted response, but
+did not identify the request. A later instrumented media run did not reproduce
+the abort. No user-facing failure was observed in the passing runs; the cause
+remains unconfirmed. Disabled private-draft 503 responses use the existing
+editor fallback.
+
 ## Foundation and quality
 
 | Milestone        | Outcome                                                                                                                                                |

@@ -1,13 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 
 import { useTranslations } from "@/lib/i18n/client";
 
-import { ContentMediaImage } from "../ContentMediaImage";
+import { ContentMediaImage, PreviewMediaContext } from "../ContentMediaImage";
 import { GalleryEmpty } from "./GalleryEmpty";
 import { galleryLightboxImage, GalleryLightbox } from "./GalleryLightbox";
 import styles from "./MediaGallery.module.css";
+import { PreviewGalleryLightbox } from "./PreviewGalleryLightbox";
 
 import type { GalleryImage } from "@nextpress/shared/media";
 import type { MouseEvent } from "react";
@@ -21,11 +22,14 @@ import type { MouseEvent } from "react";
 export function MediaGallery({
   images = [],
   lightbox = false,
+  previewViewer = false,
 }: {
   images?: GalleryImage[];
   lightbox?: boolean;
+  previewViewer?: boolean;
 }) {
   const text = useTranslations("lightbox");
+  const load = useContext(PreviewMediaContext);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const viewable = useMemo(() => images.filter(({ gif }) => !gif), [images]);
   const viewerImages = useMemo(
@@ -49,6 +53,7 @@ export function MediaGallery({
     }
 
     event.preventDefault();
+    event.currentTarget.focus();
     setOpenIndex(index);
   }
 
@@ -56,10 +61,13 @@ export function MediaGallery({
     <>
       <ul className={styles.gallery}>
         {images.map((image) => {
-          const viewerIndex = lightbox ? viewable.indexOf(image) : -1;
+          const viewerIndex =
+            lightbox || (previewViewer && load) ? viewable.indexOf(image) : -1;
           const media = (
             <ContentMediaImage
               src={image.url}
+              variants={image.variants}
+              variantEdge={320}
               gif={image.gif}
               alt={image.alt ?? ""}
               width={image.width ?? 1200}
@@ -73,6 +81,18 @@ export function MediaGallery({
               <figure>
                 {viewerIndex < 0 ? (
                   media
+                ) : previewViewer && load ? (
+                  <button
+                    type="button"
+                    className={styles.previewOpen}
+                    aria-label={`${text("open", { current: viewerIndex + 1 })}${image.alt ? `: ${image.alt}` : ""}`}
+                    onClick={(event) => {
+                      event.currentTarget.focus();
+                      setOpenIndex(viewerIndex);
+                    }}
+                  >
+                    {media}
+                  </button>
                 ) : (
                   <a
                     href={image.url}
@@ -97,6 +117,16 @@ export function MediaGallery({
         <GalleryLightbox
           images={viewerImages}
           index={openIndex}
+          onIndexChange={setOpenIndex}
+          onClose={() => setOpenIndex(null)}
+        />
+      )}
+      {previewViewer && load && openIndex !== null && (
+        <PreviewGalleryLightbox
+          key={JSON.stringify(viewable)}
+          images={viewable}
+          index={openIndex}
+          load={load}
           onIndexChange={setOpenIndex}
           onClose={() => setOpenIndex(null)}
         />

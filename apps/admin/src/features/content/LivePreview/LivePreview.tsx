@@ -7,7 +7,7 @@ import {
   RevisionListSchema,
   type LivePreviewSnapshot,
 } from "@nextpress/shared/revisions";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   FaCompress,
   FaExpand,
@@ -19,10 +19,13 @@ import {
 import {
   loadPreviewMedia,
   previewMediaIds,
+  previewMediaVariants,
 } from "@/features/media/preview-media";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminButton, AdminIconButton } from "@/ui/primitives";
 import { Select } from "@/ui/primitives/Select";
+import { Toggle } from "@/ui/primitives/Toggle";
+import { Tooltip } from "@/ui/primitives/Tooltip/Tooltip";
 
 import styles from "./LivePreview.module.css";
 import { slateToString, type SlateLike } from "../editor/editor";
@@ -73,6 +76,7 @@ export default function LivePreview({
   savedContent,
 }: LivePreviewProps) {
   const text = useTranslations("preview");
+  const tooltipId = useId();
 
   const [open, setOpen] = useState(Boolean(snapshot));
   const [frontendAvailability, setFrontendAvailability] =
@@ -215,7 +219,7 @@ export default function LivePreview({
           cover: values.cover === undefined ? saved?.cover : values.cover,
           // The preview needs the GIF flag to request the animated original.
           gallery: values.gallery?.flatMap(
-            ({ id, url, mime, alt, width, height, caption }) =>
+            ({ id, url, mime, alt, width, height, caption, variants }) =>
               url === `/media/${id}`
                 ? [
                     {
@@ -225,6 +229,7 @@ export default function LivePreview({
                       width,
                       height,
                       caption,
+                      variants,
                       ...(mime === "image/gif" ? { gif: true as const } : {}),
                     },
                   ]
@@ -283,6 +288,7 @@ export default function LivePreview({
     const expiresAt = Date.now() + 15 * 60_000;
     const lastSentMessages = new Map<Window, string>();
     const lastSentMedia = new Map<Window, Set<string>>();
+    const lastSentVariants = new Map<Window, Set<string>>();
     const pending = new Map<string, Promise<ArrayBuffer | null>>();
     const abortMedia = new AbortController();
     let mediaQueue = Promise.resolve();
@@ -317,6 +323,7 @@ export default function LivePreview({
       target.postMessage(message.data, previewOrigin);
       lastSentMessages.set(target, serialized);
       lastSentMedia.set(target, previewMediaIds(message.data.snapshot));
+      lastSentVariants.set(target, previewMediaVariants(message.data.snapshot));
     }
 
     function receivePreviewReady(event: MessageEvent) {
@@ -341,18 +348,30 @@ export default function LivePreview({
         target &&
         Date.now() <= expiresAt
       ) {
-        const { id, original = false } = media.data;
+        const { id, original = false, variant } = media.data;
 
         if (!lastSentMedia.get(target)?.has(id)) {
           return;
         }
 
-        const key = original ? `${id}:original` : id;
+        if (
+          variant &&
+          (original || !lastSentVariants.get(target)?.has(`${id}:${variant}`))
+        ) {
+          return;
+        }
+
+        const key = original
+          ? `${id}:original`
+          : `${id}:${variant ?? "thumbnail"}`;
+
         let request = pending.get(key);
 
         if (!request && pending.size < 48) {
           request = mediaQueue
-            .then(() => loadPreviewMedia(id, abortMedia.signal, original))
+            .then(() =>
+              loadPreviewMedia(id, abortMedia.signal, original, variant),
+            )
             .finally(() => pending.delete(key));
           pending.set(key, request);
           mediaQueue = request.then(() => undefined);
@@ -362,7 +381,8 @@ export default function LivePreview({
           if (
             !abortMedia.signal.aborted &&
             Date.now() <= expiresAt &&
-            lastSentMedia.get(target)?.has(id)
+            lastSentMedia.get(target)?.has(id) &&
+            (!variant || lastSentVariants.get(target)?.has(`${id}:${variant}`))
           ) {
             target.postMessage(
               { ...media.data, type: "nextpress:media-response", bytes },
@@ -510,35 +530,33 @@ export default function LivePreview({
               <h2 id="live-preview-heading">{text("title")}</h2>
               <div className={styles.previewHeaderActions}>
                 {origin && (
+                  <Tooltip id={`${tooltipId}-new-tab`} content={text("newTab")}>
+                    <AdminIconButton
+                      icon={FaExternalLinkAlt}
+                      variant="ghost"
+                      size="sm"
+                      aria-label={text("newTab")}
+                      onClick={openPreviewTab}
+                    />
+                  </Tooltip>
+                )}
+                <Tooltip
+                  id={`${tooltipId}-fullscreen`}
+                  content={
+                    fullscreen ? text("exitFullscreen") : text("fullscreen")
+                  }
+                >
                   <AdminIconButton
-                    icon={FaExternalLinkAlt}
+                    ref={fullscreenTrigger}
                     variant="ghost"
                     size="sm"
-                    title={text("newTab")}
-                    aria-label={text("newTab")}
-                    onClick={openPreviewTab}
+                    icon={fullscreen ? FaCompress : FaExpand}
+                    aria-label={
+                      fullscreen ? text("exitFullscreen") : text("fullscreen")
+                    }
+                    onClick={() => void toggleFullscreen()}
                   />
-                )}
-                <AdminButton
-                  ref={fullscreenTrigger}
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="admin-button-square"
-                  title={
-                    fullscreen ? text("exitFullscreen") : text("fullscreen")
-                  }
-                  aria-label={
-                    fullscreen ? text("exitFullscreen") : text("fullscreen")
-                  }
-                  onClick={() => void toggleFullscreen()}
-                >
-                  {fullscreen ? (
-                    <FaCompress aria-hidden="true" />
-                  ) : (
-                    <FaExpand aria-hidden="true" />
-                  )}
-                </AdminButton>
+                </Tooltip>
               </div>
             </header>
             <div className={styles.previewControls}>
@@ -577,15 +595,12 @@ export default function LivePreview({
                 }}
               />
               {values && (
-                <label className={styles.liveToggle}>
-                  <input
-                    type="checkbox"
-                    checked={live}
-                    disabled={!saved}
-                    onChange={(event) => setLive(event.target.checked)}
-                  />
-                  {text("live")}
-                </label>
+                <Toggle
+                  inlineLabel={text("live")}
+                  checked={live}
+                  disabled={!saved}
+                  onChangeAction={setLive}
+                />
               )}
             </div>
             {savedUnavailable && <p role="status">{text("savedError")}</p>}

@@ -80,6 +80,22 @@ function displayed() {
   return screen.getByRole("img", { name: /./ });
 }
 
+it("shows pending and unavailable host images without making a public request", () => {
+  const pending: MediaLightboxImage = {
+    id: "private",
+    src: null,
+    alt: "Private",
+  };
+  const { rerender } = render(<Viewer images={[pending]} />);
+  openViewer();
+
+  expect(screen.getByText(hungarianLabels.loading)).toBeVisible();
+  expect(screen.queryByRole("img", { name: "Private" })).toBeNull();
+
+  rerender(<Viewer images={[{ ...pending, unavailable: true }]} />);
+  expect(screen.getByRole("alert")).toHaveTextContent(hungarianLabels.error);
+});
+
 // The stage, around the image frame, receives touch gestures.
 function swipeSurface() {
   const surface = displayed().parentElement?.parentElement;

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { PageDocument } from "@/components/PageDocument";
+import { ContentMediaProvider } from "@/components/public-content/ContentMediaImage";
 import { PublicWebsiteShell } from "@/components/public-shell/PublicWebsiteShell";
 import {
   getPublishedPost,
@@ -49,14 +50,16 @@ export default async function PostPage({ params }: PostPageProps) {
 
   return (
     <PublicWebsiteShell>
-      <Post content={post} additionalPosts={additional.posts}>
-        {post.pageDocument && (
-          <PageDocument
-            document={post.pageDocument}
-            gifMediaIds={post.gifMediaIds}
-          />
-        )}
-      </Post>
+      <ContentMediaProvider media={post.contentMedia}>
+        <Post content={post} additionalPosts={additional.posts}>
+          {post.pageDocument && (
+            <PageDocument
+              document={post.pageDocument}
+              gifMediaIds={post.gifMediaIds}
+            />
+          )}
+        </Post>
+      </ContentMediaProvider>
     </PublicWebsiteShell>
   );
 }

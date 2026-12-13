@@ -148,7 +148,10 @@ export function GalleryMediaField({
                       size="sm"
                       variant="ghost"
                       aria-label={`${text("viewImage")} ${label}`}
-                      onClick={() => setViewerIndex(viewable)}
+                      onClick={(event) => {
+                        event.currentTarget.focus();
+                        setViewerIndex(viewable);
+                      }}
                     >
                       {text("viewImage")}
                     </AdminButton>

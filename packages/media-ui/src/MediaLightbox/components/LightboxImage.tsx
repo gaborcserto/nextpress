@@ -30,7 +30,11 @@ export function LightboxImage({
   const [attempt, setAttempt] = useState(0);
   const [settled, setSettled] = useState<Settled | null>(null);
   const source = `${image.src}\n${image.srcSet ?? ""}\n${attempt}`;
-  const status = settled?.source === source ? settled.status : "loading";
+  const status = image.unavailable
+    ? "error"
+    : settled?.source === source
+      ? settled.status
+      : "loading";
 
   // A cached image can be complete before its load event reaches React.
   const detectCompletedImage = useCallback(
@@ -61,7 +65,7 @@ export function LightboxImage({
           draggable={false}
         />
       )}
-      {status !== "error" && (
+      {status !== "error" && image.src && (
         <img
           key={source}
           ref={detectCompletedImage}

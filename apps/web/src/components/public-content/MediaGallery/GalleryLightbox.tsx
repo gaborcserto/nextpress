@@ -29,11 +29,13 @@ export function GalleryLightbox({
   index,
   onIndexChange,
   onClose,
+  onRetry,
 }: {
   images: readonly MediaLightboxImage[];
   index: number | null;
   onIndexChange: (index: number) => void;
   onClose: () => void;
+  onRetry?: (index: number) => void;
 }) {
   const text = useTranslations("lightbox");
   const format = useFormatter();
@@ -61,6 +63,7 @@ export function GalleryLightbox({
       images={images}
       index={index ?? 0}
       onIndexChange={onIndexChange}
+      onRetry={onRetry}
       thumbnails
     />
   );

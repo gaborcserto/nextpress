@@ -5,7 +5,8 @@
 export type MediaLightboxImage = {
   /** Stable identity; loading state and thumbnails are keyed by it. */
   id: string;
-  src: string;
+  src: string | null;
+  unavailable?: boolean;
   /** Width candidates for the display image, chosen by the browser. */
   srcSet?: string;
   /** Small image shown while the display image loads and in the thumbnail strip. */
@@ -42,6 +43,7 @@ export type MediaLightboxProps = {
   /** Controlled active image; out-of-range values are clamped. */
   index: number;
   onIndexChange: (index: number) => void;
+  onRetry?: (index: number) => void;
   /** Offers the optional thumbnail strip for galleries with several images. */
   thumbnails?: boolean;
   /** Host class for additional styling; visual roles are CSS custom properties. */

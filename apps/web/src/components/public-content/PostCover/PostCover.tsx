@@ -31,6 +31,9 @@ export function PostCover({
     <div className={card ? styles.cardMedia : styles.articleMedia}>
       <ContentMediaImage
         src={cover.url}
+        variants={cover.variants}
+        variantEdge={card ? 640 : 1280}
+        viewer={!card && !cover.decorative}
         gif={cover.gif}
         alt={cover.decorative ? "" : cover.alt || `Cover for ${title}`}
         width={cover.width}

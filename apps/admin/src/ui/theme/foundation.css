@@ -1323,6 +1323,21 @@ html:has(.admin-settings-workspace) {
   }
 }
 
+@container (width < 18rem) {
+  .admin-editor-buttons {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-editor-buttons > :is(a, button) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-editor-buttons .admin-async-button-state {
+    min-inline-size: 0;
+  }
+}
+
 @media (width >= 48rem) {
   .admin-editor-buttons {
     display: flex;

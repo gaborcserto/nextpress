@@ -12,6 +12,7 @@ import {
   pageLayouts,
   resolvePageType,
   richContentText,
+  richContentMediaIds,
 } from "@nextpress/shared/content";
 import { imageVariantConfig, maxGalleryImages } from "@nextpress/shared/media";
 import {
@@ -226,25 +227,59 @@ async function projectPublicContent(
   }
 
   const document = row.pageDocument ? readPageDocument(row.pageDocument) : null;
+  const content = parsePublicRichContent(row.content);
+  const intro = parsePublicRichContent(row.excerpt);
 
-  const mediaIds = document?.supported ? pageMediaIds(document.document) : [];
-  const gifs = mediaIds.length
+  const mediaIds = [
+    ...new Set([
+      ...richContentMediaIds(content),
+      ...richContentMediaIds(intro),
+      ...(document?.supported ? pageMediaIds(document.document) : []),
+    ]),
+  ];
+  const media = mediaIds.length
     ? await prisma.media.findMany({
-        where: { id: { in: mediaIds }, mime: "image/gif" },
-        select: { id: true },
+        where: { id: { in: mediaIds }, mime: { startsWith: "image/" } },
+        select: {
+          id: true,
+          mime: true,
+          key: true,
+          width: true,
+          height: true,
+          variants: {
+            where: { version: imageVariantConfig.version },
+            select: {
+              variant: true,
+              version: true,
+              sourceKey: true,
+              width: true,
+              height: true,
+              mime: true,
+              size: true,
+            },
+          },
+        },
       })
     : [];
 
+  const gifs = media.filter(({ mime }) => mime === "image/gif");
+  const contentMedia = media.map(({ id, key, width, height, variants }) => {
+    const descriptors = projectVariantDescriptors(id, key, variants);
+
+    return { id, width, height, variants: descriptors };
+  });
+
   return {
     ...(gifs.length ? { gifMediaIds: gifs.map(({ id }) => id) } : {}),
+    ...(contentMedia.length ? { contentMedia } : {}),
     ...(row.pageDocument
       ? { pageDocument: document?.supported ? document.document : null }
       : {}),
     slug: row.slug,
     title: row.title,
-    summary: richContentText(parsePublicRichContent(row.excerpt)),
-    intro: parsePublicRichContent(row.excerpt),
-    content: parsePublicRichContent(row.content),
+    summary: richContentText(intro),
+    intro,
+    content,
     publishedAt: row.publishedAt.toISOString(),
     author: row.author?.name ? { name: row.author.name } : null,
     taxonomies: row.taxonomies.map(({ taxonomy }) => ({
