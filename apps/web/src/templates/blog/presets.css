@@ -18,6 +18,17 @@
   --blog-footer-text: var(--color-text);
   --blog-footer-link: var(--color-link);
   --blog-footer-focus: var(--color-focus-ring);
+
+  /* Host roles for @nextpress/media-ui overlays follow each preset and mode. */
+  --media-overlay-background: var(--color-page);
+  --media-overlay-text: var(--color-text);
+  --media-overlay-control-background: var(--color-surface-muted);
+  --media-overlay-control-text: var(--color-text);
+  --media-overlay-control-border: var(--color-border-strong);
+  --media-overlay-focus-ring: var(--color-focus-ring);
+  --media-overlay-focus-width: var(--focus-width);
+  --media-overlay-control-size: var(--target-touch);
+  --media-overlay-duration: var(--duration-short);
 }
 
 [data-website-template="blog"][data-style-preset="classic"] {

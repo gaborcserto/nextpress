@@ -40,6 +40,73 @@ export const ImageVariantSchema = z.object({
 });
 export type ImageVariant = z.infer<typeof ImageVariantSchema>;
 
+/*
+ * Consumer contract: descriptors list only completed derivatives of the
+ * current source, so a missing preset is normal (originals at or below the
+ * preset, media awaiting backfill). Consumers choose from the descriptors and
+ * fall back to the canonical image; they never request an unlisted preset.
+ */
+
+/** The smallest variant whose longest edge covers `edge` pixels, if any. */
+export function selectImageVariant(
+  variants: readonly ImageVariant[] | undefined,
+  edge: number,
+) {
+  let selected: ImageVariant | undefined;
+
+  for (const variant of variants ?? []) {
+    const longest = Math.max(variant.width, variant.height);
+
+    if (
+      longest >= edge &&
+      (!selected || longest < Math.max(selected.width, selected.height))
+    ) {
+      selected = variant;
+    }
+  }
+
+  return selected;
+}
+
+/**
+ * Sources for a full-viewport image viewer. Hosts pass the canonical URL of
+ * their authorized delivery path; derivatives are addressed beneath it, so
+ * Admin and Public Web share this policy without sharing URLs. The canonical
+ * image joins `srcset` only when it is wider than every derivative, since
+ * derivatives are never enlarged.
+ */
+export function imageViewerSources(
+  image: { width?: number | null; variants?: readonly ImageVariant[] },
+  canonicalUrl: string,
+) {
+  const variantUrl = (id: ImageVariantId) => `${canonicalUrl}/variants/${id}`;
+  const preview = selectImageVariant(
+    image.variants,
+    imageVariantConfig.presets.thumbnail,
+  );
+  const display = selectImageVariant(
+    image.variants,
+    imageVariantConfig.presets.large,
+  );
+  const candidates = [...(image.variants ?? [])]
+    .sort((first, second) => first.width - second.width)
+    .map(({ id, width }) => `${variantUrl(id)} ${width}w`);
+  const widest = image.variants?.reduce(
+    (width, variant) => Math.max(width, variant.width),
+    0,
+  );
+
+  if (candidates.length && image.width && widest && image.width > widest) {
+    candidates.push(`${canonicalUrl} ${image.width}w`);
+  }
+
+  return {
+    src: display ? variantUrl(display.id) : canonicalUrl,
+    srcSet: candidates.length ? candidates.join(", ") : undefined,
+    previewSrc: preview ? variantUrl(preview.id) : undefined,
+  };
+}
+
 export const MediaMetadataSchema = z.object({
   id: z.string(),
   url: z.string(),

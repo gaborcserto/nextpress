@@ -11,18 +11,21 @@ export function PreviewImage({
   width,
   height,
   alt,
+  gif = false,
   load,
 }: {
   id: string;
   width: number;
   height: number;
   alt: string;
+  gif?: boolean;
   load: PreviewMediaLoader;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const [gif, setGif] = useState<{ url: string; loader: typeof load } | null>(
-    null,
-  );
+  const [playback, setPlayback] = useState<{
+    url: string;
+    loader: typeof load;
+  } | null>(null);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -36,7 +39,8 @@ export function PreviewImage({
 
     async function draw(element: HTMLCanvasElement) {
       try {
-        const bytes = await load(id, abort.signal);
+        // GIF thumbnails are static first frames; playback needs the original.
+        const bytes = await load(id, abort.signal, gif);
 
         if (!bytes || abort.signal.aborted) {
           return;
@@ -48,7 +52,7 @@ export function PreviewImage({
           objectUrl = URL.createObjectURL(
             new Blob([bytes], { type: "image/gif" }),
           );
-          setGif({ url: objectUrl, loader: load });
+          setPlayback({ url: objectUrl, loader: load });
 
           return;
         }
@@ -94,11 +98,11 @@ export function PreviewImage({
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [id, load]);
+  }, [gif, id, load]);
 
-  if (gif?.loader === load) {
+  if (playback?.loader === load) {
     return (
-      <GifPlayback src={gif.url} alt={alt} width={width} height={height} />
+      <GifPlayback src={playback.url} alt={alt} width={width} height={height} />
     );
   }
 

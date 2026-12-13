@@ -25,3 +25,24 @@ it("requests the authorized thumbnail route without caching or credentials in it
     expect.objectContaining({ cache: "no-store", redirect: "error" }),
   );
 });
+
+it("requests the original for opt-in GIF playback because GIF thumbnails are static", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(
+    new Response(new TextEncoder().encode("GIF89a"), {
+      headers: { "Content-Type": "image/gif" },
+    }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+
+  const bytes = await loadPreviewMedia(
+    "media-id",
+    new AbortController().signal,
+    true,
+  );
+
+  expect(bytes?.byteLength).toBe(6);
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/media/media-id",
+    expect.objectContaining({ cache: "no-store", redirect: "error" }),
+  );
+});

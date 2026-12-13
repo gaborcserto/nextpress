@@ -210,6 +210,7 @@ export function previewCover(cover?: EditorImage | null) {
         ...(cover.alt === "" ? { decorative: true as const } : {}),
         width: cover.width ?? 1200,
         height: cover.height ?? 800,
+        ...(cover.mime === "image/gif" ? { gif: true as const } : {}),
       }
     : null;
 }

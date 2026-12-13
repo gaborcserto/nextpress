@@ -25,7 +25,9 @@ export function PublishedPage({
             gifMediaIds={page.gifMediaIds}
           />
         )}
-        {page.pageType === "gallery" && <MediaGallery images={page.gallery} />}
+        {page.pageType === "gallery" && (
+          <MediaGallery images={page.gallery} lightbox />
+        )}
       </Page>
     </PublicWebsiteShell>
   );

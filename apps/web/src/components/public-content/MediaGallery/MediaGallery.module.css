@@ -42,3 +42,13 @@
 :global([data-style-preset="minimal"]) .gallery figcaption {
   padding-inline: 0;
 }
+
+.open {
+  display: block;
+  cursor: zoom-in;
+}
+
+/* The figure clips its rounded corners, so draw the focus ring inside. */
+.open:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
+}

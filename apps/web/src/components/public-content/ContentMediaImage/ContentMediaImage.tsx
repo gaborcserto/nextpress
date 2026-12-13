@@ -34,6 +34,7 @@ export function ContentMediaImage({
         width={width}
         height={height}
         alt={alt}
+        gif={gif}
         load={load}
       />
     ) : null;

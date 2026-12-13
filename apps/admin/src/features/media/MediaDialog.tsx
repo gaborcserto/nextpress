@@ -1,10 +1,10 @@
 "use client";
 
+import { MediaModal } from "@nextpress/media-ui/media-modal";
 import { useId, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { useModalDialog } from "@/ui/hooks/useModalDialog";
 import { AdminDialogHeader } from "@/ui/primitives/AdminDialogHeader/AdminDialogHeader";
 
 export function MediaDialog({
@@ -18,23 +18,16 @@ export function MediaDialog({
   onClose: () => void;
   dismissible?: boolean;
 }) {
-  const ref = useModalDialog(true);
   const titleId = useId();
   const text = useTranslations("media");
 
   return createPortal(
-    <dialog
-      ref={ref}
+    <MediaModal
+      open
+      onClose={onClose}
+      dismissible={dismissible}
       aria-labelledby={titleId}
       className="admin-dialog admin-media-dialog"
-      aria-modal="true"
-      onCancel={(event) => {
-        event.preventDefault();
-
-        if (dismissible) {
-          onClose();
-        }
-      }}
     >
       <AdminDialogHeader
         title={title}
@@ -44,7 +37,7 @@ export function MediaDialog({
         onClose={onClose}
       />
       {children}
-    </dialog>,
+    </MediaModal>,
     document.body,
   );
 }

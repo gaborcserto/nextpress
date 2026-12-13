@@ -37,9 +37,21 @@ export function previewMediaIds(snapshot: LivePreviewSnapshot) {
   return ids;
 }
 
-export async function loadPreviewMedia(id: string, signal: AbortSignal) {
+/**
+ * Previews draw the thumbnail. A GIF thumbnail is a static first frame, so
+ * opt-in GIF playback requests the original instead.
+ */
+export async function loadPreviewMedia(
+  id: string,
+  signal: AbortSignal,
+  original = false,
+) {
+  const path = original
+    ? `/api/media/${id}`
+    : `/api/media/${id}/variants/thumbnail`;
+
   try {
-    const response = await fetch(`/api/media/${id}/variants/thumbnail`, {
+    const response = await fetch(path, {
       signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
       redirect: "error",
       cache: "no-store",

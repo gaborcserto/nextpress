@@ -471,6 +471,13 @@ const scenarios = [
     true,
     true,
   ],
+  [
+    "media UI primitive",
+    ["packages/media-ui/src/MediaModal/MediaModal.tsx"],
+    "packages/media-ui",
+    true,
+    true,
+  ],
   ["root config", ["tsconfig.base.json"], "*", true, true],
   ["lockfile", ["package-lock.json"], "*", true, true],
   ["workflow", [".github/workflows/ci.yml"], "*", true, true],

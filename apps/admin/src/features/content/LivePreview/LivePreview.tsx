@@ -213,10 +213,21 @@ export default function LivePreview({
             ? JSON.stringify(values.pageDocument)
             : (saved?.pageDocument ?? null),
           cover: values.cover === undefined ? saved?.cover : values.cover,
+          // The preview needs the GIF flag to request the animated original.
           gallery: values.gallery?.flatMap(
-            ({ id, url, alt, width, height, caption }) =>
+            ({ id, url, mime, alt, width, height, caption }) =>
               url === `/media/${id}`
-                ? [{ id, url, alt, width, height, caption }]
+                ? [
+                    {
+                      id,
+                      url,
+                      alt,
+                      width,
+                      height,
+                      caption,
+                      ...(mime === "image/gif" ? { gif: true as const } : {}),
+                    },
+                  ]
                 : [],
           ),
           listingTagSlug: values.listingTag?.slug ?? null,
@@ -330,19 +341,20 @@ export default function LivePreview({
         target &&
         Date.now() <= expiresAt
       ) {
-        const { id } = media.data;
+        const { id, original = false } = media.data;
 
         if (!lastSentMedia.get(target)?.has(id)) {
           return;
         }
 
-        let request = pending.get(id);
+        const key = original ? `${id}:original` : id;
+        let request = pending.get(key);
 
         if (!request && pending.size < 48) {
           request = mediaQueue
-            .then(() => loadPreviewMedia(id, abortMedia.signal))
-            .finally(() => pending.delete(id));
-          pending.set(id, request);
+            .then(() => loadPreviewMedia(id, abortMedia.signal, original))
+            .finally(() => pending.delete(key));
+          pending.set(key, request);
           mediaQueue = request.then(() => undefined);
         }
 

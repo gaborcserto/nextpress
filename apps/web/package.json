@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@nextpress/media-ui": "*",
     "@nextpress/shared": "*",
     "next": "^16.4.5",
     "react": "^19.3.0",

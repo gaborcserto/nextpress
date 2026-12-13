@@ -23,6 +23,7 @@ The npm workspace monorepo uses Turborepo to coordinate these applications and p
 - [`apps/web`](apps/web/README.md): public website consuming `/api/public/*` through server-side HTTP requests, without database credentials.
 - [`packages/db`](packages/db): Prisma schema, migrations, client and seed code.
 - [`packages/shared`](packages/shared): shared validation contracts, content types and browser-safe schemas.
+- [`packages/media-ui`](packages/media-ui/README.md): media overlay primitives shared by Admin and Web.
 - [`packages/eslint-config`](packages/eslint-config): shared application lint rules.
 
 The existing Page projection remains authoritative for public delivery. Public content must be published with a non-null publication time that is due. Private revisions are not public-reader inputs; web API requests currently use `no-store`.

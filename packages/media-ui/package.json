@@ -1,0 +1,27 @@
+{
+  "name": "@nextpress/media-ui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./media-modal": "./src/MediaModal/index.ts",
+    "./media-lightbox": "./src/MediaLightbox/index.ts"
+  },
+  "scripts": {
+    "lint": "node ../../scripts/readability.mjs --verbose && eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix --max-warnings 0",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0"
+  },
+  "devDependencies": {
+    "@nextpress/eslint-config": "*",
+    "@types/react": "^19.3.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "typescript": "^5.9.3"
+  }
+}

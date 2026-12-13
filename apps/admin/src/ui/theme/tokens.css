@@ -107,6 +107,17 @@
   --workspace-settings: 74rem;
   --workspace-focused: 56rem;
   --layout-page-gutter: clamp(0.875rem, 2.6vw, 2.5rem);
+
+  /* Host roles for @nextpress/media-ui overlays. */
+  --media-overlay-background: var(--surface-bg);
+  --media-overlay-text: var(--text-primary);
+  --media-overlay-control-background: var(--surface-rail);
+  --media-overlay-control-text: var(--text-primary);
+  --media-overlay-control-border: var(--control-border);
+  --media-overlay-focus-ring: var(--focus-color);
+  --media-overlay-focus-width: var(--focus-width);
+  --media-overlay-control-size: var(--target-touch);
+  --media-overlay-duration: var(--motion-fast);
 }
 
 :root[data-theme="light"] {

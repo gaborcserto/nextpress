@@ -1,7 +1,7 @@
 "use client";
 
 import { maxGalleryImages, type EditorImage } from "@nextpress/shared/media";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { FaImages } from "react-icons/fa";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
@@ -10,6 +10,7 @@ import { AdminButton } from "@/ui/primitives";
 import { MediaPicker } from "../MediaPicker/MediaPicker";
 import { MediaThumbnail } from "../MediaThumbnail";
 import { MediaUploads } from "../MediaUploads/MediaUploads";
+import { adminViewerImage, MediaViewer } from "../MediaViewer/MediaViewer";
 
 export function CoverMediaField({
   value,
@@ -94,7 +95,17 @@ export function GalleryMediaField({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const text = useTranslations("media");
+  const viewerImages = useMemo(
+    () =>
+      value.flatMap((asset) => {
+        const image = adminViewerImage(asset);
+
+        return image ? [image] : [];
+      }),
+    [value],
+  );
 
   function move(index: number, target: number) {
     const next = [...value];
@@ -120,6 +131,7 @@ export function GalleryMediaField({
       <ol className="grid gap-2">
         {value.map((asset, index) => {
           const label = asset.filename ?? asset.id;
+          const viewable = viewerImages.findIndex(({ id }) => id === asset.id);
 
           return (
             <li
@@ -129,52 +141,65 @@ export function GalleryMediaField({
               <MediaThumbnail asset={asset} />
               <div className="min-w-0 wrap-anywhere">
                 <p>{label}</p>
-                {!readOnly && (
-                  <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1">
+                  {viewable >= 0 && (
                     <AdminButton
                       type="button"
                       size="sm"
                       variant="ghost"
-                      aria-label={`${text("up")} ${label}`}
-                      disabled={disabled}
-                      aria-disabled={index === 0 || disabled}
-                      onClick={() => {
-                        if (index > 0) {
-                          move(index, index - 1);
+                      aria-label={`${text("viewImage")} ${label}`}
+                      onClick={() => setViewerIndex(viewable)}
+                    >
+                      {text("viewImage")}
+                    </AdminButton>
+                  )}
+                  {!readOnly && (
+                    <>
+                      <AdminButton
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`${text("up")} ${label}`}
+                        disabled={disabled}
+                        aria-disabled={index === 0 || disabled}
+                        onClick={() => {
+                          if (index > 0) {
+                            move(index, index - 1);
+                          }
+                        }}
+                      >
+                        {text("up")}
+                      </AdminButton>
+                      <AdminButton
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`${text("down")} ${label}`}
+                        disabled={disabled}
+                        aria-disabled={index === value.length - 1 || disabled}
+                        onClick={() => {
+                          if (index < value.length - 1) {
+                            move(index, index + 1);
+                          }
+                        }}
+                      >
+                        {text("down")}
+                      </AdminButton>
+                      <AdminButton
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`${text("remove")} ${label}`}
+                        disabled={disabled}
+                        onClick={() =>
+                          onChange(value.filter(({ id }) => id !== asset.id))
                         }
-                      }}
-                    >
-                      {text("up")}
-                    </AdminButton>
-                    <AdminButton
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`${text("down")} ${label}`}
-                      disabled={disabled}
-                      aria-disabled={index === value.length - 1 || disabled}
-                      onClick={() => {
-                        if (index < value.length - 1) {
-                          move(index, index + 1);
-                        }
-                      }}
-                    >
-                      {text("down")}
-                    </AdminButton>
-                    <AdminButton
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`${text("remove")} ${label}`}
-                      disabled={disabled}
-                      onClick={() =>
-                        onChange(value.filter(({ id }) => id !== asset.id))
-                      }
-                    >
-                      {text("remove")}
-                    </AdminButton>
-                  </div>
-                )}
+                      >
+                        {text("remove")}
+                      </AdminButton>
+                    </>
+                  )}
+                </div>
               </div>
             </li>
           );
@@ -190,6 +215,12 @@ export function GalleryMediaField({
           {text("chooseMany")}
         </AdminButton>
       )}
+      <MediaViewer
+        images={viewerImages}
+        index={viewerIndex}
+        onIndexChange={setViewerIndex}
+        onClose={() => setViewerIndex(null)}
+      />
       {open && (
         <MediaPicker
           mode="images"

@@ -7,7 +7,7 @@ import {
   MediaEditSchema,
   type MediaDetails as Asset,
 } from "@nextpress/shared/media";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import useSWR from "swr";
 
 import { ApiRequestError, apiFetch, jsonFetcher } from "@/lib/api";
@@ -17,6 +17,7 @@ import { AdminAsyncButton, AdminButton, ConfirmDialog } from "@/ui/primitives";
 
 import { MediaDialog } from "../MediaDialog";
 import { MediaThumbnail } from "../MediaThumbnail";
+import { adminViewerImage, MediaViewer } from "../MediaViewer/MediaViewer";
 
 async function fetchDetails(url: string) {
   return MediaDetailsSchema.parse(
@@ -78,12 +79,17 @@ function MetadataForm({
   const [asset, setAsset] = useState(initial);
   const [decorative, setDecorative] = useState(initial.alt === "");
   const [showGif, setShowGif] = useState(false);
+  const [viewing, setViewing] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState("");
   const [failure, setFailure] = useState("");
   const [deleteFailure, setDeleteFailure] = useState("");
+  const viewerImage = useMemo(
+    () => (documents ? null : adminViewerImage(asset)),
+    [asset, documents],
+  );
 
   async function save(form: FormData) {
     const alt = String(form.get("alt") ?? "").trim();
@@ -164,6 +170,23 @@ function MetadataForm({
           </a>
         ) : (
           <MediaThumbnail asset={asset} showGif={showGif} />
+        )}
+        {viewerImage && (
+          <>
+            <AdminButton
+              type="button"
+              variant="outline"
+              onClick={() => setViewing(true)}
+            >
+              {text("viewImage")}
+            </AdminButton>
+            <MediaViewer
+              images={[viewerImage]}
+              index={viewing ? 0 : null}
+              onIndexChange={() => {}}
+              onClose={() => setViewing(false)}
+            />
+          </>
         )}
         {asset.mime === "image/gif" && (
           <AdminButton

@@ -81,6 +81,8 @@ export const PreviewMediaRequestSchema = z.strictObject({
   session: z.string().uuid(),
   requestId: z.string().uuid(),
   id: MediaIdSchema,
+  // GIF derivatives are static first frames; opt-in playback needs the original.
+  original: z.literal(true).optional(),
 });
 
 export const PreviewMediaResponseSchema = PreviewMediaRequestSchema.extend({

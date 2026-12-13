@@ -41,3 +41,27 @@ it("accepts preview image bytes only from the configured host and matching reque
 
   await expect(result).resolves.toEqual(accepted);
 });
+
+it("asks the host for the original only when GIF playback needs it", () => {
+  const host = { postMessage: vi.fn() };
+  vi.stubGlobal("opener", host);
+  window.location.hash = "11111111-1111-4111-8111-111111111111";
+  const abort = new AbortController();
+
+  void requestPreviewMedia(
+    "https://admin.example.invalid",
+    "still",
+    abort.signal,
+  );
+  void requestPreviewMedia(
+    "https://admin.example.invalid",
+    "loop",
+    abort.signal,
+    true,
+  );
+  abort.abort();
+
+  const [[still], [loop]] = host.postMessage.mock.calls;
+  expect(still).not.toHaveProperty("original");
+  expect(loop).toMatchObject({ id: "loop", original: true });
+});

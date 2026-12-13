@@ -47,3 +47,5 @@ Add a numbered ADR when a new choice needs durable context. A decision rationale
 - [ADR-006: Design system foundations and application ownership](006-design-system-foundations.md)
 - [ADR-007: Quality gates and verification layers](007-quality-gates-and-verification.md)
 - [ADR-008: Accessibility target](008-accessibility-target.md)
+- [ADR-009: Shared media UI primitives](009-shared-media-ui-primitives.md)
+- [ADR-010: Shared image viewer and thumbnail consumer contract](010-image-viewer-and-thumbnail-contract.md)

@@ -24,8 +24,8 @@ export function Preview({ adminOrigin, appearance }: PreviewProps) {
   const { kind, snapshot } = usePreviewSnapshot(adminOrigin);
 
   const loadMedia = useCallback(
-    (id: string, signal: AbortSignal) =>
-      requestPreviewMedia(adminOrigin, id, signal),
+    (id: string, signal: AbortSignal, original?: boolean) =>
+      requestPreviewMedia(adminOrigin, id, signal, original),
     [adminOrigin],
   );
 

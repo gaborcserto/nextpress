@@ -3,6 +3,7 @@ import type { ImageProps } from "next/image";
 export type PreviewMediaLoader = (
   id: string,
   signal: AbortSignal,
+  original?: boolean,
 ) => Promise<ArrayBuffer | null>;
 
 export type MediaProps = Pick<

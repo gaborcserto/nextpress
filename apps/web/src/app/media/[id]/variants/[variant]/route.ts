@@ -1,4 +1,8 @@
-import { ImageVariantIdSchema, MediaIdSchema } from "@nextpress/shared/media";
+import {
+  ImageVariantIdSchema,
+  MediaIdSchema,
+  MediaInputMimeSchema,
+} from "@nextpress/shared/media";
 import {
   renderRequestId,
   requestIdHeader,
@@ -8,6 +12,21 @@ import {
 import { writeServerLog } from "@nextpress/shared/server-logging";
 
 import { publicApiOrigin } from "@/lib/content/public-api.server";
+
+/*
+ * Derivatives are WebP. The API answers a missing thumbnail of a
+ * thumbnail-sized image with its bounded canonical bytes, so only that preset
+ * also accepts the supported source formats.
+ */
+function deliverableMime(variant: string, mime: string | null) {
+  if (mime === "image/webp") {
+    return mime;
+  }
+
+  const canonical = MediaInputMimeSchema.safeParse(mime);
+
+  return variant === "thumbnail" && canonical.success ? canonical.data : null;
+}
 
 export async function GET(
   request: Request,
@@ -57,7 +76,9 @@ export async function GET(
       });
     }
 
-    if (response.headers.get("Content-Type") !== "image/webp") {
+    const mime = deliverableMime(variant, response.headers.get("Content-Type"));
+
+    if (!mime) {
       await response.body?.cancel();
 
       return new Response(null, {
@@ -72,7 +93,7 @@ export async function GET(
 
     return new Response(response.body, {
       headers: {
-        "Content-Type": "image/webp",
+        "Content-Type": mime,
         ...(contentLength && /^\d+$/.test(contentLength)
           ? { "Content-Length": contentLength }
           : {}),

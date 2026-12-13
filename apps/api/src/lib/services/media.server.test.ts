@@ -405,6 +405,34 @@ describe("secure media boundaries", () => {
     expect(storage.readBounded).toHaveBeenCalledOnce();
   });
 
+  it("serves the canonical thumbnail fallback anonymously only while published", async () => {
+    db.media.findUnique.mockResolvedValue({
+      key: "tiny.jpg",
+      mime: "image/jpeg",
+      uploadedById: "author",
+      width: 120,
+      height: 160,
+      size: 4,
+    });
+    db.mediaVariant.findUnique.mockResolvedValue(null);
+    db.page.findMany
+      .mockResolvedValueOnce([{ coverId: "asset" }])
+      .mockResolvedValue([]);
+    storage.readBounded.mockResolvedValue(Buffer.from("jpeg"));
+
+    const published = await serveMediaVariant("asset", "thumbnail");
+
+    expect(published.headers.get("Content-Type")).toBe("image/jpeg");
+    expect(published.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(published.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await published.text()).toBe("jpeg");
+
+    await expect(
+      serveMediaVariant("asset", "thumbnail"),
+    ).rejects.toBeInstanceOf(ContentNotFoundError);
+    expect(storage.readBounded).toHaveBeenCalledOnce();
+  });
+
   it("does not read protected or obsolete variant files", async () => {
     db.media.findUnique.mockResolvedValue({
       key: "source.png",

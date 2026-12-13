@@ -28,7 +28,7 @@ export function selectChanges(
     }
 
     const directory =
-      /^(apps\/(?:web|admin|api)|packages\/(?:db|shared|eslint-config))\//.exec(
+      /^(apps\/(?:web|admin|api)|packages\/(?:db|shared|media-ui|eslint-config))\//.exec(
         file,
       )?.[1];
 
@@ -81,7 +81,7 @@ const presentation = new Set([
 ]);
 const mockedApi = "apps/api/src/lib/api/openapi.test.ts";
 const knownSource =
-  /^(?:apps\/(?:admin|api|web)\/(?:src|scripts)|packages\/(?:db|shared)\/src)\/.+\.(?:[cm]?[jt]sx?|css|json)$/;
+  /^(?:apps\/(?:admin|api|web)\/(?:src|scripts)|packages\/(?:db|shared|media-ui)\/src)\/.+\.(?:[cm]?[jt]sx?|css|json)$/;
 
 export function selectCiChanges(files, options) {
   const selection = selectChanges(files, { emptyIsFull: true, ...options });

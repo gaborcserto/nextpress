@@ -9,6 +9,7 @@ The npm workspace monorepo is coordinated by Turborepo:
 - `apps/web`: public Next.js site; reads anonymous `/api/public/*` projections over HTTP and has no database credentials.
 - `packages/db`: Prisma schema/client integration, migrations, configuration, and seeds; PostgreSQL is the data store.
 - `packages/shared`: cross-workspace contracts, content types, schemas, and selected utilities.
+- `packages/media-ui`: client media overlay primitives (native modal dialog and image viewer) shared by Admin and Web; hosts supply authorized image URLs, labels and styling roles ([ADR-009](decisions/009-shared-media-ui-primitives.md), [ADR-010](decisions/010-image-viewer-and-thumbnail-contract.md)).
 - `packages/eslint-config`: shared application ESLint configuration.
 
 ## Data and security boundaries

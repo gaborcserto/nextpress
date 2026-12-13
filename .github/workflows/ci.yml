@@ -239,7 +239,7 @@ jobs:
               [[ "$TURBO_FILTERS" == "$SCOPE" ]]
               ;;
             affected:true:true:true:true|affected:true:true:false:true|affected:true:false:false:true)
-              filter='--filter=\.\.\.\{\./(apps/(admin|api|web)|packages/(db|shared|eslint-config))\}'
+              filter='--filter=\.\.\.\{\./(apps/(admin|api|web)|packages/(db|shared|media-ui|eslint-config))\}'
               [[ "$TURBO_FILTERS" =~ ^$filter(\ $filter)*$ ]]
               ;;
             *) exit 1 ;;

@@ -29,6 +29,7 @@ NextPress is an npm workspace monorepo run with Turborepo:
 - `apps/admin`: authenticated administration UI consuming the API through same-origin HTTP forwarding.
 - `packages/db`: Prisma schema, generated client integration, migrations, seed logic, and database package code.
 - `packages/shared`: genuinely cross-workspace TypeScript exports.
+- `packages/media-ui`: focused client media overlay primitives used by Admin and Public Web; not a general UI package.
 - `packages/eslint-config`: shared flat ESLint configuration for the Next.js applications.
 
 All three applications are first-class. Keep code in its owning workspace, and do not assume that an admin pattern also belongs in the public application. Add to `packages/shared` only when more than one workspace needs the same abstraction.
@@ -155,7 +156,7 @@ Run commands from the repository root unless a workspace is intentionally target
 - `npm run db:up`: start local services from `docker-compose.yml`.
 - `npm run bootstrap`: start local database services, then all development servers.
 
-Useful narrow checks include `npm --workspace api run lint`, `npm --workspace api test`, `npm --workspace admin run lint`, `npm --workspace admin test`, `npm --workspace web run lint`, `npm --workspace web test`, `npm --workspace @nextpress/db run lint`, `npm --workspace @nextpress/db test`, `npm --workspace @nextpress/db run validate`, and `npm --workspace @nextpress/shared test`. Use the relevant checks for the files changed.
+Useful narrow checks include `npm --workspace api run lint`, `npm --workspace api test`, `npm --workspace admin run lint`, `npm --workspace admin test`, `npm --workspace web run lint`, `npm --workspace web test`, `npm --workspace @nextpress/db run lint`, `npm --workspace @nextpress/db test`, `npm --workspace @nextpress/db run validate`, `npm --workspace @nextpress/shared test`, and `npm --workspace @nextpress/media-ui test`. Use the relevant checks for the files changed.
 
 Keep verification task-scoped: format explicit task-owned paths, then run the owning workspace lint and the focused tests and typecheck the change requires. For CSS-only or minor UI changes, the formatter and owning workspace lint normally suffice. Avoid unnecessary full builds, repeated installs, database initialization and coverage runs; reuse valid results, servers and containers while their inputs are unchanged. Full workspace and release verification remains required when explicitly requested, when the release/CI workflow requires it, or when a risk or root-level change makes it applicable. Request elevated permissions only when needed and never bypass sandbox, approval or security controls. Use subagents only when they offer a clear benefit.
 

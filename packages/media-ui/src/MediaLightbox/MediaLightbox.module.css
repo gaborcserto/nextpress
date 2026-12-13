@@ -1,0 +1,289 @@
+/*
+ * Visual roles are host-mapped custom properties (see the package README).
+ * Fallbacks use system colors so an unmapped host stays legible in light,
+ * dark and forced-colors modes.
+ */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  border: 0;
+  background: var(--media-overlay-background, Canvas);
+  color: var(--media-overlay-text, CanvasText);
+}
+
+.lightbox[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lightbox::backdrop {
+  background: var(--media-overlay-background, Canvas);
+}
+
+/*
+ * Bounded columns keep intrinsic content, such as a long thumbnail strip,
+ * from widening the viewer beyond the viewport.
+ */
+.viewer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-block-size: 0;
+  padding-block-end: env(safe-area-inset-bottom);
+}
+
+/* Focus lands here only when the control that held it disappeared. */
+.viewer:focus {
+  outline: none;
+}
+
+.viewer:focus-visible {
+  outline: var(--media-overlay-focus-width, 3px) solid
+    var(--media-overlay-focus-ring, Highlight);
+  outline-offset: calc(-1 * var(--media-overlay-focus-width, 3px));
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-block-start: max(0.5rem, env(safe-area-inset-top));
+  padding-inline: max(0.5rem, env(safe-area-inset-left))
+    max(0.5rem, env(safe-area-inset-right));
+}
+
+.counter {
+  margin: 0 auto 0 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.control,
+.textControl {
+  min-inline-size: var(--media-overlay-control-size, 2.75rem);
+  min-block-size: var(--media-overlay-control-size, 2.75rem);
+  border: 1px solid var(--media-overlay-control-border, ButtonBorder);
+  background: var(--media-overlay-control-background, ButtonFace);
+  color: var(--media-overlay-control-text, ButtonText);
+  font: inherit;
+  cursor: pointer;
+}
+
+.control {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 999px;
+}
+
+.textControl {
+  padding-inline: 1rem;
+  border-radius: 0.5rem;
+}
+
+/* Tint toward the icon color so hover stays distinct in every host theme. */
+@media (hover: hover) {
+  .control:hover,
+  .textControl:hover,
+  .thumbnail:hover {
+    background: color-mix(
+      in srgb,
+      var(--media-overlay-control-background, ButtonFace) 85%,
+      var(--media-overlay-control-text, ButtonText)
+    );
+  }
+}
+
+.control:focus-visible,
+.textControl:focus-visible,
+.thumbnail:focus-visible {
+  outline: var(--media-overlay-focus-width, 3px) solid
+    var(--media-overlay-focus-ring, Highlight);
+  outline-offset: 2px;
+}
+
+.figure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  min-block-size: 0;
+  margin: 0;
+  padding-block: 0.5rem 0.75rem;
+  padding-inline: max(1rem, env(safe-area-inset-left))
+    max(1rem, env(safe-area-inset-right));
+}
+
+/*
+ * A definite single track lets percentage limits on the image resolve.
+ * Vertical pans stay native so captions and the page chrome keep scrolling.
+ */
+.stage {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  min-block-size: 0;
+  touch-action: pan-y;
+}
+
+/*
+ * The image box is reserved from the intrinsic size before loading, capped at
+ * that size so small images are not enlarged, and shared by the preview.
+ */
+.frame {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: var(--media-lightbox-width, none);
+  max-block-size: var(--media-lightbox-height, none);
+}
+
+.image,
+.preview {
+  grid-area: 1 / 1;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.image {
+  opacity: 0;
+}
+
+.frame[data-status="loaded"] .image {
+  opacity: 1;
+}
+
+.status {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  grid-area: 1 / 1;
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--media-overlay-control-border, ButtonBorder);
+  border-radius: 0.5rem;
+  background: var(--media-overlay-control-background, ButtonFace);
+  color: var(--media-overlay-control-text, ButtonText);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.status p {
+  margin: 0;
+}
+
+/* Side controls stay centered on the stage whatever the image proportions. */
+.previous,
+.next {
+  position: absolute;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+}
+
+.previous {
+  inset-inline-start: 0;
+}
+
+.next {
+  inset-inline-end: 0;
+}
+
+.caption {
+  max-inline-size: 68ch;
+  max-block-size: min(30dvh, 12rem);
+  margin-inline: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.caption p {
+  margin: 0;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.thumbnails {
+  padding-inline: max(0.5rem, env(safe-area-inset-left))
+    max(0.5rem, env(safe-area-inset-right));
+  padding-block-end: 0.5rem;
+}
+
+.thumbnailList {
+  display: flex;
+  gap: 0.5rem;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: 0 auto;
+  padding: 0.375rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.thumbnail {
+  display: block;
+  flex: none;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--media-overlay-control-border, ButtonBorder);
+  border-radius: 0.375rem;
+  background: var(--media-overlay-control-background, ButtonFace);
+  cursor: pointer;
+}
+
+.thumbnail img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+/* The active marker is a thicker frame, not only a color change. */
+.thumbnail[aria-current="true"] {
+  border: 3px solid var(--media-overlay-text, CanvasText);
+}
+
+@media (max-width: 30rem) {
+  .figure {
+    padding-inline: max(0.5rem, env(safe-area-inset-left))
+      max(0.5rem, env(safe-area-inset-right));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lightbox[open] {
+    animation: media-overlay-enter var(--media-overlay-duration, 150ms) ease-out;
+  }
+
+  .image {
+    transition: opacity var(--media-overlay-duration, 150ms) ease-out;
+  }
+}
+
+@keyframes media-overlay-enter {
+  from {
+    opacity: 0;
+  }
+}

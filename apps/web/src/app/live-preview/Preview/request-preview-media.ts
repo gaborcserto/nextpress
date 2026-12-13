@@ -4,6 +4,7 @@ export function requestPreviewMedia(
   adminOrigin: string,
   id: string,
   signal: AbortSignal,
+  original = false,
 ) {
   const host =
     window.opener ?? (window.parent !== window ? window.parent : null);
@@ -20,7 +21,13 @@ export function requestPreviewMedia(
     window.addEventListener("message", receive);
     signal.addEventListener("abort", cancel, { once: true });
     host.postMessage(
-      { type: "nextpress:media-request", session, id, requestId },
+      {
+        type: "nextpress:media-request",
+        session,
+        id,
+        requestId,
+        ...(original ? { original } : {}),
+      },
       adminOrigin,
     );
 
