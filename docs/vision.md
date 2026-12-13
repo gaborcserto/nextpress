@@ -4,6 +4,8 @@ NextPress is intended to become a modern, extensible, secure, professionally eng
 
 ## Confirmed direction
 
+The first stable release, v1.0.0, targets a secure, accessible, performant and maintainable CMS for blogs, magazines and simple websites, with Minimal and Magazine public presets. Its scope and release criteria are in the [roadmap](roadmap.md#v10-objective-and-scope).
+
 - Manage structured posts and pages through a professional editorial interface.
 - Deliver published content to a separately deployable public website.
 - Support reusable media, flexible taxonomy, configurable navigation, page hierarchy, and customizable public templates.

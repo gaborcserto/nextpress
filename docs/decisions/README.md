@@ -49,3 +49,4 @@ Add a numbered ADR when a new choice needs durable context. A decision rationale
 - [ADR-008: Accessibility target](008-accessibility-target.md)
 - [ADR-009: Shared media UI primitives](009-shared-media-ui-primitives.md)
 - [ADR-010: Shared image viewer and thumbnail consumer contract](010-image-viewer-and-thumbnail-contract.md)
+- [ADR-011: UI foundation and component library policy](011-ui-foundation.md)

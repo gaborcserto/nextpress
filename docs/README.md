@@ -5,9 +5,9 @@ This directory is the tracked reference for product direction, verified implemen
 | Document                                      | Purpose                                                                                      |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | [Vision](vision.md)                           | Product goals, principles, and exploratory ideas                                             |
-| [Current state](current-state.md)             | Evidence-based implementation snapshot and gaps                                              |
+| [Current state](current-state.md)             | Evidence-based implementation status and gaps                                                |
 | [Features](features.md)                       | Current and intended CMS capability inventory                                                |
-| [Roadmap](roadmap.md)                         | Phase status, dependencies, and next work                                                    |
+| [Roadmap](roadmap.md)                         | v1.0 scope, milestones, release criteria                                                     |
 | [Architecture](architecture.md)               | Implemented workspace and runtime boundaries                                                 |
 | [Development](development.md)                 | Local setup and verification workflow                                                        |
 | [Deployment](deployment.md)                   | Production configuration and readiness considerations                                        |

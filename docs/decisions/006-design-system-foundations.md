@@ -20,4 +20,4 @@ Use app-owned CSS custom properties with primitive values, semantic roles and sc
 
 ## Consequences
 
-Some CSS values remain independently owned. The [implementation plan](../design-system-plan.md) coordinates them through behavior and verification criteria. No new dependency, API contract, schema change or runtime design-token engine is required by this proposal.
+Some CSS values remain independently owned. The [implementation plan](../design-system-plan.md) coordinates them through behavior and verification criteria. No new dependency, API contract, schema change or runtime design-token engine is required by this proposal. [ADR-011](011-ui-foundation.md) later narrows daisyUI and sets the component library policy.

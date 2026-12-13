@@ -9,7 +9,7 @@ The first release must be usable by keyboard, screen-reader and low-vision users
 
 ## Decision
 
-- WCAG 2.2 level AA is the conformance target for Admin and Public Web, covering the Classic, Modern and Minimal presets, light and dark themes, English and Hungarian, and the supported responsive layouts.
+- WCAG 2.2 level AA is the conformance target for Admin and Public Web, covering the supported public presets (for v1.0, Minimal and Magazine; Classic and Modern while they remain selectable), light and dark themes, English and Hungarian, and the supported responsive layouts.
 - WAVE AIM 10/10 is an additional quality target, used as a supplementary signal. It does not demonstrate conformance.
 - Conformance claims require both automated checks and manual verification: keyboard and focus behavior, zoom and reflow, reduced motion, forced colors and screen readers (NVDA and VoiceOver) on representative journeys.
 - Routine UI work uses the [accessibility skill](../../.agents/skills/nextpress-accessibility/SKILL.md) with checks proportionate to the change; the full matrix belongs to the release accessibility review.

@@ -68,14 +68,14 @@ The shared image viewer opens from each image in the Admin Gallery field, from M
 
 ## Public website
 
-| Capability                                     | Status                                                                   |
-| ---------------------------------------------- | ------------------------------------------------------------------------ |
-| Managed pages, homepage, post archives/details | Implemented, with page-type limitations                                  |
-| Category/tag filtering and search              | Implemented; lexical search only                                         |
-| Public templates and appearance presets        | Partial; blog family and presets, not general site builder               |
-| SEO metadata, sitemap, robots                  | Implemented                                                              |
-| Accessibility and responsive behavior          | Partial; requires dedicated audit                                        |
-| Caching and high-volume delivery               | Unverified; public requests use `no-store`, no representative benchmarks |
+| Capability                                     | Status                                                                                                                                         |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Managed pages, homepage, post archives/details | Implemented, with page-type limitations                                                                                                        |
+| Category/tag filtering and search              | Implemented; lexical search only                                                                                                               |
+| Public templates and appearance presets        | Partial; Blog template with Classic, Modern and Minimal presets. The v1.0 target is Minimal and Magazine (planned); not a general site builder |
+| SEO metadata, sitemap, robots                  | Implemented                                                                                                                                    |
+| Accessibility and responsive behavior          | Partial; requires dedicated audit                                                                                                              |
+| Caching and high-volume delivery               | Unverified; public requests use `no-store`, no representative benchmarks                                                                       |
 
 ## Proposed optional AI
 
