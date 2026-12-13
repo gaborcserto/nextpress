@@ -7,6 +7,22 @@ description: Add, update, diagnose, or review NextPress tests and coverage using
 
 ## Design and review standard
 
+Plan test evidence alongside the change. Scale effort to regression likelihood
+and impact, behavioral complexity and business importance, balanced against
+execution time, maintenance and freedom to refactor. Not every change needs a
+new test: extend an existing case when it adequately exercises the path. Bug
+fixes should normally include a regression test, as required by the repository
+guide. Prioritize business rules, validation and transformations, public and
+integration contracts, security, privacy and accessibility, critical journeys,
+state transitions, concurrency, error recovery and realistic boundary cases.
+
+Unless a requirement or realistic regression warrants them, avoid tests that only
+check trivial wrappers or constants, framework or library behavior, private
+implementation details, static presentation, or exhaustive equivalent inputs.
+Mock calls matter when they establish a boundary contract. Do not introduce
+production abstractions solely to test trivial code or weaken assertions to make
+tests easier to maintain.
+
 Every test must protect an identifiable regression within one independently
 diagnosable behavior or cohesive user journey. Several related assertions can
 establish that scenario. Do not combine unrelated feature areas merely to reuse
@@ -163,6 +179,13 @@ suite and test how the UI validates or commits the result.
 
 ### Review coverage and cost
 
+When adding, changing or reviewing tests, consider whether each in-scope case
+should be kept, simplified, consolidated or removed. Simplify disproportionate
+setup and consolidate genuinely equivalent cases; remove obsolete, trivial or
+redundant cases only when no meaningful guarantee is lost. Do not remove valuable
+tests merely to reduce counts or runtime, and never skip tests, exclude files or
+lower quality gates to make checks pass.
+
 Before substantial restructuring, map the original scenarios and meaningful
 assertions to the intended surviving cases. Record the guarantees at each
 boundary. For consolidation or removal, show how the survivor detects the same
@@ -182,7 +205,8 @@ timing, cancellation, cleanup, and async lifecycle coverage.
 Use coverage reports to find potentially missing paths and inspect the
 assertions that exercise them. Judge value by the behavior protected. Test
 counts, assertion counts, source length, and coverage percentages are supporting
-information. Use the [verification skill](../nextpress-verification/SKILL.md) for staged integration checks, order variations, and comparable timing evidence.
+information, not targets; do not add assertions merely to execute lines. Preserve
+configured coverage and quality gates. Use the [verification skill](../nextpress-verification/SKILL.md) for staged integration checks, order variations, and comparable timing evidence.
 
 ### Cohesion examples
 
@@ -218,6 +242,10 @@ server-confirmed state that defines completion for the behavior under test.
 Inspect the owning workspace's package scripts, Vitest configuration, nearby implementation, and nearby tests before choosing the test level. Keep tests beside the code they exercise using the existing `*.test.ts` or `*.test.tsx` convention.
 
 ## Choose the cheapest level that proves the contract
+
+Repeat a guarantee at another level when it catches a distinct failure, such as
+wiring, serialization or a database constraint. Keep setup and mocks proportional
+to the behavior, and use representative equivalence classes for boundary cases.
 
 - Test validation, transformations, role logic, and other pure behavior directly.
 - For React UI, use React Testing Library through the owning app's jsdom setup.
