@@ -2,8 +2,9 @@
 
 Focused media overlay primitives shared by Admin and Public Web. This is not a
 general UI package: buttons, forms, menus and other controls stay app-owned.
-See [ADR-009](../../docs/decisions/009-shared-media-ui-primitives.md) and
-[ADR-010](../../docs/decisions/010-image-viewer-and-thumbnail-contract.md).
+See [Design system](../../docs/design-system.md#ownership) for package
+ownership and [Architecture](../../docs/architecture.md#media-and-files) for
+the viewer contract and media delivery boundaries.
 
 ## Entry points
 

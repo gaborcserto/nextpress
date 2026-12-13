@@ -5,7 +5,7 @@ description: Implement or review accessible Admin and Public Web UI against WCAG
 
 # Accessibility
 
-NextPress targets WCAG 2.2 AA in Admin and Public Web, across the Classic, Modern and Minimal presets, light and dark themes, English and Hungarian, and supported responsive layouts. WAVE AIM 10/10 is an additional quality target; neither WAVE, axe nor any other automated result establishes conformance. See [ADR-008](../../../docs/decisions/008-accessibility-target.md).
+NextPress targets WCAG 2.2 AA in Admin and Public Web, across the Classic, Modern and Minimal presets, light and dark themes, English and Hungarian, and supported responsive layouts. WAVE AIM 10/10 is an additional quality target; neither WAVE, axe nor any other automated result establishes conformance. See [Design system](../../../docs/design-system.md#interaction-and-accessibility).
 
 Use with the owning implementation skill: [React](../nextpress-react/SKILL.md) for components, [frontend design](../frontend-design/SKILL.md) for public visual work, and [readability](../nextpress-readability/SKILL.md) for source edits. The [design system specification](../../../docs/design-system-specification.md) owns the concrete contrast, focus, target-size and interaction rules; do not restate or weaken them.
 
