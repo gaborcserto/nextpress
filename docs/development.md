@@ -5,10 +5,12 @@
 Use Node.js 24.x, npm 12.2.2 and Docker Compose for the standard local PostgreSQL setup.
 
 1. Run `npm ci`.
-2. Copy the relevant root and application `.env.example` files. Keep secrets in ignored local `.env` files. Set a strong `BETTER_AUTH_SECRET` and local API `DATABASE_URL` in `apps/api/.env`.
-3. For an isolated local database, set a fresh `POSTGRES_VOLUME_NAME` in root `.env`, then run `npm run db:up`.
-4. Check the target with `npm run db:target` before database operations.
-5. Run `npm run prisma:generate` and `npm run admin:bootstrap`, then start with `npm run dev`.
+2. Copy the relevant root and application `.env.example` files. Keep secrets in ignored local `.env` files. Set a strong `BETTER_AUTH_SECRET` and the local API `DATABASE_URL` in `apps/api/.env`.
+3. For a fresh isolated local database, set a new `POSTGRES_VOLUME_NAME` in root `.env`, create that Docker volume, then run `npm run db:up`. Preserve the existing volume when returning to an installation.
+4. Check the selected target with `npm run db:target` before database writes.
+5. Run `npm run prisma:generate` and apply the committed migrations with `npm run prisma:deploy`.
+6. Create the administrator and required settings with `npm run admin:bootstrap`.
+7. Start the applications with `npm run dev`.
 
 Admin is at port 49101, Web at 49100 and API at 49102. Use `npm run dev:admin`, `npm run dev:web` or `npm run dev:api` for focused startup.
 

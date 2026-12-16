@@ -10,7 +10,7 @@ Use the environment templates in each app as the source for required variables. 
 
 ## Database and release sequence
 
-Use the supported Prisma migration history. Verify a clean install and supported upgrade before release; back up and restore the database and media as a pair. Run migrations as a controlled release step with the migration identity, never the restricted runtime identity. Preserve custom PostgreSQL objects and retained editorial data. DB-BASELINE-01 may propose a cutover but does not authorize destructive schema changes; see [Roadmap](roadmap.md#remaining-v10-work).
+Use the supported Prisma migration history. Verify a clean install and supported upgrade before release; back up and restore the database and media as a pair. Run migrations as a controlled release step with the migration identity, never the restricted runtime identity. Preserve custom PostgreSQL objects and retained editorial data. The database baseline work may propose a cutover but does not authorize destructive schema changes; see the [Roadmap](roadmap.md#remaining-work).
 
 ## PDF requirements
 
@@ -25,4 +25,4 @@ The API requires patched qpdf 12.4.2 or a compatible later release on its proces
 - Resource limits, database connection capacity and representative Web performance before making capacity claims.
 - Public caching only after invalidation preserves publication revocation and preview isolation; current API delivery is `no-store`.
 
-Private-draft rehearsal remains disabled outside development/test. Do not enable it from an environment flag alone. No unattended scheduler is installed. SEC-01B and REL-01 own deployed operational verification and release runbooks. See [Development](development.md) for local database targets and [Architecture](architecture.md) for ownership boundaries.
+Private-draft functionality remains disabled outside development/test. Do not enable it from an environment flag alone. No unattended scheduler is installed. Operational security and release readiness include deployed verification and release runbooks. See [Development](development.md) for local database targets and [Architecture](architecture.md) for ownership boundaries.

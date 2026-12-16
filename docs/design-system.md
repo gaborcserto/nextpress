@@ -4,7 +4,7 @@
 
 Admin and Public Web have separate visual systems. Admin uses Tailwind CSS, app-owned semantic CSS variables and project-owned primitives. Web uses CSS Modules, Server Components and small client islands. Public template/preset identity remains separate from page content and editorial layout.
 
-Admin removed daisyUI during UI-01C. No replacement component library was adopted. Native HTML and the existing primitives remain the default. Consider a library only for a demonstrated missing interaction pattern, after reviewing accessibility, CSP, localization, bundle cost and maintenance fit. Do not reintroduce a UI framework to gain styling shortcuts. The historical UI-01C.0 component comparison and its license annotations are archived in ignored `.notes/docs-archive/`; check package metadata and upstream terms before adding any dependency.
+Admin removed daisyUI and adopted no replacement component library. Native HTML and the existing primitives remain the default. Consider a library only for a demonstrated missing interaction pattern, after reviewing accessibility, CSP, localization, bundle cost and maintenance fit. Do not reintroduce a UI framework to gain styling shortcuts. The historical component comparison and its license annotations are archived in ignored `.notes/docs-archive/`; check package metadata and upstream terms before adding any dependency.
 
 Shared React UI is limited to `packages/media-ui`: `MediaModal` wraps native `<dialog>` lifecycle and `MediaLightbox` provides the shared image viewer. Hosts supply authorized image URLs, accessible labels, translations and mappings for the package's CSS roles. Other controls and tokens remain app-owned.
 
@@ -16,7 +16,7 @@ Use semantic tokens for surfaces, text, borders, accent, status and focus. Compo
 
 ## Public presets
 
-The Blog template currently contains Classic, Modern and Minimal with light and dark modes. Minimal and Magazine are the v1.0 presets. Magazine requires its own coherent type, color and layout roles, including a mapping for shared media overlay roles. The Classic and Modern retirement, default preset and stored-setting behavior belong to WEB-UI-01; do not retain them as implicit v1.0 presets.
+The current Blog template contains Classic, Modern and Minimal with light and dark modes. The public website redesign will provide Magazine and Minimal, replacing Classic and Modern. Magazine requires its own coherent type, color and layout roles, including a mapping for shared media overlay roles. The default template and behavior for settings saved under Classic or Modern remain open decisions in the [roadmap](roadmap.md#open-decisions).
 
 ## Interaction and accessibility
 
