@@ -16,7 +16,7 @@ Use semantic tokens for surfaces, text, borders, accent, status and focus. Compo
 
 ## Public presets
 
-The current Blog template contains Classic, Modern and Minimal with light and dark modes. The public website redesign will provide Magazine and Minimal, replacing Classic and Modern. Magazine requires its own coherent type, color and layout roles, including a mapping for shared media overlay roles. The default template and behavior for settings saved under Classic or Modern remain open decisions in the [roadmap](roadmap.md#open-decisions).
+The current Blog template contains Classic, Modern and Minimal with light and dark modes. Design prototypes are complete for Magazine, an editorial and news-oriented design, and a redesigned blog-oriented Minimal. Neither redesign is implemented in the application yet. The transition replaces Classic and Modern; the default template and behavior for settings saved under those presets remain open decisions in the [roadmap](roadmap.md#open-decisions).
 
 ## Interaction and accessibility
 

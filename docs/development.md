@@ -16,7 +16,7 @@ Admin is at port 49101, Web at 49100 and API at 49102. Use `npm run dev:admin`, 
 
 ## Database workflow
 
-The API runtime uses `apps/api/.env` and the restricted `nextpress_dev_api` role. Local editorial migrations use the ignored `packages/db/.env.migrator` file and the dedicated `nextpress_dev_migrator` role. Do not grant the runtime role schema ownership or access to `_prisma_migrations`.
+The API runtime uses `apps/api/.env` and the restricted `nextpress_dev_api` role. Local editorial migrations use the ignored `packages/db/.env.migrator` file and the dedicated `nextpress_dev_migrator` role. Start from [`packages/db/.env.migrator.example`](../packages/db/.env.migrator.example), set its migration URL to the intended database, and keep the credential private. Do not grant the runtime role schema ownership or access to `_prisma_migrations`.
 
 Before local migration work, verify both targets:
 
@@ -31,6 +31,20 @@ npm run db:migration-ready
 Production and CI use their injected database URL. Never deploy migrations as the local provisioner. After changing `packages/db/prisma/schema.prisma`, run `npm run prisma:generate`; generation does not apply migrations. Do not run migration or bootstrap commands against data that must be preserved without an approved recovery plan.
 
 If Prisma reports denied access to `_prisma_migrations`, verify the runtime and migration targets; do not grant the runtime role access. For local migrator credential recovery, follow the guarded procedure in [AGENTS.md](../AGENTS.md).
+
+### Existing databases and migration recovery
+
+Keep the existing `.env` files and PostgreSQL volume when returning to an installation. Before database writes, inspect the runtime target with `npm run db:target`; before migrations, inspect both the runtime and migration targets with `npm run db:target` and `npm run db:migration-target`. Do not run setup or migration commands against data that must be preserved until you have a verified recovery plan.
+
+If migration reports an unexpected state or permission error, stop and inspect the target and migration status with `npm run db:migration-ready`. Confirm the intended migrator role and credentials, then follow the guarded recovery procedure in [AGENTS.md](../AGENTS.md). Do not reset the database, edit migration history, deploy as the local provisioner, or grant the runtime role access to `_prisma_migrations` to clear an error.
+
+### Local Docker volume
+
+The root `.env` selects the Compose database volume through `POSTGRES_VOLUME_NAME`. For a new local database, choose a new name, create it with `docker volume create <volume-name>`, and then start the database with `npm run db:up`. For an existing installation, retain its volume name. Inspect Docker's current context and the exact volume before any manual removal; removing the volume permanently deletes its database data. Do not use prune commands for project cleanup.
+
+### Optional sample content
+
+Copy `packages/db/.env.example` to `packages/db/.env`, set `ALLOW_DEVELOPMENT_CONTENT_SEED=true`, verify the target with `npm run db:target`, and run `npm run db:seed`. The seed command refuses production and targets that are not explicitly permitted. Sample content is optional; a fresh installation can instead create and publish content through Admin.
 
 ## Checks
 
@@ -53,8 +67,11 @@ For database and browser integration suites, use the commands in the owning work
 ## Troubleshooting
 
 - Wrong database: inspect `npm run db:target` and process-level `DATABASE_URL` overrides.
+- Migration permission or history errors: verify `npm run db:target` and `npm run db:migration-target`; use the restricted migration role and follow the recovery procedure above.
+- Database unavailable: check Docker Compose status and confirm the configured PostgreSQL port is free before starting the service.
 - Missing Prisma client: run `npm run prisma:generate` and restart the API process.
 - No public content in a fresh database is expected until content is created and published.
 - Keep `MEDIA_STORAGE_ROOT` outside public directories and back it up with PostgreSQL.
+- If a local database matters, stop before creating or removing volumes or resetting data; confirm the selected volume and arrange a backup or restore plan first.
 - PDF upload failures can indicate missing/unsupported qpdf; see [Deployment](deployment.md#pdf-requirements).
 - For API integration details, use the [API workspace README](../apps/api/README.md).

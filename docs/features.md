@@ -6,8 +6,8 @@ This document describes behavior present in the repository. Planned work and rel
 
 - Admin supports Posts and Pages with metadata, taxonomy, cover media, page hierarchy and explicit saves.
 - Page types include Standard, Home, Posts and Gallery. Gallery pages are ordinary Pages with an ordered selection of up to 48 media references; removing a reference does not delete the media asset.
-- Publishing supports drafts and due-time visibility. Scheduled publication is represented by a publication instant; no background release scheduler is installed.
-- The revision workflow supports browsing and previewing saved versions, restoring a version as a draft, and publishing or unpublishing a version. Private autosave and recovery remain separate development/test rehearsal functionality.
+- Posts can have a publication time, but automatic background publishing is not available.
+- The revision workflow supports browsing and previewing saved versions, restoring a version as a draft, and publishing or unpublishing a version.
 - Private autosave, recovery and conflict handling are development/test-only and disabled in production.
 - Menus support nested Header, Footer and Minimal Sidebar placements. Page and menu hierarchy are separate; a Page hierarchy supports up to eight levels and a menu up to five levels and 200 items.
 
@@ -21,8 +21,8 @@ This document describes behavior present in the repository. Planned work and rel
 
 ## Public website
 
-- The current Blog template provides Classic, Modern and Minimal presets with light and dark themes. The public website redesign is in progress: Magazine and Minimal are the two v1.0 templates, replacing Classic and Modern. Magazine is not implemented yet.
-- Public routes include homepage, Posts and Pages, nested paths, taxonomy archives and lexical search. SEO metadata, sitemap and robots routes are implemented.
+- The current Blog template provides Classic, Modern and Minimal presets with light and dark themes. Design prototypes exist for Magazine, a new editorial and news-oriented design, and a redesigned blog-oriented Minimal. Neither redesign is implemented in the application yet; the transition replaces Classic and Modern.
+- Public routes include the homepage, Posts and Pages, nested paths, category and tag archives, and search. SEO metadata, sitemap and robots routes are implemented.
 - Public rendering supports gallery images and responsive image variants. Safe video embeds are not implemented.
 - Admin and Web interfaces have English and Hungarian catalogs. Content itself is single-language.
 - The WCAG 2.2 AA target applies, but a full release audit and screen-reader verification remain outstanding. Scoped axe checks are not a conformance claim.

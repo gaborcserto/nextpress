@@ -4,7 +4,7 @@ This is the canonical v1.0 plan. It records remaining scope and release requirem
 
 ## Product scope
 
-v1.0 is a production-ready, self-hosted CMS for a blog and general-purpose website. The public website is being redesigned around Minimal and Magazine, replacing the current Classic and Modern presets. The target includes a homepage with featured content, Posts, general Pages and Gallery Pages, responsive video embeds, navigation and footer, search and SEO, light/dark themes, and responsive accessible layouts. Admin supports editorial content, media, taxonomy, navigation, Profile, Settings, Users and OAuth. English and Hungarian interfaces, WCAG 2.2 AA, security, measured performance, database and recovery readiness, and operator/editor documentation are release requirements.
+v1.0 is a production-ready, self-hosted CMS for a blog and general-purpose website. Design prototypes exist for Magazine, an editorial and news-oriented design, and a redesigned blog-oriented Minimal. Their application implementation is planned as the replacement for the current Classic and Modern presets. The target includes a homepage with featured content, Posts, general Pages and Gallery Pages, responsive video embeds, navigation and footer, search and SEO, light/dark themes, and responsive accessible layouts. Admin supports editorial content, media, taxonomy, navigation, Profile, Settings, Users and OAuth. English and Hungarian interfaces, WCAG 2.2 AA, security, measured performance, database and recovery readiness, and operator/editor documentation are release requirements.
 
 ### Optional and deferred
 
