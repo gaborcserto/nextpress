@@ -15,16 +15,16 @@
   "dependencies": {
     "@nextpress/media-ui": "*",
     "@nextpress/shared": "*",
-    "better-auth": "^1.7.18",
-    "next": "^16.4.5",
+    "better-auth": "^1.7.30",
+    "next": "^16.5.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-icons": "^5.7.0",
-    "slate": "^0.126.2",
-    "slate-history": "^0.113.1",
-    "slate-react": "^0.127.1",
+    "slate": "^0.147.8",
+    "slate-history": "^0.144.0",
+    "slate-react": "^0.147.9",
     "swr": "^2.5.1",
-    "temporal-polyfill": "^1.0.8",
+    "temporal-polyfill": "^1.0.9",
     "zod": "^4.6.7"
   },
   "devDependencies": {
