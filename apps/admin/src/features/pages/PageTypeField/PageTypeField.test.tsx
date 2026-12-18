@@ -10,8 +10,8 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-it("disables Homepage when another page owns it and explains the restriction", async () => {
-  jsonFetcher.mockResolvedValue({ id: "existing-home" });
+it("disables Homepage when another page owns it and names that page as the reason", async () => {
+  jsonFetcher.mockResolvedValue({ id: "existing-home", title: "Home" });
   render(
     <PageTypeField
       id="page-type"
@@ -21,20 +21,22 @@ it("disables Homepage when another page owns it and explains the restriction", a
   );
 
   const selector = screen.getByRole("combobox");
-  const homepage = within(selector).getByRole("option", {
-    name: "Homepage — default landing page",
+
+  const homepage = await within(selector).findByRole("option", {
+    name: "Home Page — used by Home",
   });
 
-  await waitFor(() => expect(homepage).toBeDisabled());
+  expect(homepage).toBeDisabled();
   expect(
-    screen.getByText(
+    screen.queryByText(
       "A Homepage already exists. Only one page can use this type.",
     ),
-  ).toBeVisible();
+  ).toBeNull();
+  expect(screen.getByText("Picks the template for this page")).toBeVisible();
 });
 
 it("keeps Homepage selectable when editing the existing page", async () => {
-  jsonFetcher.mockResolvedValue({ id: "existing-home" });
+  jsonFetcher.mockResolvedValue({ id: "existing-home", title: "Home" });
   render(
     <PageTypeField
       id="page-type"

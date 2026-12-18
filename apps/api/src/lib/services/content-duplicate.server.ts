@@ -1,0 +1,102 @@
+import { prisma } from "@nextpress/db";
+import { pageLayouts } from "@nextpress/shared/content";
+import { readPageDocument } from "@nextpress/shared/page-document";
+
+import {
+  ContentNotFoundError,
+  requireContentWrite,
+  type ContentActor,
+} from "@/lib/auth/content-access";
+import { getPageById, getTagsForPage } from "@/lib/repos";
+
+import { createContentService } from "./content-mutations.server";
+import { PageConflictError, isProtectedSystemPage } from "./content.shared";
+
+const MAX_COPY_SLUG_ATTEMPTS = 50;
+
+/**
+ * Create a new DRAFT copy of a post or standard page. The copy gets a fresh
+ * identity, unique slug and the duplicating actor as author. Revisions,
+ * publication dates, menu placement and historical authorship are not copied.
+ * Media stays referenced by id; no file is duplicated.
+ */
+export async function duplicateContentService(
+  kind: "PAGE" | "POST",
+  id: string,
+  actor: ContentActor,
+) {
+  const current = await requireContentWrite(id, actor, kind);
+
+  if (isProtectedSystemPage(current.layout, current.slug)) {
+    throw new PageConflictError(
+      "Protected system pages cannot be duplicated.",
+      "PROTECTED_SYSTEM_PAGE_IDENTITY",
+    );
+  }
+
+  const source = await getPageById(id, { type: kind, actor });
+
+  if (!source) {
+    throw new ContentNotFoundError();
+  }
+
+  const structuredContent = source.pageDocument
+    ? readPageDocument(source.pageDocument)
+    : null;
+
+  if (structuredContent && !structuredContent.supported) {
+    throw new PageConflictError(
+      "This structured content cannot be duplicated.",
+      "UNSUPPORTED_STRUCTURED_CONTENT",
+    );
+  }
+
+  const tags = await getTagsForPage(source.id);
+
+  return createContentService(
+    kind,
+    {
+      type: kind,
+      status: "DRAFT",
+      slug: await availableCopySlug(source.slug),
+      title: source.title,
+      excerpt: source.excerpt,
+      content: source.content,
+      layout: source.layout,
+      // Only post listing and gallery layouts accept these fields, so omit them otherwise.
+      ...(source.listingTaxonomyId && {
+        listingTaxonomyId: source.listingTaxonomyId,
+      }),
+      ...(source.layout === pageLayouts.gallery && {
+        galleryIds: source.gallery.map(({ media }) => media.id),
+      }),
+      inHeaderMenu: false,
+      inFooterMenu: false,
+      publishedAt: null,
+      coverId: source.coverId,
+      ...(structuredContent?.document && {
+        pageDocument: structuredContent.document,
+      }),
+      tagIds: tags.map(({ id: tagId }) => tagId),
+    },
+    actor,
+  );
+}
+
+async function availableCopySlug(sourceSlug: string) {
+  for (let attempt = 1; attempt <= MAX_COPY_SLUG_ATTEMPTS; attempt += 1) {
+    const candidate =
+      attempt === 1 ? `${sourceSlug}-copy` : `${sourceSlug}-copy-${attempt}`;
+
+    const taken = await prisma.page.findFirst({
+      where: { slug: candidate },
+      select: { id: true },
+    });
+
+    if (!taken) {
+      return candidate;
+    }
+  }
+
+  throw new PageConflictError("No available slug for the copy");
+}

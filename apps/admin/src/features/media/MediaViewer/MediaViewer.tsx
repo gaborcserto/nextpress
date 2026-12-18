@@ -6,6 +6,8 @@ import { imageViewerSources, type EditorImage } from "@nextpress/shared/media";
 import { useFormatter, useTranslations } from "@/lib/i18n/use-translations";
 import { safeImageUrl } from "@/lib/security/image-url";
 
+import styles from "./MediaViewer.module.css";
+
 import type {
   MediaLightboxImage,
   MediaLightboxLabels,
@@ -51,6 +53,10 @@ export function adminViewerImage(
     width: asset.width,
     height: asset.height,
     title: asset.filename,
+    dimensions:
+      asset.width && asset.height
+        ? `${asset.width} × ${asset.height} px`
+        : null,
     caption: asset.caption,
   };
 }
@@ -94,6 +100,8 @@ export function MediaViewer({
       index={index ?? 0}
       onIndexChange={onIndexChange}
       thumbnails
+      className={styles.adminLightbox}
+      closeButtonClassName={`${styles.adminClose} admin-button admin-icon-button admin-button-ghost admin-plain-icon-button`}
     />
   );
 }

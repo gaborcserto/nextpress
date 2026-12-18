@@ -62,6 +62,9 @@ function mapPageToFormValues(
     eventLocation: page.eventLocation,
     registrationUrl: page.registrationUrl,
     redirectTo: page.redirectTo,
+    createdAt: page.createdAt.toISOString(),
+    updatedAt: page.updatedAt.toISOString(),
+    authorName: page.author?.name ?? null,
   };
 }
 

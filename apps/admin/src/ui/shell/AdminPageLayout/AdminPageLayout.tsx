@@ -1,9 +1,12 @@
 import { type ReactNode } from "react";
 
+import styles from "./AdminPageLayout.module.css";
 import { AdminHeaderActions } from "../AdminHeaderActions";
 
 type AdminPageLayoutProps = {
   title: string;
+  /** Keeps the page heading for assistive technology when the screen shows the content instead. */
+  titleHidden?: boolean;
   description?: ReactNode;
   actions?: ReactNode;
   workspace?: "wide" | "editor" | "settings" | "focused";
@@ -12,6 +15,7 @@ type AdminPageLayoutProps = {
 
 export function AdminPageLayout({
   title,
+  titleHidden = false,
   description,
   actions,
   workspace = "wide",
@@ -20,7 +24,9 @@ export function AdminPageLayout({
   return (
     <div className="admin-page" data-workspace={workspace}>
       <header className="admin-page-header">
-        <h1 className="admin-page-title">{title}</h1>
+        <h1 className={titleHidden ? "sr-only" : "admin-page-title"}>
+          {title}
+        </h1>
         {description && (
           <div className="admin-page-description">{description}</div>
         )}
@@ -32,24 +38,17 @@ export function AdminPageLayout({
 }
 
 type AdminPageColumnsProps = {
-  sidebar: ReactNode;
-  content: ReactNode;
-  children: ReactNode;
+  main: ReactNode;
+  aside: ReactNode;
 };
 
-export function AdminPageColumns({
-  sidebar,
-  content,
-  children,
-}: AdminPageColumnsProps) {
+/** Editor frame: a main column of cards and a narrower right column of settings. */
+export function AdminPageColumns({ main, aside }: AdminPageColumnsProps) {
   return (
-    <div className="admin-writing-workspace">
-      <div className="admin-writing-layout">
-        <div className="admin-writing-primary">
-          {children}
-          {content}
-        </div>
-        <aside className="min-w-0 space-y-5">{sidebar}</aside>
+    <div className={`admin-writing-workspace ${styles.editorPanels}`}>
+      <div className="admin-writing-layout admin-editor-columns">
+        <div className="admin-writing-primary">{main}</div>
+        <aside className="admin-editor-aside">{aside}</aside>
       </div>
     </div>
   );

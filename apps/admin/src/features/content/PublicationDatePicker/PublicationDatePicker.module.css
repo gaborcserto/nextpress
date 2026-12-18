@@ -34,7 +34,7 @@
   min-inline-size: 0;
 }
 .field :global(input) {
-  padding-inline-end: calc(var(--target-touch) + var(--space-2));
+  padding-inline-end: calc(var(--target-touch) + 3.25rem);
 }
 .header button,
 .grid button {
@@ -120,11 +120,16 @@
 .dialog:modal {
   overflow: auto;
 }
-.zone {
-  margin: var(--space-1) 0 0;
+/* The time zone reads as a suffix inside the field, e.g. "… 13:30 UTC". */
+.zoneSuffix {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: calc(var(--target-touch) + var(--space-1));
+  display: flex;
+  align-items: center;
   color: var(--text-muted);
-  font-size: var(--text-caption-size);
-  line-height: 1.35;
+  font-size: 0.8125rem;
+  pointer-events: none;
 }
 .monthYear {
   display: flex;

@@ -12,11 +12,13 @@ export function MediaDialog({
   children,
   onClose,
   dismissible = true,
+  className,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   dismissible?: boolean;
+  className?: string;
 }) {
   const titleId = useId();
   const text = useTranslations("media");
@@ -27,7 +29,7 @@ export function MediaDialog({
       onClose={onClose}
       dismissible={dismissible}
       aria-labelledby={titleId}
-      className="admin-dialog admin-media-dialog"
+      className={`admin-dialog admin-media-dialog ${className ?? ""}`}
     >
       <AdminDialogHeader
         title={title}

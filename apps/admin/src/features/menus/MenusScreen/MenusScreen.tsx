@@ -38,7 +38,7 @@ import {
 } from "react-icons/fa6";
 import { z } from "zod";
 
-import { PublicationStatusBadge } from "@/features/content/publication/PublicationStatusBadge";
+import { StatusPill } from "@/features/content/publication/StatusPill";
 import { isSystemPage } from "@/features/pages/system-page";
 import { apiFetch, jsonFetcher } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/client";
@@ -942,7 +942,7 @@ export function MenusScreen() {
                           </span>
                         )}
                         {destination.status && (
-                          <PublicationStatusBadge
+                          <StatusPill
                             status={
                               destination.status === "DRAFT"
                                 ? "DRAFT"

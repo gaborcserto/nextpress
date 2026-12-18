@@ -30,6 +30,10 @@ npm run db:migration-ready
 
 Production and CI use their injected database URL. Never deploy migrations as the local provisioner. After changing `packages/db/prisma/schema.prisma`, run `npm run prisma:generate`; generation does not apply migrations. Do not run migration or bootstrap commands against data that must be preserved without an approved recovery plan.
 
+The media migrations are incremental and apply through the normal `npm run prisma:deploy` workflow. They add folder metadata, a nullable media association and an optional editorial title; existing media rows remain at root with no title. Verify runtime and migrator targets before applying them to an existing database.
+
+The media privilege migration grants the local `nextpress_dev_api` role only the operations required for folders, variants, attempt records and the `Media.folderId` and `Media.title` columns. It grants no sequence privileges because these records use text identifiers. If the role is not present at migration time, provision equivalent table and column privileges through the deployment's restricted provisioning workflow. The runtime role never owns the schema or accesses `_prisma_migrations`.
+
 If Prisma reports denied access to `_prisma_migrations`, verify the runtime and migration targets; do not grant the runtime role access. For local migrator credential recovery, follow the guarded procedure in [AGENTS.md](../AGENTS.md).
 
 ### Existing databases and migration recovery

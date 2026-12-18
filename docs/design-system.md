@@ -12,6 +12,8 @@ Shared React UI is limited to `packages/media-ui`: `MediaModal` wraps native `<d
 
 Admin components live under `apps/admin/src/ui`; feature-owned screens and workflows live under `apps/admin/src/features`. Reuse existing primitives for buttons, fields, dialogs, tabs, feedback, data lists and tooltips. Keep domain-specific state and validation in the owning feature. Avoid duplicate primitives or moving Admin UI into `packages/shared`.
 
+The Admin interface redesign is implemented across the shell, dashboard, editorial workflows, media, menus, taxonomy, users and settings. The existing Settings TabStrip and Taxonomy navigation are retained; unifying their segmented navigation is deferred. Implementation status does not establish visual or browser acceptance; consult the roadmap for outstanding verification.
+
 Use semantic tokens for surfaces, text, borders, accent, status and focus. Components consume roles rather than hard-coded palette values. Keep light, dark and system theme behavior, visible focus, native disabled/loading semantics and forced-colors support. Tailwind supplies layout utilities; component styles and design tokens remain owned by Admin.
 
 ## Public presets

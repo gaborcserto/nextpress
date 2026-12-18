@@ -255,6 +255,7 @@ model Media {
   width        Int?
   height       Int?
   alt          String?
+  title        String?
   filename     String?
   originalMime String?
   size         Int?
@@ -262,6 +263,8 @@ model Media {
   description  String?
   uploadedById String?
   uploadedBy   User?   @relation(fields: [uploadedById], references: [id])
+  folderId     String?
+  folder       MediaFolder? @relation(fields: [folderId], references: [id], onDelete: Restrict)
 
   createdAt DateTime  @default(now())
   updatedAt DateTime? @updatedAt
@@ -272,6 +275,21 @@ model Media {
 
   privateWorkingReferences NPWorkingMedia[]
   variants                 MediaVariant[]
+
+  @@index([folderId, createdAt, id])
+}
+
+model MediaFolder {
+  id        String   @id @default(cuid())
+  name      String   @db.VarChar(100)
+  parentId  String?
+  parent    MediaFolder? @relation("MediaFolderHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children  MediaFolder[] @relation("MediaFolderHierarchy")
+  media     Media[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([parentId, name, id])
 }
 
 model MediaVariant {

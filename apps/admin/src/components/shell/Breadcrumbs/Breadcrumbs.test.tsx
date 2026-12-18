@@ -67,4 +67,33 @@ describe("Breadcrumbs", () => {
     );
     expect(screen.getByText(title)).toHaveAttribute("aria-current", "page");
   });
+
+  it.each([
+    ["Ada Lovelace", "ada@example.com", "Ada Lovelace"],
+    [null, "ada@example.com", "ada@example.com"],
+  ])(
+    "shows the account identity after loading",
+    async (name, email, expected) => {
+      usePathname.mockReturnValue("/admin/users/user-1/edit");
+
+      let resolveFetch: (value: unknown) => void = () => {};
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockReturnValue(
+          new Promise((resolve) => {
+            resolveFetch = resolve;
+          }),
+        ),
+      );
+      render(<Breadcrumbs />);
+
+      expect(screen.queryByText("user-1")).not.toBeInTheDocument();
+      resolveFetch({
+        ok: true,
+        json: async () => [{ id: "user-1", name, email }],
+      });
+      expect(await screen.findByText(expected)).toBeInTheDocument();
+    },
+  );
 });

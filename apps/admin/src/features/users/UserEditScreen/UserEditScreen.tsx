@@ -10,6 +10,7 @@ import { ROLES, roleMessageKeys } from "@/lib/auth/roles";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import RecordId from "@/ui/components/DataList/RecordId";
 import { RoleBadge } from "@/ui/components/RoleBadge";
+import { UserAvatar } from "@/ui/components/UserAvatar";
 import {
   AdminAsyncButton,
   Alert,
@@ -98,21 +99,31 @@ export function UserEditScreen({ id }: { id: string }) {
         <p role="alert">{translate("users.accountNotFound")}</p>
       )}
       {user && (
-        <Section title={user.name ?? user.email ?? id}>
+        <Section
+          title={translate("users.account")}
+          className="shadow-(--shadow-rail) [&>header]:bg-(--surface-toolbar)"
+        >
+          <div className="mb-4 flex items-center gap-3 wrap-anywhere">
+            <UserAvatar name={user.name} size="lg" className="shrink-0" />
+            <div className="min-w-0 text-sm">
+              <p className="font-medium">
+                {user.name || user.email || translate("users.unnamedAccount")}
+              </p>
+              {user.email && (
+                <p className="text-(--text-muted)">{user.email}</p>
+              )}
+              <RoleBadge role={currentRole} />
+            </div>
+          </div>
           <RecordId id={user.id} />
           <form
             id="edit-user"
-            className="grid gap-3"
+            className="mt-4 grid max-w-sm gap-3"
             onSubmit={(event) => {
               event.preventDefault();
               void save();
             }}
           >
-            {user.email && <p>{user.email}</p>}
-            <p className="flex items-center gap-2">
-              <span>{translate("users.currentRole")}</span>
-              <RoleBadge role={currentRole} />
-            </p>
             <Select
               label={translate("users.role")}
               value={role}

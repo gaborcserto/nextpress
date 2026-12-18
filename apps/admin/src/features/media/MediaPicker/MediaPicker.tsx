@@ -1,16 +1,17 @@
-"use client";
+﻿"use client";
 
-import { useId, useState } from "react";
+import { useRef, useState } from "react";
+import { FaCheck, FaXmark } from "react-icons/fa6";
 import { useSWRConfig } from "swr";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { TabPanel, TabStrip } from "@/ui/components/TabStrip";
 import { AdminButton } from "@/ui/primitives";
 
 import { isMediaBrowseKey } from "../media-browse-key";
 import { initialMediaQuery, MediaBrowser } from "../MediaBrowser/MediaBrowser";
 import { MediaDialog } from "../MediaDialog";
 import { MediaUploads } from "../MediaUploads/MediaUploads";
+import { useMediaDrop } from "../useMediaDrop";
 
 import type { MediaAsset } from "@nextpress/shared/media";
 
@@ -27,7 +28,6 @@ export function MediaPicker({
   documents = false,
   mode,
   title,
-  uploadLabel,
 }: {
   limit?: number;
   documents?: boolean;
@@ -42,12 +42,14 @@ export function MediaPicker({
   const text = useTranslations("media");
   const documentText = useTranslations("documents");
   const { mutate } = useSWRConfig();
-  const panelPrefix = useId();
-  const libraryId = `${panelPrefix}-library`;
-  const uploadId = `${panelPrefix}-upload`;
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const { droppedFiles, setDroppedFiles, dropAreaProps, dropOverlay } =
+    useMediaDrop();
   const [query, setQuery] = useState(initialMediaQuery);
   const [selected, setSelected] = useState<MediaAsset[]>([]);
-  const [view, setView] = useState<"library" | "upload">("library");
+  const [view, setView] = useState<"grid" | "list">(
+    documents ? "list" : "grid",
+  );
 
   function toggle(asset: MediaAsset) {
     setSelected((current) => {
@@ -66,21 +68,18 @@ export function MediaPicker({
   function handleUpload(assets: MediaAsset[], complete: boolean) {
     void mutate(isMediaBrowseKey);
 
-    const latestAsset = assets.at(-1);
-
-    if (!complete || !latestAsset) {
-      return;
+    if (complete) {
+      setSelected((current) =>
+        limit === 1
+          ? assets.slice(-1)
+          : [...current, ...assets].slice(0, limit),
+      );
     }
-
-    setSelected((current) =>
-      limit === 1 ? [latestAsset] : [...current, ...assets].slice(0, limit),
-    );
-    setQuery(initialMediaQuery);
-    setView("library");
   }
 
   return (
     <MediaDialog
+      className="admin-media-selection-dialog"
       title={
         title ??
         (limit === 1
@@ -93,78 +92,56 @@ export function MediaPicker({
       }
       onClose={onCancel}
     >
-      <div className="admin-tab-stack">
-        <TabStrip
-          label={documents ? text("documents") : text("library")}
-          active={view}
-          tabs={[
-            {
-              id: "library",
-              panelId: libraryId,
-              label: documents ? text("documents") : text("library"),
-            },
-            {
-              id: "upload",
-              panelId: uploadId,
-              label:
-                uploadLabel ??
-                (documents ? documentText("upload") : text("upload")),
-            },
-          ]}
-          onSelect={setView}
+      <MediaUploads
+        integrated
+        droppedFiles={droppedFiles}
+        onDroppedFilesHandled={() => setDroppedFiles(null)}
+        pickerRef={pickerRef}
+        documents={documents}
+        all={mixed}
+        multiple={limit !== 1}
+        folderId={query.folderId ?? null}
+        onAssetUploaded={() => void mutate(isMediaBrowseKey)}
+        onUploaded={handleUpload}
+      />
+      <div className="admin-media-dialog-content">
+        <MediaBrowser
+          dropAreaProps={dropAreaProps}
+          dropOverlay={dropOverlay}
+          query={query}
+          documents={documents}
+          all={mixed}
+          view={view}
+          onView={setView}
+          onQuery={setQuery}
+          onAsset={toggle}
+          selected={selected.map(({ id }) => id)}
+          onUploadTile={() => pickerRef.current?.click()}
+          showUploads={false}
         />
-        <TabPanel
-          className="admin-media-dialog-content min-h-64"
-          id={libraryId}
-          active={view === "library"}
-        >
-          {view === "library" && (
-            <MediaBrowser
-              query={query}
-              documents={documents}
-              all={mixed}
-              view={documents ? "list" : "grid"}
-              onQuery={setQuery}
-              onAsset={toggle}
-              selected={selected.map(({ id }) => id)}
-              showUploads={false}
-            />
-          )}
-        </TabPanel>
-        <TabPanel
-          className="admin-media-dialog-content min-h-64"
-          id={uploadId}
-          active={view === "upload"}
-        >
-          {view === "upload" && (
-            <MediaUploads
-              documents={documents}
-              all={mixed}
-              multiple={limit !== 1}
-              onUploaded={handleUpload}
-            />
-          )}
-        </TabPanel>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        {view === "library" && (
-          <span role="status">
-            {text("selected")} {selected.length} / {limit}
-          </span>
-        )}
+        <span role="status">
+          {text("selected")} {selected.length} / {limit}
+        </span>
         <div className="ms-auto flex items-center gap-2">
-          <AdminButton type="button" variant="ghost" onClick={onCancel}>
+          <AdminButton
+            type="button"
+            variant="ghost"
+            icon={FaXmark}
+            onClick={onCancel}
+          >
             {text("cancel")}
           </AdminButton>
-          {view === "library" && (
-            <AdminButton
-              type="button"
-              disabled={!selected.length || selected.length > limit}
-              onClick={() => onConfirm(selected)}
-            >
-              {text("confirm")}
-            </AdminButton>
-          )}
+          <AdminButton
+            type="button"
+            color="primary"
+            icon={FaCheck}
+            disabled={!selected.length || selected.length > limit}
+            onClick={() => onConfirm(selected)}
+          >
+            {text("confirm")}
+          </AdminButton>
         </div>
       </div>
     </MediaDialog>

@@ -14,7 +14,7 @@ import { LightboxThumbnails } from "./components/LightboxThumbnails";
 import { useSwipeNavigation } from "./hooks/useSwipeNavigation";
 import styles from "./MediaLightbox.module.css";
 
-import type { KeyboardEvent, RefObject } from "react";
+import type { CSSProperties, KeyboardEvent, RefObject } from "react";
 
 import type { MediaLightboxProps } from "./MediaLightbox.types";
 
@@ -30,6 +30,7 @@ export function MediaLightbox({
   onClose,
   label,
   className,
+  closeButtonClassName,
   ...viewer
 }: MediaLightboxProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -49,6 +50,7 @@ export function MediaLightbox({
     >
       <LightboxViewer
         {...viewer}
+        closeButtonClassName={closeButtonClassName}
         onClose={onClose}
         closeRef={closeRef}
         captionId={captionId}
@@ -70,6 +72,7 @@ function LightboxViewer({
   onClose,
   labels,
   thumbnails = false,
+  closeButtonClassName,
   closeRef,
   captionId,
 }: ViewerProps) {
@@ -79,6 +82,7 @@ function LightboxViewer({
   const total = images.length;
   const position = activeIndex(index, total);
   const image = images[position];
+  const stageStyle = imageStageStyle(image);
   const multiple = total > 1;
   const swipe = useSwipeNavigation(navigate);
 
@@ -150,7 +154,11 @@ function LightboxViewer({
         <button
           ref={closeRef}
           type="button"
-          className={styles.control}
+          className={
+            closeButtonClassName
+              ? `${styles.control} ${closeButtonClassName}`
+              : styles.control
+          }
           aria-label={labels.close}
           onClick={onClose}
         >
@@ -158,7 +166,13 @@ function LightboxViewer({
         </button>
       </div>
       <figure className={styles.figure}>
-        <div className={styles.stage} {...swipe}>
+        <div
+          className={
+            stageStyle ? `${styles.stage} ${styles.sizedStage}` : styles.stage
+          }
+          style={stageStyle}
+          {...swipe}
+        >
           {image && (
             <LightboxImage
               key={image.id}
@@ -191,9 +205,12 @@ function LightboxViewer({
             </>
           )}
         </div>
-        {(image?.title || image?.caption) && (
+        {(image?.title || image?.dimensions || image?.caption) && (
           <figcaption className={styles.caption}>
             {image.title && <p className={styles.title}>{image.title}</p>}
+            {image.dimensions && (
+              <p className={styles.dimensions}>{image.dimensions}</p>
+            )}
             {image.caption && <p id={captionId}>{image.caption}</p>}
           </figcaption>
         )}
@@ -213,6 +230,19 @@ function LightboxViewer({
 
 function activeIndex(index: number, total: number) {
   return Math.min(Math.max(Math.trunc(index) || 0, 0), Math.max(total - 1, 0));
+}
+
+function imageStageStyle(
+  image: MediaLightboxProps["images"][number] | undefined,
+) {
+  if (!image?.width || !image.height || image.width <= 0 || image.height <= 0) {
+    return undefined;
+  }
+
+  return {
+    "--media-lightbox-width": `${image.width}px`,
+    "--media-lightbox-aspect-ratio": `${image.width} / ${image.height}`,
+  } as CSSProperties;
 }
 
 /* Arrow keys move the caret in editable fields; leave them alone there. */

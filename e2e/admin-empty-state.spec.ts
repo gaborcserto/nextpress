@@ -120,7 +120,7 @@ test("Taxonomy empty states share Menus typography without a nested panel", asyn
         });
         expect(results.overflow).toBeLessThanOrEqual(1);
         expect(results.background).toBe(
-          theme === "Light" ? "oklch(1 0 0)" : "oklch(0.2533 0.016 252.42)",
+          theme === "Light" ? "rgb(255, 255, 255)" : "rgb(32, 36, 44)",
         );
         expect(parseFloat(results.border)).toBeGreaterThan(0);
         expect(parseFloat(results.radius)).toBeGreaterThan(0);

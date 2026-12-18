@@ -336,10 +336,13 @@ async function verifyFamily(family: "content" | "security") {
       database,
       `
     CREATE ROLE b04_runtime LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+    CREATE ROLE nextpress_dev_api LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
     REVOKE ALL ON DATABASE postgres, template0, template1 FROM PUBLIC;
     REVOKE ALL ON DATABASE ${database} FROM PUBLIC;
     GRANT CONNECT ON DATABASE ${database} TO b04_runtime;
+    GRANT CONNECT ON DATABASE ${database} TO nextpress_dev_api;
     ALTER SCHEMA public OWNER TO b04_runtime;
+    GRANT USAGE ON SCHEMA public TO nextpress_dev_api;
     CREATE SCHEMA b04_identity AUTHORIZATION b04_provisioner;
     CREATE TABLE b04_identity.marker(nonce text NOT NULL);
     INSERT INTO b04_identity.marker VALUES ('${nonce}');
@@ -383,6 +386,11 @@ async function verifyFamily(family: "content" | "security") {
       sql(
         container,
         database,
+        `GRANT SELECT ON "Media","Page","PageMedia","PageRevision" TO nextpress_dev_api;`,
+      );
+      sql(
+        container,
+        database,
         `INSERT INTO "Role" (id,name) VALUES ('b04-admin','ADMIN'),('b04-editor','EDITOR'),('b04-author','AUTHOR'),('b04-subscriber','SUBSCRIBER') ON CONFLICT DO NOTHING;`,
       );
 
@@ -403,7 +411,51 @@ async function verifyFamily(family: "content" | "security") {
         );
       }
 
-      if (process.argv.includes("--media-reconciliation-only")) {
+      const mediaDetailsId = "00000000-0000-4000-8000-000000000001";
+
+      if (process.argv.includes("--media-details-only")) {
+        await prisma.media.create({
+          data: {
+            id: mediaDetailsId,
+            url: `/media/${mediaDetailsId}`,
+            key: null,
+            mime: "image/jpeg",
+            filename: "legacy-media-details.jpg",
+            title: null,
+            originalMime: null,
+            size: null,
+            width: null,
+            height: null,
+            folderId: null,
+            uploadedById: null,
+            alt: null,
+            caption: null,
+            description: null,
+            updatedAt: null,
+          },
+        });
+      }
+
+      if (process.argv.includes("--media-details-only")) {
+        const databaseUrl = process.env.DATABASE_URL;
+
+        try {
+          process.env.DATABASE_URL = `postgresql://nextpress_dev_api:${password}@127.0.0.1:${port}/${database}`;
+          npm([
+            "--workspace",
+            "api",
+            "test",
+            "--",
+            "src/lib/services/media-details-runtime.integration.test.ts",
+            "--maxWorkers=1",
+            "--testTimeout=30000",
+          ]);
+        } finally {
+          process.env.DATABASE_URL = databaseUrl;
+        }
+
+        await prisma.media.delete({ where: { id: mediaDetailsId } });
+      } else if (process.argv.includes("--media-reconciliation-only")) {
         npm([
           "--workspace",
           "api",
@@ -438,6 +490,7 @@ async function verifyFamily(family: "content" | "security") {
           "src/lib/auth/user-administration.integration.test.ts",
           "src/lib/repos/content-transaction.integration.test.ts",
           "src/app/api/admin/navigation.integration.test.ts",
+          "src/lib/services/content-editorial-actions.integration.test.ts",
           "--maxWorkers=1",
           "--testTimeout=30000",
         ]);
@@ -634,6 +687,7 @@ const privateDraftHttpOnly = process.argv.includes("--private-draft-http-only");
 const privateDraftHttpAfterPersistence = process.argv.includes(
   "--private-draft-http-after-persistence",
 );
+const mediaDetailsOnly = process.argv.includes("--media-details-only");
 
 if (family !== "content" && family !== "security") {
   throw new Error("Specify content or security");
@@ -645,6 +699,7 @@ if (
     privateDraftPreviewOnly ||
     privateDraftHttpOnly ||
     privateDraftHttpAfterPersistence ||
+    mediaDetailsOnly ||
     process.argv.includes("--working-aggregate-only") ||
     process.argv.includes("--legacy-backfill-fence-only")) &&
   family !== "content"

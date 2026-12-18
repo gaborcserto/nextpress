@@ -251,7 +251,13 @@ export async function listTagsWithUsage(): Promise<TagWithUsageDto[]> {
 }
 
 export async function listTaxonomyPage(
-  { type, q, sort = "name", direction = "asc" }: TaxonomyListFilters,
+  {
+    type,
+    q,
+    sort = "name",
+    direction = "asc",
+    usage = "all",
+  }: TaxonomyListFilters,
   page: number,
   limit: number,
 ) {
@@ -265,6 +271,11 @@ export async function listTaxonomyPage(
     usedCount: Prisma.sql`"usedCount"`,
   };
   const order = direction === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+  // Unused tags have no posts, so they are cleanup candidates.
+  const unusedOnly = usage === "unused";
+  const unusedHaving = unusedOnly
+    ? Prisma.sql`HAVING count(post.id) = 0`
+    : Prisma.empty;
 
   return prisma.$transaction(
     async (tx) => {
@@ -276,13 +287,25 @@ export async function listTaxonomyPage(
       LEFT JOIN "Page" AS post ON post.id = link."pageId" AND post.type = 'POST'
       WHERE ${where}
       GROUP BY t.id
+      ${unusedHaving}
       ORDER BY ${columns[sort]} ${order}, t.id ASC
       LIMIT ${limit} OFFSET ${offset}
     `;
 
-      const [{ total } = { total: 0 }] = await tx.$queryRaw<
-        { total: number }[]
-      >`
+      const [{ total } = { total: 0 }] = unusedOnly
+        ? await tx.$queryRaw<{ total: number }[]>`
+      SELECT count(*)::integer AS total
+      FROM (
+        SELECT t.id
+        FROM "Taxonomy" AS t
+        LEFT JOIN "PageOnTaxonomy" AS link ON link."taxonomyId" = t.id
+        LEFT JOIN "Page" AS post ON post.id = link."pageId" AND post.type = 'POST'
+        WHERE ${where}
+        GROUP BY t.id
+        HAVING count(post.id) = 0
+      ) AS unused_tags
+    `
+        : await tx.$queryRaw<{ total: number }[]>`
       SELECT count(*)::integer AS total FROM "Taxonomy" AS t WHERE ${where}
     `;
 

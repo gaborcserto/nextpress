@@ -10,33 +10,30 @@ async function signIn(page: Page) {
   await expect(page).not.toHaveURL(/sign-in/);
 }
 
-test("post cover uploader matches the excerpt editor width", async ({
+test("post cover uploader stays inside its publishing section", async ({
   page,
 }) => {
   await signIn(page);
   await page.goto("/admin/posts/new");
 
-  const intro = page
+  const coverSection = page
     .locator("section.admin-surface")
-    .filter({ has: page.getByRole("heading", { name: "Intro" }) });
-  const excerpt = intro.getByRole("textbox", { name: "Excerpt (lead)" });
-  const dropzone = intro.locator("section.border-dashed");
-  await expect(excerpt).toBeVisible();
+    .filter({ has: page.getByRole("heading", { name: "Cover image" }) });
+  const dropzone = coverSection.locator("section.border-dashed");
+  await expect(coverSection).toBeVisible();
   await expect(dropzone).toBeVisible();
 
-  const [excerptBox, dropzoneBox] = await Promise.all([
-    excerpt.boundingBox(),
+  const [sectionBox, dropzoneBox] = await Promise.all([
+    coverSection.boundingBox(),
     dropzone.boundingBox(),
   ]);
 
-  if (!excerptBox || !dropzoneBox) {
-    throw new Error("Post intro editor or cover dropzone is not measurable");
+  if (!sectionBox || !dropzoneBox) {
+    throw new Error("Cover section or dropzone is not measurable");
   }
 
-  expect(Math.abs(dropzoneBox.x - excerptBox.x)).toBeLessThanOrEqual(1);
-  expect(
-    Math.abs(
-      dropzoneBox.x + dropzoneBox.width - excerptBox.x - excerptBox.width,
-    ),
-  ).toBeLessThanOrEqual(1);
+  expect(dropzoneBox.x).toBeGreaterThanOrEqual(sectionBox.x);
+  expect(dropzoneBox.x + dropzoneBox.width).toBeLessThanOrEqual(
+    sectionBox.x + sectionBox.width + 1,
+  );
 });

@@ -5,6 +5,8 @@ import useSWR from "swr";
 
 import {
   ContentList,
+  useBulkContentAction,
+  useDuplicateContent,
   type ContentListItem,
 } from "@/features/content/ContentList";
 import { jsonFetcher } from "@/lib/api";
@@ -19,6 +21,8 @@ export default function PagesListScreen() {
 
   const { items, error, isLoading, mutate, pagination, query } = usePagesList();
   const { deletingId, deletePage } = useDeletePage(async () => mutate());
+  const runBulkAction = useBulkContentAction("/api/pages", () => mutate());
+  const duplicatePage = useDuplicateContent("/api/pages");
   const { data: pagePaths } = useSWR("/api/admin/page-hierarchy", async (url) =>
     PagePathRowsSchema.parse(await jsonFetcher<unknown>(url)),
   );
@@ -31,6 +35,7 @@ export default function PagesListScreen() {
   };
   const mapped: ContentListItem[] = items.map((p) => ({
     id: p.id,
+    workingVersion: p.workingVersion,
     title: p.title,
     authorName: p.authorName,
     typeLabel: labels[resolvePageType(p.layout ?? "STANDARD")],
@@ -69,6 +74,8 @@ export default function PagesListScreen() {
         onRetryAction={() => void mutate()}
         deletingId={deletingId}
         onDeleteAction={deletePage}
+        onBulkAction={runBulkAction}
+        onDuplicateAction={duplicatePage}
       />
     </>
   );

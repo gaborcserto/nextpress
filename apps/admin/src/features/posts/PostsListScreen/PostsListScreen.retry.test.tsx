@@ -44,6 +44,7 @@ const list = (title: string) => ({
       status: "DRAFT",
       publishedAt: null,
       publicationState: "DRAFT",
+      workingVersion: 0,
       slug: "one",
       title,
       excerpt: null,
@@ -226,7 +227,7 @@ it("shows the posts error and recovers through the Retry control", async () => {
     "Unable to load posts. Please try again.",
   );
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  await screen.findByRole("link", { name: "Edit Updated" });
+  await screen.findByRole("link", { name: "Updated" });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
@@ -252,14 +253,14 @@ it("hides retained posts while displaying a revalidation error", async () => {
     </>,
     { wrapper },
   );
-  await screen.findByRole("link", { name: "Edit Original" });
+  await screen.findByRole("link", { name: "Original" });
   fireEvent.click(screen.getByRole("button", { name: "Revalidate" }));
   await screen.findByRole("alert");
   expect(
-    screen.queryByRole("link", { name: "Edit Original" }),
+    screen.queryByRole("link", { name: "Original" }),
   ).not.toBeInTheDocument();
   expect(cache.get("/api/post?page=1").data).toEqual(list("Original"));
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  await screen.findByRole("link", { name: "Edit Updated" });
+  await screen.findByRole("link", { name: "Updated" });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

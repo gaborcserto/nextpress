@@ -3,27 +3,16 @@
 import { PageDestinationSchema } from "@nextpress/shared/page-document";
 import { useEffect, useRef, useState } from "react";
 import {
-  BsLink45Deg,
-  BsX,
-  BsTypeBold,
-  BsTypeItalic,
-  BsTypeStrikethrough,
-  BsTypeUnderline,
   BsCode,
   BsCodeSlash,
-  BsQuote,
-  BsListUl,
-  BsListOl,
-  BsTextLeft,
-  BsTextCenter,
-  BsTextRight,
-  BsJustify,
-  BsTypeH2,
-  BsTypeH3,
-  BsTypeH4,
-  BsTypeH5,
-  BsTypeH6,
   BsImage,
+  BsLink45Deg,
+  BsListUl,
+  BsQuote,
+  BsThreeDots,
+  BsTypeBold,
+  BsTypeItalic,
+  BsX,
 } from "react-icons/bs";
 import { Editor, Range, Transforms, type RangeRef } from "slate";
 import { HistoryEditor } from "slate-history";
@@ -37,24 +26,45 @@ import {
   AdminIconButton,
   AdminToggleButton,
 } from "@/ui/primitives/Buttons";
+import {
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownTrigger,
+} from "@/ui/primitives/Dropdown";
+import { Select } from "@/ui/primitives/Select";
 
 import { insertRichAsset } from "./slate.assets";
-import { ICON_SIZE } from "./slate.constants";
+import { ICON_SIZE, OVERFLOW_SLATE_TOOLS } from "./slate.constants";
 import {
-  toggleMark,
-  isMarkActive,
-  toggleBlock,
-  isBlockActive,
-  setAlign,
+  clearInlineFormatting,
   getActiveAlign,
-  toggleHeading,
-  isHeadingActive,
+  getBlockTypeChoice,
+  isBlockActive,
+  isMarkActive,
+  parseBlockTypeChoice,
+  setAlign,
+  setBlockTypeChoice,
+  toggleBlock,
+  toggleMark,
 } from "./slate.utils";
+import styles from "./SlateToolbar.module.css";
 
 import type { MediaAsset } from "@nextpress/shared/media";
 import type { ReactNode } from "react";
 
-import type { ToolbarProps } from "./slate.types";
+import type { Align } from "./slate.d";
+import type { SlateToolName, ToolbarProps } from "./slate.types";
+
+const alignments = [
+  { value: "left", label: "alignLeft" },
+  { value: "center", label: "alignCenter" },
+  { value: "right", label: "alignRight" },
+  { value: "justify", label: "justify" },
+] as const satisfies readonly {
+  value: Align;
+  label: "alignLeft" | "alignCenter" | "alignRight" | "justify";
+}[];
 
 function SlateToolbarButton({
   active,
@@ -87,21 +97,129 @@ function SlateToolbarButton({
   );
 }
 
+function ToolbarDivider() {
+  return <span aria-hidden="true" className={styles.divider} />;
+}
+
+function BlockTypeSelect() {
+  const translate = useTranslations();
+  const editor = useSlate();
+
+  return (
+    <Select
+      aria-label={translate("editor.blockType")}
+      className={styles.blockType}
+      value={getBlockTypeChoice(editor)}
+      options={[
+        { value: "paragraph", label: translate("editor.paragraph") },
+        { value: "heading-2", label: translate("editor.headingTwo") },
+        { value: "heading-3", label: translate("editor.headingThree") },
+        { value: "heading-4", label: translate("editor.headingFour") },
+      ]}
+      onChangeAction={(value) => {
+        const choice = parseBlockTypeChoice(value);
+
+        if (choice) {
+          setBlockTypeChoice(editor, choice);
+        }
+      }}
+    />
+  );
+}
+
+function OverflowFormatMenu({ tools }: { tools: readonly SlateToolName[] }) {
+  const translate = useTranslations();
+  const editor = useSlate();
+  const activeAlign = getActiveAlign(editor);
+
+  const has = (tool: SlateToolName) => tools.includes(tool);
+  const menuLabel = translate("editor.moreFormatting");
+
+  return (
+    <Dropdown>
+      <DropdownTrigger ariaLabel={menuLabel} className="admin-button-square">
+        <BsThreeDots size={ICON_SIZE} aria-hidden="true" />
+      </DropdownTrigger>
+      <DropdownMenu aria-label={menuLabel}>
+        {has("underline") && (
+          <DropdownItem
+            itemKey="underline"
+            role="menuitemcheckbox"
+            aria-checked={isMarkActive(editor, "underline")}
+            onClick={() => toggleMark(editor, "underline")}
+          >
+            {translate("editor.underline")}
+          </DropdownItem>
+        )}
+        {has("strikethrough") && (
+          <DropdownItem
+            itemKey="strikethrough"
+            role="menuitemcheckbox"
+            aria-checked={isMarkActive(editor, "strikethrough")}
+            onClick={() => toggleMark(editor, "strikethrough")}
+          >
+            {translate("editor.strikethrough")}
+          </DropdownItem>
+        )}
+        {has("numberedList") && (
+          <DropdownItem
+            itemKey="numbered-list"
+            role="menuitemcheckbox"
+            aria-checked={isBlockActive(editor, "numbered-list")}
+            onClick={() => toggleBlock(editor, "numbered-list")}
+          >
+            {translate("editor.numberedList")}
+          </DropdownItem>
+        )}
+        {has("align") &&
+          alignments.map(({ value, label }) => (
+            <DropdownItem
+              key={value}
+              itemKey={`align-${value}`}
+              role="menuitemradio"
+              aria-checked={activeAlign === value}
+              onClick={() => setAlign(editor, value)}
+            >
+              {translate(`editor.${label}`)}
+            </DropdownItem>
+          ))}
+        {has("clearFormatting") && (
+          <DropdownItem
+            itemKey="clear-formatting"
+            onClick={() => clearInlineFormatting(editor)}
+          >
+            {translate("editor.clearFormatting")}
+          </DropdownItem>
+        )}
+      </DropdownMenu>
+    </Dropdown>
+  );
+}
+
 export default function SlateToolbar({
   onToggleCodeViewAction,
   isCodeView,
+  tools,
   children,
+  assetActions,
 }: ToolbarProps) {
   const translate = useTranslations();
 
   const editor = useSlate();
-  const activeAlign = getActiveAlign(editor);
+
+  const has = (tool: SlateToolName) => tools.includes(tool);
+  const overflowTools = OVERFLOW_SLATE_TOOLS.filter(has);
+  const codeViewLabel = isCodeView
+    ? translate("revisions.backToEditor")
+    : "JSON code view";
 
   return (
-    <div className="border-b border-(--surface-border) bg-(--surface-rail) p-2 rounded-t-(--radius-control)">
-      <div className="flex flex-wrap items-center gap-2">
-        {/* MARKS */}
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
+    <div className={styles.toolbar}>
+      <div className={styles.group}>
+        {has("blockType") && <BlockTypeSelect />}
+        {has("blockType") && has("bold") && <ToolbarDivider />}
+
+        {has("bold") && (
           <SlateToolbarButton
             title={translate("editor.bold")}
             active={isMarkActive(editor, "bold")}
@@ -109,7 +227,9 @@ export default function SlateToolbar({
           >
             <BsTypeBold size={ICON_SIZE} />
           </SlateToolbarButton>
+        )}
 
+        {has("italic") && (
           <SlateToolbarButton
             title={translate("editor.italic")}
             active={isMarkActive(editor, "italic")}
@@ -117,23 +237,11 @@ export default function SlateToolbar({
           >
             <BsTypeItalic size={ICON_SIZE} />
           </SlateToolbarButton>
+        )}
 
-          <SlateToolbarButton
-            title={translate("editor.underline")}
-            active={isMarkActive(editor, "underline")}
-            onClick={() => toggleMark(editor, "underline")}
-          >
-            <BsTypeUnderline size={ICON_SIZE} />
-          </SlateToolbarButton>
+        {has("link") && children}
 
-          <SlateToolbarButton
-            title={translate("editor.strikethrough")}
-            active={isMarkActive(editor, "strikethrough")}
-            onClick={() => toggleMark(editor, "strikethrough")}
-          >
-            <BsTypeStrikethrough size={ICON_SIZE} />
-          </SlateToolbarButton>
-
+        {has("inlineCode") && (
           <SlateToolbarButton
             title={translate("editor.inlineCode")}
             active={isMarkActive(editor, "code")}
@@ -141,71 +249,13 @@ export default function SlateToolbar({
           >
             <BsCodeSlash size={ICON_SIZE} />
           </SlateToolbarButton>
-        </div>
+        )}
 
-        <div
-          className="hidden h-6 w-px shrink-0 bg-(--surface-recessed) sm:block"
-          aria-hidden="true"
-        />
+        {(has("bulletedList") || has("quote") || has("image")) && (
+          <ToolbarDivider />
+        )}
 
-        {/* HEADINGS */}
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
-          <SlateToolbarButton
-            title={translate("editor.headingTwo")}
-            active={isHeadingActive(editor, 2)}
-            onClick={() => toggleHeading(editor, 2)}
-          >
-            <BsTypeH2 size={ICON_SIZE} />
-          </SlateToolbarButton>
-
-          <SlateToolbarButton
-            title={translate("editor.headingThree")}
-            active={isHeadingActive(editor, 3)}
-            onClick={() => toggleHeading(editor, 3)}
-          >
-            <BsTypeH3 size={ICON_SIZE} />
-          </SlateToolbarButton>
-
-          <SlateToolbarButton
-            title={translate("editor.headingFour")}
-            active={isHeadingActive(editor, 4)}
-            onClick={() => toggleHeading(editor, 4)}
-          >
-            <BsTypeH4 size={ICON_SIZE} />
-          </SlateToolbarButton>
-
-          <SlateToolbarButton
-            title={translate("editor.headingFive")}
-            active={isHeadingActive(editor, 5)}
-            onClick={() => toggleHeading(editor, 5)}
-          >
-            <BsTypeH5 size={ICON_SIZE} />
-          </SlateToolbarButton>
-
-          <SlateToolbarButton
-            title={translate("editor.headingSix")}
-            active={isHeadingActive(editor, 6)}
-            onClick={() => toggleHeading(editor, 6)}
-          >
-            <BsTypeH6 size={ICON_SIZE} />
-          </SlateToolbarButton>
-        </div>
-
-        <div
-          className="hidden h-6 w-px shrink-0 bg-(--surface-recessed) sm:block"
-          aria-hidden="true"
-        />
-
-        {/* BLOCKS */}
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
-          <SlateToolbarButton
-            title={translate("editor.quote")}
-            active={isBlockActive(editor, "blockquote")}
-            onClick={() => toggleBlock(editor, "blockquote")}
-          >
-            <BsQuote size={ICON_SIZE} />
-          </SlateToolbarButton>
-
+        {has("bulletedList") && (
           <SlateToolbarButton
             title={translate("editor.bulletedList")}
             active={isBlockActive(editor, "bulleted-list")}
@@ -213,84 +263,45 @@ export default function SlateToolbar({
           >
             <BsListUl size={ICON_SIZE} />
           </SlateToolbarButton>
+        )}
 
+        {has("quote") && (
           <SlateToolbarButton
-            title={translate("editor.numberedList")}
-            active={isBlockActive(editor, "numbered-list")}
-            onClick={() => toggleBlock(editor, "numbered-list")}
+            title={translate("editor.quote")}
+            active={isBlockActive(editor, "blockquote")}
+            onClick={() => toggleBlock(editor, "blockquote")}
           >
-            <BsListOl size={ICON_SIZE} />
+            <BsQuote size={ICON_SIZE} />
           </SlateToolbarButton>
-        </div>
+        )}
 
-        <div
-          className="hidden h-6 w-px shrink-0 bg-(--surface-recessed) sm:block"
-          aria-hidden="true"
-        />
+        {has("image") && <SlateInsertFileAction />}
+        {assetActions}
 
-        {/* ALIGN */}
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
-          <SlateToolbarButton
-            title={translate("editor.alignLeft")}
-            active={activeAlign === "left"}
-            onClick={() => setAlign(editor, "left")}
-          >
-            <BsTextLeft size={ICON_SIZE} />
-          </SlateToolbarButton>
+        {overflowTools.length > 0 && (
+          <>
+            <ToolbarDivider />
+            <OverflowFormatMenu tools={overflowTools} />
+          </>
+        )}
+      </div>
 
-          <SlateToolbarButton
-            title={translate("editor.alignCenter")}
-            active={activeAlign === "center"}
-            onClick={() => setAlign(editor, "center")}
-          >
-            <BsTextCenter size={ICON_SIZE} />
-          </SlateToolbarButton>
-
-          <SlateToolbarButton
-            title={translate("editor.alignRight")}
-            active={activeAlign === "right"}
-            onClick={() => setAlign(editor, "right")}
-          >
-            <BsTextRight size={ICON_SIZE} />
-          </SlateToolbarButton>
-
-          <SlateToolbarButton
-            title={translate("editor.justify")}
-            active={activeAlign === "justify"}
-            onClick={() => setAlign(editor, "justify")}
-          >
-            <BsJustify size={ICON_SIZE} />
-          </SlateToolbarButton>
-        </div>
-
-        <div
-          className="hidden h-6 w-px shrink-0 bg-(--surface-recessed) sm:block"
-          aria-hidden="true"
-        />
-        <SlateInsertFileAction />
-        <div
-          className="hidden h-6 w-px shrink-0 bg-(--surface-recessed) sm:block"
-          aria-hidden="true"
-        />
-
-        {children}
-
-        <div className="ml-auto shrink-0" />
-
-        {/* CODE VIEW */}
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
-          <SlateToolbarButton
-            title={
-              isCodeView
-                ? translate("revisions.backToEditor")
-                : "JSON code view"
-            }
-            active={isCodeView}
-            onClick={onToggleCodeViewAction}
-          >
-            <BsCode size={ICON_SIZE} />
-          </SlateToolbarButton>
-        </div>
+      <div className={styles.end}>
+        <AdminButton
+          type="button"
+          size="sm"
+          variant={isCodeView ? "solid" : "ghost"}
+          color={isCodeView ? "primary" : "default"}
+          aria-label={codeViewLabel}
+          aria-pressed={isCodeView}
+          onMouseDown={(e) => {
+            e.preventDefault();
+          }}
+          onClick={onToggleCodeViewAction}
+        >
+          <BsCode size={ICON_SIZE} aria-hidden="true" />
+          <span>JSON</span>
+        </AdminButton>
       </div>
     </div>
   );

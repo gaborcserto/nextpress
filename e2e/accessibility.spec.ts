@@ -37,7 +37,9 @@ async function signIn(page: Page) {
     .fill("Disposable browser passphrase 2026");
   await signInButton.click();
   await expect(page).toHaveURL(/\/admin$/, { timeout: 30_000 });
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: /^(Good|Welcome)/ }),
+  ).toBeVisible();
 }
 
 async function capture(page: Page, name: string) {
@@ -78,7 +80,7 @@ test("representative Admin dashboard and create-user dialog pass axe", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await expect(
-    page.getByRole("heading", { name: "Recently updated content" }),
+    page.getByRole("heading", { name: "Recently updated" }),
   ).toBeVisible();
 
   const theme = page.getByRole("button", { name: /^Theme:/ });

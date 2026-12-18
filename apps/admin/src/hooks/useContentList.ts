@@ -13,6 +13,7 @@ import type {
 import type { z } from "zod";
 
 export type ContentListResponse = z.infer<typeof ContentListSchema>;
+export type ContentCounts = ContentListResponse["counts"];
 type ListPagination = z.infer<typeof ListPaginationSchema>;
 export type ContentListQuery = {
   values: URLSearchParams;
@@ -22,7 +23,7 @@ export type ContentListQuery = {
 };
 export type ContentPagination = {
   page: number;
-  metadata?: ListPagination;
+  metadata?: ListPagination & { counts?: ContentCounts };
   busy: boolean;
   hasNextPage: boolean;
   onPageAction: (page: number) => void;

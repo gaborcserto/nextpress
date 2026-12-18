@@ -5,6 +5,16 @@
     --button-edge: var(--surface-border);
     --button-ink: var(--text-primary);
     --button-tint: var(--surface-hover);
+    --button-hover-fill: color-mix(
+      in srgb,
+      var(--button-fill),
+      var(--text-primary) 12%
+    );
+    --button-active-fill: color-mix(
+      in srgb,
+      var(--button-fill),
+      var(--text-primary) 20%
+    );
 
     display: inline-flex;
     align-items: center;
@@ -47,6 +57,41 @@
     --button-tint: var(--danger-text);
   }
 
+  :is(.admin-button-outline, .admin-button-ghost) {
+    --button-hover-fill: var(--surface-rail);
+    --button-active-fill: color-mix(
+      in srgb,
+      var(--surface-rail) 65%,
+      var(--accent-soft)
+    );
+  }
+
+  .admin-button-soft {
+    --button-hover-fill: var(--surface-hover);
+    --button-active-fill: color-mix(
+      in srgb,
+      var(--accent-soft) 80%,
+      var(--surface-bg)
+    );
+  }
+
+  :is(
+    .admin-button-outline.admin-button-error,
+    .admin-button-ghost.admin-button-error,
+    .admin-button-soft.admin-button-error
+  ) {
+    --button-hover-fill: color-mix(
+      in srgb,
+      var(--danger-fill) 12%,
+      var(--surface-bg)
+    );
+    --button-active-fill: color-mix(
+      in srgb,
+      var(--danger-fill) 20%,
+      var(--surface-bg)
+    );
+  }
+
   .admin-button-outline,
   .admin-button-ghost,
   .admin-button-soft {
@@ -70,20 +115,30 @@
     background: var(--accent-soft);
   }
 
+  .admin-button:not(:disabled, [aria-disabled="true"]):is(:hover) {
+    background: var(--button-hover-fill);
+  }
+
   .admin-button:not(:disabled, [aria-disabled="true"]):is(
-      :hover,
       :active,
       [aria-pressed="true"],
       .admin-button-active
     ) {
-    background: color-mix(in srgb, var(--button-fill), var(--text-primary) 12%);
+    background: var(--button-active-fill);
   }
 
   :is(.admin-button-outline, .admin-button-ghost, .admin-button-soft):not(
       :disabled,
       [aria-disabled="true"]
-    ):is(:hover, :active, [aria-pressed="true"], .admin-button-active) {
-    background: var(--surface-hover);
+    ):is(:hover) {
+    background: var(--button-hover-fill);
+  }
+
+  :is(.admin-button-outline, .admin-button-ghost, .admin-button-soft):not(
+      :disabled,
+      [aria-disabled="true"]
+    ):is(:active, [aria-pressed="true"], .admin-button-active) {
+    background: var(--button-active-fill);
   }
 
   .admin-button:is(:disabled, [aria-disabled="true"]) {

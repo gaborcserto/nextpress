@@ -83,6 +83,13 @@ it("uses a completed public variant and falls back if it is unavailable", () => 
     "/media/lake",
   );
   expect(image).not.toHaveAttribute("srcset");
+
+  fireEvent.error(image);
+
+  const fallback = screen.getByRole("img", { name: "Lake" });
+  expect(fallback.tagName).toBe("SPAN");
+  expect(fallback).toHaveStyle({ aspectRatio: "2400 / 1600" });
+  expect(document.querySelector("img")).not.toBeInTheDocument();
 });
 
 it("offers smaller variants when no derivative reaches the target edge", () => {

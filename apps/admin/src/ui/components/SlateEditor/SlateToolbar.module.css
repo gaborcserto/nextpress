@@ -1,0 +1,43 @@
+.toolbar {
+  position: sticky;
+  inset-block-start: calc(var(--admin-topbar-size, 3.75rem) + 0.75rem);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2);
+  border-block-end: var(--border-width) solid var(--admin-border-subtle);
+  background: var(--surface-toolbar);
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.blockType {
+  inline-size: 11rem;
+  min-block-size: 2.25rem;
+}
+
+.divider {
+  inline-size: var(--border-width);
+  block-size: 1.25rem;
+  margin-inline: var(--space-1);
+  background: var(--admin-border);
+}
+
+.end {
+  display: flex;
+  margin-inline-start: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toolbar {
+    transition: box-shadow var(--motion-fast);
+  }
+}

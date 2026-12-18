@@ -15,7 +15,7 @@ import {
 
 import { useTranslations } from "@/lib/i18n/use-translations";
 
-import { EMPTY_SLATE_VALUE } from "./slate.constants";
+import { DEFAULT_SLATE_TOOLS, EMPTY_SLATE_VALUE } from "./slate.constants";
 import styles from "./SlateEditor.module.css";
 import SlateToolbar, { SlateLinkActions } from "./SlateToolbar";
 
@@ -27,6 +27,9 @@ export default function SlateEditor({
   label: providedLabel,
   readOnly = false,
   compact = false,
+  tools = DEFAULT_SLATE_TOOLS,
+  embedded = false,
+  assetActions,
   value,
   onChangeAction,
 }: SlateEditorProps) {
@@ -208,7 +211,11 @@ export default function SlateEditor({
   };
 
   return (
-    <div className={styles.editor}>
+    <div
+      className={
+        embedded ? `${styles.editor} ${styles.embedded}` : styles.editor
+      }
+    >
       <Slate
         editor={editor}
         initialValue={safeValue}
@@ -217,6 +224,8 @@ export default function SlateEditor({
         <SlateToolbar
           onToggleCodeViewAction={toggleCodeViewAction}
           isCodeView={isCodeView}
+          tools={tools}
+          assetActions={!isCodeView && !readOnly ? assetActions : undefined}
         >
           {!isCodeView && !readOnly && (
             <>
@@ -286,17 +295,19 @@ export default function SlateEditor({
             </p>
           </div>
         ) : (
-          <Editable
-            readOnly={readOnly}
-            aria-label={label}
-            placeholder={translate("editor.placeholder")}
-            renderElement={renderElement}
-            renderLeaf={renderLeaf}
-            className={`${styles.content} p-4 focus-visible:outline-2 focus-visible:outline-(--focus-color)`}
-            style={{
-              minHeight: compact ? "5rem" : "clamp(13rem, 34dvh, 24rem)",
-            }}
-          />
+          <div>
+            <Editable
+              readOnly={readOnly}
+              aria-label={label}
+              placeholder={translate("editor.placeholder")}
+              renderElement={renderElement}
+              renderLeaf={renderLeaf}
+              className={`${styles.content} ${compact ? styles.compact : ""} p-4 focus-visible:outline-2 focus-visible:outline-(--focus-color)`}
+              style={{
+                minHeight: compact ? "5rem" : "clamp(13rem, 34dvh, 24rem)",
+              }}
+            />
+          </div>
         )}
       </Slate>
     </div>

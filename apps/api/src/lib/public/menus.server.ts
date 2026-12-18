@@ -36,25 +36,24 @@ export async function getPublicMenus() {
         items.filter((item) => item.kind === kind).map((item) => item.value);
       const now = new Date();
 
-      const [content, taxonomies] = await Promise.all([
-        tx.page.findMany({
-          where: { id: { in: ids("content") }, ...publicPublicationWhere(now) },
-          select: {
-            id: true,
-            title: true,
-            slug: true,
-            type: true,
-            layout: true,
-          },
-        }),
-        tx.taxonomy.findMany({
-          where: {
-            id: { in: ids("taxonomy") },
-            type: { in: ["CATEGORY", "TAG"] },
-          },
-          select: { id: true, type: true, slug: true, name: true },
-        }),
-      ]);
+      const content = await tx.page.findMany({
+        where: { id: { in: ids("content") }, ...publicPublicationWhere(now) },
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          type: true,
+          layout: true,
+        },
+      });
+
+      const taxonomies = await tx.taxonomy.findMany({
+        where: {
+          id: { in: ids("taxonomy") },
+          type: { in: ["CATEGORY", "TAG"] },
+        },
+        select: { id: true, type: true, slug: true, name: true },
+      });
 
       const paths = await publishedPagePaths(
         tx,

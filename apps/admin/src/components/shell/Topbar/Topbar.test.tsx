@@ -10,6 +10,7 @@ const { useSessionMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth/auth-client", () => ({ useSession: useSessionMock }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/ui/components/ThemeToggle", () => ({ ThemeToggle: () => null }));
 vi.mock("../Breadcrumbs", () => ({ Breadcrumbs: () => null }));
 vi.mock("../UserMenu", () => ({ UserMenu: () => null }));

@@ -68,7 +68,7 @@ export function DisplayNameForm({
   return (
     <form
       id="admin-profile-form"
-      className="min-w-0 space-y-4"
+      className="w-full max-w-sm min-w-0 space-y-4"
       onSubmit={(event) => void saveProfile(event)}
     >
       <Input

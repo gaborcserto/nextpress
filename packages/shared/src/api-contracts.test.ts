@@ -9,6 +9,7 @@ import {
   PublicContentSchema,
   PublicPostSummarySchema,
   ContentListSchema,
+  BulkContentCommandSchema,
 } from "./api-contracts";
 import { readRichContent, serializeRichContent } from "./editorial/content";
 
@@ -24,6 +25,7 @@ describe("portable CMS contracts", () => {
       title: "Legacy",
       excerpt: null,
       updatedAt: "2026-01-01T00:00:00Z",
+      workingVersion: 0,
     };
 
     expect(
@@ -218,5 +220,64 @@ describe("navigation items", () => {
     });
 
     expect(item.visible).toBe(true);
+  });
+});
+
+describe("bulk content commands", () => {
+  const item = { id: "content-1", expectedVersion: 0 };
+
+  it("accepts publish, draft and addTag commands with versioned items", () => {
+    expect(
+      BulkContentCommandSchema.safeParse({ action: "publish", items: [item] })
+        .success,
+    ).toBe(true);
+    expect(
+      BulkContentCommandSchema.safeParse({ action: "draft", items: [item] })
+        .success,
+    ).toBe(true);
+    expect(
+      BulkContentCommandSchema.safeParse({
+        action: "addTag",
+        tagId: "tag-1",
+        items: [item],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects duplicate, empty and oversized selections", () => {
+    expect(
+      BulkContentCommandSchema.safeParse({
+        action: "publish",
+        items: [item, item],
+      }).success,
+    ).toBe(false);
+    expect(
+      BulkContentCommandSchema.safeParse({ action: "publish", items: [] })
+        .success,
+    ).toBe(false);
+
+    const tooMany = Array.from({ length: 101 }, (_, index) => ({
+      id: `content-${index}`,
+      expectedVersion: 0,
+    }));
+
+    expect(
+      BulkContentCommandSchema.safeParse({ action: "draft", items: tooMany })
+        .success,
+    ).toBe(false);
+  });
+
+  it("requires a tag for addTag and rejects unknown fields", () => {
+    expect(
+      BulkContentCommandSchema.safeParse({ action: "addTag", items: [item] })
+        .success,
+    ).toBe(false);
+    expect(
+      BulkContentCommandSchema.safeParse({
+        action: "publish",
+        items: [item],
+        tagId: "tag-1",
+      }).success,
+    ).toBe(false);
   });
 });

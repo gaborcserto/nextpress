@@ -13,6 +13,7 @@ const { editorState, listState } = vi.hoisted(() => ({
   listState: vi.fn(),
 }));
 // Exercise legacy load behavior after the server explicitly declines private admission.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
   apiFetch: vi.fn(

@@ -86,6 +86,7 @@ export async function getPageById(
     where: { ...contentReadWhere(opts?.actor), id: ref, type: typeFilter },
     include: {
       ...editorMediaInclude,
+      author: { select: { name: true } },
       listingTaxonomy: { select: { id: true, name: true, slug: true } },
     },
   });
@@ -103,6 +104,7 @@ export async function getPageById(
     },
     include: {
       ...editorMediaInclude,
+      author: { select: { name: true } },
       listingTaxonomy: { select: { id: true, name: true, slug: true } },
     },
   });
@@ -112,6 +114,42 @@ export async function getPageById(
   }
 
   return null;
+}
+
+/**
+ * Totals for the list header, scoped like the list itself but ignoring search
+ * and status filters so the counts describe the whole collection.
+ */
+export async function countPagesByState(opts: {
+  type: PageTypeLiteral;
+  actor?: ContentActor | null;
+}) {
+  const now = new Date();
+  const base: Prisma.PageWhereInput = {
+    type: opts.type,
+    ...contentReadWhere(opts.actor, now),
+  };
+
+  return prisma.$transaction(
+    async (tx) => {
+      const total = await tx.page.count({ where: base });
+
+      const published = await tx.page.count({
+        where: { AND: [base, editorialPublicationWhere("PUBLISHED", now)] },
+      });
+
+      const drafts = await tx.page.count({
+        where: { AND: [base, { status: "DRAFT" }] },
+      });
+
+      const scheduled = await tx.page.count({
+        where: { AND: [base, editorialPublicationWhere("SCHEDULED", now)] },
+      });
+
+      return { total, published, drafts, scheduled };
+    },
+    { isolationLevel: "RepeatableRead" },
+  );
 }
 
 export type ContentListFilters = z.infer<typeof PageListFiltersSchema> &
@@ -204,6 +242,7 @@ export async function listPages(
           author: { select: { name: true } },
           createdAt: true,
           updatedAt: true,
+          workingVersion: true,
         },
       });
 

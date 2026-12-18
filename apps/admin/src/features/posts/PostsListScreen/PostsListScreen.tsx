@@ -2,6 +2,8 @@
 
 import {
   ContentList,
+  useBulkContentAction,
+  useDuplicateContent,
   type ContentListItem,
 } from "@/features/content/ContentList";
 import { useTranslations } from "@/lib/i18n/use-translations";
@@ -13,9 +15,12 @@ export default function PostsListScreen() {
 
   const { items, error, isLoading, mutate, pagination, query } = usePostsList();
   const { deletingId, deletePost } = useDeletePost(async () => mutate());
+  const runBulkAction = useBulkContentAction("/api/post", () => mutate());
+  const duplicatePost = useDuplicateContent("/api/post");
 
   const mapped: ContentListItem[] = items.map((p) => ({
     id: p.id,
+    workingVersion: p.workingVersion,
     title: p.title,
     authorName: p.authorName,
     slug: p.slug,
@@ -41,6 +46,9 @@ export default function PostsListScreen() {
       onRetryAction={() => void mutate()}
       deletingId={deletingId}
       onDeleteAction={deletePost}
+      onBulkAction={runBulkAction}
+      onDuplicateAction={duplicatePost}
+      supportsTags
     />
   );
 }

@@ -162,7 +162,7 @@ test("centers Menus Save and Cancel across widths and keeps Save stable while pe
     .getByRole("textbox", { name: "Cím", exact: true })
     .fill("Button alignment fixture");
   await page
-    .getByRole("textbox", { name: /^URL-azonosító/ })
+    .getByRole("textbox", { name: "URL", exact: true })
     .fill("button-alignment-fixture");
   await page
     .locator('[contenteditable="true"]')

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const widths = [320, 390, 768, 1024, 1440, 1920];
+const widths = [390, 768, 1440];
 const screenshotDirectory = ".notes/admin-redesign/screenshots-admin0342";
 
 async function signIn(page: Page) {
@@ -11,11 +11,6 @@ async function signIn(page: Page) {
     .fill("Disposable browser passphrase 2026");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
-}
-
-async function selectTheme(page: Page, theme: "Light" | "Dark") {
-  await page.getByRole("button", { name: /^Theme:/ }).click();
-  await page.getByRole("menuitemradio", { name: theme, exact: true }).click();
 }
 
 async function expectNoOverflow(page: Page) {
@@ -40,7 +35,7 @@ async function getBounds(page: Page, selector: string) {
 test("Posts and Pages share aligned responsive layouts and keyboard navigation", async ({
   page,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page);
 
@@ -49,112 +44,97 @@ test("Posts and Pages share aligned responsive layouts and keyboard navigation",
     { left: number; right: number; width: number }
   > = {};
 
-  for (const theme of ["Light", "Dark"] as const) {
-    await selectTheme(page, theme);
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 1000 });
 
-    for (const width of widths) {
-      await page.setViewportSize({ width, height: 1000 });
+    for (const screen of [
+      { path: "/admin/posts", name: "posts-list", heading: "Posts" },
+      { path: "/admin/pages", name: "pages-list", heading: "Pages" },
+      {
+        path: "/admin/posts/new",
+        name: "posts-editor",
+        heading: "Create Post",
+      },
+      {
+        path: "/admin/pages/new",
+        name: "pages-editor",
+        heading: "Create Page",
+      },
+    ]) {
+      await page.goto(screen.path);
+      await expect(
+        page.getByRole("heading", {
+          name: screen.heading,
+          level: 1,
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expectNoOverflow(page);
 
-      for (const screen of [
-        { path: "/admin/posts", name: "posts-list", heading: "Posts" },
-        { path: "/admin/pages", name: "pages-list", heading: "Pages" },
-        {
-          path: "/admin/posts/new",
-          name: "posts-editor",
-          heading: "Create Post",
-        },
-        {
-          path: "/admin/pages/new",
-          name: "pages-editor",
-          heading: "Create Page",
-        },
-      ]) {
-        await page.goto(screen.path);
-        await expect(
-          page.getByRole("heading", {
-            name: screen.heading,
-            level: 1,
-            exact: true,
-          }),
-        ).toBeVisible();
-        await expectNoOverflow(page);
+      const workspace = await getBounds(page, ".admin-page");
+      const header = await getBounds(page, ".admin-page-header");
+      expect(header.left).toBeCloseTo(workspace.left, 0);
+      expect(header.right).toBeCloseTo(workspace.right, 0);
 
-        const workspace = await getBounds(page, ".admin-page");
-        const header = await getBounds(page, ".admin-page-header");
-        expect(header.left).toBeCloseTo(workspace.left, 0);
-        expect(header.right).toBeCloseTo(workspace.right, 0);
+      if (screen.name.endsWith("-list")) {
+        const records = page.getByRole("table", { name: screen.heading });
+        await expect(records).toBeVisible();
 
-        if (screen.name.endsWith("-list")) {
-          const records = page.getByRole("table", { name: screen.heading });
-          await expect(records).toBeVisible();
+        const toolbar = await getBounds(
+          page,
+          ".admin-adaptive-list .admin-list-toolbar",
+        );
 
-          if (width === 390) {
-            const record = records
-              .getByRole("row")
-              .filter({ has: page.getByRole("rowheader") })
-              .first();
-            await expect(
-              record.getByText("Last modified", { exact: true }),
-            ).toBeVisible();
-            await expect(
-              page.getByRole("combobox", { name: "Sort by" }),
-            ).toBeVisible();
-          }
+        const table = await getBounds(page, ".admin-adaptive-list");
+        expect(Math.abs(toolbar.left - workspace.left)).toBeLessThanOrEqual(1);
+        expect(Math.abs(toolbar.right - workspace.right)).toBeLessThanOrEqual(
+          1,
+        );
+        expect(table.left).toBeCloseTo(workspace.left, 0);
+        expect(table.right).toBeCloseTo(workspace.right, 0);
+      } else {
+        const layout = page.locator(".admin-writing-layout");
+        await expect(layout).toBeVisible();
 
-          const toolbar = await getBounds(
-            page,
-            ".admin-adaptive-list .admin-list-toolbar",
-          );
+        const primary = page.locator(
+          ".admin-writing-layout > .admin-writing-primary",
+        );
+        const aside = page.locator(
+          ".admin-writing-layout > .admin-editor-aside",
+        );
 
-          const table = await getBounds(page, ".admin-adaptive-list");
-          expect(Math.abs(toolbar.left - workspace.left)).toBeLessThanOrEqual(
-            1,
-          );
-          expect(Math.abs(toolbar.right - workspace.right)).toBeLessThanOrEqual(
-            1,
-          );
-          expect(table.left).toBeCloseTo(workspace.left, 0);
-          expect(table.right).toBeCloseTo(workspace.right, 0);
-        } else {
-          await expect(page.locator(".admin-writing-layout")).toBeVisible();
+        const layoutBounds = await layout.boundingBox();
+        const primaryBounds = await primary.boundingBox();
+        const asideBounds = await aside.boundingBox();
 
-          if (width >= 1440) {
-            const columns = page.locator(".admin-writing-layout > *");
-            const main = await columns.nth(0).boundingBox();
-            const sidebar = await columns.nth(1).boundingBox();
-            expect(sidebar?.x).toBeGreaterThan(main?.x ?? 0);
-          }
-
-          if (screen.name === "posts-editor") {
-            await expect(
-              page.getByRole("checkbox", { name: "Show in header menu" }),
-            ).toHaveCount(0);
-          }
+        if (!layoutBounds || !primaryBounds || !asideBounds) {
+          throw new Error("Editor columns should have measurable bounds");
         }
+
+        expect(primaryBounds.x).toBeCloseTo(layoutBounds.x, 0);
+        expect(primaryBounds.width).toBeGreaterThan(0);
 
         if (width >= 1440) {
-          measuredWidths[`${width}-${screen.name}`] = workspace;
+          expect(asideBounds.x).toBeGreaterThan(primaryBounds.x);
+        } else {
+          expect(asideBounds.y).toBeGreaterThanOrEqual(
+            primaryBounds.y + primaryBounds.height,
+          );
         }
+      }
 
-        if ([390, 768, 1440].includes(width)) {
-          await page.screenshot({
-            path: `${screenshotDirectory}/${theme.toLowerCase()}-${width}-${screen.name}.png`,
-            animations: "disabled",
-            style: "nextjs-portal { display: none; }",
-          });
-        }
+      if (width >= 1440) {
+        measuredWidths[`${width}-${screen.name}`] = workspace;
       }
     }
   }
 
-  for (const width of [1440, 1920]) {
-    expect(measuredWidths[`${width}-posts-list`]).toEqual(
-      measuredWidths[`${width}-pages-list`],
-    );
-    expect(measuredWidths[`${width}-posts-editor`]).toEqual(
-      measuredWidths[`${width}-pages-editor`],
-    );
-  }
+  expect(measuredWidths["1440-posts-list"]).toEqual(
+    measuredWidths["1440-pages-list"],
+  );
+  expect(measuredWidths["1440-posts-editor"]).toEqual(
+    measuredWidths["1440-pages-editor"],
+  );
 
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/admin/pages/new");

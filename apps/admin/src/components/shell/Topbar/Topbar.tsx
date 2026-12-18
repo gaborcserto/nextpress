@@ -18,6 +18,7 @@ import {
 } from "@/ui/primitives/Dropdown";
 
 import { Breadcrumbs } from "../Breadcrumbs";
+import { CommandPalette } from "../CommandPalette";
 import { UserMenu } from "../UserMenu";
 
 import type { MouseEvent } from "react";
@@ -98,6 +99,7 @@ export default function Topbar({
         </AdminButton>
         <Breadcrumbs />
         <div className="admin-topbar-controls">
+          <CommandPalette role={accountRole} />
           <Dropdown>
             <DropdownTrigger
               ariaLabel={translate("general.language.current", {

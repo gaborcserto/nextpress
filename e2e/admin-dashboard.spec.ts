@@ -137,8 +137,8 @@ test("aggregates both content types and opens scheduled and recent editors in Ch
   const theme = page.getByRole("button", { name: /^Theme:/ });
   await theme.click();
   await page.getByRole("menuitemradio", { name: "Light", exact: true }).click();
-  const schedule = page.getByRole("region", { name: "Scheduled publications" });
-  const recent = page.getByRole("region", { name: "Recently updated content" });
+  const schedule = page.getByRole("region", { name: "Up next" });
+  const recent = page.getByRole("region", { name: "Recently updated" });
   const scheduledLink = schedule.getByRole("link", {
     name: /Earlier scheduled page/,
   });
@@ -146,8 +146,10 @@ test("aggregates both content types and opens scheduled and recent editors in Ch
     "href",
     `/admin/pages/${earlier.id}`,
   );
-  await page.getByRole("button", { name: "Create" }).click();
-  await page.getByRole("menuitem", { name: "Create Post" }).click();
+  await expect(
+    schedule.getByRole("link", { name: "View scheduled" }),
+  ).toHaveAttribute("href", "/admin/pages?status=SCHEDULED");
+  await page.getByRole("link", { name: "New post", exact: true }).click();
   await expect(page).toHaveURL("/admin/posts/new");
   await page.goto("/admin");
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
@@ -202,7 +204,9 @@ test("requires an editorial role and keeps other owners' drafts out of author su
     scheduled: 0,
     missingPublicationDate: 0,
     recentContent: [],
+    recentDrafts: [],
     scheduledContent: [],
+    contentHealth: { postsWithoutCover: 0, imagesWithoutAlt: 0 },
   });
   const own = await createContent(
     page.request,

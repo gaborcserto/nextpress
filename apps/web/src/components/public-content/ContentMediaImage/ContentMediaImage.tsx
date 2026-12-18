@@ -64,6 +64,9 @@ export function ContentMediaImage({
   const load = useContext(PreviewMediaContext);
   const contentMedia = useContext(ContentMediaContext);
   const [failedVariant, setFailedVariant] = useState<string | null>(null);
+  const [unavailableSource, setUnavailableSource] = useState<string | null>(
+    null,
+  );
   const [viewerOpen, setViewerOpen] = useState(false);
   const id = src.startsWith("/media/")
     ? MediaIdSchema.safeParse(src.slice(7))
@@ -104,6 +107,22 @@ export function ContentMediaImage({
     return <GifPlayback src={src} alt={alt} width={width} height={height} />;
   }
 
+  if (unavailableSource === src) {
+    return (
+      <span
+        role={alt ? "img" : undefined}
+        aria-label={alt || undefined}
+        aria-hidden={!alt || undefined}
+        style={{
+          display: "block",
+          width: "100%",
+          aspectRatio: `${displayWidth} / ${displayHeight}`,
+          backgroundColor: "var(--color-surface-muted)",
+        }}
+      />
+    );
+  }
+
   const variant = id?.success
     ? selectImageVariant(availableVariants, variantEdge)
     : undefined;
@@ -127,10 +146,13 @@ export function ContentMediaImage({
         if (
           element?.complete &&
           element.currentSrc &&
-          element.naturalWidth === 0 &&
-          (srcSet || source !== src)
+          element.naturalWidth === 0
         ) {
-          setFailedVariant(src);
+          if (srcSet || source !== src) {
+            setFailedVariant(src);
+          } else {
+            setUnavailableSource(src);
+          }
         }
       }}
       src={source}
@@ -142,6 +164,8 @@ export function ContentMediaImage({
       onError={() => {
         if (srcSet || source !== src) {
           setFailedVariant(src);
+        } else {
+          setUnavailableSource(src);
         }
       }}
     />

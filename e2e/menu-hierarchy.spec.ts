@@ -99,10 +99,7 @@ test("persists a nested Group relationship on the assigned Header", async ({
       exact: true,
     }),
   });
-  await expect(homepageRow.getByText("System page")).toBeVisible();
-  await expect(
-    homepageRow.getByText("Published", { exact: true }),
-  ).toBeVisible();
+  await expect(homepageRow).toContainText("Published Homepage fixture");
 
   const addGroup = page.getByRole("button", { name: "Group", exact: true });
   await addGroup.click();

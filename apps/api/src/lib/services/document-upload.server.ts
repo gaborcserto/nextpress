@@ -1,5 +1,6 @@
 ﻿import "server-only";
 
+import { prisma } from "@nextpress/db/src/client";
 import {
   DocumentFilenameSchema,
   documentMime,
@@ -189,11 +190,25 @@ export async function uploadDocument(request: Request, actor: ContentActor) {
   contentWriteWhere(actor);
   const query = new URL(request.url).searchParams;
   const filename = DocumentFilenameSchema.safeParse(query.get("filename"));
+  const folderIds = query.getAll("folderId");
+  const folderId = folderIds[0] ?? null;
 
   if (
     !filename.success ||
-    query.size !== 1 ||
+    query.getAll("filename").length !== 1 ||
+    folderIds.length > 1 ||
+    [...query.keys()].some((key) => key !== "filename" && key !== "folderId") ||
     request.headers.get("content-type") !== documentMime
+  ) {
+    throw new MediaValidationError();
+  }
+
+  if (
+    folderId &&
+    !(await prisma.mediaFolder.findUnique({
+      where: { id: folderId },
+      select: { id: true },
+    }))
   ) {
     throw new MediaValidationError();
   }
@@ -211,6 +226,7 @@ export async function uploadDocument(request: Request, actor: ContentActor) {
     return await storeMedia(bytes, "pdf", documentMime, actor, {
       filename: filename.data,
       caption: filename.data.slice(0, -4),
+      folderId,
     });
   } finally {
     uploading = false;

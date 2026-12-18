@@ -142,6 +142,17 @@ export async function listMedia(actor: ContentActor) {
 export async function uploadMedia(input: unknown, actor: ContentActor) {
   contentWriteWhere(actor);
   const parsed = MediaUploadSchema.parse(input);
+
+  if (
+    parsed.folderId &&
+    !(await prisma.mediaFolder.findUnique({
+      where: { id: parsed.folderId },
+      select: { id: true },
+    }))
+  ) {
+    throw new MediaValidationError();
+  }
+
   const bytes = Buffer.from(parsed.data, "base64");
 
   if (
@@ -177,6 +188,7 @@ export async function uploadMedia(input: unknown, actor: ContentActor) {
 
   return storeMedia(normalized.data, normalized.extension, parsed.mime, actor, {
     filename: parsed.filename,
+    folderId: parsed.folderId,
     alt: parsed.alt,
     width: normalized.width,
     height: normalized.height,
@@ -194,6 +206,7 @@ export async function storeMedia(
     width?: number;
     height?: number;
     caption?: string;
+    folderId?: string | null;
   },
 ) {
   const key = `${randomUUID()}.${extension}`;
@@ -221,6 +234,7 @@ export async function storeMedia(
         url: `/media/${id}`,
         mime,
         filename: details.filename,
+        title: null,
         originalMime: mime,
         size: bytes.length,
         alt: details.alt,
@@ -228,6 +242,7 @@ export async function storeMedia(
         height: details.height,
         caption: details.caption,
         uploadedById: actor.id,
+        folderId: details.folderId ?? null,
       },
       select: libraryMetadata,
     });

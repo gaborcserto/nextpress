@@ -10,6 +10,7 @@ v1.0 is a production-ready, self-hosted CMS for a blog and general-purpose websi
 
 - Optional for v1.0: homepage slider, social media embeds, global Admin search, and Vercel as an additional deployment target.
 - Outside mandatory scope: standalone Galleries management, advanced image editing, general-purpose digital asset management, visual page builders, plugin systems, multisite, e-commerce, AI features, additional presets, secure PDF viewer, and production activation of private drafts, autosave and scheduled release.
+- A dedicated publishing calendar is deferred to a future milestone. Admin links the Dashboard Up next card to the Scheduled filter of the Posts and Pages lists until then.
 - Live Preview GIF playback in rich text and structured blocks remains deferred; those previews show a static first frame. Gallery and cover contexts retain their existing GIF behavior.
 
 ## Remaining work
@@ -18,8 +19,6 @@ P1 items block release. P2 items are required before release but can be schedule
 
 | Priority | Work                                | Acceptance summary                                                                                                                                                                                                                    |
 | -------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1       | Media Library folders               | Add database-backed virtual folders with nesting, navigation, moves, upload and picker context. Preserve asset identity, URLs, storage, references and variants. Validate authorization, cycles, batch behavior and safe deletion.    |
-| P1       | Gallery Pages                       | Complete selection, ordering, save and publish through the existing Page workflow. Preserve reference-safe deletion, responsive variants, accessible descriptions and no-JavaScript links.                                            |
 | P1       | Responsive video embeds             | Support a limited approved provider set with strict URL validation, sandboxing, privacy-conscious defaults, compatible CSP and responsive rendering. No arbitrary server fetch or user-supplied iframe markup.                        |
 | P1       | Editor media tools                  | Complete image insertion and replacement, suitable presentation controls, and integration with supported video and gallery content. Preserve serialization, validation, revisions, keyboard use, recovery, preview and authorization. |
 | P1       | Admin settings and users            | Complete Profile, Settings, Users and OAuth flows, including localized accessible forms, validation and recovery.                                                                                                                     |
@@ -34,6 +33,8 @@ P1 items block release. P2 items are required before release but can be schedule
 | P2       | Performance review                  | Measure Core Web Vitals, image delivery, pipeline cost, caching and revocation, query plans and capacity before optimization.                                                                                                         |
 | P2       | Release repository checks           | Verify hosted release protections, secrets handling and release artifacts.                                                                                                                                                            |
 
+MEDIA-02D and MEDIA-02E acceptance is complete. Authenticated development-runtime review verified live library search, MIME filtering, filename sorting and retry, plus Media details loading, editing, reference display, copy and image preview. A forced metadata-request outage showed one request per open, a visible error and explicit Retry recovery without automatic duplicate requests. The existing `bunny.jpg` identity, storage key, original bytes and published cover reference were preserved. A guarded PostgreSQL integration test calls the metadata service as the restricted `nextpress_dev_api` role against a legacy-shaped media row; additive column-level grants cover only the retention relations and aggregate snapshots the service reads. Rendered review covered English/light desktop and Hungarian/dark mobile states; private screenshots are retained under `.notes/admin-redesign/media-02d-visual/`. Guarded E2E verification applied all 30 migrations and preserved 12 legacy records. Folder workflows passed in Chromium, Firefox and WebKit; Gallery Page/lightbox behavior and live library search, filtering, sorting and pagination passed in the guarded browser suites. The existing five focused Chromium media tests had four passes and one stale-fixture failure; after correcting that fixture, the cover replacement/removal test passed separately.
+
 ## Open decisions
 
 - Whether to accept or defer the standards review recommendations and remaining maintainability criteria.
@@ -47,7 +48,7 @@ P1 items block release. P2 items are required before release but can be schedule
 
 ## Completed work
 
-The Admin UI foundation was reviewed, daisyUI was removed, and project-owned controls were consolidated. Protected image variants, bounded backfill, the shared image viewer and thumbnail behavior were implemented and integrated into Admin, published content and authenticated Live Preview. The shared media overlay was established. Confirmed media-reference, retention and locking defects were remediated with guarded verification. Runtime and migration database roles remain separate. Known limits include static-first-frame GIFs in rich-text and structured-block Live Preview.
+The Admin interface redesign is implemented across the application, including its shell, dashboard, editorial workflows, media library, menus, taxonomy, users, settings, localization and shared controls. Related API, persistence and shared media work is implemented. Focused Admin unit tests and the production build pass; visual and browser acceptance coverage is not fully established by those checks, and outstanding acceptance requirements remain release work. Settings segmented navigation unification is deferred; the current Settings TabStrip and Taxonomy navigation remain. The Admin UI foundation was reviewed, daisyUI was removed, and project-owned controls were consolidated. Protected image variants, the shared image viewer and thumbnail behavior are integrated across Admin and public content. Known limits include static-first-frame GIFs in rich-text and structured-block Live Preview.
 
 Historical reviews and verification records remain in Git history or ignored `.notes/`; this summary does not change their findings or status.
 

@@ -19,14 +19,15 @@ test("Admin shared styles render at desktop and mobile widths", async ({
   await signIn(page);
   await page.goto("/admin");
   await expect(
-    page.getByRole("heading", { name: "Content statistics" }),
+    page.getByRole("heading", { name: "Content", exact: true }),
   ).toBeVisible();
 
+  await expect(page.locator('[class*="__metrics"] li')).toHaveCount(4);
   const desktopDashboard = await page.evaluate(() => {
-    const grid = document.querySelector<HTMLElement>(
-      ".admin-dashboard-metrics",
+    const grid = document.querySelector<HTMLElement>('[class*="__metrics"]');
+    const card = document.querySelector<HTMLElement>(
+      '[class*="__metric"] a, a[class*="__metric"]',
     );
-    const card = document.querySelector<HTMLElement>(".admin-dashboard-stat");
 
     if (!grid || !card) {
       throw new Error("Dashboard statistics did not render");
@@ -35,16 +36,18 @@ test("Admin shared styles render at desktop and mobile widths", async ({
     const cardStyle = getComputedStyle(card);
 
     return {
-      columns: getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+      columns: new Set(
+        Array.from(grid.children, (item) => item.getBoundingClientRect().left),
+      ).size,
       background: cardStyle.backgroundColor,
-      border: cardStyle.borderTopWidth,
+      radius: cardStyle.borderTopLeftRadius,
       padding: cardStyle.padding,
     };
   });
 
   expect(desktopDashboard.columns).toBe(4);
   expect(desktopDashboard.background).not.toBe("rgba(0, 0, 0, 0)");
-  expect(desktopDashboard.border).toBe("1px");
+  expect(desktopDashboard.radius).not.toBe("0px");
   expect(desktopDashboard.padding).not.toBe("0px");
 
   const semanticStyles = await page.evaluate(() => {
@@ -60,59 +63,50 @@ test("Admin shared styles render at desktop and mobile widths", async ({
     systemBadge.className = "admin-badge admin-badge-info";
     document.body.append(systemBadge);
 
-    const rowList = document.createElement("ul");
-    rowList.className = "admin-overview-list";
-    rowList.innerHTML =
-      '<li><a class="admin-overview-row" href="#">Recent</a></li>';
-    document.body.append(rowList);
-
-    const busyButton = document.createElement("button");
-    busyButton.className = "admin-button";
-    busyButton.setAttribute("aria-busy", "true");
-    busyButton.innerHTML =
-      '<span class="admin-button-content"><span class="admin-button-content-state" id="normal">Normal</span><span class="admin-button-content-state admin-button-loading-content" id="loading">Loading</span></span>';
-    document.body.append(busyButton);
-    const normal = busyButton.querySelector("#normal");
-    const loading = busyButton.querySelector("#loading");
-
-    if (!normal || !loading) {
-      throw new Error("Button content states did not render");
-    }
-
-    const busyWidth = busyButton.getBoundingClientRect().width;
-    const normalVisibility = getComputedStyle(normal).visibility;
-    const loadingVisibility = getComputedStyle(loading).visibility;
-    busyButton.removeAttribute("aria-busy");
-
-    return {
-      statuses,
-      system: getComputedStyle(systemBadge).backgroundColor,
-      normalVisibility,
-      loadingVisibility,
-      idleNormalVisibility: getComputedStyle(normal).visibility,
-      idleLoadingVisibility: getComputedStyle(loading).visibility,
-      busyWidth,
-      idleWidth: busyButton.getBoundingClientRect().width,
-    };
+    return { statuses, system: getComputedStyle(systemBadge).backgroundColor };
   });
 
   expect(new Set(semanticStyles.statuses).size).toBe(3);
   expect(semanticStyles.statuses).not.toContain(semanticStyles.system);
-  expect(semanticStyles.normalVisibility).toBe("hidden");
-  expect(semanticStyles.loadingVisibility).toBe("visible");
-  expect(semanticStyles.idleNormalVisibility).toBe("visible");
-  expect(semanticStyles.idleLoadingVisibility).toBe("hidden");
-  expect(semanticStyles.idleWidth).toBe(semanticStyles.busyWidth);
 
-  const recentRow = page
-    .locator(".admin-overview-list .admin-overview-row")
-    .first();
-  await recentRow.hover();
-  const hoverBackground = await recentRow.evaluate(
-    (row) => getComputedStyle(row).backgroundColor,
+  await page.goto("/admin/settings/menus");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeDisabled();
+  await page.locator("#menu-add-item").click();
+  await expect(save).toBeEnabled();
+  const idleWidth = await save.evaluate(
+    (button) => button.getBoundingClientRect().width,
   );
-  expect(hoverBackground).not.toBe("rgba(0, 0, 0, 0)");
 
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/admin/navigation", async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+
+      return;
+    }
+
+    await pending;
+    await route.fulfill({ status: 409, json: { error: "Disposable check" } });
+  });
+
+  try {
+    await save.click();
+    await expect(save).toHaveAttribute("aria-busy", "true");
+    await expect(save).toBeDisabled();
+    await expect(save.locator(".admin-spinner")).toBeVisible();
+    expect(
+      await save.evaluate((button) => button.getBoundingClientRect().width),
+    ).toBe(idleWidth);
+  } finally {
+    release();
+  }
+
+  await expect(save).toBeEnabled();
+  await page.unroute("**/api/admin/navigation");
   await page.goto("/admin/posts");
   const desktopToolbar = page.locator(".admin-list-toolbar");
   const search = page.getByRole("searchbox", { name: "Search" });
@@ -124,9 +118,15 @@ test("Admin shared styles render at desktop and mobile widths", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin");
   const mobileColumns = await page
-    .locator(".admin-dashboard-metrics")
+    .locator('[class*="__metrics"]')
     .evaluate(
-      (grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+      (grid) =>
+        new Set(
+          Array.from(
+            grid.children,
+            (item) => item.getBoundingClientRect().left,
+          ),
+        ).size,
     );
   expect(mobileColumns).toBe(2);
 
@@ -138,7 +138,7 @@ test("Admin shared styles render at desktop and mobile widths", async ({
       (form) => getComputedStyle(form).gridTemplateColumns.split(" ").length,
     ),
   ).toBe(1);
-  const mobileSort = page.locator(".admin-mobile-sort");
+  const mobileSort = page.getByRole("group", { name: "Sort by" });
   await expect(mobileSort).toBeVisible();
   const sortGeometry = await mobileSort.evaluate((container) => {
     const select = container.querySelector(".select");

@@ -1,4 +1,4 @@
-﻿import { ContentRecordSchema } from "@nextpress/shared/api-contracts";
+import { ContentRecordSchema } from "@nextpress/shared/api-contracts";
 import { MediaAssetSchema } from "@nextpress/shared/media";
 import { expect, test } from "@playwright/test";
 
@@ -41,7 +41,7 @@ test("document uploads authorize attachments and revoke them after unpublishing"
     .getByLabel("Password", { exact: true })
     .fill("Disposable browser passphrase 2026");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).not.toHaveURL(/sign-in/);
+  await expect(page).not.toHaveURL(/sign-in/, { timeout: 30_000 });
   await page.goto("/admin/documents");
   await expect(page).toHaveURL(/\/admin\/media\?kind=document/);
   await expect(
@@ -66,8 +66,13 @@ test("document uploads authorize attachments and revoke them after unpublishing"
     ).toBeLessThanOrEqual(width);
   }
 
+  await page.getByRole("button", { name: "Upload files" }).click();
   await page.getByLabel("Upload PDFs").setInputFiles([
-    { name: "Árvíztűrő.pdf", mimeType: "application/pdf", buffer: samplePdf() },
+    {
+      name: "Árvíztűrő.pdf",
+      mimeType: "application/pdf",
+      buffer: samplePdf(),
+    },
     {
       name: "malformed.pdf",
       mimeType: "application/pdf",
@@ -81,12 +86,13 @@ test("document uploads authorize attachments and revoke them after unpublishing"
   ]);
   const asset = MediaAssetSchema.parse(await (await uploaded).json());
 
-  await expect(page.getByText("Uploaded", { exact: true })).toHaveCount(1);
+  await expect(page.getByText(/KiB · Uploaded$/)).toHaveCount(1);
   await expect(
     page.getByText("Upload failed. Check the file or try again."),
   ).toHaveCount(2);
-  await page.getByRole("button", { name: /Árvíztűrő/ }).click();
-  await page.getByLabel("Display title").fill("Annual report");
+  await page.getByRole("button", { name: /^Árvíztűrő Árvíztűrő\.pdf/ }).click();
+  await page.getByRole("button", { name: "Edit display title" }).click();
+  await page.getByLabel("Display title", { exact: true }).fill("Annual report");
   await page.getByRole("button", { name: "Save metadata" }).click();
   await expect(page.getByText("Metadata saved.")).toBeVisible();
 
@@ -115,17 +121,23 @@ test("document uploads authorize attachments and revoke them after unpublishing"
 
   await page.goto(`/admin/pages/${article.id}`);
   const addPdf = page.getByRole("button", { name: "Add PDF document" });
-  const picker = page.getByRole("dialog", { name: "Choose PDF" });
+  const picker = page.getByRole("dialog", {
+    name: "Select from Media Library",
+  });
   const report = picker.getByRole("button", { name: /Annual report/ });
   await addPdf.click();
   await report.press("Enter");
   await picker.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByLabel("Display title")).toHaveCount(0);
+  await expect(page.getByLabel("Display title", { exact: true })).toHaveCount(
+    0,
+  );
 
   await addPdf.click();
   await report.click();
-  await picker.getByRole("button", { name: "Use selection" }).click();
-  await page.getByLabel("Display title").fill("Annual report download");
+  await picker.getByRole("button", { name: "Use this file" }).click();
+  await page
+    .getByLabel("Display title", { exact: true })
+    .fill("Annual report download");
   await page
     .getByRole("group", { name: "Content assets" })
     .getByLabel("Description")
@@ -190,13 +202,15 @@ test("document uploads authorize attachments and revoke them after unpublishing"
   await page.goto(`${origin}/admin/posts/${post.id}`);
   await addPdf.click();
   await report.click();
-  await picker.getByRole("button", { name: "Use selection" }).click();
+  await picker.getByRole("button", { name: "Use this file" }).click();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: /^Saved$/ }),
   ).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Display title")).toHaveValue("Annual report");
+  await expect(page.getByLabel("Display title", { exact: true })).toHaveValue(
+    "Árvíztűrő",
+  );
   expect((await request.get(`${web}${path}`)).status()).toBe(404);
 
   const hu = await browser.newContext({
@@ -210,9 +224,10 @@ test("document uploads authorize attachments and revoke them after unpublishing"
     const library = await hu.newPage();
     await library.goto(`${origin}/admin/documents`);
     await expect(
-      library.getByRole("heading", { name: "Dokumentumtár" }),
+      library.getByRole("heading", { name: "Médiatár" }),
     ).toBeVisible();
-    await expect(library.getByLabel("PDF-fájlok feltöltése")).toBeVisible();
+    await library.getByRole("button", { name: "Fájlok feltöltése" }).click();
+    await expect(library.getByLabel("PDF-fájlok feltöltése")).toBeAttached();
   } finally {
     await hu.close();
   }

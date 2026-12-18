@@ -137,7 +137,7 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
     const titleLink = row.getByRole("link", { name: title, exact: true });
     await expect(titleLink).toBeVisible();
     await expect(
-      row.getByRole("button", { name: `Delete ${title}` }),
+      row.getByRole("button", { name: `Actions for ${title}` }),
     ).toBeVisible();
     await expect(
       table.getByRole("columnheader", { name: "Last modified" }),
@@ -145,7 +145,9 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
     await expect(
       table.getByRole("columnheader", { name: "Created" }),
     ).toHaveCount(0);
-    await expect(row.getByText("Created:", { exact: false })).toBeVisible();
+    const updatedAt = row.locator("time");
+    await expect(updatedAt).toHaveCount(1);
+    await expect(updatedAt).toHaveAttribute("datetime", /.+/);
     await expect(page.getByRole("combobox", { name: "Sort by" })).toBeVisible();
     await verifyGeometry(titleLink);
 
@@ -184,12 +186,16 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
     if (heading === "Pages") {
       const systems = table.getByRole("row").filter({ hasText: "System page" });
       await expect(systems).toHaveCount(2);
-      await expect(
-        systems.getByRole("button", { name: /^Delete Home$/ }),
-      ).toBeDisabled();
-      await expect(
-        systems.getByRole("button", { name: /^Delete Posts$/ }),
-      ).toBeDisabled();
+
+      for (const systemTitle of ["Home", "Posts"]) {
+        await systems
+          .getByRole("button", { name: `Actions for ${systemTitle}` })
+          .click();
+        await expect(
+          page.getByRole("menuitem", { name: "Delete", exact: true }),
+        ).toBeDisabled();
+        await page.keyboard.press("Escape");
+      }
     }
 
     for (const width of widths) {

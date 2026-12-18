@@ -30,6 +30,7 @@ function initials(name?: string | null) {
 
 export function UserAvatar({
   name,
+  ariaLabel,
   image,
   size = "sm",
   className = "",
@@ -39,9 +40,11 @@ export function UserAvatar({
   const { pixels, className: sizeClass } = avatarSizes[size];
   const safeImage = image ? safeImageUrl(image) : null;
   const src = safeImage ? normalizeAvatarUrl(safeImage, pixels) : null;
-  const accessibleName = name?.trim()
-    ? translate("avatarNamed", { name: name.trim() })
-    : translate("avatar");
+  const accessibleName =
+    ariaLabel ??
+    (name?.trim()
+      ? translate("avatarNamed", { name: name.trim() })
+      : translate("avatar"));
 
   return (
     <span

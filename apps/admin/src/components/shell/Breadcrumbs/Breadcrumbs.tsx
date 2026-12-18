@@ -76,6 +76,37 @@ export default function Breadcrumbs() {
 
   const detailId = isDetail ? last : null;
   const isPostDetail = isDetail && secondLast === "posts";
+  const userId =
+    segments.length === 4 && segments[1] === "users" && last === "edit"
+      ? segments[2]
+      : null;
+
+  useEffect(() => {
+    if (!userId) {
+      return;
+    }
+
+    const controller = new AbortController();
+    fetch("/api/admin/users", { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: unknown) => {
+        if (!Array.isArray(data)) {
+          return;
+        }
+
+        const user = data.find(
+          (entry) => entry?.id === decodeURIComponent(userId),
+        );
+        const title = user?.name || user?.email;
+
+        if (typeof title === "string") {
+          setDetailTitle({ id: userId, title });
+        }
+      })
+      .catch(() => {});
+
+    return () => controller.abort();
+  }, [userId]);
 
   // Fetch title for the current detail item
   useEffect(() => {
@@ -122,6 +153,13 @@ export default function Breadcrumbs() {
     // Override with loaded title when it matches the current detail id
     if (detailId && seg === detailId && detailTitle?.id === seg) {
       label = detailTitle.title;
+    }
+
+    if (userId && seg === userId) {
+      label =
+        detailTitle?.id === userId
+          ? detailTitle.title
+          : translate("users.unnamedAccount");
     }
 
     return [{ href, label, isLast }];

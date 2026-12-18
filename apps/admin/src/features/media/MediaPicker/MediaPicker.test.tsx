@@ -29,13 +29,42 @@ vi.mock("../MediaBrowser/MediaBrowser", () => ({
   MediaBrowser: ({
     onAsset,
     all,
+    view,
+    onView,
+    renderPanel,
   }: {
     onAsset: (value: typeof asset) => void;
     all?: boolean;
+    view: "grid" | "list";
+    onView: (view: "grid" | "list") => void;
+    renderPanel?: (helpers: {
+      moveAssets: (ids: string[]) => void;
+    }) => React.ReactNode;
   }) => (
-    <button type="button" data-mixed={all} onClick={() => onAsset(asset)}>
-      Existing image
-    </button>
+    <>
+      <button type="button" data-mixed={all} onClick={() => onAsset(asset)}>
+        Existing image
+      </button>
+      <button type="button" onClick={() => onView("list")}>
+        {view} view
+      </button>
+      {renderPanel?.({ moveAssets: vi.fn() })}
+    </>
+  ),
+}));
+vi.mock("../MediaDetails/MediaDetails", () => ({
+  MediaDetails: ({
+    id,
+    onUse,
+  }: {
+    id: string;
+    onUse?: (value: typeof asset) => void;
+  }) => (
+    <section aria-label={`Details for ${id}`}>
+      <button type="button" onClick={() => onUse?.(asset)}>
+        Use this image
+      </button>
+    </section>
   ),
 }));
 vi.mock("../MediaUploads/MediaUploads", () => ({
@@ -56,43 +85,42 @@ vi.mock("../MediaUploads/MediaUploads", () => ({
 }));
 
 describe("MediaPicker", () => {
-  it("keeps library selection across views and selects a newly uploaded image", () => {
+  it("selects and confirms a single choice", () => {
     const onConfirm = vi.fn();
     render(<MediaPicker onCancel={vi.fn()} onConfirm={onConfirm} />);
 
+    expect(screen.queryByRole("region", { name: /Details for/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Existing image" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Selected 1 / 1");
-    fireEvent.click(screen.getByRole("tab", { name: "Upload images" }));
-
-    expect(screen.queryByRole("status")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Use selection" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "grid view" }));
+    expect(screen.getByRole("button", { name: "list view" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Upload image" }));
-
-    expect(screen.getByRole("tab", { name: "Media Library" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.getByRole("button", { name: "Use selection" })).toBeEnabled();
+    expect(screen.queryByRole("tab")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Use selection" }));
     expect(onConfirm).toHaveBeenCalledWith([asset]);
   });
 
-  it("keeps the upload tab open after a partial batch and cancellation does not confirm", () => {
+  it("keeps multi-select counts and confirmation for limited pickers", () => {
+    const onConfirm = vi.fn();
+    render(<MediaPicker limit={2} onCancel={vi.fn()} onConfirm={onConfirm} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Existing image" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Selected 1 / 2");
+    fireEvent.click(screen.getByRole("button", { name: "Use selection" }));
+    expect(onConfirm).toHaveBeenCalledWith([asset]);
+  });
+
+  it("does not select a partial batch and cancellation does not confirm", () => {
     const onCancel = vi.fn();
     const onConfirm = vi.fn();
     render(<MediaPicker onCancel={onCancel} onConfirm={onConfirm} />);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Upload images" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Finish partial upload" }),
     );
 
-    expect(screen.getByRole("tab", { name: "Upload images" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.queryByRole("button", { name: "Use selection" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Use selection" }),
+    ).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledOnce();
     expect(onConfirm).not.toHaveBeenCalled();

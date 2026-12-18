@@ -26,6 +26,7 @@ const sunset: MediaLightboxImage = {
   width: 1600,
   height: 900,
   title: "Naplemente",
+  dimensions: "1,600 × 900 px",
   caption: "Siófok, 2026 nyara",
 };
 const gallery: MediaLightboxImage[] = [
@@ -148,6 +149,10 @@ describe("MediaLightbox", () => {
     expect(close).toHaveFocus();
     expect(displayed()).toHaveAccessibleName(sunset.alt);
     expect(within(dialog).getByText("Naplemente")).toBeVisible();
+    expect(within(dialog).getByText("1,600 × 900 px")).toBeVisible();
+    expect(
+      within(dialog).getByText("Naplemente").closest("figcaption"),
+    ).toContainElement(within(dialog).getByText("1,600 × 900 px"));
     expect(within(dialog).getAllByRole("button")).toEqual([close]);
     expect(within(dialog).queryByText(/kép .* közül/)).toBeNull();
 

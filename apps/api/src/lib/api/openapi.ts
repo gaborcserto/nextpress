@@ -27,6 +27,8 @@ import {
   ProviderDiscoverySchema,
   PublicContentIndexSchema,
   PublicContentIndexQuerySchema,
+  BulkContentCommandSchema,
+  BulkContentResultSchema,
 } from "@nextpress/shared/api-contracts";
 import {
   emailSchema,
@@ -51,6 +53,9 @@ import {
   MediaDetailsSchema,
   MediaEditSchema,
   MediaUploadSchema,
+  MediaFolderPageSchema,
+  MediaFolderMutationSchema,
+  MediaMoveSchema,
 } from "@nextpress/shared/media";
 import {
   RevisionActionSchema,
@@ -129,14 +134,19 @@ const schemas: Record<string, OpenAPIV3.SchemaObject> = {
   PrivateDraftSave: schema(WorkingAggregateSaveSchema.omit({ pageId: true })),
   ExecutePrivateReleases: schema(ExecutePrivateReleasesSchema),
   MediaUpload: schema(MediaUploadSchema),
+  MediaFolderMutation: schema(MediaFolderMutationSchema),
+  MediaMove: schema(MediaMoveSchema),
   RevisionInput: schema(RevisionInputSchema),
   RevisionAction: schema(RevisionActionSchema),
   RevisionList: schema(RevisionListSchema),
   RevisionRecord: schema(RevisionRecordSchema),
+  BulkContentCommand: schema(BulkContentCommandSchema),
+  BulkContentResult: schema(BulkContentResultSchema),
   MediaMetadata: schema(MediaMetadataSchema),
   ImageVariant: schema(ImageVariantSchema),
   MediaAsset: schema(MediaAssetSchema),
   MediaCollection: schema(MediaCollectionSchema),
+  MediaFolderPage: schema(MediaFolderPageSchema),
   MediaDetails: schema(MediaDetailsSchema),
   MediaEdit: schema(MediaEditSchema),
   PublicContentIndex: schema(PublicContentIndexSchema),
@@ -428,6 +438,95 @@ const paths: OpenAPIV3.PathsObject = {
       ),
     },
   },
+  "/api/media/folders": {
+    get: {
+      ...operation(
+        "listMediaFolders",
+        "Media",
+        "List virtual media folders",
+        ref("MediaFolderPage"),
+        [401, 403, 500],
+        "Lists a bounded page of direct child folders for authorized editorial users; optional parentId and cursor support navigation. Folder records do not affect media visibility.",
+        "protected",
+      ),
+      parameters: [
+        parameter(
+          "parentId",
+          "query",
+          { type: "string", nullable: true },
+          "Parent folder ID; omit or pass null for root.",
+        ),
+        parameter(
+          "cursor",
+          "query",
+          string,
+          "Continue after this child folder ID.",
+          false,
+        ),
+        parameter(
+          "limit",
+          "query",
+          { type: "integer", minimum: 1, maximum: 100, default: 40 },
+          "Maximum number of direct child folders.",
+          false,
+        ),
+      ],
+    },
+    post: operation(
+      "createMediaFolder",
+      "Media",
+      "Create a virtual media folder",
+      object({ id: string, name: string, parentId: nullableString }),
+      [400, 401, 403, 404, 409, 500],
+      "ADMIN/EDITOR only. Names are unique among siblings; parentId null creates a root folder.",
+      "protected",
+      "MediaFolderMutation",
+      201,
+    ),
+  },
+  "/api/media/folders/{id}": {
+    parameters: [id],
+    get: operation(
+      "getMediaFolderPath",
+      "Media",
+      "Get virtual folder breadcrumbs",
+      array(object({ id: string, name: string, parentId: nullableString })),
+      [401, 403, 404, 500],
+      "Returns the selected folder and its ancestors in root-to-leaf order without listing descendants.",
+      "protected",
+    ),
+    patch: operation(
+      "updateMediaFolder",
+      "Media",
+      "Rename or move a virtual folder",
+      object({ id: string, name: string, parentId: nullableString }),
+      [400, 401, 403, 404, 409, 500],
+      "ADMIN/EDITOR only. Rejects cycles and duplicate sibling names.",
+      "protected",
+      "MediaFolderMutation",
+    ),
+    delete: operation(
+      "deleteMediaFolder",
+      "Media",
+      "Delete an empty virtual folder",
+      ref("Success"),
+      [401, 403, 404, 409, 500],
+      "ADMIN/EDITOR only. Folders with child folders or media are preserved.",
+      "protected",
+    ),
+  },
+  "/api/media/folders/move": {
+    post: operation(
+      "moveMediaAssets",
+      "Media",
+      "Move selected media assets",
+      object({ moved: integer }),
+      [400, 401, 403, 404, 500],
+      "Moves at most 100 assets atomically. AUTHOR moves are limited to owned assets. Null folderId moves assets to root.",
+      "protected",
+      "MediaMove",
+    ),
+  },
   "/api/media/{id}/metadata": {
     parameters: [id],
     get: operation(
@@ -665,6 +764,32 @@ for (const [path, kind, detail] of [
       [...mutationCodes, 404, 409, 500],
       "ADMIN or EDITOR. Requires trusted Origin; bodyless DELETE needs no Content-Type.",
       "protected",
+    ),
+  };
+  paths[`/api/${path}/bulk`] = {
+    post: operation(
+      `bulk${kind}Content`,
+      "Content",
+      `Apply a bulk action to selected ${path === "pages" ? "pages" : "posts"}`,
+      ref("BulkContentResult"),
+      [400, ...mutationCodes, 500],
+      `${writeScope} Bulk publish, move to draft, or add a tag (Posts only) to up to 100 items, each with the workingVersion read from the list. Each item is applied separately: the response has one outcome per item (updated, unchanged or failed with a code such as conflict, forbidden, notFound, protected or validation). Partial success returns 200. Draft moves of protected system pages fail per item. Unexpected failures return 500.`,
+      "protected",
+      "BulkContentCommand",
+    ),
+  };
+  paths[`/api/${path}/{id}/duplicate`] = {
+    parameters: [id],
+    post: operation(
+      `duplicate${kind}`,
+      "Content",
+      `Duplicate ${kind.toLowerCase()} as a draft`,
+      ref("ContentRecord"),
+      [400, ...mutationCodes, 404, 409, 500],
+      `${writeScope} Creates a DRAFT copy with a new identity, a unique slug ending in -copy, and the duplicating actor as author. Editable content, excerpt, tags, cover and gallery references and structured content are copied; media files are not duplicated. Revisions, publication dates, scheduled state, and menu placement are not copied. Protected system pages return 409 with code PROTECTED_SYSTEM_PAGE_IDENTITY.`,
+      "protected",
+      undefined,
+      201,
     ),
   };
 }

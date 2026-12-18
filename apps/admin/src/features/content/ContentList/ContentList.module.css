@@ -1,0 +1,61 @@
+.actions {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  min-inline-size: 0;
+}
+
+.table th {
+  text-align: start;
+}
+
+.checkCell,
+.checkHeader {
+  inline-size: 2.75rem;
+  padding-inline: var(--space-3) 0;
+}
+
+.checkbox {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  cursor: pointer;
+}
+
+.selectedRow {
+  background: var(--accent-soft);
+}
+
+.actionsCell {
+  inline-size: 3.5rem;
+  text-align: end;
+}
+
+.statusNote {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-help-size);
+}
+
+.modified {
+  min-inline-size: 0;
+}
+
+.listSurface > :global(.admin-list-surface) {
+  box-shadow: var(--shadow-rail);
+}
+
+.listSurface :global(.admin-filter-toolbar) {
+  border-block-end-color: var(--admin-border-input);
+  background: var(--surface-toolbar);
+}
+
+.listSurface :global(.admin-responsive-table thead) {
+  background: var(--surface-toolbar);
+}
+
+.listSurface :global(.admin-filter-toolbar) :global(:is(.input, .select)) {
+  --field-edge: var(--toolbar-control-border);
+}

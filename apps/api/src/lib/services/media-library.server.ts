@@ -35,6 +35,7 @@ export const libraryMetadata = {
   id: true,
   url: true,
   alt: true,
+  title: true,
   mime: true,
   width: true,
   height: true,
@@ -45,6 +46,7 @@ export const libraryMetadata = {
   description: true,
   createdAt: true,
   updatedAt: true,
+  folderId: true,
 } as const;
 
 export function mediaWriteWhere(actor: ContentActor) {
@@ -58,12 +60,13 @@ export async function browseMedia(
   actor: ContentActor,
   kind: AssetKind = "image",
 ) {
-  const { page, q, sort, direction, mime } = query;
+  const { page, q, sort, direction, mime, folderId } = query;
   const pageSize = 24;
   const where: Prisma.MediaWhereInput = {
     ...mediaWriteWhere(actor),
     ...(kind === "image" && { mime: { not: documentMime } }),
     ...(kind === "document" && { mime: documentMime }),
+    folderId: folderId ?? null,
   };
 
   if (mime) {
@@ -79,6 +82,7 @@ export async function browseMedia(
     } as const;
     where.OR = [
       { filename: search },
+      { title: search },
       { alt: search },
       { caption: search },
       { description: search },
@@ -107,22 +111,21 @@ export async function isMediaReferenced(
   id: string,
   db: Prisma.TransactionClient,
 ) {
-  const [pages, retainedMedia] = await Promise.all([
-    db.page.count({
-      where: {
-        OR: [{ coverId: id }, { gallery: { some: { mediaId: id } } }],
-      },
-    }),
-    db.media.count({
-      where: {
-        id,
-        OR: [
-          { back_ContentRevisionMedia_target: { some: {} } },
-          { privateWorkingReferences: { some: {} } },
-        ],
-      },
-    }),
-  ]);
+  const pages = await db.page.count({
+    where: {
+      OR: [{ coverId: id }, { gallery: { some: { mediaId: id } } }],
+    },
+  });
+
+  const retainedMedia = await db.media.count({
+    where: {
+      id,
+      OR: [
+        { back_ContentRevisionMedia_target: { some: {} } },
+        { privateWorkingReferences: { some: {} } },
+      ],
+    },
+  });
 
   if (pages || retainedMedia) {
     return true;
@@ -132,10 +135,8 @@ export async function isMediaReferenced(
     where: { OR: richMediaCandidates(id, "retention") },
     select: { content: true, excerpt: true, pageDocument: true },
   };
-  const [current, historical] = await Promise.all([
-    db.page.findMany(query),
-    db.pageRevision.findMany(query),
-  ]);
+  const current = await db.page.findMany(query);
+  const historical = await db.pageRevision.findMany(query);
 
   const legacyReference = [...current, ...historical].some(
     ({ content, excerpt, pageDocument }) =>
@@ -270,7 +271,12 @@ export async function isPdfPublic(id: string) {
 export async function mediaDetails(id: string, actor: ContentActor) {
   const item = await prisma.media.findUnique({
     where: { id, ...mediaWriteWhere(actor) },
-    select: { ...libraryMetadata, key: true, uploadedById: true },
+    select: {
+      ...libraryMetadata,
+      key: true,
+      uploadedById: true,
+      folder: { select: { name: true } },
+    },
   });
 
   if (!item) {
@@ -283,17 +289,84 @@ export async function mediaDetails(id: string, actor: ContentActor) {
     throw new ContentNotFoundError();
   }
 
-  const { uploadedById, ...metadata } = withVariants;
-  const [inUse, publiclyAvailable] = await Promise.all([
-    isEditor(actor) ? isMediaReferenced(id, prisma) : null,
-    item.mime === documentMime ? isPdfPublic(id) : undefined,
-  ]);
+  const { uploadedById, folder, ...metadata } = withVariants;
+  const inUse = isEditor(actor) ? await isMediaReferenced(id, prisma) : null;
+  const publiclyAvailable =
+    item.mime === documentMime ? await isPdfPublic(id) : undefined;
+  const references = isEditor(actor) ? await currentMediaReferences(id) : null;
 
   return {
     ...metadata,
+    folderName: folder?.name ?? null,
     inUse,
+    ...(references && {
+      references: references.items,
+      referencesMayBeIncomplete: references.mayBeIncomplete,
+    }),
     ...(item.mime === documentMime ? { uploadedById, publiclyAvailable } : {}),
   };
+}
+
+async function currentMediaReferences(id: string) {
+  const candidates = await prisma.page.findMany({
+    where: {
+      OR: [
+        { coverId: id },
+        { gallery: { some: { mediaId: id } } },
+        ...richMediaCandidates(id, "retention"),
+      ],
+    },
+    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+    take: 101,
+    select: {
+      id: true,
+      title: true,
+      type: true,
+      status: true,
+      coverId: true,
+      gallery: { where: { mediaId: id }, select: { mediaId: true }, take: 1 },
+      content: true,
+      excerpt: true,
+      pageDocument: true,
+    },
+  });
+
+  const items = candidates.slice(0, 100).flatMap((page) => {
+    const uses = new Set<"cover" | "gallery" | "content" | "structured">();
+
+    if (page.coverId === id) {
+      uses.add("cover");
+    }
+
+    if (page.gallery.length) {
+      uses.add("gallery");
+    }
+
+    if (
+      hasRichMediaReference(page.content, id, "retention") ||
+      hasRichMediaReference(page.excerpt, id, "retention")
+    ) {
+      uses.add("content");
+    }
+
+    if (hasPageDocumentReference(page.pageDocument, id, "retention")) {
+      uses.add("structured");
+    }
+
+    return uses.size
+      ? [
+          {
+            id: page.id,
+            title: page.title,
+            type: page.type,
+            status: page.status,
+            uses: [...uses],
+          },
+        ]
+      : [];
+  });
+
+  return { items, mayBeIncomplete: candidates.length > 100 };
 }
 
 export async function editMedia(
@@ -305,6 +378,7 @@ export async function editMedia(
     return await prisma.media.update({
       where: { id, ...mediaWriteWhere(actor) },
       data: {
+        title: changes.title || null,
         alt: changes.alt,
         caption: changes.caption || null,
         description: changes.description || null,

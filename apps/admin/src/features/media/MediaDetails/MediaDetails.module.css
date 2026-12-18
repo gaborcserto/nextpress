@@ -1,0 +1,310 @@
+/* Details panel: a column beside the grid on wide screens and a bottom sheet
+   on narrow ones, so the library stays usable on phones and tablets. */
+/* Header and footer stay visible; only the middle region scrolls. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  position: sticky;
+  inset-block-start: var(--space-3);
+  align-self: start;
+  max-block-size: calc(100dvh - 2 * var(--space-3));
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--surface-border);
+  border-radius: var(--radius-surface);
+  background: var(--surface-bg);
+  box-shadow: var(--shadow-rail);
+}
+
+:global(.admin-dialog) .panel {
+  position: static;
+  align-self: stretch;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  max-block-size: none;
+  border: 0;
+  box-shadow: none;
+}
+
+:global(.admin-dialog) .scroll {
+  overflow-y: auto;
+  align-items: start;
+}
+
+:global(.admin-dialog) .form,
+:global(.admin-dialog) .preview {
+  align-content: start;
+}
+
+:global(.admin-dialog) .footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+:global(.admin-dialog) .footer > :nth-child(1) {
+  order: 2;
+  margin-inline-start: auto;
+}
+
+:global(.admin-dialog) .footer > :nth-child(2) {
+  order: 3;
+}
+
+:global(.admin-dialog) .actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+:global(.admin-dialog) .deleteAction {
+  padding: 0;
+  border: 0;
+}
+
+:global(.admin-dialog) .panel > .header {
+  display: none;
+}
+
+.scroll {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-3);
+  min-block-size: 0;
+  min-inline-size: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: var(--space-1);
+}
+
+@media (width >= 48rem) {
+  :global(.admin-dialog) .scroll {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-help-size);
+  line-height: 1.4;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block-end: var(--space-3);
+  border-block-end: var(--border-width) solid var(--surface-border);
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+}
+
+.title:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.meta {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-help-size);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.infoPopover {
+  display: inline-block;
+  position: relative;
+  margin-inline-start: var(--space-2);
+  color: var(--accent-text);
+}
+
+.infoPopover > summary {
+  display: inline-flex;
+  cursor: pointer;
+  color: var(--accent-text);
+}
+
+.infoPopover > summary:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.infoContent {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  margin: auto;
+  width: min(24rem, 90vw);
+  max-height: 50dvh;
+  overflow: auto;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--surface-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-toolbar);
+  box-shadow: var(--shadow-overlay);
+}
+
+@supports (position-area: top) {
+  .infoContent {
+    position-area: top;
+    position-try-fallbacks: bottom, flip-inline;
+    inset: auto;
+    margin: var(--space-2);
+  }
+}
+
+.infoGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+  font-size: var(--text-help-size);
+}
+
+.infoWide {
+  grid-column: 1 / -1;
+}
+
+.infoWide dd {
+  justify-content: space-between;
+}
+
+.link {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+.preview {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+.preview > :global(.relative) {
+  background: var(--admin-surface-subtle);
+}
+
+.preview img {
+  object-fit: contain;
+}
+
+.preview > * {
+  max-inline-size: 100%;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: var(--space-3);
+}
+
+.alt {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.altMissing {
+  border-color: var(--admin-attention);
+}
+
+.altHelp {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--admin-attention-bg);
+  color: var(--admin-attention-text);
+  font-size: var(--text-help-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.decorative {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-help-size);
+}
+
+.disclosure > summary {
+  min-block-size: var(--target-touch);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--space-2);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.chevron {
+  flex: none;
+  transition: transform 150ms ease;
+}
+
+.disclosure[open] .chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+
+.disclosure > summary:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.disclosureBody {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  min-inline-size: 0;
+}
+
+.footer {
+  display: grid;
+  gap: var(--space-2);
+  flex: none;
+  padding-block-start: var(--space-3);
+  border-block-start: var(--border-width) solid var(--admin-border-subtle);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.actions > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.deleteAction {
+  padding-block-start: var(--space-3);
+  border-block-start: var(--border-width) solid var(--surface-border);
+}
+
+@media (width < 64rem) {
+  .panel {
+    position: static;
+    max-block-size: 75dvh;
+    padding: var(--space-4);
+    border: 0;
+    box-shadow: none;
+  }
+}

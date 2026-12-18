@@ -1,0 +1,4 @@
+.editorPanels :global(.admin-writing-primary) > :global(.admin-surface),
+.editorPanels :global(.admin-editor-aside) > :global(.admin-surface) {
+  box-shadow: var(--shadow-rail);
+}

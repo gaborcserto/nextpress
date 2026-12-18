@@ -113,7 +113,7 @@ export default function AppearanceSettings({
         <p role="status">{text("appearanceLoading")}</p>
       )}
       {selection && template && (
-        <div className="admin-appearance-settings-form">
+        <div className="admin-appearance-settings-form max-w-3xl">
           <fieldset className="grid min-w-0 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))]">
             <Select
               label={text("template")}

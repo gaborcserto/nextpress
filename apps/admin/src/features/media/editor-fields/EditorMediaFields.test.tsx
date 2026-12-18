@@ -1,9 +1,12 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { CoverMediaField, GalleryMediaField } from "./EditorMediaFields";
 
 import type { EditorImage } from "@nextpress/shared/media";
+
+const { saveAlt } = vi.hoisted(() => ({ saveAlt: vi.fn() }));
+vi.mock("./cover-alt.client", () => ({ saveCoverAltText: saveAlt }));
 
 vi.mock("../MediaThumbnail", () => ({ MediaThumbnail: () => null }));
 vi.mock("../MediaUploads/MediaUploads", () => ({
@@ -12,14 +15,21 @@ vi.mock("../MediaUploads/MediaUploads", () => ({
 vi.mock("../MediaPicker/MediaPicker", () => ({
   MediaPicker: ({
     onConfirm,
+    onCancel,
   }: {
     onConfirm: (assets: EditorImage[]) => void;
+    onCancel: () => void;
   }) => (
     <div role="dialog">
+      <button type="button" onClick={onCancel}>
+        Cancel picker
+      </button>
       <button
         type="button"
         onClick={() =>
-          onConfirm([{ id: "picked-image", url: "/media/picked-image" }])
+          onConfirm([
+            { id: "picked-image", url: "/media/picked-image", alt: "New alt" },
+          ])
         }
       >
         Choose image
@@ -28,21 +38,19 @@ vi.mock("../MediaPicker/MediaPicker", () => ({
   ),
 }));
 
-it("opens the shared picker from a centered ghost button and selects an image", () => {
+it("opens the shared picker from the full-width cover action and selects an image", () => {
   const onChange = vi.fn();
   render(<CoverMediaField value={null} onChange={onChange} />);
 
   const selectButton = screen.getByRole("button", {
-    name: "Select from Media Library",
+    name: "Choose from library",
   });
 
-  expect(selectButton).toHaveClass("admin-button-ghost");
+  expect(selectButton).toHaveClass("admin-button", "w-full");
   expect(selectButton.querySelector("svg")).toHaveAttribute(
     "aria-hidden",
     "true",
   );
-  expect(selectButton.parentElement).toHaveClass("items-center");
-  expect(selectButton.parentElement?.parentElement).toHaveClass("space-y-2");
 
   fireEvent.click(selectButton);
   fireEvent.click(screen.getByRole("button", { name: "Choose image" }));
@@ -50,7 +58,45 @@ it("opens the shared picker from a centered ghost button and selects an image", 
   expect(onChange).toHaveBeenCalledWith({
     id: "picked-image",
     url: "/media/picked-image",
+    alt: "New alt",
   });
+});
+
+it("shows a compact preview with its pixel size and keeps the replace dropzone beside it", () => {
+  render(
+    <CoverMediaField
+      value={{
+        id: "cover",
+        url: "/media/cover",
+        alt: "A cover image",
+        filename: "cover.jpg",
+        width: 800,
+        height: 600,
+      }}
+      onChange={vi.fn()}
+    />,
+  );
+
+  expect(screen.getByText("cover.jpg")).toBeVisible();
+  expect(screen.getByText("800 × 600 px")).toBeVisible();
+  expect(screen.getByText("Upload dropzone")).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Remove cover image reference" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("provides a localized accessible name for removing a cover reference", () => {
+  render(
+    <CoverMediaField
+      value={{ id: "cover", url: "/media/cover", filename: "cover.jpg" }}
+      onChange={vi.fn()}
+    />,
+  );
+
+  expect(
+    screen.getByRole("button", { name: "Remove cover image reference" }),
+  ).toBeVisible();
 });
 
 it("views read-only gallery images in the shared viewer through authenticated media paths", () => {
@@ -98,4 +144,56 @@ it("views read-only gallery images in the shared viewer through authenticated me
     "srcset",
     "/api/media/harbor/variants/thumbnail 160w, /api/media/harbor 2000w",
   );
+});
+
+it("preserves the cover on picker cancellation and clears only the assignment", () => {
+  const onChange = vi.fn();
+  render(
+    <CoverMediaField
+      value={{ id: "old", url: "/media/old", alt: "Old alt" }}
+      onChange={onChange}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Choose from library" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel picker" }));
+  expect(onChange).not.toHaveBeenCalled();
+  const remove = screen.getByRole("button", {
+    name: "Remove cover image reference",
+  });
+  expect(remove).toHaveAttribute("title", "Remove cover image reference");
+  fireEvent.click(remove);
+  expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
+});
+
+it("does not restore the old cover when its alt save finishes after replacement", async () => {
+  let finish: (value: string) => void = () => {};
+  saveAlt.mockReturnValueOnce(
+    new Promise<string>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const onChange = vi.fn();
+  const { rerender } = render(
+    <CoverMediaField
+      value={{ id: "old", url: "/media/old", alt: "Old alt" }}
+      onChange={onChange}
+    />,
+  );
+  const alt = screen.getByRole("textbox", { name: "Alternative text" });
+  fireEvent.change(alt, { target: { value: "Edited old alt" } });
+  fireEvent.blur(alt);
+  expect(saveAlt).toHaveBeenCalledWith("old", "Edited old alt");
+  rerender(
+    <CoverMediaField
+      value={{ id: "new", url: "/media/new", alt: "New alt" }}
+      onChange={onChange}
+    />,
+  );
+  expect(screen.getByRole("textbox", { name: "Alternative text" })).toHaveValue(
+    "New alt",
+  );
+  await act(async () => {
+    finish("Edited old alt");
+  });
+  expect(onChange).not.toHaveBeenCalled();
 });

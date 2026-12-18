@@ -62,6 +62,9 @@ function mapPostToFormValues(
             alt: page.cover.alt,
           }),
     publishedAt: page.publishedAt ? page.publishedAt.toISOString() : null,
+    createdAt: page.createdAt.toISOString(),
+    updatedAt: page.updatedAt.toISOString(),
+    authorName: page.author?.name ?? null,
   };
 }
 

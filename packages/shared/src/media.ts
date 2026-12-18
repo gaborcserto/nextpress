@@ -173,13 +173,16 @@ const plainText = (limit: number) =>
     );
 
 export const MediaEditSchema = z.strictObject({
+  title: plainText(500).nullable(),
   alt: plainText(500).nullable(),
   caption: plainText(500).nullable(),
   description: plainText(2000).nullable(),
 });
 
 export const MediaAssetSchema = MediaMetadataSchema.extend({
+  title: z.string().nullable().optional(),
   filename: z.string().nullable(),
+  folderId: z.string().cuid().nullable().optional(),
   originalMime: z.string().nullable(),
   size: z.number().int().nullable(),
   caption: z.string().nullable(),
@@ -189,6 +192,19 @@ export const MediaAssetSchema = MediaMetadataSchema.extend({
 });
 
 export const MediaDetailsSchema = MediaAssetSchema.extend({
+  folderName: z.string().nullable().optional(),
+  references: z
+    .array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        type: z.enum(["PAGE", "POST"]),
+        status: z.enum(["DRAFT", "PUBLISHED"]),
+        uses: z.array(z.enum(["cover", "gallery", "content", "structured"])),
+      }),
+    )
+    .optional(),
+  referencesMayBeIncomplete: z.boolean().optional(),
   inUse: z.boolean().nullable(),
   uploadedById: z.string().nullable().optional(),
   publiclyAvailable: z.boolean().optional(),
@@ -202,12 +218,47 @@ export const MediaBrowseSchema = z.strictObject({
     .default("createdAt"),
   direction: z.enum(["asc", "desc"]).default("desc"),
   page: z.coerce.number().int().min(1).max(100_000).default(1),
+  folderId: z.string().cuid().nullable().optional(),
 });
 
 export const AssetKindSchema = z.enum(["all", "image", "document"]);
 export type AssetKind = z.infer<typeof AssetKindSchema>;
 export const MediaLibraryBrowseSchema = MediaBrowseSchema.extend({
   kind: AssetKindSchema.default("image"),
+});
+
+export const MediaFolderSchema = z.object({
+  id: z.string().cuid(),
+  name: z.string().min(1).max(100),
+  parentId: z.string().cuid().nullable(),
+  childCount: z.number().int().nonnegative(),
+  mediaCount: z.number().int().nonnegative(),
+});
+
+export const MediaFolderPageSchema = z.object({
+  items: z.array(MediaFolderSchema),
+  nextCursor: z.string().cuid().nullable(),
+});
+export const MediaFolderPathSchema = z.array(
+  MediaFolderSchema.pick({ id: true, name: true, parentId: true }),
+);
+export const MediaFolderBrowseSchema = z.strictObject({
+  parentId: z.string().cuid().nullable().optional(),
+  cursor: z.string().cuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(40),
+});
+export const MediaFolderMutationSchema = z.strictObject({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .refine((value) => !/[\\/\p{Cc}\p{Cf}]/u.test(value)),
+  parentId: z.string().cuid().nullable().optional(),
+});
+export const MediaMoveSchema = z.strictObject({
+  ids: z.array(MediaIdSchema).min(1).max(100),
+  folderId: z.string().cuid().nullable(),
 });
 
 export const DocumentBrowseSchema = MediaBrowseSchema.omit({ mime: true });
@@ -242,4 +293,5 @@ export const MediaUploadSchema = z.strictObject({
   mime: MediaInputMimeSchema,
   alt: MediaEditSchema.shape.alt,
   filename: z.string().trim().min(1).max(255).optional(),
+  folderId: z.string().cuid().nullable().optional(),
 });

@@ -6,7 +6,11 @@ import { jsonFetcher } from "@/lib/api";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { Select } from "@/ui/primitives";
 
+import type { z } from "zod";
+
 import type { PageTypeFieldProps } from "./PageTypeField.types";
+
+type Homepage = z.infer<typeof HomepageSelectionSchema>;
 
 const SUPPORTED_PAGE_TYPES = [
   { value: pageLayouts.standard, label: "pages.layout.standard" },
@@ -38,7 +42,7 @@ export default function PageTypeField({
 }: PageTypeFieldProps) {
   const translate = useTranslations();
 
-  const [homepageId, setHomepageId] = useState<string | null | undefined>();
+  const [homepage, setHomepage] = useState<Homepage | null | undefined>();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,17 +51,19 @@ export default function PageTypeField({
       cache: "no-store",
       signal: controller.signal,
     })
-      .then((response) =>
-        setHomepageId(HomepageSelectionSchema.parse(response).id),
-      )
+      .then((response) => setHomepage(HomepageSelectionSchema.parse(response)))
       .catch(() => {
         if (!controller.signal.aborted) {
-          setHomepageId(null);
+          setHomepage(null);
         }
       });
 
     return () => controller.abort();
   }, []);
+
+  // Only one page can be the homepage; another page holding that role blocks the option.
+  const homepageTakenBy =
+    homepage?.id && homepage.id !== pageId ? homepage : null;
 
   return (
     <Select
@@ -68,25 +74,31 @@ export default function PageTypeField({
       hint={
         value === pageLayouts.home
           ? translate("pages.homepageHint")
-          : homepageId && homepageId !== pageId
-            ? translate("pages.existingHomepageHint")
-            : undefined
+          : translate("pages.templateHint")
       }
       options={[
-        ...SUPPORTED_PAGE_TYPES.map((option) => ({
-          ...option,
-          label: translate(option.label),
-        })).map((option) =>
-          option.value === pageLayouts.home &&
-          homepageId !== undefined &&
-          homepageId !== null &&
-          homepageId !== pageId
-            ? { ...option, disabled: true }
-            : option,
-        ),
+        ...SUPPORTED_PAGE_TYPES.map((option) => {
+          if (option.value !== pageLayouts.home) {
+            return { ...option, label: translate(option.label) };
+          }
+
+          if (!homepageTakenBy) {
+            return { value: option.value, label: translate(option.label) };
+          }
+
+          return {
+            value: option.value,
+            disabled: true,
+            label: translate("pages.layout.homeTakenBy", {
+              layout: translate("pages.layout.homeLabel"),
+              page:
+                homepageTakenBy.title ?? translate("pages.layout.homeLabel"),
+            }),
+          };
+        }),
         ...LEGACY_PAGE_TYPES.filter((option) => option.value === value).map(
           (option) => ({
-            ...option,
+            value: option.value,
             label: translate("pages.layout.legacy", {
               layout: translate(option.label),
             }),

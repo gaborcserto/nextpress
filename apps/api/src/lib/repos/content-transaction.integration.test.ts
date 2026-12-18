@@ -495,6 +495,7 @@ describe.skipIf(!testUrl)("isolated content aggregate transactions", () => {
       });
 
       const metadata = {
+        title: "Media title",
         alt: "",
         caption: "Őszi kép",
         description: "Kísérleti leírás",

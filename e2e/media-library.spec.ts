@@ -6,6 +6,10 @@ import {
   type MediaAsset,
 } from "@nextpress/shared/media";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
 import sharp from "sharp";
 
 test.setTimeout(120_000);
@@ -99,7 +103,6 @@ test("keeps Media Library toolbar groups aligned at available panel widths", asy
   const fileType = toolbar.getByRole("combobox", { name: "Original format" });
   const sort = toolbar.getByRole("group", { name: "Sort by" });
   const sortField = sort.getByRole("combobox");
-  const direction = sort.getByRole("button");
   const view = toolbar.getByRole("group", { name: "View" });
   const list = view.getByRole("button", { name: "List" });
   const grid = view.getByRole("button", { name: "Grid" });
@@ -116,7 +119,6 @@ test("keeps Media Library toolbar groups aligned at available panel widths", asy
       const searchButton = await expectCenteredIcon(submit);
       const typeSelect = await bounds(fileType);
       const order = await bounds(sortField);
-      const orderButton = await expectCenteredIcon(direction);
       const gridButton = await expectCenteredIcon(grid);
       const listButton = await expectCenteredIcon(list);
 
@@ -128,8 +130,6 @@ test("keeps Media Library toolbar groups aligned at available panel widths", asy
       expect(searchButton.right).toBeLessThan(input.right);
       expect(searchButton.y).toBeGreaterThan(input.y);
       expect(searchButton.bottom).toBeLessThan(input.bottom);
-      expect(order.y).toBeCloseTo(orderButton.y, 0);
-      expect(order.height).toBe(orderButton.height);
       expect(typeSelect.height).toBe(order.height);
       expect(gridButton.y).toBe(listButton.y);
       expect(gridButton.y).toBeGreaterThanOrEqual(
@@ -141,7 +141,6 @@ test("keeps Media Library toolbar groups aligned at available panel widths", asy
         input,
         typeSelect,
         order,
-        orderButton,
         gridButton,
         listButton,
       ]) {
@@ -202,7 +201,7 @@ test("keeps Media Library toolbar groups aligned at available panel widths", asy
       });
 
       const select = await bounds(localizedSort.getByRole("combobox"));
-      const order = await expectCenteredIcon(localizedSort.getByRole("button"));
+      const order = await bounds(mediaToolbar.getByRole("combobox").first());
 
       const firstView = await expectCenteredIcon(
         localizedView.getByRole("button").first(),
@@ -266,6 +265,96 @@ test("keeps Media Library toolbar groups aligned at available panel widths", asy
   });
 });
 
+test("recovers a failed library request and searches, sorts, filters, and paginates live results", async ({
+  page,
+}) => {
+  await signIn(page);
+  const prefix = `media-acceptance-${randomUUID()}`;
+  const filenames = Array.from(
+    { length: 26 },
+    (_, index) => `${prefix}-${String(index).padStart(2, "0")}.png`,
+  );
+  let assets: { id: string; filename: string }[] = [];
+  const fixtureScript = path.resolve("e2e/media-library-fixtures.ts");
+  const tsxCli = path.resolve("node_modules/tsx/dist/cli.mjs");
+
+  try {
+    assets = JSON.parse(
+      execFileSync(process.execPath, [tsxCli, fixtureScript, "seed", prefix], {
+        encoding: "utf8",
+        timeout: 60_000,
+      }),
+    ) as typeof assets;
+
+    let failedFirstRequest = false;
+    await page.route("**/api/media/library?*", async (route) => {
+      if (!failedFirstRequest) {
+        failedFirstRequest = true;
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "Temporary test outage" }),
+        });
+
+        return;
+      }
+
+      await route.continue();
+    });
+
+    await page.goto("/admin/media");
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Unable to load media." }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(
+      page.getByRole("button", {
+        name: new RegExp(`^${prefix}-\\d{2}\\.png`),
+      }),
+    ).toHaveCount(24);
+
+    const search = page.getByRole("textbox", { name: "Search media" });
+    await search.fill(prefix);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page
+      .getByRole("combobox", { name: "Original format" })
+      .selectOption("image/png");
+    await page.getByRole("combobox", { name: "Sort by" }).selectOption("name");
+
+    const results = page.getByRole("button", {
+      name: new RegExp(`^${prefix}`),
+    });
+    await expect(results).toHaveCount(24);
+    await expect(results.first()).toContainText(filenames[0]);
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page).toHaveURL(/page=2/);
+    await expect(results).toHaveCount(2);
+    await expect(results.first()).toContainText(filenames[24]);
+    await page.getByRole("button", { name: "Previous", exact: true }).click();
+    await expect(page).toHaveURL(/page=1/);
+    await expect(results).toHaveCount(24);
+  } finally {
+    try {
+      if (!page.isClosed()) {
+        await page.unrouteAll({ behavior: "ignoreErrors" });
+
+        for (const asset of assets) {
+          const deletion = await page.request.delete(`/api/media/${asset.id}`, {
+            headers,
+          });
+          expect(deletion.status()).toBe(200);
+        }
+      }
+    } finally {
+      execFileSync(
+        process.execPath,
+        [tsxCli, fixtureScript, "cleanup", prefix],
+        { encoding: "utf8", timeout: 60_000 },
+      );
+    }
+  }
+});
+
 test("uploads static and animated GIFs without autoplay in the library", async ({
   page,
 }) => {
@@ -280,10 +369,28 @@ test("uploads static and animated GIFs without autoplay in the library", async (
     .toBuffer();
 
   await page.goto("/admin/media");
-  await page.getByLabel("Upload files").setInputFiles([
-    { name: "still.gif", mimeType: "image/gif", buffer: still },
-    { name: "moving.gif", mimeType: "image/gif", buffer: animated },
-  ]);
+  await page.getByRole("button", { name: "Upload files", exact: true }).click();
+  const uploads = ["still.gif", "moving.gif"].map((filename) =>
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/media") &&
+        response.request().method() === "POST" &&
+        response.request().postDataJSON().filename === filename,
+      { timeout: 30_000 },
+    ),
+  );
+  await page
+    .getByRole("region", { name: "Upload files" })
+    .getByLabel("Upload files")
+    .setInputFiles([
+      { name: "still.gif", mimeType: "image/gif", buffer: still },
+      { name: "moving.gif", mimeType: "image/gif", buffer: animated },
+    ]);
+
+  for (const response of await Promise.all(uploads)) {
+    expect(response.status()).toBe(201);
+  }
+
   await expect(uploadRows(page).filter({ hasText: "· Uploaded" })).toHaveCount(
     2,
   );
@@ -291,12 +398,12 @@ test("uploads static and animated GIFs without autoplay in the library", async (
   await page.getByLabel("Original format").selectOption("image/gif");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   const moving = page.getByRole("button", {
-    name: "GIF moving.gif",
+    name: "GIF moving.gif Missing alt text",
     exact: true,
   });
   await expect(moving.locator("img")).toHaveCount(0);
   await moving.click();
-  const details = page.getByRole("dialog", { name: "Media details" });
+  const details = page.getByRole("complementary", { name: "Media details" });
   await expect(details.locator("img")).toHaveCount(0);
 
   const delivered = page.waitForResponse(
@@ -411,15 +518,19 @@ test("uploads media, edits metadata and browses the same assets on desktop and m
   await expect(
     page.getByRole("heading", { name: "Media Library" }),
   ).toBeVisible({ timeout: 30_000 });
-  await page.getByLabel("Upload files").setInputFiles([
-    { name: "Árvíztűrő.png", mimeType: "image/png", buffer: png },
-    { name: "Disposable.png", mimeType: "image/png", buffer: png },
-    {
-      name: "Invalid.png",
-      mimeType: "image/png",
-      buffer: Buffer.from("not an image"),
-    },
-  ]);
+  await page.getByRole("button", { name: "Upload files", exact: true }).click();
+  await page
+    .getByRole("region", { name: "Upload files" })
+    .getByLabel("Upload files")
+    .setInputFiles([
+      { name: "Árvíztűrő.png", mimeType: "image/png", buffer: png },
+      { name: "Disposable.png", mimeType: "image/png", buffer: png },
+      {
+        name: "Invalid.png",
+        mimeType: "image/png",
+        buffer: Buffer.from("not an image"),
+      },
+    ]);
 
   await expect(uploadRows(page).filter({ hasText: "· Uploaded" })).toHaveCount(
     2,
@@ -434,7 +545,11 @@ test("uploads media, edits metadata and browses the same assets on desktop and m
   await page
     .getByRole("button", { name: /^Árvíztűrő\.png image\/png\b/ })
     .click();
-  const details = page.getByRole("dialog", { name: "Media details" });
+  const details = page.getByRole("complementary", { name: "Media details" });
+  await details.getByRole("button", { name: "Edit display title" }).click();
+  await details
+    .getByLabel("Display title", { exact: true })
+    .fill("Seasonal garden");
   await details.getByLabel("Alternative text").fill("Őszi táj");
   await details.getByLabel("Caption", { exact: true }).fill("Téli árnyék");
   await details
@@ -442,9 +557,23 @@ test("uploads media, edits metadata and browses the same assets on desktop and m
     .fill("Részletes leírás");
   await details.getByRole("button", { name: "Save metadata" }).click();
   await expect(details.getByText("Metadata saved.")).toBeVisible();
+  const mediaViewerButton = details.getByRole("button", {
+    name: "View image",
+    exact: true,
+  });
+  await mediaViewerButton.click();
+  const mediaViewer = page.getByRole("dialog", { name: "Image viewer" });
+  await expect(mediaViewer).toBeVisible();
+  await expect(mediaViewer.getByText("4 × 2 px")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(mediaViewer).toBeHidden();
+  await expect(mediaViewerButton).toBeFocused();
+  await details.getByRole("button", { name: "Close details" }).click();
   await expect(details).toHaveCount(0);
   await page.reload();
+  await expect(
+    page.getByRole("button", { name: /Seasonal garden/ }),
+  ).toBeVisible();
   await expect(page.getByLabel("Search media")).toHaveValue("Árvíztűrő");
 
   for (const width of [320, 390, 768, 1024, 1440]) {
@@ -476,7 +605,7 @@ test("uploads media, edits metadata and browses the same assets on desktop and m
       localized.getByRole("heading", { name: "Médiatár" }),
     ).toBeVisible();
     await localized
-      .getByRole("button", { name: "Árvíztűrő.png", exact: true })
+      .getByRole("button", { name: /Seasonal garden/ })
       .press("Enter");
     await expect(localized.getByLabel("Helyettesítő szöveg")).toHaveValue(
       "Őszi táj",
@@ -492,9 +621,7 @@ test("uploads media, edits metadata and browses the same assets on desktop and m
   const anonymous = await request.get("/api/media/library");
   expect(anonymous.status()).toBe(401);
   await page.goto("/admin/media");
-  await page
-    .getByRole("button", { name: "Disposable.png", exact: true })
-    .click();
+  await page.getByRole("button", { name: /Seasonal garden/ }).click();
   await details.getByRole("button", { name: "Delete asset" }).click();
   await page
     .getByRole("dialog", { name: "Delete this asset?" })
@@ -502,7 +629,7 @@ test("uploads media, edits metadata and browses the same assets on desktop and m
     .click();
   await expect(page.getByText("Asset deleted.")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Disposable.png", exact: true }),
+    page.getByRole("button", { name: /Seasonal garden/ }),
   ).toHaveCount(0);
 });
 
@@ -537,11 +664,25 @@ test("saves ordered Gallery images and a cover, previews unsaved changes and pro
     await (await page.request.get("/api/media/library?q=gallery-")).json(),
   );
   const first = collection.items.find((item) => item.filename === assets[0]);
-  expect(first).toBeDefined();
+  const second = collection.items.find((item) => item.filename === assets[1]);
 
-  if (!first) {
+  if (!first || !second) {
     throw new Error("Missing fixture image");
   }
+
+  const pickerFolderName = "Gallery picker folder";
+  const folderResponse = await page.request.post("/api/media/folders", {
+    headers,
+    data: { name: pickerFolderName },
+  });
+  expect(folderResponse.status()).toBe(201);
+  const folder = (await folderResponse.json()) as { id: string };
+
+  const folderMove = await page.request.post("/api/media/folders/move", {
+    headers,
+    data: { ids: [second.id], folderId: folder.id },
+  });
+  expect(folderMove.status()).toBe(200);
 
   const response = await page.request.post("/api/pages", {
     headers,
@@ -564,7 +705,22 @@ test("saves ordered Gallery images and a cover, previews unsaved changes and pro
   await expect(group.getByRole("listitem")).toHaveCount(0);
   await group.getByRole("button", { name: "Choose images" }).click();
   await picker.getByRole("button", { name: assets[0], exact: true }).click();
+  await picker.getByRole("button", { name: pickerFolderName }).click();
+  await expect(
+    picker.getByRole("status").filter({ hasText: "Selected" }),
+  ).toContainText("Selected 1 / 48");
   await picker.getByRole("button", { name: assets[1], exact: true }).click();
+  await picker
+    .getByRole("navigation", { name: "Folder navigation" })
+    .getByRole("button", { name: "All media", exact: true })
+    .click();
+  await picker
+    .getByRole("group", { name: "View" })
+    .getByRole("button", { name: "List", exact: true })
+    .click();
+  await expect(
+    picker.getByRole("status").filter({ hasText: "Selected" }),
+  ).toContainText("Selected 2 / 48");
   await picker.getByRole("button", { name: "Use selection" }).click();
   await group
     .getByRole("button", { name: `Move up ${assets[1]}` })
@@ -573,11 +729,11 @@ test("saves ordered Gallery images and a cover, previews unsaved changes and pro
 
   await page
     .getByRole("group", { name: "Cover image" })
-    .getByRole("button", { name: "Select from Media Library" })
+    .getByRole("button", { name: "Choose from library" })
     .click();
   const cover = page.getByRole("dialog", { name: "Select from Media Library" });
   await cover.getByRole("button", { name: assets[0], exact: true }).click();
-  await cover.getByRole("button", { name: "Use selection" }).click();
+  await cover.getByRole("button", { name: "Use this image" }).click();
 
   await page.getByRole("button", { name: "Live Preview", exact: true }).click();
   const preview = page.frameLocator('iframe[title="Public frontend preview"]');
@@ -649,6 +805,24 @@ test("saves ordered Gallery images and a cover, previews unsaved changes and pro
       )
       .toBe(4);
   }
+
+  await page.goto(`/admin/media?q=${encodeURIComponent(assets[0])}`);
+  await page.getByRole("button", { name: assets[0], exact: true }).click();
+  const mediaDetails = page.getByRole("complementary", {
+    name: "Media details",
+  });
+  const galleryReference = mediaDetails.getByRole("link", {
+    name: "Media browser gallery",
+  });
+  await expect(galleryReference).toHaveAttribute(
+    "href",
+    `/admin/pages/${gallery.id}`,
+  );
+  await expect(
+    mediaDetails.getByRole("button", { name: "Delete asset" }),
+  ).toBeDisabled();
+  await expect(mediaDetails).toContainText("cover image");
+  await expect(mediaDetails).toContainText("gallery image");
 });
 
 test("replaces and removes a post cover independently of a structured image", async ({
@@ -706,25 +880,25 @@ test("replaces and removes a post cover independently of a structured image", as
     name: "Select from Media Library",
   });
   const save = page.getByRole("button", { name: "Save changes" });
-  await cover
-    .getByRole("button", { name: "Select from Media Library" })
-    .click();
-  await picker
-    .getByRole("button", { name: "post-original.png", exact: true })
-    .click();
-  await picker.getByRole("button", { name: "Use selection" }).click();
+  await cover.getByRole("button", { name: "Choose from library" }).click();
+  await picker.getByRole("button", { name: "post-original.png" }).click();
+  await picker.getByRole("button", { name: "Use this image" }).click();
   await save.click();
   await expect(page.getByText("Post updated.", { exact: true })).toBeVisible();
   await page.reload();
   await expect(cover.getByRole("img", { name: "Red rectangle" })).toBeVisible();
+  const coverImage = cover.getByRole("img", { name: "Red rectangle" });
+  const coverBounds = await coverImage.boundingBox();
+  expect(coverBounds?.width).toBeLessThanOrEqual(240);
+  await cover.getByRole("button", { name: /^View image / }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Image viewer" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close image viewer" }).click();
 
-  await cover
-    .getByRole("button", { name: "Select from Media Library" })
-    .click();
-  await picker
-    .getByRole("button", { name: "post-replacement.png", exact: true })
-    .click();
-  await picker.getByRole("button", { name: "Use selection" }).click();
+  await cover.getByRole("button", { name: "Choose from library" }).click();
+  await picker.getByRole("button", { name: "post-replacement.png" }).click();
+  await picker.getByRole("button", { name: "Use this image" }).click();
   await expect(
     cover.getByRole("img", { name: "Replacement image" }),
   ).toBeVisible();
@@ -740,7 +914,9 @@ test("replaces and removes a post cover independently of a structured image", as
   await expect(
     cover.getByRole("img", { name: "Replacement image" }),
   ).toBeVisible();
-  await cover.getByRole("button", { name: "Remove reference" }).click();
+  await cover
+    .getByRole("button", { name: "Remove cover image reference" })
+    .click();
   await save.click();
   await expect(
     page.getByRole("status").filter({ hasText: /^Saved$/ }),
@@ -767,13 +943,19 @@ test("keeps the media details dialog modal and restores focus and scrolling on E
 }) => {
   await signIn(page);
   await page.goto("/admin/media");
+  await page.getByRole("button", { name: "Upload files", exact: true }).click();
   await page
+    .getByRole("region", { name: "Upload files" })
     .getByLabel("Upload files")
     .setInputFiles([
-      { name: "modal-lifecycle.png", mimeType: "image/png", buffer: png },
+      {
+        name: "modal-lifecycle.png",
+        mimeType: "image/png",
+        buffer: png,
+      },
     ]);
   const trigger = page.getByRole("button", {
-    name: "modal-lifecycle.png",
+    name: "modal-lifecycle.png Missing alt text",
     exact: true,
   });
   await expect(trigger).toBeVisible();
@@ -788,10 +970,14 @@ test("keeps the media details dialog modal and restores focus and scrolling on E
   await trigger.focus();
   await page.keyboard.press("Enter");
 
-  const details = page.getByRole("dialog", { name: "Media details" });
+  const modal = page.getByRole("dialog", { name: "Media details" });
+  const details = modal.getByRole("complementary", {
+    name: "Media details",
+  });
+  await expect(modal).toBeVisible();
   await expect(details).toBeVisible();
   expect(
-    await details.evaluate((dialog) => ({
+    await modal.evaluate((dialog) => ({
       modal: dialog.matches(":modal"),
       focusInside: dialog.contains(document.activeElement),
       rootOverflow: getComputedStyle(document.documentElement).overflow,
@@ -803,6 +989,27 @@ test("keeps the media details dialog modal and restores focus and scrolling on E
     focusInside: true,
     rootOverflow: "hidden",
     backgroundHit: true,
+  });
+
+  await details.getByText("More details", { exact: true }).click();
+  const scrollBody = details.locator('[class*="__scroll"]');
+  const heading = details.getByRole("heading", { name: "modal-lifecycle.png" });
+  const footer = details.getByRole("button", { name: "Copy URL" });
+  const beforeScroll = await heading.boundingBox();
+  await scrollBody.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect
+    .poll(() => scrollBody.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0);
+  await expect(heading).toBeInViewport();
+  await expect(footer).toBeInViewport();
+  expect((await heading.boundingBox())?.y).toBeCloseTo(beforeScroll?.y ?? 0, 0);
+  mkdirSync(".notes/admin-redesign/final/acceptance", { recursive: true });
+  await page.screenshot({
+    path: ".notes/admin-redesign/final/acceptance/media-details-scrolled-390.png",
+    animations: "disabled",
+    style: "nextjs-portal { display: none; }",
   });
 
   for (let step = 0; step < 12; step++) {
@@ -833,6 +1040,11 @@ test("@cross-browser views gallery images in the shared lightbox in Admin and on
   request,
 }) => {
   await signIn(page);
+  await page
+    .context()
+    .addCookies([
+      { name: "theme", value: "light", url: "http://localhost:49201" },
+    ]);
   const project = test.info().project.name;
   const fixtures = [
     {
@@ -927,6 +1139,11 @@ test("@cross-browser views gallery images in the shared lightbox in Admin and on
   });
   await view.click();
   const adminViewer = page.getByRole("dialog", { name: "Image viewer" });
+  const portraitImage = adminViewer.getByRole("img", {
+    name: "Lightbox subject 2",
+  });
+  const filename = adminViewer.getByText(fixtures[1].name);
+  const dimensions = adminViewer.getByText(/\d+ . \d+ px/);
   await expect(adminViewer.getByText("Image 2 of 3")).toBeVisible();
   await expect(
     adminViewer.getByRole("button", { name: "Close image viewer" }),
@@ -934,6 +1151,7 @@ test("@cross-browser views gallery images in the shared lightbox in Admin and on
   await expect(
     adminViewer.getByRole("img", { name: "Lightbox subject 2" }),
   ).toHaveJSProperty("complete", true);
+  await expect(adminViewer.getByText("360 × 720 px")).toBeVisible();
   expect(
     await adminViewer
       .getByRole("img", { name: "Lightbox subject 2" })
@@ -941,11 +1159,99 @@ test("@cross-browser views gallery images in the shared lightbox in Admin and on
         (image: HTMLImageElement) => new URL(image.currentSrc).pathname,
       ),
   ).toMatch(new RegExp(`^/api/media/${assets[1].id}(/variants/\\w+)?$`));
+  await expect(filename).toBeVisible();
+  await expect(dimensions).toBeVisible();
+  const [imageBounds, filenameBounds, dimensionsBounds] = await Promise.all([
+    portraitImage.boundingBox(),
+    filename.boundingBox(),
+    dimensions.boundingBox(),
+  ]);
+  expect(filenameBounds?.y).toBeGreaterThan(
+    (imageBounds?.y ?? 0) + (imageBounds?.height ?? 0),
+  );
+  expect(
+    (filenameBounds?.y ?? 0) -
+      ((imageBounds?.y ?? 0) + (imageBounds?.height ?? 0)),
+  ).toBeLessThan(32);
+  expect(dimensionsBounds?.y).toBeGreaterThanOrEqual(
+    (filenameBounds?.y ?? 0) + (filenameBounds?.height ?? 0),
+  );
+  const thumbnailsBounds = await bounds(
+    adminViewer.getByRole("navigation", { name: "Thumbnails" }),
+  );
+  expect(
+    (dimensionsBounds?.y ?? 0) + (dimensionsBounds?.height ?? 0),
+  ).toBeLessThanOrEqual(thumbnailsBounds.y + 1);
+  const lightboxStyles = await adminViewer.evaluate((dialog) => ({
+    surface: getComputedStyle(dialog).backgroundColor,
+    backdrop: getComputedStyle(dialog, "::backdrop").backgroundColor,
+    blur: getComputedStyle(dialog, "::backdrop").backdropFilter,
+  }));
+  expect(lightboxStyles.surface).toBe("rgba(0, 0, 0, 0)");
+  expect(lightboxStyles.backdrop).toBe("rgba(0, 0, 0, 0.8)");
+  expect(lightboxStyles.blur).toBe("blur(4px)");
+  const closeStyles = await adminViewer
+    .getByRole("button", { name: "Close image viewer" })
+    .evaluate((button) => ({
+      background: getComputedStyle(button).backgroundColor,
+      color: getComputedStyle(button).color,
+    }));
+  expect(closeStyles.background).toBe("rgba(17, 24, 39, 0.78)");
+  expect(closeStyles.color).toBe("oklch(1 0 0)");
+  const screenshotDirectory = ".notes/admin-redesign/media-02d-visual";
+  mkdirSync(screenshotDirectory, { recursive: true });
+  await page.screenshot({
+    path: `${screenshotDirectory}/admin-lightbox-${project}-light.png`,
+    animations: "disabled",
+  });
   await page.keyboard.press("ArrowRight");
   await expect(adminViewer.getByText("Image 3 of 3")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(adminViewer).toBeHidden();
   await expect(view).toBeFocused();
+
+  await page.getByRole("button", { name: "Theme: Light" }).click();
+  await page.getByRole("menuitemradio", { name: "Dark", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Theme: Dark" })).toBeVisible();
+  const darkView = group.getByRole("button", {
+    name: `View image ${fixtures[1].name}`,
+  });
+  await darkView.click();
+  const darkAdminViewer = page.getByRole("dialog", { name: "Image viewer" });
+  await expect(darkAdminViewer.getByText("360 × 720 px")).toBeVisible();
+  await expect(
+    darkAdminViewer.getByRole("img", { name: "Lightbox subject 2" }),
+  ).toHaveJSProperty("complete", true);
+  await page.screenshot({
+    path: `${screenshotDirectory}/admin-lightbox-${project}-dark.png`,
+    animations: "disabled",
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(darkAdminViewer).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.keyboard.press("Escape");
+  await expect(darkAdminViewer).toBeHidden();
+  await expect(darkView).toBeFocused();
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  await darkView.click();
+  const accessibleAdminViewer = page.getByRole("dialog", {
+    name: "Image viewer",
+  });
+  await expect(accessibleAdminViewer).toBeVisible();
+  await expect(accessibleAdminViewer).toHaveCSS("animation-name", "none");
+  await expect(
+    accessibleAdminViewer.getByRole("button", { name: "Close image viewer" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(accessibleAdminViewer).toBeHidden();
+  await expect(darkView).toBeFocused();
+  await page.emulateMedia({
+    forcedColors: "none",
+    reducedMotion: "no-preference",
+  });
 
   const previewRequests: string[] = [];
 

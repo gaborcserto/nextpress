@@ -16,8 +16,27 @@ const empty: DashboardSummary = {
   scheduled: 0,
   missingPublicationDate: 0,
   recentContent: [],
+  recentDrafts: [],
   scheduledContent: [],
+  contentHealth: { postsWithoutCover: 0, imagesWithoutAlt: 0 },
 };
+
+const emptyMedia = Response.json({ items: [], hasMore: false });
+
+function stubApi(summary: Response | Promise<Response>, media = emptyMedia) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+
+      if (url.startsWith("/api/media/library")) {
+        return Promise.resolve(media.clone());
+      }
+
+      return Promise.resolve(summary);
+    }),
+  );
+}
 
 function renderDashboard(role: "AUTHOR" | "SUBSCRIBER" = "AUTHOR") {
   const cache = new Map();
@@ -35,134 +54,148 @@ afterEach(() => {
   push.mockReset();
 });
 
-it("shows scoped counts and links recent and scheduled content to their editors", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn().mockResolvedValue(
-      Response.json({
-        ...empty,
-        posts: { total: 3, published: 2 },
-        pages: { total: 1, published: 0 },
-        drafts: 1,
-        scheduled: 1,
-        recentContent: [
-          {
-            id: "post-id",
-            title: "Editorial notes",
-            type: "POST",
-            updatedAt: "2026-11-21T09:00:00Z",
-            authorName: "Jo",
-            publicationState: "DRAFT",
-          },
-        ],
-        scheduledContent: [
-          {
-            id: "page-id",
-            title: "Launch",
-            type: "PAGE",
-            publishedAt: "2026-12-21T09:00:00Z",
-          },
-        ],
-      }),
-    ),
+it("summarises content, upcoming publication and drafts with links into the editors", async () => {
+  stubApi(
+    Response.json({
+      ...empty,
+      posts: { total: 3, published: 2 },
+      pages: { total: 1, published: 0 },
+      drafts: 1,
+      scheduled: 1,
+      recentContent: [
+        {
+          id: "post-id",
+          title: "Editorial notes",
+          type: "POST",
+          updatedAt: "2026-11-21T09:00:00Z",
+          authorName: "Jo",
+          publicationState: "DRAFT",
+        },
+      ],
+      recentDrafts: [
+        {
+          id: "post-id",
+          title: "Editorial notes",
+          type: "POST",
+          updatedAt: "2026-11-21T09:00:00Z",
+          authorName: "Jo",
+          publicationState: "DRAFT",
+        },
+      ],
+      scheduledContent: [
+        {
+          id: "page-id",
+          title: "Launch",
+          type: "PAGE",
+          publishedAt: "2026-12-21T09:00:00Z",
+        },
+      ],
+      contentHealth: { postsWithoutCover: 2, imagesWithoutAlt: 1 },
+    }),
   );
   renderDashboard();
 
-  await screen.findByRole("heading", { name: "Content statistics" });
-  const postsCard = screen
-    .getByRole("heading", { name: "Posts" })
-    .closest("article");
-  const pagesCard = screen
-    .getByRole("heading", { name: "Pages" })
-    .closest("article");
-  const draftsCard = screen
-    .getByRole("heading", { name: "Draft content" })
-    .closest("article");
-  const scheduledCard = screen
-    .getByRole("heading", { name: "Scheduled content" })
-    .closest("article");
-
-  expect(screen.getAllByRole("article")).toHaveLength(4);
-  expect(postsCard).toHaveTextContent("3");
-  expect(postsCard).toHaveTextContent("2");
-  expect(within(postsCard!).getAllByRole("link")).toHaveLength(2);
-  expect(within(postsCard!).getAllByRole("link")[0]).toHaveAttribute(
+  expect(
+    await screen.findByRole("heading", { level: 1, name: /, Jo/ }),
+  ).toBeVisible();
+  const content = screen.getByRole("region", { name: "Content" });
+  expect(within(content).getByRole("link", { name: /Posts/ })).toHaveAttribute(
     "href",
     "/admin/posts",
   );
-  expect(within(postsCard!).getAllByRole("link")[1]).toHaveAttribute(
+  expect(within(content).getByRole("link", { name: /Drafts/ })).toHaveAttribute(
     "href",
-    "/admin/posts?status=PUBLISHED",
+    "/admin/posts?status=DRAFT",
   );
-  expect(pagesCard).toHaveTextContent("1");
-  expect(within(pagesCard!).getAllByRole("link")).toHaveLength(2);
-  expect(within(pagesCard!).getAllByRole("link")[0]).toHaveAttribute(
+  expect(
+    within(content).getByRole("link", { name: /Scheduled/ }),
+  ).toHaveAttribute("href", "/admin/posts?status=SCHEDULED");
+  expect(
+    within(content).getByRole("img", {
+      name: "2 published, 1 draft, 1 scheduled",
+    }),
+  ).toBeInTheDocument();
+
+  const upNext = screen.getByRole("region", { name: "Up next" });
+  expect(within(upNext).getByRole("link", { name: /Launch/ })).toHaveAttribute(
     "href",
-    "/admin/pages",
+    "/admin/pages/page-id",
   );
-  expect(within(pagesCard!).getAllByRole("link")[1]).toHaveAttribute(
-    "href",
-    "/admin/pages?status=PUBLISHED",
-  );
-  expect(draftsCard).toHaveTextContent("1");
-  expect(within(draftsCard!).queryByRole("link")).not.toBeInTheDocument();
-  expect(scheduledCard).toHaveTextContent("1");
-  expect(within(scheduledCard!).queryByRole("link")).not.toBeInTheDocument();
-  const create = screen.getByRole("button", { name: "Create" });
-  fireEvent.keyDown(create, { key: "ArrowDown" });
-  const createPost = screen.getByRole("menuitem", { name: "Create Post" });
-  const createPage = screen.getByRole("menuitem", { name: "Create Page" });
-  expect(createPost).toHaveFocus();
-  fireEvent.keyDown(createPost, { key: "ArrowDown" });
-  expect(createPage).toHaveFocus();
-  fireEvent.click(createPost);
-  expect(push).toHaveBeenCalledWith("/admin/posts/new");
-  fireEvent.click(create);
-  fireEvent.click(screen.getByRole("menuitem", { name: "Create Page" }));
-  expect(push).toHaveBeenCalledWith("/admin/pages/new");
-  expect(screen.queryByRole("link", { name: "View Posts" })).toBeNull();
-  expect(screen.queryByRole("link", { name: "View Pages" })).toBeNull();
-  expect(screen.queryByRole("link", { name: "Media Library" })).toBeNull();
-  expect(screen.queryByRole("link", { name: "Document Library" })).toBeNull();
-  const recent = screen.getByRole("region", {
-    name: "Recently updated content",
-  });
-  const scheduled = screen.getByRole("region", {
-    name: "Scheduled publications",
+  expect(
+    within(upNext).getByText("December 21, 2026, 09:00", { exact: false }),
+  ).toBeInTheDocument();
+  expect(
+    within(upNext).getByRole("link", { name: "View scheduled" }),
+  ).toHaveAttribute("href", "/admin/pages?status=SCHEDULED");
+
+  const continueEditing = screen.getByRole("region", {
+    name: "Continue editing",
   });
   expect(
-    within(recent).getByRole("link", { name: /Editorial notes.*Jo.*Draft/ }),
+    within(continueEditing).getByRole("link", {
+      name: /Editorial notes.*Post draft/,
+    }),
   ).toHaveAttribute("href", "/admin/posts/post-id");
-  const scheduledLink = within(scheduled).getByRole("link", {
-    name: /Launch.*Publishes.*Scheduled/,
-  });
-  expect(scheduledLink).toHaveAttribute("href", "/admin/pages/page-id");
-  expect(scheduledLink).toHaveClass("admin-overview-row");
-  scheduledLink.focus();
-  expect(scheduledLink).toHaveFocus();
   expect(
-    within(scheduledLink).getByText("December 21, 2026, 09:00"),
-  ).toHaveAttribute("datetime", "2026-12-21T09:00:00Z");
+    within(continueEditing).getByRole("link", { name: "All 1 draft" }),
+  ).toHaveAttribute("href", "/admin/posts?status=DRAFT");
+
+  const recent = screen.getByRole("region", { name: "Recently updated" });
+  expect(
+    within(recent).getByRole("link", { name: "Editorial notes" }),
+  ).toHaveAttribute("href", "/admin/posts/post-id");
+  expect(
+    within(recent).getByRole("img", { name: "Jo avatar" }),
+  ).toHaveTextContent("J");
+
+  const health = screen.getByRole("region", { name: "Content health" });
+  const imageRow = within(health)
+    .getByText("Images without alt text", { exact: false })
+    .closest("li");
+  const coverRow = within(health)
+    .getByText("Posts without a cover image", { exact: false })
+    .closest("li");
+  expect(imageRow).toHaveTextContent("1");
+  expect(
+    within(imageRow!).getByRole("link", { name: /Review/ }),
+  ).toHaveAttribute("href", "/admin/media");
+  expect(coverRow).toHaveTextContent("2");
+  expect(
+    within(coverRow!).getByRole("link", { name: /Review/ }),
+  ).toHaveAttribute("href", "/admin/posts");
 });
 
-it("omits create actions and skips the editorial request for a subscriber", () => {
+it("offers the quick actions and omits the health rows that have nothing to review", async () => {
+  stubApi(Response.json(empty));
+  renderDashboard();
+
+  expect(await screen.findByRole("link", { name: "New post" })).toHaveAttribute(
+    "href",
+    "/admin/posts/new",
+  );
+  expect(screen.getByRole("link", { name: "New page" })).toHaveAttribute(
+    "href",
+    "/admin/pages/new",
+  );
+  expect(screen.getByRole("link", { name: "Upload media" })).toHaveAttribute(
+    "href",
+    "/admin/media",
+  );
+  expect(screen.getByText("Nothing needs review.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
+});
+
+it("omits the editorial actions and skips the request for a subscriber", () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   renderDashboard("SUBSCRIBER");
 
-  expect(screen.queryByRole("link", { name: "View Posts" })).toBeNull();
-  expect(screen.queryByRole("link", { name: "View Pages" })).toBeNull();
-  expect(
-    screen.queryByRole("link", { name: /Create/ }),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "New post" })).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
 });
 
 it("announces loading while the summary request is pending", () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(() => new Promise<Response>(() => {})),
-  );
+  stubApi(new Promise<Response>(() => {}));
   renderDashboard();
 
   expect(
@@ -178,15 +211,14 @@ it("announces loading while the summary request is pending", () => {
 });
 
 it("recovers from a failed request and displays empty collections", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi
-      .fn()
-      .mockResolvedValueOnce(
-        Response.json({ error: "Unexpected error" }, { status: 500 }),
-      )
-      .mockResolvedValueOnce(Response.json(empty)),
-  );
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({ error: "Unexpected error" }, { status: 500 }),
+    )
+    .mockResolvedValueOnce(Response.json(empty))
+    .mockResolvedValue(emptyMedia);
+  vi.stubGlobal("fetch", fetch);
   renderDashboard();
 
   const retry = await screen.findByRole("button", { name: "Retry" });
@@ -195,27 +227,102 @@ it("recovers from a failed request and displays empty collections", async () => 
   );
   fireEvent.click(retry);
 
-  expect(await screen.findByText("No upcoming publications.")).toBeVisible();
+  expect(await screen.findByText("Nothing is scheduled.")).toBeVisible();
   expect(screen.getByText("No content to show yet.")).toBeVisible();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
-it("localizes dashboard sections, actions, statuses, and empty states in Hungarian", async () => {
-  document.cookie = "admin-locale=hu; Path=/";
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(empty)));
+it("keeps the rest of the dashboard when recent media cannot be loaded", async () => {
+  stubApi(
+    Response.json(empty),
+    Response.json({ error: "Unexpected error" }, { status: 500 }),
+  );
   renderDashboard();
 
-  expect(
-    await screen.findByRole("heading", { name: "Tartalmi statisztikák" }),
-  ).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Bejegyzések" })).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Oldalak" })).toBeVisible();
-  expect(screen.getAllByText("Közzétett")).toHaveLength(2);
-  expect(screen.getByRole("button", { name: "Létrehozás" })).toBeVisible();
-  expect(
-    screen.getByRole("region", { name: "Legutóbb módosított tartalmak" }),
-  ).toHaveTextContent("Még nincs megjeleníthető tartalom.");
-  expect(
-    screen.getByRole("region", { name: "Ütemezett közzétételek" }),
-  ).toHaveTextContent("Nincs közelgő közzététel.");
+  expect(await screen.findByText("Unable to load recent media.")).toBeVisible();
+  expect(screen.getByRole("region", { name: "Content" })).toBeVisible();
 });
+
+it("localizes dashboard sections, actions and empty states in Hungarian", async () => {
+  document.cookie = "admin-locale=hu; Path=/";
+  stubApi(Response.json(empty));
+  renderDashboard();
+
+  expect(await screen.findByRole("region", { name: "Tartalom" })).toBeVisible();
+  expect(
+    screen.getByRole("region", { name: "Nemrég módosítva" }),
+  ).toHaveTextContent("Még nincs megjeleníthető tartalom.");
+  expect(screen.getByRole("region", { name: "Következő" })).toHaveTextContent(
+    "Nincs ütemezett közzététel.",
+  );
+  expect(screen.getByRole("link", { name: "Új bejegyzés" })).toBeVisible();
+});
+
+it.each([
+  [
+    "en",
+    "No author",
+    "Media",
+    "All 1 draft",
+    "View scheduled",
+    "Open Media Library",
+    "Review",
+  ],
+  [
+    "hu",
+    "Nincs szerz\u0151",
+    "M\u00e9dia",
+    "Mind az 1 v\u00e1zlat",
+    "\u00dctemezettek megtekint\u00e9se",
+    "M\u00e9diat\u00e1r megnyit\u00e1sa",
+    "\u00c1ttekint\u00e9s",
+  ],
+])(
+  "renders dashboard actions and unknown authors in %s",
+  async (
+    locale,
+    authorLabel,
+    mediaTitle,
+    draftsLabel,
+    scheduledLabel,
+    mediaLabel,
+    reviewLabel,
+  ) => {
+    document.cookie = `admin-locale=${locale}; Path=/`;
+    const item = {
+      id: "unknown",
+      title: "Unknown",
+      type: "POST",
+      updatedAt: "2026-11-21T09:00:00Z",
+      authorName: null,
+      publicationState: "DRAFT",
+    };
+    stubApi(
+      Response.json({
+        ...empty,
+        drafts: 1,
+        recentContent: [item],
+        recentDrafts: [item],
+        contentHealth: { postsWithoutCover: 1, imagesWithoutAlt: 0 },
+      }),
+    );
+    renderDashboard();
+    const avatar = await screen.findByRole("img", { name: authorLabel });
+    expect(avatar).toHaveTextContent("?");
+    expect(avatar).toHaveClass("admin-avatar", "size-9");
+    const media = screen.getByRole("region", { name: mediaTitle });
+    expect(media.querySelectorAll('[aria-hidden="true"]')).toHaveLength(4);
+
+    for (const label of [
+      draftsLabel,
+      scheduledLabel,
+      mediaLabel,
+      reviewLabel,
+    ]) {
+      const link = screen.getByRole("link", { name: label });
+      expect(link).toHaveTextContent(label);
+      expect(link).not.toHaveTextContent("\u2192");
+      expect(link.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
+    }
+  },
+);

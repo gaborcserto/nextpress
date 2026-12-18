@@ -69,6 +69,16 @@ export function EditorActions({
   const headerSlot = useContext(EditorHeaderContext);
   const actions = (
     <div className="admin-action-layout">
+      <div className="admin-action-status">
+        <Badge data-content-status={publication.status}>
+          {translate(publicationLabels[savedPublicationState(publication)])}
+        </Badge>
+        <span role="status">
+          {privateDraft
+            ? privateSaveStatus(privateDraft, translate)
+            : saveStatus}
+        </span>
+      </div>
       <div className="admin-action-controls">
         <div className="admin-editor-buttons">
           {revisionsHref && (
@@ -104,16 +114,6 @@ export function EditorActions({
             {submitLabel}
           </AdminAsyncButton>
         </div>
-      </div>
-      <div className="admin-action-status">
-        <Badge data-content-status={publication.status}>
-          {translate(publicationLabels[savedPublicationState(publication)])}
-        </Badge>
-        <span role="status">
-          {privateDraft
-            ? privateSaveStatus(privateDraft, translate)
-            : saveStatus}
-        </span>
       </div>
     </div>
   );

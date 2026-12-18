@@ -33,7 +33,7 @@ The API owns the private local media store and media metadata. Existing asset ID
 
 Public images use the existing API/Web delivery paths instead of Next.js optimization because optimizer caching cannot preserve immediate publication revocation and protected source authorization. Public and preview images retain intrinsic dimensions and responsive candidates. GIF playback uses the canonical file where allowed; rich-text and structured-block Live Preview remains a static first frame.
 
-Virtual folders are planned as database-backed organizational metadata. They must not encode filesystem paths or change asset identity, URLs, storage location, references or variants. The existing Prisma model and migration history must be inspected before choosing a schema or migration; see the [roadmap](roadmap.md#remaining-work).
+Virtual folders are database-backed organizational metadata with a self-referencing parent and optional `Media.folderId`. Root assets use a null folder association. Folder operations do not change asset IDs, URLs, storage keys, references or variants; folder deletion is permitted only when it has no child folders or assets. The incremental migration preserves existing assets at root. Folders never determine public gallery membership.
 
 PDFs are stored as Media assets with a separately validated delivery contract. Upload validation requires qpdf; the API does not render PDFs or fetch embedded resources. Public delivery requires an exact reference from due published content. See [Features](features.md#media-and-documents).
 
@@ -43,6 +43,7 @@ PDFs are stored as Media assets with a separately validated delivery contract. U
 - Page URLs preserve legacy `/pages/:slug` access and use current eligible ancestry for canonical nested paths. Page hierarchy and menu hierarchy are independent.
 - Menus resolve stable IDs to currently eligible destinations. Unsaved menu edits stay in Admin; public reads remain request-scoped and uncached.
 - PostgreSQL and Prisma remain the persistence baseline. The runtime role and migration role are separate; runtime access to `_prisma_migrations` is prohibited.
+- Prisma uses its stable default relation loading. The PostgreSQL `relationJoins` preview was unnecessary for the affected projection; transaction-bound queries remain sequential on their single connection.
 - Media storage is behind API-owned storage operations. Physical paths are private implementation details; an object-storage decision belongs to the self-hosted deployment work in the [roadmap](roadmap.md#remaining-work).
 - Accessibility target is WCAG 2.2 AA for Admin and Public Web. Automated checks supplement manual keyboard, zoom/reflow, forced-colors, reduced-motion and screen-reader review; no conformance claim exists until release review passes.
 - Admin and Public Web have separate design tokens and components. Only the focused media overlay is shared. See [Design system](design-system.md).

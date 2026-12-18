@@ -1,4 +1,4 @@
-﻿import { listPages } from "@/lib/repos";
+﻿import { countPagesByState, listPages } from "@/lib/repos";
 
 import type { ContentActor, ContentType } from "@/lib/auth/content-access";
 import type { ContentListFilters } from "@/lib/repos/pageRepo";
@@ -20,11 +20,14 @@ export async function listAdministrativeContent(
     ...(filters && { filters }),
   });
 
+  const counts = await countPagesByState({ type, actor });
+
   return {
     items,
     page: safePage,
     limit: safeLimit,
     total,
     pages: Math.ceil(total / safeLimit),
+    counts,
   };
 }

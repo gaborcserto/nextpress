@@ -5,35 +5,24 @@ import {
   type DashboardSummary,
 } from "@nextpress/shared/api-contracts";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  FaArrowRight,
-  FaCalendarAlt,
-  FaClock,
-  FaCopy,
-  FaNewspaper,
-  FaPlus,
-  FaRegCalendarAlt,
-  FaRegFileAlt,
-} from "react-icons/fa";
+import { useSyncExternalStore } from "react";
+import { FaPlus, FaUpload } from "react-icons/fa";
 import useSWR from "swr";
 
-import { PublicationStatusBadge } from "@/features/content/publication/PublicationStatusBadge";
 import { jsonFetcher } from "@/lib/api";
-import { useFormatter, useTranslations } from "@/lib/i18n/use-translations";
-import { AdminTimestamp } from "@/lib/settings/admin-date-time";
+import { useTranslations } from "@/lib/i18n/use-translations";
+import { AdminTimestampWithZone } from "@/lib/settings/admin-date-time";
 import { DataListLoading } from "@/ui/components/DataList";
-import {
-  AdminAsyncButton,
-  Alert,
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownTrigger,
-} from "@/ui/primitives";
+import { AdminAsyncButton, Alert, LinkButton } from "@/ui/primitives";
 import { AdminPageLayout } from "@/ui/shell/AdminPageLayout";
 
-import { DashboardStatisticCard } from "./DashboardStatisticCard";
+import { ContentHealthCard } from "./ContentHealthCard";
+import { ContentSummaryCard } from "./ContentSummaryCard";
+import { ContinueEditingCard } from "./ContinueEditingCard";
+import styles from "./DashboardScreen.module.css";
+import { RecentlyUpdatedCard } from "./RecentlyUpdatedCard";
+import { RecentMediaCard } from "./RecentMediaCard";
+import { UpNextCard } from "./UpNextCard";
 
 import type { RoleName } from "@/lib/auth/roles";
 
@@ -43,137 +32,78 @@ type DashboardAccount = {
   role: RoleName | null;
 };
 
+type GreetingKey = "greetingMorning" | "greetingAfternoon" | "greetingEvening";
+
 async function fetchDashboard([url]: readonly [string, string, RoleName]) {
   const response = await jsonFetcher<unknown>(url, { cache: "no-store" });
 
   return DashboardSummarySchema.parse(response);
 }
 
-function ContentStatistics({ summary }: { summary: DashboardSummary }) {
-  const text = useTranslations("dashboard");
-  const { number } = useFormatter();
+function subscribeToNothing() {
+  return () => {};
+}
 
-  return (
-    <section
-      className="admin-surface admin-dashboard-statistics p-4 sm:p-5"
-      aria-labelledby="dashboard-statistics"
-    >
-      <h2 id="dashboard-statistics" className="mb-3 text-lg font-semibold">
-        {text("statistics")}
-      </h2>
-      <div className="admin-dashboard-metrics">
-        <DashboardStatisticCard
-          title={text("posts")}
-          Icon={FaNewspaper}
-          tone="blue"
-          primaryValue={number(summary.posts.total)}
-          primaryHref="/admin/posts"
-          secondary={{
-            label: text("published"),
-            value: number(summary.posts.published),
-            href: "/admin/posts?status=PUBLISHED",
-          }}
-        />
-        <DashboardStatisticCard
-          title={text("pages")}
-          Icon={FaCopy}
-          tone="purple"
-          primaryValue={number(summary.pages.total)}
-          primaryHref="/admin/pages"
-          secondary={{
-            label: text("published"),
-            value: number(summary.pages.published),
-            href: "/admin/pages?status=PUBLISHED",
-          }}
-        />
-        <DashboardStatisticCard
-          title={text("drafts")}
-          Icon={FaRegFileAlt}
-          tone="neutral"
-          primaryValue={number(summary.drafts)}
-        />
-        <DashboardStatisticCard
-          title={text("scheduledCount")}
-          Icon={FaRegCalendarAlt}
-          tone="warning"
-          primaryValue={number(summary.scheduled)}
-        />
-      </div>
-      {summary.missingPublicationDate > 0 && (
-        <p className="mt-3 text-sm text-(--text-muted)">
-          {text("missingDate")} ({number(summary.missingPublicationDate)})
-        </p>
-      )}
-    </section>
+function currentGreetingKey(): GreetingKey {
+  const hour = new Date().getHours();
+
+  if (hour < 12) {
+    return "greetingMorning";
+  }
+
+  return hour < 18 ? "greetingAfternoon" : "greetingEvening";
+}
+
+/**
+ * The time of day is only known on the client; the server snapshot keeps the
+ * neutral greeting so hydration never disagrees with the rendered text.
+ */
+function useGreetingKey() {
+  return useSyncExternalStore(
+    subscribeToNothing,
+    currentGreetingKey,
+    () => null,
   );
 }
 
-type ContentPanelProps =
-  | { kind: "recent"; items: DashboardSummary["recentContent"] }
-  | { kind: "scheduled"; items: DashboardSummary["scheduledContent"] };
-
-function ContentPanel({ kind, items }: ContentPanelProps) {
+function DraftLede({ drafts }: { drafts: number }) {
   const text = useTranslations("dashboard");
-  const scheduled = kind === "scheduled";
-  const Icon = scheduled ? FaCalendarAlt : FaClock;
+
+  if (drafts === 0) {
+    return text("noDraftsWaiting");
+  }
+
+  const label =
+    drafts === 1
+      ? text("draftCountOne")
+      : text("draftCountOther", { count: drafts });
 
   return (
-    <section className="admin-collection" aria-labelledby={`dashboard-${kind}`}>
-      <header className="admin-collection-heading">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="admin-collection-icon">
-            <Icon aria-hidden="true" />
-          </span>
-          <h2
-            id={`dashboard-${kind}`}
-            className="min-w-0 font-semibold wrap-anywhere"
-          >
-            {scheduled ? text("scheduled") : text("recent")}
-          </h2>
-        </div>
-      </header>
-      {items.length === 0 ? (
-        <p className="admin-overview-empty">
-          {scheduled ? text("emptyScheduled") : text("emptyRecent")}
-        </p>
-      ) : (
-        <ul className="admin-overview-list">
-          {items.map((item) => {
-            const collection = item.type === "POST" ? "posts" : "pages";
-            const collectionLabel =
-              item.type === "POST" ? text("post") : text("page");
-            const recent = "updatedAt" in item;
-            const timestamp = recent ? item.updatedAt : item.publishedAt;
-            const state = recent ? item.publicationState : "SCHEDULED";
+    <>
+      <Link href="/admin/posts?status=DRAFT" className={styles.ledeLink}>
+        {label}
+      </Link>{" "}
+      {drafts === 1 ? text("draftIsWaiting") : text("draftsWaiting")}
+    </>
+  );
+}
 
-            return (
-              <li key={item.id}>
-                <Link
-                  href={`/admin/${collection}/${item.id}`}
-                  className="admin-overview-row"
-                >
-                  <div className="min-w-0">
-                    <strong>{item.title}</strong>
-                    <p className="text-sm text-(--text-muted)">
-                      {collectionLabel}
-                      {recent && item.authorName && ` · ${item.authorName}`}
-                    </p>
-                    <div className="admin-dashboard-timing mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <span className="text-(--text-muted)">
-                        {recent ? text("updated") : text("publishes")}{" "}
-                        <AdminTimestamp value={timestamp} />
-                      </span>
-                      <PublicationStatusBadge status={state} />
-                    </div>
-                  </div>
-                  <FaArrowRight aria-hidden="true" />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+function DashboardLede({ summary }: { summary: DashboardSummary }) {
+  const text = useTranslations("dashboard");
+  const [nextPublication] = summary.scheduledContent;
+
+  return (
+    <p className={styles.lede}>
+      <DraftLede drafts={summary.drafts} />{" "}
+      {nextPublication ? (
+        <>
+          {text("nextPublication")}{" "}
+          <AdminTimestampWithZone value={nextPublication.publishedAt} />
+        </>
+      ) : (
+        text("nothingScheduled")
       )}
-    </section>
+    </p>
   );
 }
 
@@ -182,8 +112,8 @@ export default function DashboardScreen({
 }: {
   account: DashboardAccount;
 }) {
-  const router = useRouter();
   const text = useTranslations("dashboard");
+  const greetingKey = useGreetingKey() ?? "greetingDefault";
   const canEdit = account.role !== null && account.role !== "SUBSCRIBER";
   const { data, error, isValidating, mutate } = useSWR(
     canEdit
@@ -195,38 +125,27 @@ export default function DashboardScreen({
 
   return (
     <AdminPageLayout
-      title={text("title")}
+      title={text(greetingKey, {
+        name: account.name || text("publisher"),
+      })}
+      description={data && <DashboardLede summary={data} />}
       actions={
         canEdit ? (
-          <Dropdown align="end">
-            <DropdownTrigger ariaLabel={text("create")} appearance="primary">
+          <>
+            <LinkButton href="/admin/posts/new" color="primary">
               <FaPlus aria-hidden="true" />
-              {text("create")}
-            </DropdownTrigger>
-            <DropdownMenu aria-label={text("create")}>
-              <DropdownItem
-                itemKey="create-post"
-                onClick={() => router.push("/admin/posts/new")}
-              >
-                {text("createPost")}
-              </DropdownItem>
-              <DropdownItem
-                itemKey="create-page"
-                onClick={() => router.push("/admin/pages/new")}
-              >
-                {text("createPage")}
-              </DropdownItem>
-            </DropdownMenu>
-          </Dropdown>
+              {text("newPost")}
+            </LinkButton>
+            <LinkButton href="/admin/pages/new" variant="outline">
+              <FaPlus aria-hidden="true" />
+              {text("newPage")}
+            </LinkButton>
+            <LinkButton href="/admin/media" variant="outline">
+              <FaUpload aria-hidden="true" />
+              {text("uploadMedia")}
+            </LinkButton>
+          </>
         ) : undefined
-      }
-      description={
-        <>
-          <p className="wrap-anywhere" role="status">
-            {text("welcome")}, {account.name || text("publisher")}.
-          </p>
-          {account.role === "AUTHOR" && <p>{text("ownContent")}</p>}
-        </>
       }
     >
       {!canEdit && (
@@ -249,13 +168,23 @@ export default function DashboardScreen({
         <DataListLoading label="dashboard" message={text("loading")} />
       )}
       {canEdit && !error && data && (
-        <>
-          <ContentStatistics summary={data} />
-          <div className="admin-overview">
-            <ContentPanel kind="recent" items={data.recentContent} />
-            <ContentPanel kind="scheduled" items={data.scheduledContent} />
+        <div className={styles.dashboard}>
+          <div className={styles.split}>
+            <ContentSummaryCard summary={data} />
+            <UpNextCard item={data.scheduledContent[0]} />
           </div>
-        </>
+          <div className={styles.splitReverse}>
+            <ContinueEditingCard
+              drafts={data.recentDrafts}
+              draftCount={data.drafts}
+            />
+            <RecentlyUpdatedCard items={data.recentContent} />
+          </div>
+          <div className={styles.split}>
+            <ContentHealthCard health={data.contentHealth} />
+            <RecentMediaCard enabled={canEdit} />
+          </div>
+        </div>
       )}
     </AdminPageLayout>
   );

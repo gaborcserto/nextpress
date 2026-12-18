@@ -43,7 +43,7 @@ test("filters content with keyboard navigation and restores filters from browser
     .getByRole("row")
     .filter({ hasText: "Discovery browser gallery" });
   await expect(row).toContainText("Gallery Page");
-  await expect(row.locator("time:visible")).toHaveCount(2);
+  await expect(row.locator("time:visible")).toHaveCount(1);
 
   await page.setViewportSize({ width: 320, height: 640 });
   await page.getByLabel("Status", { exact: true }).selectOption("PUBLISHED");
@@ -52,11 +52,15 @@ test("filters content with keyboard navigation and restores filters from browser
   await page.goBack();
   await expect(type).toHaveValue("gallery");
   await expect(
-    row.getByRole("link", { name: "Edit Discovery browser gallery" }),
-  ).toBeVisible();
-  await expect(
     row.getByRole("link", { name: "Discovery browser gallery", exact: true }),
   ).toBeVisible();
+  await row
+    .getByRole("button", { name: "Actions for Discovery browser gallery" })
+    .click();
+  await expect(
+    page.getByRole("menuitem", { name: "Edit", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(
     page.getByRole("link", { name: "Create Page" }),
   ).toBeInViewport();

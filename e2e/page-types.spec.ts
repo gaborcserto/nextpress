@@ -1,10 +1,13 @@
 import {
   ContentRecordSchema,
+  EditorialPageSchema,
+  HomepageSelectionSchema,
   TagSchema,
 } from "@nextpress/shared/api-contracts";
 import { pageLayouts } from "@nextpress/shared/content";
 import { OAUTH_PROVIDERS } from "@nextpress/shared/oauth-providers";
 import { expect, test, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 
 const web = "http://localhost:49200";
 const api = "http://localhost:49202";
@@ -28,19 +31,71 @@ test("edits page types and routes only the eligible homepage", async ({
   request,
 }) => {
   await signIn(page);
+  const suffix = randomUUID().slice(0, 8);
 
-  const home = {
-    type: "PAGE",
-    title: "Browser Home",
-    slug: "browser-home",
-    layout: pageLayouts.home,
-  };
-  const create = await page.request.post("/api/pages", {
-    headers,
-    data: { ...home, status: "DRAFT" },
-  });
-  expect(create.status()).toBe(201);
-  const record = ContentRecordSchema.parse(await create.json());
+  const homepageSelectionResponse = await page.request.get(
+    "/api/pages?select=homepage",
+  );
+  expect(homepageSelectionResponse.status()).toBe(200);
+  const homepageSelection = HomepageSelectionSchema.parse(
+    await homepageSelectionResponse.json(),
+  );
+  let recordId = homepageSelection.id;
+  let workingVersion = 0;
+  let home: { type: "PAGE"; title: string; slug: string; layout: string };
+
+  if (recordId) {
+    const details = await page.request.get(`/api/pages/${recordId}`);
+    expect(details.status()).toBe(200);
+    const response = await details.json();
+
+    const existing =
+      typeof response === "object" && response !== null && "item" in response
+        ? EditorialPageSchema.parse(response.item)
+        : null;
+
+    if (!existing) {
+      throw new Error("Homepage details did not include a page");
+    }
+
+    home = {
+      type: "PAGE",
+      title: existing.title,
+      slug: existing.slug,
+      layout: existing.type,
+    };
+    workingVersion = existing.workingVersion;
+
+    if (existing.status !== "DRAFT") {
+      const withdrawn = await page.request.put(`/api/pages/${recordId}`, {
+        headers,
+        data: { status: "DRAFT", expectedVersion: workingVersion },
+      });
+      expect(withdrawn.status()).toBe(200);
+      workingVersion = ContentRecordSchema.parse(
+        await withdrawn.json(),
+      ).workingVersion;
+    }
+  } else {
+    home = {
+      type: "PAGE",
+      title: "Browser Home",
+      slug: `browser-home-${suffix}`,
+      layout: pageLayouts.home,
+    };
+    const create = await page.request.post("/api/pages", {
+      headers,
+      data: { ...home, status: "DRAFT" },
+    });
+    expect(create.status()).toBe(201);
+    const created = ContentRecordSchema.parse(await create.json());
+    recordId = created.id;
+    workingVersion = created.workingVersion;
+  }
+
+  if (!recordId) {
+    throw new Error("Expected a homepage record ID");
+  }
 
   expect((await request.get(`${api}/api/public/home`)).status()).toBe(404);
   await page.goto(`${web}/en`);
@@ -48,7 +103,7 @@ test("edits page types and routes only the eligible homepage", async ({
     page.getByRole("heading", { name: "Latest from the publication" }),
   ).toBeVisible();
 
-  await page.goto(`/admin/pages/${record.id}`);
+  await page.goto(`/admin/pages/${recordId}`);
   await expect(page.getByLabel("Page type")).toHaveValue(pageLayouts.home);
   await page.getByRole("button", { name: "Live Preview", exact: true }).click();
   const preview = page.frameLocator('iframe[title="Public frontend preview"]');
@@ -84,13 +139,21 @@ test("edits page types and routes only the eligible homepage", async ({
 
   const anonymous = await request.post(`${api}/api/pages`, {
     headers,
-    data: { ...home, slug: "anonymous-browser-home", status: "PUBLISHED" },
+    data: {
+      ...home,
+      slug: `anonymous-browser-home-${suffix}`,
+      status: "PUBLISHED",
+    },
   });
   expect(anonymous.status()).toBe(401);
 
   const conflict = await page.request.post("/api/pages", {
     headers,
-    data: { ...home, slug: "second-browser-home", status: "PUBLISHED" },
+    data: {
+      ...home,
+      slug: `second-browser-home-${suffix}`,
+      status: "PUBLISHED",
+    },
   });
   expect(conflict.status()).toBe(409);
   expect(await conflict.json()).toEqual({
@@ -98,9 +161,9 @@ test("edits page types and routes only the eligible homepage", async ({
       "A Homepage page already exists. Edit the existing Homepage instead.",
   });
 
-  const withdrawal = await page.request.put(`/api/pages/${record.id}`, {
+  const withdrawal = await page.request.put(`/api/pages/${recordId}`, {
     headers,
-    data: { status: "DRAFT", expectedVersion: record.workingVersion + 1 },
+    data: { status: "DRAFT", expectedVersion: workingVersion + 1 },
   });
   expect(withdrawal.status()).toBe(200);
   expect((await request.get(`${api}/api/public/home`)).status()).toBe(404);
@@ -109,7 +172,7 @@ test("edits page types and routes only the eligible homepage", async ({
     headers,
     data: {
       ...home,
-      slug: "scheduled-browser-home",
+      slug: `scheduled-browser-home-${suffix}`,
       status: "PUBLISHED",
       publishedAt: "2099-11-20T12:00:00Z",
     },
@@ -119,16 +182,13 @@ test("edits page types and routes only the eligible homepage", async ({
 
   const withdrawn = ContentRecordSchema.parse(await withdrawal.json());
 
-  const protectedConversion = await page.request.put(
-    `/api/pages/${record.id}`,
-    {
-      headers,
-      data: {
-        layout: pageLayouts.gallery,
-        expectedVersion: withdrawn.workingVersion,
-      },
+  const protectedConversion = await page.request.put(`/api/pages/${recordId}`, {
+    headers,
+    data: {
+      layout: pageLayouts.gallery,
+      expectedVersion: withdrawn.workingVersion,
     },
-  );
+  });
   expect(protectedConversion.status()).toBe(409);
   expect(await protectedConversion.json()).toEqual({
     code: "PROTECTED_SYSTEM_PAGE_IDENTITY",
@@ -141,7 +201,7 @@ test("edits page types and routes only the eligible homepage", async ({
     data: {
       type: "PAGE",
       title: "Browser Gallery",
-      slug: "browser-gallery",
+      slug: `browser-gallery-${suffix}`,
       layout: pageLayouts.standard,
       status: "DRAFT",
     },
@@ -165,10 +225,14 @@ test("saves a Posts page tag filter and paginates matching published posts", asy
   page,
 }) => {
   await signIn(page);
+  const suffix = randomUUID().slice(0, 8);
+  const tagName = `Browser listing tag ${suffix}`;
+  const listingSlug = `browser-posts-listing-${suffix}`;
+  const listingTitle = `Browser Posts Listing ${suffix}`;
 
   const tagResponse = await page.request.post("/api/tags", {
     headers,
-    data: { name: "Browser listing tag" },
+    data: { name: tagName },
   });
   expect(tagResponse.ok()).toBe(true);
   const { id: tagId } = TagSchema.parse(await tagResponse.json());
@@ -176,25 +240,25 @@ test("saves a Posts page tag filter and paginates matching published posts", asy
   for (const fixture of [
     {
       title: "Matching entry one",
-      slug: "matching-entry-one",
+      slug: `matching-entry-one-${suffix}`,
       status: "PUBLISHED",
       tagIds: [tagId],
     },
     {
       title: "Matching entry two",
-      slug: "matching-entry-two",
+      slug: `matching-entry-two-${suffix}`,
       status: "PUBLISHED",
       tagIds: [tagId],
     },
     {
       title: "Excluded tagged draft",
-      slug: "excluded-tagged-draft",
+      slug: `excluded-tagged-draft-${suffix}`,
       status: "DRAFT",
       tagIds: [tagId],
     },
     {
       title: "Excluded untagged post",
-      slug: "excluded-untagged-post",
+      slug: `excluded-untagged-post-${suffix}`,
       status: "PUBLISHED",
       tagIds: [],
     },
@@ -226,25 +290,23 @@ test("saves a Posts page tag filter and paginates matching published posts", asy
   expect(settings.status()).toBe(200);
 
   await page.goto("/admin/pages/new");
-  await page.getByLabel("Title", { exact: true }).fill("Browser Posts Listing");
+  await page.getByLabel("Title", { exact: true }).fill(listingTitle);
   await page.getByLabel("Page type").selectOption(pageLayouts.posts);
-  await page.getByLabel("Filter by tag").fill("Browser listing tag");
-  await page
-    .getByRole("button", { name: "Browser listing tag", exact: true })
-    .click();
+  await page.getByLabel("Filter by tag").fill(tagName);
+  await page.getByRole("option", { name: tagName, exact: true }).click();
   await page.getByLabel("Status", { exact: true }).selectOption("PUBLISHED");
   await page
     .getByRole("button", { name: /^(Create|Save)$/, exact: true })
     .click();
   await expect(page).toHaveURL(/\/admin\/pages$/);
   await expect(
-    page.getByRole("row", { name: /Browser Posts Listing.*Posts Page/ }),
+    page.getByRole("row", {
+      name: new RegExp(`${listingTitle}.*Posts Page`),
+    }),
   ).toBeVisible();
 
-  await page.goto(`${web}/en/pages/browser-posts-listing`);
-  await expect(
-    page.getByRole("heading", { name: "Browser Posts Listing" }),
-  ).toBeVisible();
+  await page.goto(`${web}/en/pages/${listingSlug}`);
+  await expect(page.getByRole("heading", { name: listingTitle })).toBeVisible();
   await expect(page.getByRole("link", { name: /Matching entry/ })).toHaveCount(
     1,
   );
@@ -252,7 +314,7 @@ test("saves a Posts page tag filter and paginates matching published posts", asy
     .getByRole("link", { name: /Matching entry/ })
     .getAttribute("href");
   await page.getByRole("link", { name: "Next page" }).click();
-  await expect(page).toHaveURL(/\/en\/browser-posts-listing\?page=2$/);
+  await expect(page).toHaveURL(new RegExp(`/en/${listingSlug}\\?page=2$`));
   await expect(page.getByRole("link", { name: /Matching entry/ })).toHaveCount(
     1,
   );

@@ -1,17 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import {
-  FaCog,
-  FaCopy,
-  FaHome,
-  FaImages,
-  FaNewspaper,
-  FaStream,
-  FaTags,
-  FaTimes,
-  FaUsers,
-} from "react-icons/fa";
+import { FaTimes } from "react-icons/fa";
 import {
   TbLayoutSidebarLeftCollapseFilled,
   TbLayoutSidebarRightExpandFilled,
@@ -22,28 +12,12 @@ import { AdminLogo } from "@/ui/components/AdminLogo";
 import { AdminButton } from "@/ui/primitives/Buttons";
 
 import { NavItem } from "../NavItem";
+import {
+  administrationItems,
+  editorialNavigationItems,
+} from "./Sidebar.navigation";
 
-import type { NavConfig, SidebarProps } from "./Sidebar.types";
-
-const publishingItems: readonly NavConfig[] = [
-  { href: "/admin", label: "general.navigation.dashboard", icon: FaHome },
-  { href: "/admin/pages", label: "general.navigation.pages", icon: FaCopy },
-  {
-    href: "/admin/posts",
-    label: "general.navigation.posts",
-    icon: FaNewspaper,
-  },
-  { href: "/admin/taxonomy", label: "taxonomy.title", icon: FaTags },
-];
-
-const administrationItems: readonly NavConfig[] = [
-  { href: "/admin/users", label: "users.title", icon: FaUsers },
-  {
-    href: "/admin/settings",
-    label: "general.navigation.settings",
-    icon: FaCog,
-  },
-];
+import type { SidebarProps } from "./Sidebar.types";
 
 export default function Sidebar({
   collapsed,
@@ -55,22 +29,7 @@ export default function Sidebar({
   const translate = useTranslations();
 
   const pathname = usePathname();
-  const editorialItems =
-    role && role !== "SUBSCRIBER"
-      ? [
-          ...publishingItems,
-          {
-            href: "/admin/settings/menus",
-            label: "general.navigation.menus" as const,
-            icon: FaStream,
-          },
-          {
-            href: "/admin/media",
-            label: "media.library" as const,
-            icon: FaImages,
-          },
-        ]
-      : publishingItems;
+  const editorialItems = editorialNavigationItems(role);
   const collapseLabel = collapsed
     ? translate("general.expandSidebar")
     : translate("general.collapseSidebar");

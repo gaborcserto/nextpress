@@ -153,7 +153,7 @@ describe("SettingsScreen", () => {
     render(<SettingsScreen />);
 
     fireEvent.click(screen.getByRole("tab", { name: "Authentication" }));
-    fireEvent.click(screen.getByText("github", { exact: true }));
+    fireEvent.click(screen.getByText("GitHub", { exact: true }));
     expect(
       screen.getByRole("checkbox", { name: "Enable github" }),
     ).toBeDisabled();
@@ -188,7 +188,7 @@ describe("SettingsScreen", () => {
     render(<SettingsScreen />);
 
     fireEvent.click(screen.getByRole("tab", { name: "Authentication" }));
-    const provider = screen.getByText("github", { exact: true });
+    const provider = screen.getByText("GitHub", { exact: true });
     fireEvent.click(provider);
     const secret = screen.getByLabelText("github new secret");
     expect(secret).toHaveValue("");

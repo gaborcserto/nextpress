@@ -1,0 +1,52 @@
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+.counts strong {
+  margin-inline-end: var(--space-1);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.countItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.countItem > span {
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border-radius: 3px;
+}
+
+.published {
+  background: var(--admin-published);
+}
+
+.draft {
+  background: var(--admin-draft-mark);
+}
+
+.scheduled {
+  background: var(--admin-attention);
+}
+
+.selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.selectedCount {
+  margin: 0 var(--space-2) 0 0;
+  font-size: 0.9375rem;
+  font-weight: var(--font-weight-semibold);
+}

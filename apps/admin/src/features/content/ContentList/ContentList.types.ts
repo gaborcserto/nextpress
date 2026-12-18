@@ -1,4 +1,9 @@
 import type {
+  BulkContentCommand,
+  BulkContentResult,
+} from "@nextpress/shared/api-contracts";
+
+import type {
   ContentListQuery,
   ContentPagination,
 } from "@/hooks/useContentList";
@@ -20,6 +25,8 @@ export type ContentListItem = {
   scheduledAt?: string | null;
   updatedAt?: string | null;
   canDelete?: boolean;
+  /** Working-copy version required by bulk actions to detect concurrent edits. */
+  workingVersion: number;
 };
 
 export type ContentListProps = {
@@ -46,4 +53,10 @@ export type ContentListProps = {
   deletingId?: string | null;
   /** Optional delete handler. If omitted, the delete button is hidden. */
   onDeleteAction?: (id: string) => Promise<void>;
+  /** Applies Bulk Publish, Move to draft or Add tag; resolves with per-item outcomes. */
+  onBulkAction?: (command: BulkContentCommand) => Promise<BulkContentResult>;
+  /** Creates a draft copy and resolves with its id. If omitted, Duplicate is hidden. */
+  onDuplicateAction?: (id: string) => Promise<string>;
+  /** Offers Add tag for selected rows; Posts only. */
+  supportsTags?: boolean;
 };

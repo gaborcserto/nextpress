@@ -55,6 +55,37 @@ export function ToastHost(config: ToastHostConfig = {}) {
   const settings = { ...DEFAULT_CONFIG, ...config };
   const [toasts, setToasts] = useState<ActiveToast[]>([]);
   const [expanded, setExpanded] = useState(false);
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    let dialogs: HTMLDialogElement[] = [];
+
+    const syncDialogs = () => {
+      const openDialogs = Array.from(
+        document.querySelectorAll<HTMLDialogElement>("dialog:modal"),
+      );
+      dialogs = dialogs.filter((dialog) => openDialogs.includes(dialog));
+
+      for (const dialog of openDialogs) {
+        if (!dialogs.includes(dialog)) {
+          dialogs.push(dialog);
+        }
+      }
+
+      setPortalTarget(dialogs.at(-1) ?? document.body);
+    };
+
+    syncDialogs();
+    const observer = new MutationObserver(syncDialogs);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["open"],
+    });
+
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const timers = new Map<number, number>();
@@ -81,7 +112,32 @@ export function ToastHost(config: ToastHostConfig = {}) {
         return;
       }
 
+      const previousTimer = timers.get(event.id);
+
+      if (previousTimer !== undefined) {
+        window.clearTimeout(previousTimer);
+        timers.delete(event.id);
+      }
+
       setToasts((current) => {
+        const existing = current.find((toast) => toast.id === event.id);
+
+        if (existing) {
+          return current.map((toast) =>
+            toast.id === event.id
+              ? {
+                  ...toast,
+                  msg: event.msg,
+                  desc: event.desc,
+                  type: event.type,
+                  timeout: event.timeout,
+                  position: event.position ?? settings.placement,
+                  isIn: true,
+                }
+              : toast,
+          );
+        }
+
         if (
           current.some(
             (toast) =>
@@ -102,7 +158,7 @@ export function ToastHost(config: ToastHostConfig = {}) {
             desc: event.desc,
             type: event.type,
             position: event.position ?? settings.placement,
-            timeout: event.timeout || settings.duration,
+            timeout: event.timeout,
             isIn: true,
           },
         ];
@@ -122,7 +178,7 @@ export function ToastHost(config: ToastHostConfig = {}) {
     };
   }, [config.placement, settings.duration, settings.placement]);
 
-  if (typeof document === "undefined") {
+  if (!portalTarget) {
     return null;
   }
 
@@ -235,6 +291,6 @@ export function ToastHost(config: ToastHostConfig = {}) {
         );
       })}
     </>,
-    document.body,
+    portalTarget,
   );
 }

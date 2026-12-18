@@ -32,7 +32,7 @@ export function DateTimeSettings({
 
   return (
     <Section title={text("dateTime")} desc={text("dateTimeDescription")}>
-      <div className="admin-settings-field-grid">
+      <div className="admin-settings-field-grid max-w-3xl">
         <Input
           id="site-time-zone"
           label={text("timeZone")}

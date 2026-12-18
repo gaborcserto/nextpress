@@ -32,7 +32,7 @@ describe("content editor validation feedback", () => {
     );
     reportLegacySaveFailure("hu", result.status, true, result.issueCode);
     expect(showToast).toHaveBeenLastCalledWith(
-      "A v?dett rendszeroldalak t?pusa ?s kanonikus keres?bar?t neve nem m?dos?that?.",
+      "A védett rendszeroldalak típusa és kanonikus keresőbarát neve nem módosítható.",
       "warning",
     );
     reportLegacySaveFailure("en", 409, true);

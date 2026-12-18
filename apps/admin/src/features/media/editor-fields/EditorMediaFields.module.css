@@ -1,0 +1,113 @@
+.cover {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.cover > section {
+  padding-block: var(--space-3);
+}
+
+.preview {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.previewButton {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: var(--border-width) solid var(--admin-border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--admin-surface-subtle);
+  cursor: zoom-in;
+}
+
+.previewButton > span {
+  block-size: 100%;
+  aspect-ratio: 1;
+}
+
+.previewButton img {
+  object-fit: cover;
+}
+
+.previewButton:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.fileName {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.dimensions {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-help-size);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.attention {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--admin-attention-bg);
+  color: var(--admin-attention-text);
+  font-size: var(--text-help-size);
+  line-height: 1.4;
+}
+
+.attention svg {
+  flex: none;
+  margin-block-start: 0.1rem;
+}
+
+.altField {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.altStatus {
+  margin: 0;
+  font-size: var(--text-help-size);
+  color: var(--text-muted);
+}
+
+.altError {
+  margin: 0;
+  color: var(--danger-text);
+  font-size: var(--text-help-size);
+}
+.selectedCover {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--surface-border);
+  border-radius: var(--radius-control);
+}
+.cover > section li {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.cover > section li > button {
+  grid-column: 1 / -1;
+  justify-self: end;
+}

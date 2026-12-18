@@ -12,6 +12,8 @@ vi.mock("./UsersScreen.hooks", () => ({
   useUsersScreen: useUsersScreenMock,
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 describe("UsersScreen creation form", () => {
   beforeEach(() => {
     createUserMock.mockReset();
@@ -89,6 +91,16 @@ describe("UsersScreen creation form", () => {
       screen.getByRole("columnheader", { name: /Created/ }),
     ).toHaveAttribute("aria-sort", "descending");
     expect(screen.getAllByRole("row")[1]).toHaveTextContent("Newer");
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Role" }), {
+      target: { value: "AUTHOR" },
+    });
+    expect(screen.queryByText("Newer")).not.toBeInTheDocument();
+    expect(screen.getByText("Older")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Verified" }), {
+      target: { value: "true" },
+    });
+    expect(screen.queryByText("Older")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Account" }));
 

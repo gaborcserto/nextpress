@@ -63,10 +63,10 @@ async function get(req: Request) {
 
     const page = await prisma.page.findFirst({
       where: { type: "PAGE", layout: "HOME" },
-      select: { id: true },
+      select: { id: true, title: true },
     });
 
-    return ok({ id: page?.id ?? null });
+    return ok({ id: page?.id ?? null, title: page?.title ?? null });
   }
 
   if (selectMode === "parent") {

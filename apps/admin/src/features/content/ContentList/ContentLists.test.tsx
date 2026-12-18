@@ -72,6 +72,7 @@ beforeEach(() => {
           status: "DRAFT",
           publishedAt: null,
           publicationState: "DRAFT",
+          workingVersion: 0,
           type: "POST",
           excerpt: null,
           updatedAt: "2026-01-01T00:00:00.000Z",
@@ -132,6 +133,7 @@ describe.each([
           title: "Example",
           slug: "example",
           excerpt: null,
+          workingVersion: 0,
           ...item,
           publishedAt,
           publicationState:
@@ -182,8 +184,8 @@ describe.each([
       const row = await screen.findByRole("row", { name: /Example/ });
       expect(within(row).getByText(label, { exact: true })).toBeVisible();
       expect(
-        screen.getByRole("columnheader", { name: "Created" }),
-      ).toBeVisible();
+        screen.queryByRole("columnheader", { name: "Created" }),
+      ).toBeNull();
       expect(
         screen.getByRole("columnheader", {
           name: "Last modified",
@@ -233,7 +235,7 @@ describe.each([
         .some((status) => status.textContent?.includes("Loading")),
     ).toBe(true);
 
-    await screen.findByRole("button", { name: "Delete Example" });
+    await screen.findByRole("group", { name: "Actions for Example" });
 
     expect(fetcher.mock.calls[0]?.[0]).toBe(`${endpoint}?page=1`);
 
@@ -249,7 +251,7 @@ describe.each([
       scroll: false,
     });
 
-    expect(screen.getByRole("link", { name: "Edit Example" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Example" })).toHaveAttribute(
       "href",
       editHref,
     );
@@ -283,6 +285,7 @@ describe.each([
           status: "DRAFT",
           publishedAt: null,
           publicationState: "DRAFT",
+          workingVersion: 0,
           updatedAt: "2025-02-01T00:00:00Z",
         },
         {
@@ -291,6 +294,7 @@ describe.each([
           status: "PUBLISHED",
           publishedAt: "2099-01-01T00:00:00Z",
           publicationState: "SCHEDULED",
+          workingVersion: 0,
           updatedAt: "2026-12-01T00:00:00Z",
         },
       ].map((item) => ({
@@ -361,7 +365,7 @@ describe.each([
 
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
-    await screen.findByRole("button", { name: "Delete Example" });
+    await screen.findByRole("group", { name: "Actions for Example" });
   });
 
   it("revalidates after confirmed deletion and returns to the last valid page", async () => {
@@ -371,7 +375,7 @@ describe.each([
 
     renderList();
 
-    await screen.findByRole("button", { name: "Delete Example" });
+    await screen.findByRole("group", { name: "Actions for Example" });
 
     fetcher.mockResolvedValue({
       items: [],
@@ -381,9 +385,12 @@ describe.each([
       pages: 1,
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete Example" }));
-
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(
+      within(
+        screen.getByRole("group", { name: "Actions for Example" }),
+      ).getByRole("button", { name: "Delete" }),
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[1]!);
 
     await waitFor(() =>
       expect(navigation.replace).toHaveBeenCalledWith("/admin/content", {

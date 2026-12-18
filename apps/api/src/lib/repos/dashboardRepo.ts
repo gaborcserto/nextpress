@@ -12,7 +12,36 @@ import {
 import type { DashboardSummary } from "@nextpress/shared/api-contracts";
 
 const contentSelect = { id: true, type: true, title: true } as const;
+const recentSelect = {
+  ...contentSelect,
+  updatedAt: true,
+  publishedAt: true,
+  status: true,
+  author: { select: { name: true } },
+} as const;
 const listLimit = 5;
+const draftListLimit = 3;
+
+type RecentContentRow = {
+  id: string;
+  type: "PAGE" | "POST";
+  title: string;
+  updatedAt: Date;
+  status: "DRAFT" | "PUBLISHED";
+  publishedAt: Date | null;
+  author: { name: string | null } | null;
+};
+
+function toRecentContent(row: RecentContentRow, now: Date) {
+  const { updatedAt, status, publishedAt, author, ...item } = row;
+
+  return {
+    ...item,
+    updatedAt: updatedAt.toISOString(),
+    publicationState: editorialPublicationState(status, publishedAt, now),
+    authorName: author?.name ?? null,
+  };
+}
 
 export async function getDashboardSummary(
   actor: ContentActor,
@@ -39,44 +68,61 @@ export async function getDashboardSummary(
   });
 
   // Counts and lists describe the same editorial snapshot during concurrent saves.
-  const [totals, live, scheduledCount, recent, queue] =
-    await prisma.$transaction(
-      [
-        totalsQuery,
-        publishedQuery,
-        prisma.page.count({ where: scheduled }),
-        prisma.page.findMany({
-          where: scope,
-          orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
-          take: listLimit,
-          select: {
-            ...contentSelect,
-            updatedAt: true,
-            publishedAt: true,
-            status: true,
-            author: { select: { name: true } },
-          },
-        }),
-        prisma.page.findMany({
-          where: scheduled,
-          orderBy: [{ publishedAt: "asc" }, { id: "asc" }],
-          take: listLimit,
-          select: { ...contentSelect, publishedAt: true },
-        }),
-      ],
-      { isolationLevel: "RepeatableRead" },
-    );
+  const [
+    totals,
+    live,
+    scheduledCount,
+    recent,
+    drafts,
+    queue,
+    postsWithoutCover,
+    imagesWithoutAlt,
+  ] = await prisma.$transaction(
+    [
+      totalsQuery,
+      publishedQuery,
+      prisma.page.count({ where: scheduled }),
+      prisma.page.findMany({
+        where: scope,
+        orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+        take: listLimit,
+        select: recentSelect,
+      }),
+      prisma.page.findMany({
+        where: { ...scope, status: "DRAFT" },
+        orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+        take: draftListLimit,
+        select: recentSelect,
+      }),
+      prisma.page.findMany({
+        where: scheduled,
+        orderBy: [{ publishedAt: "asc" }, { id: "asc" }],
+        take: listLimit,
+        select: { ...contentSelect, publishedAt: true },
+      }),
+      prisma.page.count({
+        where: { ...scope, type: "POST", coverId: null },
+      }),
+      prisma.media.count({
+        where: {
+          mime: { startsWith: "image/" },
+          OR: [{ alt: null }, { alt: "" }],
+        },
+      }),
+    ],
+    { isolationLevel: "RepeatableRead" },
+  );
 
   const posts = { total: 0, published: 0 };
   const pages = { total: 0, published: 0 };
-  let drafts = 0;
+  let draftCount = 0;
 
   for (const row of totals) {
     const collection = row.type === "POST" ? posts : pages;
     collection.total += row._count._all;
 
     if (row.status === "DRAFT") {
-      drafts += row._count._all;
+      draftCount += row._count._all;
     }
   }
 
@@ -88,25 +134,20 @@ export async function getDashboardSummary(
   return {
     posts,
     pages,
-    drafts,
+    drafts: draftCount,
     scheduled: scheduledCount,
     missingPublicationDate:
       posts.total +
       pages.total -
-      drafts -
+      draftCount -
       scheduledCount -
       posts.published -
       pages.published,
-    recentContent: recent.map(
-      ({ updatedAt, status, publishedAt, author, ...item }) => ({
-        ...item,
-        updatedAt: updatedAt.toISOString(),
-        publicationState: editorialPublicationState(status, publishedAt, now),
-        authorName: author?.name ?? null,
-      }),
-    ),
+    recentContent: recent.map((row) => toRecentContent(row, now)),
+    recentDrafts: drafts.map((row) => toRecentContent(row, now)),
     scheduledContent: queue.flatMap(({ publishedAt, ...item }) =>
       publishedAt ? [{ ...item, publishedAt: publishedAt.toISOString() }] : [],
     ),
+    contentHealth: { postsWithoutCover, imagesWithoutAlt },
   };
 }

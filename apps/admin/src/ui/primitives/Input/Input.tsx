@@ -90,13 +90,13 @@ function Input(props: InputProps) {
   const showPasswordToggle = isPassword;
   const showRightIcon = !isPassword && !!rightIcon && !clearable;
 
-  const paddingStartCls = hasLeftIcon ? "ps-10" : "ps-(--space-control-inline)";
-  const paddingEndCls =
-    showPasswordToggle || showRightIcon || showClearButton
-      ? "pe-12"
-      : "pe-(--space-control-inline)";
+  const iconPaddingClasses = cx(
+    hasLeftIcon && "admin-input-has-leading-icon",
+    (showPasswordToggle || showRightIcon || showClearButton) &&
+      "admin-input-has-trailing-icon",
+  );
 
-  const inputClasses = cx(baseInputClasses, paddingStartCls, paddingEndCls);
+  const inputClasses = cx(baseInputClasses, iconPaddingClasses);
 
   const describedBy = fieldDescription({
     id: inputId,

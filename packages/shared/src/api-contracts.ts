@@ -103,6 +103,49 @@ export const PageUpdateSchema = z.object({
 
 export type PageUpdateInput = Omit<z.infer<typeof PageUpdateSchema>, "tagIds">;
 
+/** Bulk Publish, Move to draft and Add tag over the selected rows of one list. */
+const bulkContentItems = z
+  .array(
+    z.object({
+      id: z.string().trim().min(1).max(191),
+      expectedVersion: z.number().int().min(0).max(2_147_483_646),
+    }),
+  )
+  .min(1)
+  .max(100)
+  .refine(
+    (items) => new Set(items.map(({ id }) => id)).size === items.length,
+    "Each content item may appear once",
+  );
+
+export const BulkContentCommandSchema = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("publish"),
+    items: bulkContentItems,
+  }),
+  z.strictObject({
+    action: z.literal("draft"),
+    items: bulkContentItems,
+  }),
+  z.strictObject({
+    action: z.literal("addTag"),
+    items: bulkContentItems,
+    tagId: z.string().trim().min(1).max(191),
+  }),
+]);
+export type BulkContentCommand = z.infer<typeof BulkContentCommandSchema>;
+
+export const BulkContentResultSchema = z.object({
+  results: z.array(
+    z.object({
+      id: z.string(),
+      outcome: z.enum(["updated", "unchanged", "failed"]),
+      code: z.string().optional(),
+    }),
+  ),
+});
+export type BulkContentResult = z.infer<typeof BulkContentResultSchema>;
+
 export const unsupportedMediaAnimationIssue =
   "validation.unsupportedMediaAnimation";
 
@@ -157,6 +200,9 @@ const editorialFields = {
   content: RichBlocksSchema,
   tags: z.array(TagSchema),
   pageDocument: PageDocumentSchema.nullable().optional(),
+  createdAt: date.optional(),
+  updatedAt: date.optional(),
+  authorName: nullableString.optional(),
 };
 const listingKind = z.enum(["POSTS", "PRODUCTS", "EVENTS"]).nullable();
 export const EditorialPostSchema = z.object({
@@ -206,6 +252,7 @@ export const PageListFiltersSchema = ContentListFiltersSchema.extend({
 
 export const HomepageSelectionSchema = z.strictObject({
   id: z.string().nullable(),
+  title: nullableString,
 });
 export const TaxonomyListFiltersSchema = ContentListFiltersSchema.pick({
   q: true,
@@ -213,6 +260,7 @@ export const TaxonomyListFiltersSchema = ContentListFiltersSchema.pick({
 }).extend({
   sort: z.enum(["name", "slug", "usedCount"]).optional(),
   type: z.enum(["TAG", "CATEGORY"]),
+  usage: z.enum(["all", "unused"]).optional(),
 });
 export const ListPaginationSchema = z.object({
   page: z.number().int(),
@@ -238,8 +286,18 @@ export const ContentListSchema = ListPaginationSchema.extend({
       authorName: nullableString.optional(),
       createdAt: date.optional(),
       updatedAt: date,
+      workingVersion: z.number().int().nonnegative(),
     }),
   ),
+  // Whole-collection totals; optional so list responses without them still parse.
+  counts: z
+    .object({
+      total: z.number().int().nonnegative(),
+      published: z.number().int().nonnegative(),
+      drafts: z.number().int().nonnegative(),
+      scheduled: z.number().int().nonnegative(),
+    })
+    .optional(),
 });
 const dashboardContent = ContentListSchema.shape.items.element.pick({
   id: true,
@@ -247,24 +305,26 @@ const dashboardContent = ContentListSchema.shape.items.element.pick({
   type: true,
 });
 const count = z.number().int().nonnegative();
+const dashboardRecentContent = dashboardContent.extend({
+  updatedAt: date,
+  publicationState,
+  authorName: nullableString,
+});
 export const DashboardSummarySchema = z.object({
   posts: z.object({ total: count, published: count }),
   pages: z.object({ total: count, published: count }),
   drafts: count,
   scheduled: count,
   missingPublicationDate: count,
-  recentContent: z
-    .array(
-      dashboardContent.extend({
-        updatedAt: date,
-        publicationState,
-        authorName: nullableString,
-      }),
-    )
-    .max(5),
+  recentContent: z.array(dashboardRecentContent).max(5),
+  recentDrafts: z.array(dashboardRecentContent).max(3),
   scheduledContent: z
     .array(dashboardContent.extend({ publishedAt: date }))
     .max(5),
+  contentHealth: z.object({
+    postsWithoutCover: count,
+    imagesWithoutAlt: count,
+  }),
 });
 export type DashboardSummary = z.infer<typeof DashboardSummarySchema>;
 

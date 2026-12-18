@@ -4,9 +4,11 @@ import {
   MIN_PASSWORD_LENGTH,
   MAX_PASSWORD_LENGTH,
 } from "@nextpress/shared/auth-policy";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { FaEdit, FaPlus, FaTrash } from "react-icons/fa";
+import { FaPlus } from "react-icons/fa";
 
+import listStyles from "@/features/content/ContentList/ContentList.module.css";
 import { ROLES, roleMessageKeys } from "@/lib/auth/roles";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminTimestamp } from "@/lib/settings/admin-date-time";
@@ -16,6 +18,7 @@ import {
   DataListScrollableResults,
   DataListSurface,
 } from "@/ui/components/DataList";
+import { ListActionBar } from "@/ui/components/DataList/ListActionBar";
 import {
   MobileSortControl,
   SortableHeader,
@@ -24,6 +27,7 @@ import {
 } from "@/ui/components/DataList/SortableHeader";
 import { ToolbarSearch } from "@/ui/components/DataList/ToolbarSearch";
 import { RoleBadge } from "@/ui/components/RoleBadge";
+import { RowActionButtons } from "@/ui/components/RowActionsMenu";
 import { TruncatedText } from "@/ui/components/TruncatedText/TruncatedText";
 import {
   AdminAsyncButton,
@@ -32,7 +36,6 @@ import {
   Alert,
   Field,
   FormGrid12,
-  LinkIconButton,
   Input,
   Select,
   useConfirmDialog,
@@ -51,6 +54,7 @@ type ConfirmPayload = { id: string; title: string };
 
 export default function UsersScreen() {
   const translate = useTranslations();
+  const router = useRouter();
 
   const {
     users,
@@ -79,10 +83,16 @@ export default function UsersScreen() {
     created: (user) => sortableTimestamp(user.createdAt),
   });
   const [search, setSearch] = useState("");
-  const visibleUsers = sortedUsers.filter((user) =>
-    `${user.name ?? ""} ${user.email ?? ""}`
-      .toLocaleLowerCase()
-      .includes(search.trim().toLocaleLowerCase()),
+  const [roleFilter, setRoleFilter] = useState("");
+  const [verificationFilter, setVerificationFilter] = useState("");
+  const visibleUsers = sortedUsers.filter(
+    (user) =>
+      `${user.name ?? ""} ${user.email ?? ""}`
+        .toLocaleLowerCase()
+        .includes(search.trim().toLocaleLowerCase()) &&
+      (!roleFilter || (user.roleName ?? "SUBSCRIBER") === roleFilter) &&
+      (!verificationFilter ||
+        String(user.emailVerified) === verificationFilter),
   );
   const confirm = useConfirmDialog<ConfirmPayload>();
   const [createOpen, setCreateOpen] = useState(false);
@@ -118,178 +128,222 @@ export default function UsersScreen() {
   return (
     <AdminPageLayout
       title={translate("users.title")}
-      description={translate("users.description")}
       actions={
-        <AdminButton type="button" color="primary" onClick={openCreateUser}>
-          <FaPlus aria-hidden="true" />
-          {translate("users.add")}
-        </AdminButton>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {!loading && !error && (
+            <ListActionBar
+              total={users.length}
+              itemLabel={translate("users.title").toLowerCase()}
+              selectedCount={0}
+              onClearAction={() => {}}
+            />
+          )}
+          <AdminButton
+            type="button"
+            color="primary"
+            icon={FaPlus}
+            onClick={openCreateUser}
+          >
+            {translate("users.add")}
+          </AdminButton>
+        </div>
       }
     >
       <Alert status="error" message={error ? translate(error) : null} />
       {loading ? (
         <DataListLoading label={translate("users.title").toLowerCase()} />
       ) : (
-        <DataListSurface>
-          <form
-            className="admin-filter-toolbar admin-list-toolbar"
-            role="search"
-            onSubmit={(event) => event.preventDefault()}
-          >
-            <ToolbarSearch
-              aria-label={translate("users.search")}
-              placeholder={translate("users.searchPlaceholder")}
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </form>
-          <MobileSortControl
-            label={translate("general.sortBy")}
-            directionLabel={translate("general.changeSortDirection")}
-            options={[
-              { value: "account", label: translate("users.account") },
-              { value: "role", label: translate("users.role") },
-              { value: "verified", label: translate("users.verified") },
-              { value: "created", label: translate("general.createdAt") },
-            ]}
-            value={sort.column}
-            direction={sort.direction === "ascending" ? "asc" : "desc"}
-            onFieldAction={(column) =>
-              sort.toggle(column as typeof sort.column)
-            }
-            onDirectionAction={() => sort.toggle(sort.column)}
-          />
-          <DataListScrollableResults>
-            <table
-              className="table admin-responsive-table admin-bounded-table w-full"
-              role="table"
-              aria-label={translate("users.all")}
+        <div className={listStyles.listSurface}>
+          <DataListSurface>
+            <form
+              className="admin-filter-toolbar admin-list-toolbar"
+              role="search"
+              onSubmit={(event) => event.preventDefault()}
             >
-              <thead role="rowgroup">
-                <tr role="row">
-                  <SortableHeader column="account" sort={sort}>
-                    {translate("users.account")}
-                  </SortableHeader>
-                  <SortableHeader column="role" sort={sort}>
-                    {translate("users.role")}
-                  </SortableHeader>
-                  <SortableHeader column="verified" sort={sort}>
-                    {translate("users.verified")}
-                  </SortableHeader>
-                  <SortableHeader column="created" sort={sort}>
-                    {translate("general.createdAt")}
-                  </SortableHeader>
-                  <th
-                    role="columnheader"
-                    scope="col"
-                    className="whitespace-nowrap text-right"
-                  >
-                    {translate("general.actionsHeading")}
-                  </th>
-                </tr>
-              </thead>
+              <ToolbarSearch
+                aria-label={translate("users.search")}
+                placeholder={translate("users.searchPlaceholder")}
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              <Select
+                aria-label={translate("users.role")}
+                value={roleFilter}
+                onChangeAction={setRoleFilter}
+                options={[
+                  { value: "", label: translate("users.allRoles") },
+                  ...ROLES.map((role) => ({
+                    value: role,
+                    label: translate(roleMessageKeys[role]),
+                  })),
+                ]}
+              />
+              <Select
+                aria-label={translate("users.verified")}
+                value={verificationFilter}
+                onChangeAction={setVerificationFilter}
+                options={[
+                  {
+                    value: "",
+                    label: translate("users.allVerificationStates"),
+                  },
+                  { value: "true", label: translate("users.verified") },
+                  { value: "false", label: translate("users.unverified") },
+                ]}
+              />
+            </form>
+            <MobileSortControl
+              label={translate("general.sortBy")}
+              directionLabel={translate("general.changeSortDirection")}
+              options={[
+                { value: "account", label: translate("users.account") },
+                { value: "role", label: translate("users.role") },
+                { value: "verified", label: translate("users.verified") },
+                { value: "created", label: translate("general.createdAt") },
+              ]}
+              value={sort.column}
+              direction={sort.direction === "ascending" ? "asc" : "desc"}
+              onFieldAction={(column) =>
+                sort.toggle(column as typeof sort.column)
+              }
+              onDirectionAction={() => sort.toggle(sort.column)}
+            />
+            <DataListScrollableResults>
+              <table
+                className="table admin-responsive-table admin-bounded-table w-full"
+                role="table"
+                aria-label={translate("users.all")}
+              >
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <SortableHeader column="account" sort={sort}>
+                      {translate("users.account")}
+                    </SortableHeader>
+                    <SortableHeader column="role" sort={sort}>
+                      {translate("users.role")}
+                    </SortableHeader>
+                    <SortableHeader column="verified" sort={sort}>
+                      {translate("users.verified")}
+                    </SortableHeader>
+                    <SortableHeader column="created" sort={sort}>
+                      {translate("general.createdAt")}
+                    </SortableHeader>
+                    <th
+                      role="columnheader"
+                      scope="col"
+                      className="whitespace-nowrap text-right"
+                    >
+                      <span className="sr-only">
+                        {translate("general.actionsHeading")}
+                      </span>
+                    </th>
+                  </tr>
+                </thead>
 
-              <tbody role="rowgroup">
-                {visibleUsers.length ? (
-                  visibleUsers.map((u) => {
-                    const role = (u.roleName ?? "SUBSCRIBER") as RoleName;
+                <tbody role="rowgroup">
+                  {visibleUsers.length ? (
+                    visibleUsers.map((u) => {
+                      const role = (u.roleName ?? "SUBSCRIBER") as RoleName;
 
-                    return (
-                      <tr key={u.id} role="row">
-                        <td role="cell" className="admin-table-identity">
-                          <TruncatedText
-                            className="font-bold"
-                            value={u.name ?? translate("users.unnamedAccount")}
-                          />
-                          <TruncatedText
-                            className="text-sm text-(--text-muted)"
-                            value={u.email ?? ""}
-                          />
-                        </td>
+                      return (
+                        <tr key={u.id} role="row">
+                          <td role="cell" className="admin-table-identity">
+                            <TruncatedText
+                              className="font-bold"
+                              value={
+                                u.name ?? translate("users.unnamedAccount")
+                              }
+                            />
+                            <TruncatedText
+                              className="text-sm text-(--text-muted)"
+                              value={u.email ?? ""}
+                            />
+                          </td>
 
-                        <td role="cell">
-                          <span className="admin-cell-label" aria-hidden="true">
-                            {translate("users.role")}
-                          </span>
-                          <RoleBadge role={role} />
-                        </td>
+                          <td role="cell">
+                            <span
+                              className="admin-cell-label"
+                              aria-hidden="true"
+                            >
+                              {translate("users.role")}
+                            </span>
+                            <RoleBadge role={role} />
+                          </td>
 
-                        <td role="cell">
-                          <span className="admin-cell-label" aria-hidden="true">
-                            {translate("users.verified")}
-                          </span>
-                          <Badge
-                            className={
-                              u.emailVerified ? undefined : "admin-badge-muted"
-                            }
+                          <td role="cell">
+                            <span
+                              className="admin-cell-label"
+                              aria-hidden="true"
+                            >
+                              {translate("users.verified")}
+                            </span>
+                            <Badge
+                              className={
+                                u.emailVerified
+                                  ? undefined
+                                  : "admin-badge-muted"
+                              }
+                            >
+                              {u.emailVerified
+                                ? translate("users.verified")
+                                : translate("users.unverified")}
+                            </Badge>
+                          </td>
+
+                          <td role="cell">
+                            <span
+                              className="admin-cell-label"
+                              aria-hidden="true"
+                            >
+                              {translate("general.createdAt")}
+                            </span>
+                            <AdminTimestamp value={u.createdAt} />
+                          </td>
+
+                          <td
+                            role="cell"
+                            className="admin-table-actions text-right"
                           >
-                            {u.emailVerified
-                              ? translate("users.verified")
-                              : translate("users.unverified")}
-                          </Badge>
-                        </td>
-
-                        <td role="cell">
-                          <span className="admin-cell-label" aria-hidden="true">
-                            {translate("general.createdAt")}
-                          </span>
-                          <AdminTimestamp value={u.createdAt} />
-                        </td>
-
-                        <td
-                          role="cell"
-                          className="admin-table-actions text-right"
-                        >
-                          <div className="flex flex-wrap justify-end gap-2">
-                            <LinkIconButton
-                              href={`/admin/users/${encodeURIComponent(u.id)}/edit`}
-                              icon={FaEdit}
-                              size="sm"
-                              variant="ghost"
-                              aria-label={translate("users.editNamed", {
-                                name:
-                                  u.name ??
-                                  u.email ??
-                                  translate("users.unnamed"),
-                              })}
-                              title={translate("users.editNamed", {
-                                name:
-                                  u.name ??
-                                  u.email ??
-                                  translate("users.unnamed"),
-                              })}
-                            >
-                              {translate("general.actions.edit")}
-                            </LinkIconButton>
-                            <AdminAsyncButton
-                              type="button"
-                              icon={FaTrash}
-                              size="sm"
-                              color="error"
-                              variant="ghost"
-                              loading={deletingId === u.id}
-                              disabled={Boolean(deletingId)}
-                              aria-label={translate("users.delete")}
-                              title={translate("users.delete")}
-                              onClick={() => askDelete(u)}
-                            >
-                              {translate("general.actions.delete")}
-                            </AdminAsyncButton>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                ) : (
-                  <DataListEmptyRow colSpan={5}>
-                    {translate("users.empty")}
-                  </DataListEmptyRow>
-                )}
-              </tbody>
-            </table>
-          </DataListScrollableResults>
-        </DataListSurface>
+                            <RowActionButtons
+                              label={translate("general.actionsHeading")}
+                              actions={[
+                                {
+                                  key: "edit",
+                                  label: translate("users.editNamed", {
+                                    name:
+                                      u.name ??
+                                      u.email ??
+                                      translate("users.unnamed"),
+                                  }),
+                                  onSelectAction: () =>
+                                    router.push(
+                                      `/admin/users/${encodeURIComponent(u.id)}/edit`,
+                                    ),
+                                },
+                                {
+                                  key: "delete",
+                                  label: translate("users.delete"),
+                                  danger: true,
+                                  disabled: Boolean(deletingId),
+                                  onSelectAction: () => askDelete(u),
+                                },
+                              ]}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <DataListEmptyRow colSpan={5}>
+                      {translate("users.empty")}
+                    </DataListEmptyRow>
+                  )}
+                </tbody>
+              </table>
+            </DataListScrollableResults>
+          </DataListSurface>
+        </div>
       )}
       <AdminFormDialog
         open={createOpen}
@@ -344,7 +398,7 @@ export default function UsersScreen() {
               <Field
                 label={translate("users.role")}
                 htmlFor="create-user-role"
-                span={12}
+                span={6}
               >
                 <Select
                   id="create-user-role"

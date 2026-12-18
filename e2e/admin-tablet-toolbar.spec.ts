@@ -117,7 +117,7 @@ test("Posts and Pages share one compact toolbar at tablet widths", async ({
       if (width === 1440) {
         await expect(sort).toBeHidden();
         await expect(
-          table.getByRole("columnheader", { name: "Created" }),
+          table.getByRole("columnheader", { name: "Last modified" }),
         ).toBeVisible();
       }
 

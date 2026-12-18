@@ -18,7 +18,15 @@ import {
   type FormEvent,
 } from "react";
 import { flushSync } from "react-dom";
-import { FaSave } from "react-icons/fa";
+import {
+  FaApple,
+  FaDiscord,
+  FaFacebook,
+  FaGithub,
+  FaGoogle,
+  FaSave,
+  FaTwitter,
+} from "react-icons/fa";
 import { FiChevronDown } from "react-icons/fi";
 
 import { ROLES, type RoleName } from "@/lib/auth/roles";
@@ -55,6 +63,15 @@ import type {
   ProviderCredentialUpdates,
   SettingsFormValues,
 } from "./SettingsScreen.types";
+
+const providerPresentation = {
+  apple: { name: "Apple", icon: FaApple },
+  discord: { name: "Discord", icon: FaDiscord },
+  facebook: { name: "Facebook", icon: FaFacebook },
+  github: { name: "GitHub", icon: FaGithub },
+  google: { name: "Google", icon: FaGoogle },
+  twitter: { name: "Twitter", icon: FaTwitter },
+} satisfies Record<OAuthProviderName, { name: string; icon: typeof FaApple }>;
 
 function updateProviderAtIndex(
   previous: SettingsFormValues,
@@ -292,7 +309,7 @@ export default function SettingsScreen({
         </AdminAsyncButton>
       }
     >
-      <div className="admin-settings-workspace admin-tab-stack">
+      <div className="admin-settings-workspace admin-tab-stack [&_section.admin-surface]:shadow-(--shadow-rail) [&_section.admin-surface>header]:bg-(--surface-toolbar)">
         <SettingsTabs active={activeSection} />
         <div className="admin-settings-layout">
           <form
@@ -324,7 +341,7 @@ export default function SettingsScreen({
                     title={text("siteInfo")}
                     desc={text("siteInfoDescription")}
                   >
-                    <div className="admin-settings-field-grid">
+                    <div className="admin-settings-field-grid max-w-3xl">
                       <div>
                         <Field label={text("siteName")} htmlFor="site-name">
                           <Input
@@ -434,7 +451,7 @@ export default function SettingsScreen({
                   desc={text("publishingDescription")}
                   className="admin-settings-compact-panel"
                 >
-                  <div className="admin-settings-field-grid">
+                  <div className="admin-settings-field-grid max-w-xl">
                     <div>
                       <Field
                         label={text("listingMode")}
@@ -511,7 +528,7 @@ export default function SettingsScreen({
                     <Field
                       label={text("defaultRole")}
                       htmlFor="default-user-role"
-                      span={12}
+                      span={6}
                     >
                       <Select
                         id="default-user-role"
@@ -544,22 +561,29 @@ export default function SettingsScreen({
                       form.oauthProviders.map((provider, index) => {
                         const configured =
                           provider.hasClientId && provider.hasClientSecret;
+                        const { name, icon: ProviderIcon } =
+                          providerPresentation[provider.provider];
 
                         return (
                           <details
                             key={provider.provider}
-                            className="admin-provider"
+                            className="admin-provider [&>summary:focus-visible]:outline-2 [&>summary:focus-visible]:outline-(--focus-color) [&>summary>svg]:transition-[rotate] [&>summary>svg]:duration-200 motion-reduce:[&>summary>svg]:transition-none"
                           >
                             <summary>
-                              <span className="font-semibold capitalize">
-                                {provider.provider}
+                              <span className="flex items-center gap-2 font-semibold">
+                                <ProviderIcon aria-hidden="true" />
+                                {name}
                               </span>
                               <span className="admin-provider-status">
-                                <span>
+                                <Badge
+                                  className={
+                                    configured ? undefined : "admin-badge-muted"
+                                  }
+                                >
                                   {configured
                                     ? text("configured")
                                     : text("credentialsRequired")}
-                                </span>
+                                </Badge>
                                 <Badge
                                   className={
                                     provider.enabled

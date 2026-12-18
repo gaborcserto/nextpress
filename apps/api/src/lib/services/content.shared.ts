@@ -1,3 +1,5 @@
+import { pageLayouts } from "@nextpress/shared/content";
+
 import {
   ContentVersionConflictError,
   isSlugConflictError,
@@ -9,6 +11,17 @@ import {
   zodIssues,
   type ValidationIssue,
 } from "@/lib/validation";
+
+/** The homepage and the Posts listing page are structural; their identity cannot be copied or moved to draft. */
+export function isProtectedSystemPage(
+  layout: string | null | undefined,
+  slug: string,
+) {
+  return (
+    layout === pageLayouts.home ||
+    (layout === pageLayouts.posts && slug === "posts")
+  );
+}
 
 export class PageValidationError extends Error {
   constructor(public issues: ValidationIssue[]) {

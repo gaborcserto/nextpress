@@ -1,0 +1,42 @@
+.adminLightbox {
+  --media-overlay-background: transparent;
+  --media-overlay-backdrop: rgb(0 0 0 / 80%);
+  --media-overlay-text: var(--palette-white);
+  --media-overlay-control-background: rgb(17 24 39 / 78%);
+  --media-overlay-control-text: var(--palette-white);
+  --media-overlay-control-border: rgb(255 255 255 / 32%);
+  --media-overlay-focus-ring: var(--palette-white);
+
+  background: transparent;
+}
+
+.adminLightbox::backdrop {
+  background: rgb(0 0 0 / 80%) !important;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .adminLightbox::backdrop {
+    backdrop-filter: blur(4px);
+  }
+}
+
+.adminLightbox .adminClose:global(.admin-button):global(.admin-icon-button) {
+  --button-size: var(--target-touch);
+}
+
+.adminLightbox .adminClose:global(.admin-button-ghost):enabled {
+  border-color: var(--media-overlay-control-border);
+  background: var(--media-overlay-control-background);
+  color: var(--media-overlay-control-text);
+}
+
+.adminLightbox .adminClose:global(.admin-button-ghost):enabled:hover {
+  border-color: rgb(255 255 255 / 55%);
+  background: rgb(17 24 39 / 58%);
+  color: var(--palette-white);
+}
+
+.adminLightbox .adminClose:focus-visible {
+  outline: var(--focus-width) solid var(--media-overlay-focus-ring);
+  outline-offset: var(--focus-offset);
+}

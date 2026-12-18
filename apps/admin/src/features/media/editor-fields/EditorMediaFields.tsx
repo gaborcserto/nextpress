@@ -1,14 +1,18 @@
 "use client";
 
 import { maxGalleryImages, type EditorImage } from "@nextpress/shared/media";
-import { useMemo, useState } from "react";
-import { FaImages } from "react-icons/fa";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { FaExclamationTriangle, FaImages } from "react-icons/fa";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { AdminButton } from "@/ui/primitives";
+import { RowActionButtons } from "@/ui/components/RowActionsMenu";
+import { AdminButton, Input } from "@/ui/primitives";
 
 import { MediaPicker } from "../MediaPicker/MediaPicker";
 import { MediaThumbnail } from "../MediaThumbnail";
+import { saveCoverAltText } from "./cover-alt.client";
+import { COVER_DISPLAY_WIDTH } from "./cover.constants";
+import styles from "./EditorMediaFields.module.css";
 import { MediaUploads } from "../MediaUploads/MediaUploads";
 import { adminViewerImage, MediaViewer } from "../MediaViewer/MediaViewer";
 
@@ -23,63 +27,191 @@ export function CoverMediaField({
   readOnly?: boolean;
   disabled?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const text = useTranslations("media");
+  const viewerImage = value ? adminViewerImage(value) : null;
+  const viewerImages = viewerImage ? [viewerImage] : [];
+  const tooSmall = value?.width != null && value.width < COVER_DISPLAY_WIDTH;
+  const locked = Boolean(disabled || readOnly);
 
   return (
-    <fieldset className="block w-full min-w-0 space-y-2">
-      <legend className="whitespace-nowrap font-semibold">
-        {text("cover")}
-      </legend>
+    <fieldset className={styles.cover}>
+      <legend className="sr-only">{text("cover")}</legend>
       {value && (
-        <div className="w-full min-w-0">
-          <MediaThumbnail asset={value} />
+        <div className={styles.selectedCover}>
+          <div className={styles.preview}>
+            <button
+              type="button"
+              className={styles.previewButton}
+              aria-label={`${text("viewImage")} ${value.filename ?? ""}`.trim()}
+              onClick={() => setViewerIndex(0)}
+            >
+              <MediaThumbnail asset={value} />
+            </button>
+            <div className="min-w-0">
+              <p className={styles.fileName}>{value.filename ?? value.id}</p>
+              {value.width && value.height && (
+                <p className={styles.dimensions}>
+                  {value.width} × {value.height} px
+                </p>
+              )}
+            </div>
+            {!readOnly && (
+              <RowActionButtons
+                label={text("cover")}
+                actions={[
+                  {
+                    key: "delete",
+                    label: text("removeReference"),
+                    danger: true,
+                    disabled: locked,
+                    onSelectAction: () => onChange(null),
+                  },
+                ]}
+              />
+            )}
+          </div>
+          <CoverAltText
+            key={value.id}
+            asset={value}
+            disabled={locked}
+            onSavedAction={(alt) => onChange({ ...value, alt })}
+          />
         </div>
       )}
+      {value && tooSmall && (
+        <p className={styles.attention}>
+          <FaExclamationTriangle size={14} aria-hidden="true" />
+          {text("coverTooSmall")}
+        </p>
+      )}
       {!readOnly && (
-        <div className="block w-full min-w-0 space-y-2">
+        <>
           {!disabled && (
             <MediaUploads
               multiple={false}
+              singleHint={
+                value ? text("coverReplaceHint") : text("coverDropHint")
+              }
               onUploaded={([asset]) => onChange(asset)}
             />
           )}
-          <div className="flex flex-col items-center gap-2">
+          <div className={styles.actions}>
             <AdminButton
               type="button"
-              variant="ghost"
-              disabled={disabled}
-              onClick={() => setOpen(true)}
+              fullWidth
+              disabled={locked}
+              onClick={() => setPickerOpen(true)}
             >
               <FaImages size={16} aria-hidden="true" />
-              {text("choose")}
+              {text("chooseFromLibrary")}
             </AdminButton>
-            {value && (
-              <AdminButton
-                type="button"
-                variant="ghost"
-                disabled={disabled}
-                onClick={() => onChange(null)}
-              >
-                {text("remove")}
-              </AdminButton>
-            )}
           </div>
-        </div>
+        </>
       )}
-      {open && (
+      <MediaViewer
+        images={viewerImages}
+        index={viewerIndex}
+        onIndexChange={setViewerIndex}
+        onClose={() => setViewerIndex(null)}
+      />
+      {pickerOpen && (
         <MediaPicker
           mode="images"
-          onCancel={() => setOpen(false)}
+          onCancel={() => setPickerOpen(false)}
           onConfirm={([asset]) => {
             if (asset) {
               onChange(asset);
-              setOpen(false);
+              setPickerOpen(false);
             }
           }}
         />
       )}
     </fieldset>
+  );
+}
+
+/** Alt text is stored on the media record, so it saves when the field loses focus. */
+function CoverAltText({
+  asset,
+  disabled,
+  onSavedAction,
+}: {
+  asset: EditorImage;
+  disabled: boolean;
+  onSavedAction: (alt: string) => void;
+}) {
+  const text = useTranslations("media");
+  const inputId = useId();
+  const active = useRef(true);
+  const [draft, setDraft] = useState(asset.alt ?? "");
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "failed">(
+    "idle",
+  );
+
+  useEffect(() => {
+    active.current = true;
+
+    return () => {
+      active.current = false;
+    };
+  }, []);
+
+  async function save() {
+    if (draft.trim() === (asset.alt ?? "").trim()) {
+      return;
+    }
+
+    setStatus("saving");
+
+    try {
+      const alt = await saveCoverAltText(asset.id, draft);
+
+      if (active.current) {
+        onSavedAction(alt ?? "");
+        setStatus("saved");
+      }
+    } catch {
+      if (active.current) {
+        setStatus("failed");
+      }
+    }
+  }
+
+  return (
+    <div className={styles.altField}>
+      <label htmlFor={inputId} className="label">
+        <span className="label-text text-sm">{text("alt")}</span>
+      </label>
+      <Input
+        id={inputId}
+        fullWidth
+        value={draft}
+        disabled={disabled || status === "saving"}
+        placeholder={text("altPlaceholder")}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setStatus("idle");
+        }}
+        onBlur={() => void save()}
+      />
+      {status === "saving" && (
+        <p role="status" className={styles.altStatus}>
+          {text("altSaving")}
+        </p>
+      )}
+      {status === "saved" && (
+        <p role="status" className={styles.altStatus}>
+          {text("altSaved")}
+        </p>
+      )}
+      {status === "failed" && (
+        <p role="alert" className={styles.altError}>
+          {text("altSaveError")}
+        </p>
+      )}
+    </div>
   );
 }
 

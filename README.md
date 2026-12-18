@@ -4,7 +4,7 @@ NextPress is a self-hosted, headless content management system for blogs, editor
 
 ## Project status
 
-NextPress is in active development toward v1.0. The API and Admin are the most mature parts of the application, while the public website is being redesigned around two new designs: Magazine for editorial and news sites, and a redesigned Minimal for blogs. Design prototypes exist for both; neither redesign is implemented in the application yet. See the [roadmap](docs/roadmap.md) for the planned work and release scope.
+NextPress is in active development toward v1.0. The Admin interface redesign and its supporting editorial, media, and API work are implemented. The public website is still planned for redesign around Magazine and a redesigned Minimal; neither public redesign is implemented yet. Visual and browser acceptance for the Admin redesign is not fully verified. See the [roadmap](docs/roadmap.md) for remaining work and release scope.
 
 ## Features
 

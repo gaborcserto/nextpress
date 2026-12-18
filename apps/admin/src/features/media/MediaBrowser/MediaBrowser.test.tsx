@@ -3,8 +3,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { initialMediaQuery, MediaBrowser } from "./MediaBrowser";
 
-const { useSWR } = vi.hoisted(() => ({ useSWR: vi.fn() }));
-vi.mock("swr", () => ({ default: useSWR }));
+const { useSWR, mutateCache, jsonFetcher } = vi.hoisted(() => ({
+  useSWR: vi.fn(),
+  mutateCache: vi.fn(),
+  jsonFetcher: vi.fn(),
+}));
+vi.mock("swr", () => ({
+  default: useSWR,
+  useSWRConfig: () => ({ mutate: mutateCache }),
+}));
+vi.mock("@/lib/api", () => ({ jsonFetcher }));
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -18,9 +26,63 @@ function renderBrowser(query = initialMediaQuery, onQuery = vi.fn()) {
   );
 }
 
+function mockSWR(
+  collection: {
+    items: { id: string; [key: string]: unknown }[];
+    hasMore: boolean;
+  } = emptyCollection,
+  folders: {
+    id: string;
+    name: string;
+    parentId: string | null;
+    childCount: number;
+    mediaCount: number;
+  }[] = [],
+) {
+  useSWR.mockImplementation((key: string) =>
+    key === null
+      ? { data: undefined }
+      : key?.startsWith("/api/media/folders?")
+        ? { data: { items: folders, nextCursor: null } }
+        : key?.startsWith("/api/media/folders/")
+          ? { data: [] }
+          : { data: collection },
+  );
+}
+
 describe("MediaBrowser empty states", () => {
+  it("opens the picker from an empty collection", () => {
+    const onUploadTile = vi.fn();
+    mockSWR();
+    render(
+      <MediaBrowser
+        query={initialMediaQuery}
+        onQuery={vi.fn()}
+        onAsset={vi.fn()}
+        onUploadTile={onUploadTile}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Upload files" }));
+    expect(onUploadTile).toHaveBeenCalledOnce();
+  });
+  it("shows the upload hint in the library footer and hides it during selection", () => {
+    mockSWR();
+    render(
+      <MediaBrowser
+        library
+        query={initialMediaQuery}
+        onQuery={vi.fn()}
+        onAsset={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/Drag and drop files anywhere/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Select media" }));
+    expect(screen.queryByText(/Drag and drop files anywhere/)).toBeNull();
+  });
   it("shows the upload guidance when the library has no files", () => {
-    useSWR.mockReturnValue({ data: emptyCollection });
+    mockSWR();
 
     renderBrowser();
 
@@ -35,7 +97,7 @@ describe("MediaBrowser empty states", () => {
   });
 
   it("shows a filter message when a search has no matches", () => {
-    useSWR.mockReturnValue({ data: emptyCollection });
+    mockSWR();
 
     renderBrowser({ ...initialMediaQuery, q: "missing" });
 
@@ -47,7 +109,7 @@ describe("MediaBrowser empty states", () => {
 
   it("submits the search from Enter or the embedded search button", () => {
     const onQuery = vi.fn();
-    useSWR.mockReturnValue({ data: emptyCollection });
+    mockSWR();
     renderBrowser(initialMediaQuery, onQuery);
 
     const input = screen.getByRole("textbox", { name: "Search media" });
@@ -68,7 +130,7 @@ describe("MediaBrowser empty states", () => {
 
   it("toggles sort direction and resets pagination", () => {
     const onQuery = vi.fn();
-    useSWR.mockReturnValue({ data: emptyCollection });
+    mockSWR();
     renderBrowser({ ...initialMediaQuery, page: 2 }, onQuery);
 
     const sort = within(screen.getByRole("group", { name: "Sort by" }));
@@ -92,7 +154,7 @@ describe("MediaBrowser empty states", () => {
 
   it("switches views with accessible icon toggles", () => {
     const onView = vi.fn();
-    useSWR.mockReturnValue({ data: emptyCollection });
+    mockSWR();
     render(
       <MediaBrowser
         query={initialMediaQuery}
@@ -119,9 +181,20 @@ describe("MediaBrowser empty states", () => {
   });
 
   it("does not show an empty state while loading or after a request error", () => {
-    useSWR
-      .mockReturnValueOnce({ isLoading: true })
-      .mockReturnValueOnce({ error: new Error(), isLoading: false });
+    let mediaRequest = 0;
+    useSWR.mockImplementation((key: string) => {
+      if (key?.startsWith("/api/media/folders?")) {
+        return { data: { items: [], nextCursor: null } };
+      }
+
+      if (key?.startsWith("/api/media/folders/")) {
+        return { data: [] };
+      }
+
+      return mediaRequest++ === 0
+        ? { isLoading: true }
+        : { error: new Error(), isLoading: false };
+    });
 
     const { rerender } = renderBrowser();
 
@@ -158,7 +231,7 @@ it("reveals a complete document filename from the existing asset button", () => 
     createdAt: "2026-09-25T10:00:00.000Z",
   };
   const onAsset = vi.fn();
-  useSWR.mockReturnValue({ data: { ...emptyCollection, items: [asset] } });
+  mockSWR({ ...emptyCollection, items: [asset] });
   render(
     <MediaBrowser
       query={initialMediaQuery}
@@ -176,4 +249,174 @@ it("reveals a complete document filename from the existing asset button", () => 
   fireEvent.click(button);
 
   expect(onAsset).toHaveBeenCalledWith(asset);
+});
+
+it("shows file type, size, dimensions and creation date in list view", () => {
+  const asset = {
+    id: "media-a",
+    filename: "garden.webp",
+    mime: "image/webp",
+    originalMime: "image/webp",
+    width: 1200,
+    height: 800,
+    size: 2048,
+    createdAt: "2026-09-25T10:00:00.000Z",
+  };
+  mockSWR({ ...emptyCollection, items: [asset] });
+
+  render(
+    <MediaBrowser
+      query={initialMediaQuery}
+      view="list"
+      onQuery={vi.fn()}
+      onAsset={vi.fn()}
+    />,
+  );
+
+  const file = screen.getByRole("button", { name: /garden\.webp/ });
+  expect(file).toHaveTextContent("image/webp");
+  expect(file).toHaveTextContent("2 KiB");
+  expect(file).toHaveTextContent("1200 × 800 px");
+  expect(file).toHaveTextContent("Created");
+});
+
+it("navigates into the current folder and keeps the selected asset query local", () => {
+  const onQuery = vi.fn();
+  mockSWR(emptyCollection, [
+    {
+      id: "folder-a",
+      name: "Events",
+      parentId: null,
+      childCount: 0,
+      mediaCount: 1,
+    },
+  ]);
+  render(
+    <MediaBrowser
+      library
+      query={initialMediaQuery}
+      onQuery={onQuery}
+      onAsset={vi.fn()}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: /Events/ }));
+
+  expect(onQuery).toHaveBeenCalledWith({
+    ...initialMediaQuery,
+    folderId: "folder-a",
+    page: 1,
+  });
+});
+
+it("keeps folder management compact and opens folder creation in a dialog", () => {
+  mockSWR(emptyCollection, [
+    {
+      id: "folder-a",
+      name: "Events",
+      parentId: null,
+      childCount: 0,
+      mediaCount: 0,
+    },
+  ]);
+  render(
+    <MediaBrowser
+      library
+      canManageFolders
+      query={initialMediaQuery}
+      onQuery={vi.fn()}
+      onAsset={vi.fn()}
+    />,
+  );
+
+  expect(screen.queryByLabelText("Folder name")).not.toBeInTheDocument();
+  expect(
+    within(screen.getByRole("list", { name: "Folders" })).getByRole("button", {
+      name: /^Events/,
+    }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Folder actions: Events" }),
+  ).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: "New folder" }));
+
+  expect(screen.getByRole("dialog", { name: "New folder" })).toBeVisible();
+  expect(screen.getByLabelText("Folder name")).toBeVisible();
+  expect(
+    screen.getByRole("navigation", { name: "Choose a destination folder" }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Selected destination" }),
+  ).toBeVisible();
+});
+
+it("offers folder rename, move and safe deletion from its dropdown", () => {
+  mockSWR(emptyCollection, [
+    {
+      id: "folder-a",
+      name: "Events",
+      parentId: null,
+      childCount: 0,
+      mediaCount: 0,
+    },
+  ]);
+  render(
+    <MediaBrowser
+      library
+      canManageFolders
+      query={initialMediaQuery}
+      onQuery={vi.fn()}
+      onAsset={vi.fn()}
+    />,
+  );
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Folder actions: Events" }),
+  );
+  expect(screen.getByRole("menuitem", { name: "Rename folder" })).toBeVisible();
+  expect(screen.getByRole("menuitem", { name: "Move folder" })).toBeVisible();
+  expect(screen.getByRole("menuitem", { name: "Delete folder" })).toBeVisible();
+
+  fireEvent.click(screen.getByRole("menuitem", { name: "Rename folder" }));
+  expect(screen.getByRole("dialog", { name: "Rename folder" })).toBeVisible();
+  expect(screen.getByLabelText("Folder name")).toHaveValue("Events");
+  expect(screen.queryByLabelText("Parent folder")).not.toBeInTheDocument();
+});
+
+it("shows bulk move controls only after media is selected", () => {
+  const asset = {
+    id: "media-a",
+    filename: "cover.webp",
+    url: "/media/media-a",
+    mime: "image/webp",
+    width: 1200,
+    height: 900,
+    variants: [],
+    size: 1024,
+    createdAt: "2026-09-25T10:00:00.000Z",
+  };
+  mockSWR({ ...emptyCollection, items: [asset] });
+  render(
+    <MediaBrowser
+      library
+      query={initialMediaQuery}
+      onQuery={vi.fn()}
+      onAsset={vi.fn()}
+    />,
+  );
+
+  expect(screen.queryByRole("button", { name: "Move selected" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Select media" }));
+  fireEvent.click(screen.getByRole("button", { name: /cover.webp/ }));
+
+  expect(
+    screen.getByRole("button", { name: "Cancel selection" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Move selected" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Move selected" }));
+  expect(screen.getByRole("dialog", { name: "Move selected" })).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Selected destination" }),
+  ).toBeVisible();
 });

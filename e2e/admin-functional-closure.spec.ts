@@ -17,6 +17,7 @@ test.beforeEach(async ({ page }) => {
 test("Slate formatting is visible in both themes and survives publication", async ({
   page,
 }) => {
+  test.setTimeout(150_000);
   const created = await page.request.post("/api/pages", {
     headers,
     data: {
@@ -33,27 +34,39 @@ test("Slate formatting is visible in both themes and survives publication", asyn
   await page.goto(`/admin/pages/${id}`);
   const editor = page.locator('[contenteditable="true"]').last();
   await editor.click();
+  await page.keyboard.insertText("Styled text");
+  await editor
+    .getByText("Styled text", { exact: true })
+    .click({ clickCount: 3 });
   await page.getByRole("button", { name: "Bold", exact: true }).click();
   await page.getByRole("button", { name: "Italic", exact: true }).click();
-  await page.getByRole("button", { name: "Underline", exact: true }).click();
+  // Underline and strikethrough live in the overflow "More formatting" menu.
   await page
-    .getByRole("button", { name: "Strikethrough", exact: true })
+    .getByRole("button", { name: "More formatting", exact: true })
+    .click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Underline", exact: true })
+    .click();
+  await editor
+    .getByText("Styled text", { exact: true })
+    .click({ clickCount: 3 });
+  await page
+    .getByRole("button", { name: "More formatting", exact: true })
+    .click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Strikethrough", exact: true })
     .click();
   await page.getByRole("button", { name: "Inline code", exact: true }).click();
-  await page.keyboard.insertText("Styled text");
-  const marked = editor.locator("strong");
+
+  const styled = (tag: string) =>
+    editor.locator(tag).filter({ hasText: "Styled text" });
+  const marked = styled("strong");
   await expect(marked).toHaveText("Styled text");
   await expect(marked).toHaveCSS("font-weight", "700");
-  await expect(editor.locator("em")).toHaveCSS("font-style", "italic");
-  await expect(editor.locator("u")).toHaveCSS(
-    "text-decoration-line",
-    "underline",
-  );
-  await expect(editor.locator("s")).toHaveCSS(
-    "text-decoration-line",
-    "line-through",
-  );
-  await expect(editor.locator("code")).toHaveText("Styled text");
+  await expect(styled("em")).toHaveCSS("font-style", "italic");
+  await expect(styled("u")).toHaveCSS("text-decoration-line", "underline");
+  await expect(styled("s")).toHaveCSS("text-decoration-line", "line-through");
+  await expect(styled("code")).toHaveText("Styled text");
 
   await page.getByRole("button", { name: "Quote", exact: true }).click();
   await expect(editor.locator("blockquote")).toHaveCSS(
@@ -65,8 +78,15 @@ test("Slate formatting is visible in both themes and survives publication", asyn
     .click();
   await expect(editor.locator("ul")).toHaveCSS("list-style-type", "disc");
   await expect(editor.locator("ul > li")).toBeVisible();
-  await page.getByRole("button", { name: "Heading 2", exact: true }).click();
-  await page.getByRole("button", { name: "Align center", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Text style", exact: true })
+    .selectOption("heading-2");
+  await page
+    .getByRole("button", { name: "More formatting", exact: true })
+    .click();
+  await page
+    .getByRole("menuitemradio", { name: "Align center", exact: true })
+    .click();
   await expect(editor.locator("h2")).toHaveText("Styled text");
   await expect(editor.locator("h2")).toHaveCSS("text-align", "center");
   await expect(editor.locator("ul")).toHaveCount(0);
@@ -149,12 +169,9 @@ test("Settings selects a persisted Blog variant used by published pages and prev
       response.url().endsWith("/api/admin/settings") &&
       response.request().method() === "PUT",
   );
-  await page
-    .getByRole("button", { name: "Save settings", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   expect((await saveSettings).status()).toBe(200);
 
-  await page.getByRole("tab", { name: "Appearance" }).click();
   const template = page.getByRole("combobox", { name: "Website template" });
   const variant = page.getByRole("combobox", { name: "Style variant" });
   await expect(template).toHaveValue("blog");
@@ -166,9 +183,11 @@ test("Settings selects a persisted Blog variant used by published pages and prev
 
   for (const preset of ["modern", "minimal", "classic"]) {
     await variant.selectOption(preset);
-    await page.getByRole("button", { name: "Save appearance" }).click();
+    await page
+      .getByRole("button", { name: "Save changes", exact: true })
+      .click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Appearance saved." }),
+      page.getByRole("status").filter({ hasText: "Settings saved." }),
     ).toBeVisible();
     await page.reload();
     await expect(variant).toHaveValue(preset);

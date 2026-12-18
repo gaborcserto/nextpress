@@ -254,6 +254,7 @@ it("rejects invalid post data and recovers on retry", async () => {
         title: "Post",
         excerpt: null,
         updatedAt: "2026-11-16T12:00:00.000Z",
+        workingVersion: 0,
       },
     ],
     page: 1,

@@ -56,17 +56,20 @@ export default function ProfileScreen() {
       <Section
         title={translate("users.account")}
         desc={translate("profile.updateHint")}
+        className="shadow-(--shadow-rail) [&>header]:bg-(--surface-toolbar)"
       >
         {user ? (
-          <div className="admin-profile-layout">
-            <div className="grid justify-items-start gap-3 rounded-(--radius-control) bg-(--surface-rail) p-4 wrap-anywhere">
+          <div className="flex flex-wrap items-start gap-6">
+            <div className="flex items-center gap-3 wrap-anywhere">
               <UserAvatar
                 name={user.name}
                 image={user.image}
                 size="lg"
                 className="shrink-0"
               />
-              <dl className="text-sm">
+              <dl className="min-w-0 text-sm">
+                <dt className="sr-only">{translate("profile.displayName")}</dt>
+                <dd className="font-medium">{user.name || user.email}</dd>
                 <dt className="text-(--text-muted)">
                   {translate("general.fields.email")}
                 </dt>

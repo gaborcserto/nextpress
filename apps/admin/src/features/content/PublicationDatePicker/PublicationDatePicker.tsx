@@ -11,6 +11,7 @@ import {
 import { useTranslations } from "@/lib/i18n/use-translations";
 import {
   AdminDateTimeContext,
+  timeZoneShortName,
   useAdminDateLocale,
 } from "@/lib/settings/admin-date-time";
 import { AdminButton, AdminToggleButton } from "@/ui/primitives/Buttons";
@@ -61,7 +62,9 @@ function parseDate(
         ? [separated[3], separated[2], separated[1]]
         : separated && format === "mdy"
           ? [separated[3], separated[1], separated[2]]
-          : null);
+          : format === "localized"
+            ? parseLongDate(input, locale)
+            : null);
 
   if (!values) {
     return null;
@@ -188,10 +191,59 @@ function formatDate(
 
   return new Intl.DateTimeFormat(locale, {
     timeZone: "UTC",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
+    dateStyle: "long",
   }).format(date);
+}
+
+/** Month names in the locale, lower-cased for matching typed text. */
+function monthNames(locale: string) {
+  const formatter = new Intl.DateTimeFormat(locale, {
+    timeZone: "UTC",
+    month: "long",
+  });
+
+  return Array.from({ length: 12 }, (_, index) =>
+    formatter
+      .format(new Date(Date.UTC(2000, index, 1)))
+      .toLocaleLowerCase(locale),
+  );
+}
+
+/** Reads "December 16, 2026" or "2026. december 16." by locale month name. */
+function parseLongDate(input: string, locale: string) {
+  const year = /\b(\d{4})\b/.exec(input);
+
+  if (!year) {
+    return null;
+  }
+
+  const rest = input.replace(year[0], " ");
+  const day = /\b(\d{1,2})\b/.exec(rest);
+  const lowered = rest.toLocaleLowerCase(locale);
+  const monthIndex = monthNames(locale).findIndex(
+    (name) => name !== "" && lowered.includes(name),
+  );
+
+  if (!day || monthIndex < 0) {
+    return null;
+  }
+
+  return [Number(year[1]), monthIndex + 1, Number(day[1])];
+}
+
+/** The time is the trailing token; everything before it belongs to the date. */
+function splitDateAndTime(value: string) {
+  const text = value.trim();
+  const time = /(\d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]\.?m\.?)?)$/i.exec(text);
+
+  if (!time) {
+    return { date: text, time: "" };
+  }
+
+  return {
+    date: text.slice(0, time.index).replace(/[\s,]+$/, ""),
+    time: time[1],
+  };
 }
 
 function toLocalParts(value: string | null, timeZone: string) {
@@ -512,6 +564,36 @@ function PublicationDatePickerFields({
     }
   }
 
+  useEffect(() => {
+    if (mode !== "calendar") {
+      return;
+    }
+
+    function handleOutsidePointerDown(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !fieldRef.current?.contains(event.target) &&
+        !dialogRef.current?.contains(event.target)
+      ) {
+        const dialog = dialogRef.current;
+
+        if (dialog?.matches(":popover-open")) {
+          dialog.hidePopover();
+        } else {
+          dialog?.close();
+        }
+
+        setMode(null);
+      }
+    }
+
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsidePointerDown);
+    };
+  }, [mode]);
+
   function selectCalendarDate(day: Date) {
     const selectedTime = parseClock(draftTime) ??
       parseTime(timeText, locale, timeFormat) ??
@@ -576,8 +658,10 @@ function PublicationDatePickerFields({
             type="text"
             autoComplete="off"
             aria-label={text("dateAndTime")}
-            placeholder={`${formatDate(new Date(), locale, dateFormat)} ${formatTime({ hours: 13, minutes: 30 }, locale, timeFormat)}`}
-            value={dateText ? `${dateText} ${timeText}` : ""}
+            placeholder={`${formatDate(new Date(), locale, dateFormat)}, ${formatTime({ hours: 13, minutes: 30 }, locale, timeFormat)}`}
+            value={
+              dateText ? [dateText, timeText].filter(Boolean).join(", ") : ""
+            }
             aria-invalid={Boolean(dateError || timeError)}
             aria-describedby={
               dateError
@@ -589,10 +673,9 @@ function PublicationDatePickerFields({
             disabled={disabled}
             fullWidth
             onChange={(event) => {
-              const [nextDate = "", ...nextTime] = event.target.value
-                .trim()
-                .split(/\s+/);
-              const nextClock = nextTime.join(" ");
+              const { date: nextDate, time: nextClock } = splitDateAndTime(
+                event.target.value,
+              );
               setDateText(nextDate);
               setTimeText(nextClock);
               setDateError("");
@@ -624,24 +707,36 @@ function PublicationDatePickerFields({
               }
             }}
           />
+          <span id={`${id}-zone`} className={styles.zoneSuffix}>
+            <span aria-hidden="true">
+              {timeZoneShortName(new Date().toISOString(), timeZone, locale)}
+            </span>
+            <span className="sr-only">
+              {text("zone")} {timeZone}
+            </span>
+          </span>
           <button
             ref={triggerRef}
             type="button"
             className={styles.iconButton}
             aria-label={text("calendar")}
             aria-haspopup="dialog"
+            aria-expanded={mode === "calendar"}
             aria-controls={dialogId}
             disabled={disabled}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={openPopover}
+            onClick={() => {
+              if (mode === "calendar") {
+                closePopover();
+              } else {
+                openPopover();
+              }
+            }}
           >
             <FaCalendarAlt aria-hidden="true" />
           </button>
         </div>
       </div>
-      <p id={`${id}-zone`} className={styles.zone}>
-        {text("zone")} {timeZone}
-      </p>
       {(dateError || timeError) && !mode && (
         <p className={styles.error} role="alert">
           {dateError ? text(dateError) : timeError && text(timeError)}
@@ -670,7 +765,7 @@ function PublicationDatePickerFields({
         ref={dialogRef}
         id={dialogId}
         className={styles.dialog}
-        popover="auto"
+        popover="manual"
         aria-label={text("chooseDate")}
         onCancel={(event) => {
           event.preventDefault();

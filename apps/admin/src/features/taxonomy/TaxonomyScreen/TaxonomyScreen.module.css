@@ -1,0 +1,65 @@
+﻿.taxonomySegments {
+  position: relative;
+  margin-inline-start: auto;
+  max-inline-size: 100%;
+}
+
+.taxonomySegments[data-indicator-ready]::before {
+  position: absolute;
+  inset-block: 2px;
+  left: var(--indicator-left);
+  width: var(--indicator-width);
+  border-radius: calc(var(--radius-control) - 2px);
+  background: var(--accent-solid);
+  content: "";
+  pointer-events: none;
+  transition:
+    left 190ms ease,
+    width 190ms ease;
+}
+
+.taxonomySegment {
+  position: relative;
+  display: inline-flex;
+  min-block-size: calc(var(--filter-control-height) - 6px);
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.taxonomySegment[aria-current] {
+  background: var(--accent-solid);
+  color: var(--accent-foreground);
+  font-weight: var(--font-weight-semibold);
+}
+
+.taxonomySegments[data-indicator-ready] .taxonomySegment[aria-current] {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .taxonomySegments[data-indicator-ready]::before {
+    transition: none;
+  }
+}
+
+.listSurface :global(.admin-filter-toolbar),
+.listSurface :global(.admin-mobile-sort) {
+  background: var(--surface-toolbar);
+}
+
+.listSurface :global(.admin-responsive-table thead) {
+  background: var(--surface-toolbar);
+}
+
+.listSurface :global(.admin-filter-toolbar) {
+  border-block-end-color: var(--admin-border-input);
+}
+
+.listSurface :global(.admin-filter-toolbar) :global(:is(.input, .select)) {
+  --field-edge: var(--toolbar-control-border);
+}
+
+.taxonomySegments {
+  border-color: var(--toolbar-control-border);
+}

@@ -46,7 +46,7 @@ async function signIn(page: Page) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/, { timeout: 30_000 });
   await expect(
-    page.getByRole("status").filter({ hasText: /Welcome,/ }),
+    page.getByRole("heading", { level: 1, name: /^(Good|Welcome)/ }),
   ).toBeVisible();
 
   return readinessAttempts;
@@ -352,9 +352,7 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
   const theme = page.getByRole("button", { name: /^Theme:/ });
   await expect(theme).toHaveAccessibleName("Theme: System");
   const root = page.locator("html");
-  await expect
-    .poll(() => systemSurface(root))
-    .toBe("oklch(0.2326 0.014 253.1)");
+  await expect.poll(() => systemSurface(root)).toBe("rgb(37, 42, 51)");
   await expectNoPageOverflow(page);
   await screenshot(page, "sign-in-dark-320");
   await selectTheme(page, "Light");
@@ -387,18 +385,22 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/admin${path}`);
     await expect(
-      page.getByRole("heading", { name: heading, exact: true, level: 1 }),
+      page.getByRole("heading", {
+        name: path === "" ? /^(Good|Welcome)/ : heading,
+        exact: true,
+        level: 1,
+      }),
     ).toBeVisible();
 
     if (path === "") {
       await expect(
-        page.getByRole("heading", { name: "Recently updated content" }),
+        page.getByRole("heading", { name: "Recently updated" }),
       ).toBeVisible();
       await expect(
-        page.getByRole("link", { name: /^Posts: \d+$/ }),
+        page.getByRole("link", { name: /^Posts \d+$/ }),
       ).toBeVisible();
       await expect(
-        page.getByRole("link", { name: /^Pages: \d+$/ }),
+        page.getByRole("link", { name: /^Pages \d+$/ }),
       ).toBeVisible();
     }
 
@@ -530,7 +532,9 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
 
     if (path === "") {
       const topbar = page.getByRole("banner");
-      const currentCrumb = topbar.getByText("Dashboard", { exact: true });
+      const currentCrumb = topbar
+        .getByRole("navigation", { name: "Breadcrumb" })
+        .getByText("Dashboard", { exact: true });
 
       const topbarPosition = await topbar.evaluate(
         (header) => getComputedStyle(header).position,
@@ -655,6 +659,13 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
     });
     await calendarTrigger.click();
     await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(calendarTrigger).toHaveAttribute("aria-expanded", "true");
+    await calendarTrigger.click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(calendarTrigger).toHaveAttribute("aria-expanded", "false");
+    await calendarTrigger.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(calendarTrigger).toHaveAttribute("aria-expanded", "true");
     await screenshot(page, `publication-picker-${segment}-light-1440`);
     await page.keyboard.press("Escape");
     await expect(calendarTrigger).toBeFocused();
@@ -753,11 +764,9 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
   await selectTheme(page, "System");
   await page.reload();
   await expect(theme).toHaveAccessibleName("Theme: System");
-  await expect
-    .poll(() => systemSurface(root))
-    .toBe("oklch(0.2326 0.014 253.1)");
+  await expect.poll(() => systemSurface(root)).toBe("rgb(37, 42, 51)");
   await page.emulateMedia({ colorScheme: "light" });
-  await expect.poll(() => systemSurface(root)).toBe("oklch(0.98 0 0)");
+  await expect.poll(() => systemSurface(root)).toBe("rgb(250, 251, 252)");
 });
 
 test("adds and removes a tag using the keyboard", async ({ page }) => {
@@ -997,14 +1006,16 @@ test("mobile overlays and native confirmation support keyboard dismissal and res
   await expect(tagDialog).toBeHidden();
   await expect(createTag).toBeFocused();
   const deleteTag = page.getByRole("button", {
-    name: "Delete tag Browser verification tag",
+    name: "Actions for Browser verification tag",
   });
   await deleteTag.click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const deleteTagDialog = page.getByRole("dialog", { name: "Delete tag?" });
   await expect(deleteTagDialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(deleteTag).toBeFocused();
   await deleteTag.click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const deletion = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname.startsWith("/api/admin/tags/") &&
@@ -1123,9 +1134,12 @@ test("mobile overlays and native confirmation support keyboard dismissal and res
     await screenshot(page, "pages-scrolled-light-320");
     await page.setViewportSize({ width: 1280, height: 800 });
     const deleteAction = page.getByRole("button", {
-      name: `Delete ${fixtureTitle}`,
+      name: `Actions for ${fixtureTitle}`,
     });
     await deleteAction.press("Enter");
+    await page
+      .getByRole("menuitem", { name: "Delete", exact: true })
+      .press("Enter");
     const dialog = page.getByRole("dialog", { name: "Delete item?" });
     const cancel = dialog.getByRole("button", { name: "Cancel" });
     await expect(cancel).toBeFocused();

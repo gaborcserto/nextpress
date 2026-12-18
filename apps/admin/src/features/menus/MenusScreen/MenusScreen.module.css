@@ -135,7 +135,7 @@
 }
 
 .menuItemRow[data-status="published"] > details > .accordionHeader {
-  background: light-dark(#e9f4ea, #263c31);
+  background: var(--status-success-bg);
 }
 
 .menuItemRow[data-status="draft"] > details > .accordionHeader {

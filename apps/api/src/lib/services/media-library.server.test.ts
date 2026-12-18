@@ -3,21 +3,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ContentForbiddenError } from "@/lib/auth/content-access";
 
-import { browseMedia } from "./media-library.server";
+import { browseMedia, editMedia } from "./media-library.server";
 
-const { findMany, variantFindMany } = vi.hoisted(() => ({
+const { findMany, update, variantFindMany } = vi.hoisted(() => ({
   findMany: vi.fn(),
+  update: vi.fn(),
   variantFindMany: vi.fn(),
 }));
 vi.mock("@nextpress/db/src/client", () => ({
   prisma: {
-    media: { findMany },
+    media: { findMany, update },
     mediaVariant: { findMany: variantFindMany },
   },
 }));
 
 beforeEach(() => {
   findMany.mockReset();
+  update.mockReset();
   variantFindMany.mockReset().mockResolvedValue([]);
 });
 
@@ -46,10 +48,13 @@ describe("asset library", () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          folderId: null,
           uploadedById: "owner",
-          OR: ["filename", "alt", "caption", "description"].map((column) => ({
-            [column]: { contains: "report", mode: "insensitive" },
-          })),
+          OR: ["filename", "title", "alt", "caption", "description"].map(
+            (column) => ({
+              [column]: { contains: "report", mode: "insensitive" },
+            }),
+          ),
         },
         orderBy: [{ filename: { sort: "asc", nulls: "last" } }, { id: "asc" }],
         skip: 24,
@@ -73,14 +78,26 @@ describe("asset library", () => {
     expect(findMany).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
-        where: { mime: { not: "application/pdf" } },
+        where: { folderId: null, mime: { not: "application/pdf" } },
       }),
     );
     expect(findMany).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        where: { mime: "application/pdf" },
+        where: { folderId: null, mime: "application/pdf" },
       }),
+    );
+  });
+
+  it("scopes searches and pagination to the selected folder", async () => {
+    findMany.mockResolvedValue([]);
+    const folderId = "cm123456789012345678901234";
+    const query = MediaLibraryBrowseSchema.parse({ kind: "all", folderId });
+
+    await browseMedia(query, { id: "editor", role: "EDITOR" }, query.kind);
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { folderId } }),
     );
   });
 
@@ -91,5 +108,32 @@ describe("asset library", () => {
       browseMedia(query, { id: "subscriber", role: "SUBSCRIBER" }, query.kind),
     ).rejects.toThrow(ContentForbiddenError);
     expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it("saves an explicit media title without changing the original filename", async () => {
+    update.mockResolvedValue({ id: "asset", title: "Homepage cover" });
+
+    await editMedia(
+      "asset",
+      {
+        title: "Homepage cover",
+        alt: "A quiet garden",
+        caption: null,
+        description: null,
+      },
+      { id: "editor", role: "EDITOR" },
+    );
+
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "asset" },
+        data: {
+          title: "Homepage cover",
+          alt: "A quiet garden",
+          caption: null,
+          description: null,
+        },
+      }),
+    );
   });
 });

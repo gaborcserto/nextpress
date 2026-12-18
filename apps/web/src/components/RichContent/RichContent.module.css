@@ -89,6 +89,7 @@
 }
 
 .prose code {
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: 0.875em;
   padding: 0.125em 0.25em;

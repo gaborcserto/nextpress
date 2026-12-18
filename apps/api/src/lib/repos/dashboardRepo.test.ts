@@ -7,6 +7,9 @@ const { prisma } = vi.hoisted(() => ({
       count: vi.fn(),
       findMany: vi.fn(),
     },
+    media: {
+      count: vi.fn(),
+    },
     $transaction: vi.fn(),
   },
 }));
@@ -19,6 +22,7 @@ beforeEach(() => {
   prisma.page.groupBy.mockResolvedValue([]);
   prisma.page.count.mockResolvedValue(0);
   prisma.page.findMany.mockResolvedValue([]);
+  prisma.media.count.mockResolvedValue(0);
   prisma.$transaction.mockImplementation((queries) => Promise.all(queries));
 });
 
@@ -41,6 +45,7 @@ it("queries five recent and scheduled posts or pages in the requested order", as
   }));
   prisma.page.findMany
     .mockResolvedValueOnce(recent)
+    .mockResolvedValueOnce([])
     .mockResolvedValueOnce(scheduled);
 
   const summary = await getDashboardSummary(
@@ -48,9 +53,15 @@ it("queries five recent and scheduled posts or pages in the requested order", as
     now,
   );
 
-  const [recentQuery, scheduledQuery] = prisma.page.findMany.mock.calls;
+  const [recentQuery, draftQuery, scheduledQuery] =
+    prisma.page.findMany.mock.calls;
   expect(recentQuery[0]).toMatchObject({
     take: 5,
+    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+  });
+  expect(draftQuery[0]).toMatchObject({
+    take: 3,
+    where: { status: "DRAFT" },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
   });
   expect(scheduledQuery[0]).toMatchObject({
@@ -67,14 +78,17 @@ it("queries five recent and scheduled posts or pages in the requested order", as
 });
 
 it("omits scheduled rows without a publication date and returns empty lists", async () => {
-  prisma.page.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
-    {
-      id: "invalid-schedule",
-      type: "POST",
-      title: "No date",
-      publishedAt: null,
-    },
-  ]);
+  prisma.page.findMany
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([
+      {
+        id: "invalid-schedule",
+        type: "POST",
+        title: "No date",
+        publishedAt: null,
+      },
+    ]);
 
   const summary = await getDashboardSummary(
     { id: "admin", role: "ADMIN" },
@@ -83,4 +97,25 @@ it("omits scheduled rows without a publication date and returns empty lists", as
 
   expect(summary.recentContent).toEqual([]);
   expect(summary.scheduledContent).toEqual([]);
+});
+
+it("reports posts without a cover and images without alt text", async () => {
+  prisma.page.count.mockResolvedValueOnce(0).mockResolvedValueOnce(2);
+  prisma.media.count.mockResolvedValueOnce(3);
+
+  const summary = await getDashboardSummary({ id: "editor", role: "EDITOR" });
+
+  expect(prisma.page.count.mock.calls[1][0]).toMatchObject({
+    where: { type: "POST", coverId: null },
+  });
+  expect(prisma.media.count).toHaveBeenCalledWith({
+    where: {
+      mime: { startsWith: "image/" },
+      OR: [{ alt: null }, { alt: "" }],
+    },
+  });
+  expect(summary.contentHealth).toEqual({
+    postsWithoutCover: 2,
+    imagesWithoutAlt: 3,
+  });
 });

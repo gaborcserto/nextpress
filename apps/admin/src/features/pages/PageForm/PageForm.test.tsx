@@ -117,15 +117,15 @@ describe("PageForm", () => {
     ["STANDARD", "regular", false, false],
   ] as const)(
     "protects identity controls for %s",
-    (type, slug, typeDisabled, slugDisabled) => {
+    (type, slug, typeDisabled, slugLocked) => {
       renderPageForm({ ...initial, type, slug }, { contentId: "page-id" });
       expect(screen.getByLabelText("Page type")).toHaveProperty(
         "disabled",
         typeDisabled,
       );
-      expect(screen.getByLabelText("Slug")).toHaveProperty(
-        "disabled",
-        slugDisabled,
+      expect(screen.getByLabelText("URL")).toHaveProperty(
+        "readOnly",
+        slugLocked,
       );
     },
   );
@@ -308,7 +308,7 @@ describe("PageForm", () => {
     expect(screen.getByLabelText("Filter by tag")).toBeVisible();
   });
 
-  it("places Posts listing below Tags in the sidebar only for Posts pages", () => {
+  it("places Posts listing first in the sidebar, above Tags, only for Posts pages", () => {
     renderPageForm();
 
     expect(
@@ -328,7 +328,7 @@ describe("PageForm", () => {
     expect(sidebar).not.toBeNull();
     expect(sidebar).toContainElement(tagsHeading);
     expect(
-      tagsHeading.compareDocumentPosition(postsHeading) &
+      postsHeading.compareDocumentPosition(tagsHeading) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).not.toBe(0);
   });

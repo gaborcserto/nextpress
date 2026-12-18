@@ -10,6 +10,7 @@ const valid = {
       status: "DRAFT",
       publishedAt: null,
       publicationState: "DRAFT",
+      workingVersion: 0,
       slug: "one",
       title: "One",
       excerpt: null,

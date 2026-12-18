@@ -11,9 +11,32 @@
   border-color: var(--field-edge);
   background-color: var(--field-background);
   color: var(--text-primary);
+  font-family: inherit;
   font-size: var(--text-ui-size);
+  font-weight: inherit;
+  letter-spacing: inherit;
   line-height: var(--text-ui-leading);
   box-shadow: none;
+}
+
+/* Selects keep the same 40px field height as text inputs and centre their text
+   vertically; without the padding reset the value sits high in the box. */
+:is(.input, .select):not(.input-xs, .input-sm, .select-xs, .select-sm) {
+  min-block-size: var(--control-min-height);
+}
+
+.select {
+  padding-block: 0;
+}
+
+.input.admin-input-has-leading-icon {
+  padding-inline-start: calc(var(--space-control-inline) + var(--target-min));
+}
+
+.input.admin-input-has-trailing-icon {
+  padding-inline-end: calc(
+    var(--space-control-inline) + var(--target-min) + var(--space-2)
+  );
 }
 
 .textarea {
@@ -350,6 +373,12 @@ input.input:autofill:focus {
     appearance: base-select;
   }
 
+  .admin-select-trigger > .select {
+    display: flex;
+    align-items: center;
+    text-align: start;
+  }
+
   .admin-select-trigger > .select::picker-icon {
     display: none;
   }
@@ -377,11 +406,14 @@ input.input:autofill:focus {
   }
 
   .select::picker(select) {
-    /* Use the browser's implicit anchor and keep its above/below fallbacks. */
+    /* Prefer the space below the control, flipping only when it cannot fit. */
     min-inline-size: anchor-size(inline);
     max-inline-size: min(30rem, calc(100vi - 1rem));
     max-block-size: min(20rem, 48dvh);
     translate: none;
+    position-area: block-end span-inline-end;
+    position-try-order: normal;
+    position-try-fallbacks: flip-block;
     margin: 0.25rem 0;
     padding: 0.25rem;
     border-color: var(--surface-border);

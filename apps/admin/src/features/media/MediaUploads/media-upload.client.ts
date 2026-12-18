@@ -2,9 +2,18 @@ import { documentMime, MediaAssetSchema } from "@nextpress/shared/media";
 
 import { jsonFetcher } from "@/lib/api";
 
-export async function uploadMediaFile(file: File, documents: boolean) {
+export async function uploadMediaFile(
+  file: File,
+  documents: boolean,
+  folderId: string | null = null,
+) {
   if (documents) {
     const query = new URLSearchParams({ filename: file.name });
+
+    if (folderId) {
+      query.set("folderId", folderId);
+    }
+
     const response = await jsonFetcher<unknown>(`/api/documents?${query}`, {
       method: "POST",
       headers: { "Content-Type": documentMime },
@@ -30,6 +39,7 @@ export async function uploadMediaFile(file: File, documents: boolean) {
       mime: file.type,
       data: btoa(chunks.join("")),
       alt: null,
+      ...(folderId ? { folderId } : {}),
     }),
   });
 

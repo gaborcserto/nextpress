@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { PublicationStatusBadge } from "@/features/content/publication/PublicationStatusBadge";
+import { StatusPill } from "@/features/content/publication/StatusPill";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { useTextOverflow } from "@/ui/components/TruncatedText/useTextOverflow";
 import { Tooltip } from "@/ui/primitives";
@@ -58,7 +58,7 @@ export function MenuPageOption({
             {translate("content.systemPage")}
           </span>
         )}
-        {status && <PublicationStatusBadge status={status} />}
+        {status && <StatusPill status={status} />}
       </label>
     </Tooltip>
   );

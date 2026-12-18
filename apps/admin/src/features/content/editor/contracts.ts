@@ -13,6 +13,10 @@ export type ListingKind = "POSTS" | "PRODUCTS" | "EVENTS";
 export type PageFormValues = {
   pageDocument?: PageDocument | null;
   cover?: EditorImage | null;
+  /** Read-only record metadata for the details block; never saved back. */
+  createdAt?: string;
+  updatedAt?: string;
+  authorName?: string | null;
   gallery?: EditorImage[];
   publishedAt?: string | null;
   type: PageType;
@@ -38,6 +42,10 @@ export type PostStatus = "DRAFT" | "PUBLISHED";
 
 export type PostFormValues = {
   pageDocument?: PageDocument | null;
+  /** Read-only record metadata for the details block; never saved back. */
+  createdAt?: string;
+  updatedAt?: string;
+  authorName?: string | null;
   status: PostStatus;
   slug: string;
   title: string;

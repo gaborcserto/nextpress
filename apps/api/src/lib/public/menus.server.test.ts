@@ -39,6 +39,9 @@ it("returns validated empty menus when no locations are assigned", async () => {
   });
   expect(pageFindMany).toHaveBeenCalledOnce();
   expect(taxonomyFindMany).toHaveBeenCalledOnce();
+  expect(pageFindMany.mock.invocationCallOrder[0]).toBeLessThan(
+    taxonomyFindMany.mock.invocationCallOrder[0] ?? 0,
+  );
 });
 
 it("projects assigned header, footer and sidebar items in order with nesting", async () => {

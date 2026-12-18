@@ -1,3 +1,5 @@
+import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
+
 import { useFormatter, useTranslations } from "@/lib/i18n/use-translations";
 import { AdminButton } from "@/ui/primitives/Buttons";
 
@@ -51,6 +53,8 @@ export default function DataListPagination({
       <div className="flex flex-wrap gap-2">
         <AdminButton
           variant="outline"
+          icon={FaChevronLeft}
+          iconSize={12}
           className="min-h-11"
           disabled={busy || page <= 1}
           onClick={() => onPageAction(page - 1)}
@@ -64,6 +68,7 @@ export default function DataListPagination({
           onClick={() => onPageAction(page + 1)}
         >
           {translate("actions.next")}
+          <FaChevronRight size={12} aria-hidden="true" />
         </AdminButton>
       </div>
     </nav>

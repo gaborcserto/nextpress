@@ -8,7 +8,7 @@
   min-block-size: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  background: var(--surface-subtle);
+  background: var(--admin-bg);
 }
 
 .admin-rail {
@@ -625,7 +625,8 @@ html:has(.admin-topbar[data-tall]) {
     margin: 0.75rem 0 0.75rem 0.75rem;
     background: var(--surface-bg);
     border: 1px solid var(--surface-border);
-    border-radius: var(--radius-surface);
+    border-radius: var(--radius-rail);
+    box-shadow: var(--shadow-rail);
   }
 
   .admin-rail[data-collapsed="true"] {
@@ -701,4 +702,30 @@ html:has(.admin-topbar[data-tall]) {
 .admin-auth-panel > header {
   padding-block: 1.25rem 1.5rem;
   border-block-start: 3px solid var(--accent-solid);
+}
+
+/* Editor settings column: capped at 360px beside the main cards. */
+.admin-editor-aside {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+@container (width >= 56rem) {
+  .admin-editor-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 22.5rem);
+  }
+}
+
+/* Details title: the largest field on the editor screen. */
+.admin-title-input {
+  block-size: 3rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+/* Column headers align with their content in admin tables. */
+.admin-bounded-table th {
+  text-align: start;
 }

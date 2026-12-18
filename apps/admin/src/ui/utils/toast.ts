@@ -24,6 +24,9 @@ export type ToastOptions = {
   position?: ToastPosition;
 };
 
+export type ToastHandle = (() => void) &
+  ((msg: string, type?: ToastType, opts?: ToastOptions) => void);
+
 // Internal event theme for the ToastHost
 type ToastShowEvent = {
   kind: "show";
@@ -66,7 +69,7 @@ export function showToast(
   msg: string,
   type: ToastType = "success",
   opts: ToastOptions = {},
-) {
+): ToastHandle {
   if (typeof window === "undefined") {
     return () => {};
   }
@@ -90,9 +93,30 @@ export function showToast(
 
   listeners.forEach((l) => l(event));
 
-  // Cancel function (optional): immediately trigger exit animation
-  return () => {
-    const hideEvent: ToastHideEvent = { kind: "hide", id };
-    listeners.forEach((l) => l(hideEvent));
+  return (
+    nextMsg?: string,
+    nextType: ToastType = type,
+    nextOpts: ToastOptions = {},
+  ) => {
+    if (nextMsg === undefined) {
+      const hideEvent: ToastHideEvent = { kind: "hide", id };
+      listeners.forEach((l) => l(hideEvent));
+
+      return;
+    }
+
+    const updated: ToastShowEvent = {
+      kind: "show",
+      id,
+      msg: nextMsg,
+      desc: nextOpts.desc,
+      type: nextType,
+      position: nextOpts.position ?? position,
+      timeout:
+        nextOpts.duration ??
+        nextOpts.timeout ??
+        (nextType === "error" ? 8000 : nextType === "loading" ? 0 : 4000),
+    };
+    listeners.forEach((l) => l(updated));
   };
 }

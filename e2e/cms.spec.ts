@@ -119,7 +119,9 @@ test("disposable editorial publication, public rendering and session lifecycle",
     "Unsaved preview title",
   );
   await page.goto(`/admin/pages/${record.id}/revisions`);
-  await expect(page.getByLabel("Working title")).toHaveValue("Browser fixture");
+  await expect(
+    page.locator(".admin-working-copy-details dd").first(),
+  ).toHaveText("Browser fixture");
   const uploaded = await page.request.post("/api/media", {
     headers,
     data: {
@@ -163,7 +165,6 @@ test("disposable editorial publication, public rendering and session lifecycle",
       },
     ],
   });
-  await page.getByLabel("Working title").fill("Working revision title");
   const legacyDocument = {
     version: 1,
     blocks: [
@@ -258,9 +259,7 @@ test("disposable editorial publication, public rendering and session lifecycle",
       )
     ).status(),
   ).toBe(401);
-  await page
-    .getByRole("button", { name: "Preview revision", exact: true })
-    .click();
+  await page.getByRole("button", { name: /^Preview revision \d+$/ }).click();
   await expect(
     page
       .frameLocator('iframe[title="Public frontend preview"]')
@@ -272,9 +271,7 @@ test("disposable editorial publication, public rendering and session lifecycle",
   await expect(page.getByRole("status").first()).toHaveText(
     "Revision published.",
   );
-  await page
-    .getByRole("button", { name: "Restore revision", exact: true })
-    .click();
+  await page.getByRole("button", { name: /^Restore revision \d+$/ }).click();
   await expect(page.getByRole("status").first()).toHaveText(
     "Revision restored as a new draft.",
   );

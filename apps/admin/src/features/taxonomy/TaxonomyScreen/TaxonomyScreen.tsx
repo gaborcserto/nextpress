@@ -1,21 +1,13 @@
-"use client";
+﻿"use client";
 
 import { TaxonomyListSchema } from "@nextpress/shared/api-contracts";
 import { pluralCategory } from "@nextpress/shared/i18n";
 import { slugify } from "@nextpress/shared/slugify";
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
-import {
-  FaEdit,
-  FaFolder,
-  FaPlus,
-  FaSave,
-  FaSyncAlt,
-  FaTag,
-  FaTimes,
-  FaTrash,
-} from "react-icons/fa";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { FaFolder, FaPlus, FaSave, FaTag, FaTimes } from "react-icons/fa";
 
+import segmentedStyles from "@/features/media/MediaLibrary/MediaLibrary.module.css";
 import { useContentList } from "@/hooks/useContentList";
 import { ApiRequestError, jsonFetcher } from "@/lib/api/client";
 import { useAdminLocale } from "@/lib/i18n/admin-locale";
@@ -27,12 +19,14 @@ import {
   DataListSurface,
 } from "@/ui/components/DataList";
 import DataListPagination from "@/ui/components/DataList/DataListPagination";
+import { ListActionBar } from "@/ui/components/DataList/ListActionBar";
 import ListFilters from "@/ui/components/DataList/ListFilters";
 import {
   MobileSortControl,
   QuerySortableHeader,
 } from "@/ui/components/DataList/SortableHeader";
 import { EmptyState } from "@/ui/components/EmptyState";
+import { RowActionButtons } from "@/ui/components/RowActionsMenu";
 import { TruncatedText } from "@/ui/components/TruncatedText/TruncatedText";
 import {
   AdminAsyncButton,
@@ -48,6 +42,7 @@ import { AdminFormDialog } from "@/ui/primitives/AdminDialogHeader/AdminFormDial
 import { AdminPageLayout } from "@/ui/shell";
 import { showToast } from "@/ui/utils";
 
+import styles from "./TaxonomyScreen.module.css";
 import {
   createTagAction,
   deleteTagAdminAction,
@@ -80,6 +75,14 @@ export default function TaxonomyScreen() {
       label: translate("general.search"),
       placeholder: translate("taxonomy.nameOrSlug"),
     },
+    {
+      name: "usage",
+      label: translate("taxonomy.filterUsage"),
+      options: [
+        { value: "", label: translate("taxonomy.usageAll") },
+        { value: "unused", label: translate("taxonomy.usageUnused") },
+      ],
+    },
   ];
 
   const {
@@ -93,10 +96,47 @@ export default function TaxonomyScreen() {
     "/api/admin/tags",
     fetchTaxonomyList,
     () => false,
-    ["type", "q", "sort", "direction"],
+    ["type", "q", "sort", "direction", "usage"],
     { type: "TAG" },
   );
   const isCategory = query.values.get("type") === "CATEGORY";
+  const segmentsRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const container = segmentsRef.current;
+
+    if (!container) {
+      return;
+    }
+
+    const updateIndicator = () => {
+      const active = container.querySelector<HTMLElement>(
+        '[aria-current="page"]',
+      );
+
+      if (!active) {
+        return;
+      }
+
+      container.style.setProperty("--indicator-left", active.offsetLeft + "px");
+      container.style.setProperty(
+        "--indicator-width",
+        active.offsetWidth + "px",
+      );
+      container.dataset.indicatorReady = "true";
+    };
+    updateIndicator();
+
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const observer = new ResizeObserver(updateIndicator);
+    observer.observe(container);
+    container.querySelectorAll("a").forEach((link) => observer.observe(link));
+
+    return () => observer.disconnect();
+  }, [isCategory, locale]);
   const sortColumn = query.values.get("sort") ?? "name";
   const sortDirection = query.values.get("direction") ?? "asc";
   const heading = translate(
@@ -128,6 +168,47 @@ export default function TaxonomyScreen() {
   const [savingEdit, setSavingEdit] = useState(false);
 
   const confirm = useConfirmDialog<ConfirmPayload>();
+  const bulkConfirm = useConfirmDialog<{ ids: string[] }>();
+  const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
+  // Selection only applies to rows still on screen after a reload.
+  const visibleTagIds = new Set(items.map(({ id }) => id));
+  const selectedTagIds = selectedIds.filter((id) => visibleTagIds.has(id));
+  const allTagsSelected =
+    items.length > 0 && selectedTagIds.length === items.length;
+
+  function toggleTag(id: string, checked: boolean) {
+    setSelectedIds((current) =>
+      checked
+        ? [...current.filter((value) => value !== id), id]
+        : current.filter((value) => value !== id),
+    );
+  }
+
+  function toggleAllTags(checked: boolean) {
+    setSelectedIds(checked ? items.map(({ id }) => id) : []);
+  }
+
+  const onConfirmBulkDelete = () => {
+    void bulkConfirm.run(async ({ ids }) => {
+      const type = isCategory ? "CATEGORY" : "TAG";
+
+      try {
+        for (const id of ids) {
+          await deleteTagAdminAction(id, type);
+        }
+      } finally {
+        setSelectedIds([]);
+        reload();
+      }
+
+      showToast(
+        isCategory
+          ? translate("taxonomy.categoryDeleted")
+          : translate("taxonomy.tagDeleted"),
+        "success",
+      );
+    });
+  };
 
   const reload = () => void mutate();
 
@@ -267,11 +348,14 @@ export default function TaxonomyScreen() {
       title={translate("taxonomy.title")}
       description={translate("taxonomy.description")}
       actions={
-        <div className="flex flex-wrap gap-2">
-          <AdminButton variant="ghost" onClick={reload} disabled={loading}>
-            <FaSyncAlt aria-hidden="true" />
-            {translate("general.actions.refresh")}
-          </AdminButton>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ListActionBar
+            total={pagination.metadata?.total ?? items.length}
+            itemLabel={listLabel}
+            selectedCount={selectedTagIds.length}
+            onClearAction={() => setSelectedIds([])}
+            onDeleteAction={() => bulkConfirm.show({ ids: selectedTagIds })}
+          />
           <AdminButton
             aria-label={createLabel}
             icon={FaPlus}
@@ -283,202 +367,243 @@ export default function TaxonomyScreen() {
         </div>
       }
     >
-      <div className="admin-tab-stack">
-        <nav
-          className="admin-taxonomy-tabs"
-          aria-label={translate("taxonomy.sections")}
+      <div>
+        <div
+          className={`${styles.listSurface} shadow-(--shadow-rail) rounded-(--radius-surface)}`}
         >
-          {taxonomyTypes.map(({ value, label }) => {
-            const active = (isCategory ? "CATEGORY" : "TAG") === value;
-            const params = new URLSearchParams(query.values);
-            params.set("type", value);
-            params.delete("page");
+          <DataListSurface reserveSpace>
+            <ListFilters
+              query={query}
+              fields={fields}
+              searchWidth="responsive"
+              trailingControls={
+                <nav
+                  ref={segmentsRef}
+                  className={`${segmentedStyles.segmented} ${styles.taxonomySegments}`}
+                  aria-label={translate("taxonomy.sections")}
+                >
+                  {taxonomyTypes.map(({ value, label }) => {
+                    const active = (isCategory ? "CATEGORY" : "TAG") === value;
+                    const params = new URLSearchParams(query.values);
+                    params.set("type", value);
+                    params.delete("page");
 
-            return (
-              <Link
-                key={value}
-                href={`/admin/taxonomy?${params}`}
-                aria-current={active ? "page" : undefined}
-                scroll={false}
-              >
-                {translate(label)}
-              </Link>
-            );
-          })}
-        </nav>
-        {loading && !items.length ? (
-          <DataListLoading reserveSpace label={listLabel} />
-        ) : loadError ? (
-          <Alert
-            status="error"
-            message={
-              loadError instanceof ApiRequestError &&
-              (loadError.status === 401 || loadError.status === 403)
-                ? translate("taxonomy.admissionRequired")
-                : translate(
-                    isCategory
-                      ? "taxonomy.categoryLoadError"
-                      : "taxonomy.tagLoadError",
-                  )
-            }
-          />
-        ) : (
-          <DataListSurface
-            reserveSpace
-            pendingLabel={loading ? listLabel : undefined}
-          >
-            <ListFilters query={query} fields={fields} searchWidth="responsive">
+                    return (
+                      <Link
+                        key={value}
+                        href={`/admin/taxonomy?${params}`}
+                        aria-current={active ? "page" : undefined}
+                        className={`${segmentedStyles.segment} ${styles.taxonomySegment}`}
+                        scroll={false}
+                      >
+                        {translate(label)}
+                      </Link>
+                    );
+                  })}
+                </nav>
+              }
+            >
               <input
                 type="hidden"
                 name="type"
                 value={isCategory ? "CATEGORY" : "TAG"}
               />
             </ListFilters>
-            <MobileSortControl
-              label={translate("general.sortBy")}
-              directionLabel={translate("general.changeSortDirection")}
-              options={[
-                { value: "name", label: translate("general.fields.name") },
-                { value: "slug", label: translate("general.fields.slug") },
-                {
-                  value: "usedCount",
-                  label: translate("general.navigation.posts"),
-                },
-              ]}
-              value={sortColumn}
-              direction={sortDirection === "desc" ? "desc" : "asc"}
-              onFieldAction={query.onSortFieldAction}
-              onDirectionAction={() => query.onSortAction(sortColumn)}
-            />
-            <DataListScrollableResults>
-              <table
-                className="table admin-responsive-table admin-bounded-table"
-                role="table"
-                aria-label={heading}
-              >
-                <thead role="rowgroup">
-                  <tr role="row">
-                    {(["name", "slug", "usedCount"] as const).map((column) => (
-                      <QuerySortableHeader
-                        key={column}
-                        column={column}
-                        activeColumn={sortColumn}
-                        direction={sortDirection === "desc" ? "desc" : "asc"}
-                        onSortAction={query.onSortAction}
-                      >
-                        {column === "usedCount"
-                          ? translate("general.navigation.posts")
-                          : column === "name"
-                            ? translate("general.fields.name")
-                            : translate("general.fields.slug")}
-                      </QuerySortableHeader>
-                    ))}
-                    <th scope="col" className="text-right">
-                      {translate("general.actionsHeading")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody role="rowgroup">
-                  {items.length ? (
-                    items.map((tag) => (
-                      <tr key={tag.id} role="row">
-                        <td
-                          role="cell"
-                          className="admin-table-identity font-semibold"
-                        >
-                          <TruncatedText value={tag.name} />
-                        </td>
-                        <td role="cell">
-                          <span aria-hidden="true" className="admin-cell-label">
-                            {translate("general.fields.slug")}
-                          </span>
-                          <TruncatedText value={tag.slug} />
-                        </td>
-                        <td role="cell" className="tabular-nums">
-                          <span aria-hidden="true" className="admin-cell-label">
-                            {translate("general.navigation.posts")}
-                          </span>
-                          {tag.usedCount}
-                        </td>
-                        <td role="cell" className="admin-table-actions">
-                          <div className="flex justify-end">
-                            <AdminButton
-                              icon={FaEdit}
-                              size="sm"
-                              variant="ghost"
-                              aria-label={translate(
-                                isCategory
-                                  ? "taxonomy.editCategoryNamed"
-                                  : "taxonomy.editTagNamed",
-                                { name: tag.name },
-                              )}
-                              title={translate(
-                                isCategory
-                                  ? "taxonomy.editCategoryNamed"
-                                  : "taxonomy.editTagNamed",
-                                { name: tag.name },
-                              )}
-                              onClick={() => {
-                                setEditingTag(tag);
-                                setEditName(tag.name);
-                                setEditSlug(tag.slug);
-                                setError(null);
-                              }}
+            {loading && !items.length ? (
+              <DataListLoading reserveSpace label={listLabel} />
+            ) : loadError ? (
+              <div className="grid justify-items-start gap-3">
+                <Alert
+                  status="error"
+                  message={
+                    loadError instanceof ApiRequestError &&
+                    (loadError.status === 401 || loadError.status === 403)
+                      ? translate("taxonomy.admissionRequired")
+                      : translate(
+                          isCategory
+                            ? "taxonomy.categoryLoadError"
+                            : "taxonomy.tagLoadError",
+                        )
+                  }
+                />
+                <AdminButton onClick={reload} disabled={loading}>
+                  {translate("general.actions.retry")}
+                </AdminButton>
+              </div>
+            ) : (
+              <>
+                <MobileSortControl
+                  label={translate("general.sortBy")}
+                  directionLabel={translate("general.changeSortDirection")}
+                  options={[
+                    { value: "name", label: translate("general.fields.name") },
+                    { value: "slug", label: translate("general.fields.slug") },
+                    {
+                      value: "usedCount",
+                      label: translate("general.navigation.posts"),
+                    },
+                  ]}
+                  value={sortColumn}
+                  direction={sortDirection === "desc" ? "desc" : "asc"}
+                  onFieldAction={query.onSortFieldAction}
+                  onDirectionAction={() => query.onSortAction(sortColumn)}
+                />
+                <DataListScrollableResults>
+                  <table
+                    className="table admin-responsive-table admin-bounded-table"
+                    role="table"
+                    aria-label={heading}
+                  >
+                    <thead role="rowgroup">
+                      <tr role="row">
+                        <th scope="col" className="w-11">
+                          <input
+                            type="checkbox"
+                            className="checkbox"
+                            aria-label={translate("content.selectAllRows")}
+                            checked={allTagsSelected}
+                            disabled={items.length === 0}
+                            onChange={(event) =>
+                              toggleAllTags(event.target.checked)
+                            }
+                          />
+                        </th>
+                        {(["name", "slug", "usedCount"] as const).map(
+                          (column) => (
+                            <QuerySortableHeader
+                              key={column}
+                              column={column}
+                              activeColumn={sortColumn}
+                              direction={
+                                sortDirection === "desc" ? "desc" : "asc"
+                              }
+                              onSortAction={query.onSortAction}
                             >
-                              {translate("general.actions.edit")}
-                            </AdminButton>
-                            <AdminAsyncButton
-                              icon={FaTrash}
-                              size="sm"
-                              color="error"
-                              variant="ghost"
-                              loading={deletingId === tag.id}
-                              disabled={Boolean(deletingId)}
-                              aria-label={translate(
-                                isCategory
-                                  ? "taxonomy.deleteCategoryNamed"
-                                  : "taxonomy.deleteTagNamed",
-                                { name: tag.name },
-                              )}
-                              title={translate(
-                                isCategory
-                                  ? "taxonomy.deleteCategoryNamed"
-                                  : "taxonomy.deleteTagNamed",
-                                { name: tag.name },
-                              )}
-                              onClick={() => onAskDelete(tag)}
-                            >
-                              {translate("general.actions.delete")}
-                            </AdminAsyncButton>
-                          </div>
-                        </td>
+                              {column === "usedCount"
+                                ? translate("general.navigation.posts")
+                                : column === "name"
+                                  ? translate("general.fields.name")
+                                  : translate("general.fields.slug")}
+                            </QuerySortableHeader>
+                          ),
+                        )}
+                        <th scope="col">
+                          <span className="sr-only">
+                            {translate("general.actionsHeading")}
+                          </span>
+                        </th>
                       </tr>
-                    ))
-                  ) : (
-                    <tr role="row" className="admin-table-empty">
-                      <td role="cell" colSpan={4}>
-                        <EmptyState
-                          variant="plain"
-                          icon={isCategory ? FaFolder : FaTag}
-                          heading={
-                            searching
-                              ? taxonomyText(`${empty}.noMatches`)
-                              : taxonomyText(`${empty}.heading`)
-                          }
-                          description={
-                            searching
-                              ? taxonomyText("searchHint")
-                              : taxonomyText(`${empty}.description`)
-                          }
-                        />
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </DataListScrollableResults>
+                    </thead>
+                    <tbody role="rowgroup">
+                      {items.length ? (
+                        items.map((tag) => (
+                          <tr
+                            key={tag.id}
+                            role="row"
+                            aria-selected={selectedTagIds.includes(tag.id)}
+                            className={
+                              selectedTagIds.includes(tag.id)
+                                ? "bg-(--accent-soft)"
+                                : undefined
+                            }
+                          >
+                            <td role="cell" className="w-11">
+                              <input
+                                type="checkbox"
+                                className="checkbox"
+                                aria-label={translate("content.selectRow", {
+                                  title: tag.name,
+                                })}
+                                checked={selectedTagIds.includes(tag.id)}
+                                onChange={(event) =>
+                                  toggleTag(tag.id, event.target.checked)
+                                }
+                              />
+                            </td>
+                            <td
+                              role="cell"
+                              className="admin-table-identity font-semibold"
+                            >
+                              <TruncatedText value={tag.name} />
+                            </td>
+                            <td role="cell">
+                              <span
+                                aria-hidden="true"
+                                className="admin-cell-label"
+                              >
+                                {translate("general.fields.slug")}
+                              </span>
+                              <TruncatedText value={tag.slug} />
+                            </td>
+                            <td role="cell" className="tabular-nums">
+                              <span
+                                aria-hidden="true"
+                                className="admin-cell-label"
+                              >
+                                {translate("general.navigation.posts")}
+                              </span>
+                              {tag.usedCount}
+                              {tag.usedCount === 0 && (
+                                <span className="admin-badge admin-badge-muted ms-2">
+                                  {translate("taxonomy.unused")}
+                                </span>
+                              )}
+                            </td>
+                            <td role="cell" className="admin-table-actions">
+                              <RowActionButtons
+                                label={translate("content.rowActions", {
+                                  title: tag.name,
+                                })}
+                                actions={[
+                                  {
+                                    key: "edit",
+                                    label: translate("general.actions.edit"),
+                                    onSelectAction: () => {
+                                      setEditingTag(tag);
+                                      setEditName(tag.name);
+                                      setEditSlug(tag.slug);
+                                      setError(null);
+                                    },
+                                  },
+                                  {
+                                    key: "delete",
+                                    label: translate("general.actions.delete"),
+                                    danger: true,
+                                    disabled: Boolean(deletingId),
+                                    onSelectAction: () => onAskDelete(tag),
+                                  },
+                                ]}
+                              />
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr role="row" className="admin-table-empty">
+                          <td role="cell" colSpan={5}>
+                            <EmptyState
+                              variant="plain"
+                              icon={isCategory ? FaFolder : FaTag}
+                              heading={
+                                searching
+                                  ? taxonomyText(`${empty}.noMatches`)
+                                  : taxonomyText(`${empty}.heading`)
+                              }
+                              description={
+                                searching
+                                  ? taxonomyText("searchHint")
+                                  : taxonomyText(`${empty}.description`)
+                              }
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </DataListScrollableResults>
+              </>
+            )}
           </DataListSurface>
-        )}
+        </div>
       </div>
 
       <DataListPagination heading={heading} pagination={pagination} />
@@ -603,6 +728,26 @@ export default function TaxonomyScreen() {
         </form>
       </AdminFormDialog>
 
+      <ConfirmDialog
+        open={bulkConfirm.open}
+        error={bulkConfirm.error}
+        title={
+          isCategory
+            ? translate("taxonomy.deleteCategory")
+            : translate("taxonomy.deleteTag")
+        }
+        confirmLabel={translate("general.actions.delete")}
+        confirmColor="error"
+        loading={bulkConfirm.pending}
+        onCancelAction={bulkConfirm.hide}
+        onConfirmAction={onConfirmBulkDelete}
+      >
+        <p>
+          {translate("content.bulkDeleteNamed", {
+            count: bulkConfirm.payload?.ids.length ?? 0,
+          })}
+        </p>
+      </ConfirmDialog>
       <ConfirmDialog
         open={confirm.open}
         error={confirm.error}

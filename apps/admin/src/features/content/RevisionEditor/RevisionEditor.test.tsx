@@ -265,9 +265,14 @@ describe("revision actions", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Preview revision 1" }));
 
+    const previewRegions = await screen.findAllByRole("region", {
+      name: "Revision preview",
+    });
     expect(
-      await screen.findByRole("region", { name: "Revision preview" }),
-    ).toHaveTextContent("Older draft");
+      previewRegions.some((region) =>
+        region.textContent?.includes("Older draft"),
+      ),
+    ).toBe(true);
     expect(screen.getByRole("status")).toHaveTextContent(
       "Revision preview loaded.",
     );

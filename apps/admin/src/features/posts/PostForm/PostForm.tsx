@@ -2,8 +2,8 @@
 
 import { slugify } from "@nextpress/shared/slugify";
 import { useState } from "react";
+import { Node, type Descendant } from "slate";
 
-import DocumentId from "@/features/content/DocumentId";
 import {
   buildInitialForm,
   getEntityId,
@@ -11,18 +11,20 @@ import {
 } from "@/features/content/editor/editor";
 import { EditorActions } from "@/features/content/editor/EditorActions";
 import { useEditorSubmission } from "@/features/content/editor/useEditorSubmission";
+import { EditorDetails } from "@/features/content/EditorDetails";
 import LivePreview from "@/features/content/LivePreview/LivePreview";
 import {
   PrivateDraftRecovery,
   PrivateDraftStatus,
 } from "@/features/content/private-drafts/PrivateDraftStatus";
 import PublicationDatePicker from "@/features/content/PublicationDatePicker/PublicationDatePicker";
+import { SlugField } from "@/features/content/SlugField";
 import { DocumentImageField } from "@/features/media/editor-fields/DocumentImageField";
 import { CoverMediaField } from "@/features/media/editor-fields/EditorMediaFields";
 import { TagsField } from "@/features/taxonomy/TagsField";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { EMPTY_SLATE_VALUE, SlateEditor } from "@/ui/components";
-import { FormGrid12, Field, Input, Section, Select } from "@/ui/primitives";
+import { Field, FormGrid12, Input, Section, Select } from "@/ui/primitives";
 import { AdminPageColumns, AdminPageLayout } from "@/ui/shell/AdminPageLayout";
 
 import { postWorkingPatch } from "../post.client";
@@ -34,6 +36,13 @@ import type {
   PostStatus,
 } from "./PostForm.types";
 
+/** Link previews usually cut a summary off after about 160 characters. */
+const SUMMARY_HINT_THRESHOLD = 300;
+
+function plainTextLength(nodes: Descendant[]) {
+  return nodes.map((node) => Node.string(node)).join("").length;
+}
+
 export default function PostForm({
   privateEditing,
   contentId,
@@ -44,7 +53,6 @@ export default function PostForm({
   loadTagOptionsAction,
   createTagAction,
   sidebarTitle,
-  sidebarSubtitle,
 }: PostFormProps) {
   const translate = useTranslations();
   const statusOptions: readonly { value: PostStatus; label: string }[] = [
@@ -94,6 +102,18 @@ export default function PostForm({
     }));
   };
 
+  function onSlugChange(value: string) {
+    setSlugEdited(true);
+    setField("slug", slugify(value));
+    clearFieldError("slug");
+  }
+
+  function matchTitleSlug() {
+    setSlugEdited(false);
+    setField("slug", slugify(form.title));
+    clearFieldError("slug");
+  }
+
   const {
     privateDraft,
     unsaved,
@@ -111,6 +131,7 @@ export default function PostForm({
     onSubmitAction,
   });
   const entityId = contentId ?? getEntityId(initial);
+  const summaryLength = plainTextLength(form.excerpt ?? EMPTY_SLATE_VALUE);
 
   if (privateDraft?.recovering) {
     return (
@@ -128,7 +149,6 @@ export default function PostForm({
       {unsaved.dialog}
       <AdminPageLayout
         title={sidebarTitle ?? translate("dashboard.post")}
-        description={sidebarSubtitle}
         workspace="editor"
       >
         <LivePreview
@@ -162,32 +182,93 @@ export default function PostForm({
         >
           <fieldset inert={submitting && !privateEditing} className="contents">
             <AdminPageColumns
-              content={
-                <Section title={translate("content.body")}>
-                  {!privateEditing && form.pageDocument !== undefined ? (
-                    <DocumentImageField
-                      value={form.pageDocument}
-                      onChange={(document) =>
-                        setField("pageDocument", document)
-                      }
-                      renderEditor={() => (
-                        <SlateEditor
-                          key={privateDraft?.contentKey ?? 0}
-                          value={form.content ?? EMPTY_SLATE_VALUE}
-                          onChangeAction={(val) => setField("content", val)}
-                        />
-                      )}
+              main={
+                <>
+                  <Section title={translate("content.details")} titleHidden>
+                    <Field
+                      label={translate("general.fields.title")}
+                      htmlFor="post-title"
+                    >
+                      <Input
+                        id="post-title"
+                        className="admin-title-input"
+                        size="lg"
+                        fullWidth
+                        value={form.title}
+                        onChange={(e) => {
+                          onTitleChange(e.target.value);
+                          clearFieldError("title");
+
+                          if (!slugEdited) {
+                            clearFieldError("slug");
+                          }
+                        }}
+                        required
+                        error={fieldErrors.title}
+                      />
+                    </Field>
+                    <SlugField
+                      id="post-slug"
+                      label={translate("content.url")}
+                      prefix="/posts/"
+                      value={form.slug}
+                      error={fieldErrors.slug}
+                      customized={slugEdited}
+                      onChangeAction={onSlugChange}
+                      onMatchTitleAction={matchTitleSlug}
                     />
-                  ) : (
-                    <SlateEditor
+                  </Section>
+                  <Section
+                    title={translate("posts.summary")}
+                    bodyPadding="none"
+                  >
+                    <PostIntroFields
                       key={privateDraft?.contentKey ?? 0}
-                      value={form.content ?? EMPTY_SLATE_VALUE}
-                      onChangeAction={(val) => setField("content", val)}
+                      excerpt={form.excerpt ?? EMPTY_SLATE_VALUE}
+                      onExcerptChangeAction={(value) =>
+                        setField("excerpt", value)
+                      }
                     />
-                  )}
-                </Section>
+                    {summaryLength > SUMMARY_HINT_THRESHOLD && (
+                      <p
+                        role="status"
+                        className="px-4 pb-4 text-sm text-(--status-warning-text)"
+                      >
+                        {translate("posts.summaryLengthHint", {
+                          count: summaryLength,
+                        })}
+                      </p>
+                    )}
+                  </Section>
+                  <Section title={translate("content.body")} bodyPadding="none">
+                    {!privateEditing && form.pageDocument !== undefined ? (
+                      <DocumentImageField
+                        value={form.pageDocument}
+                        onChange={(document) =>
+                          setField("pageDocument", document)
+                        }
+                        renderEditor={(actions) => (
+                          <SlateEditor
+                            key={privateDraft?.contentKey ?? 0}
+                            embedded
+                            assetActions={actions}
+                            value={form.content ?? EMPTY_SLATE_VALUE}
+                            onChangeAction={(val) => setField("content", val)}
+                          />
+                        )}
+                      />
+                    ) : (
+                      <SlateEditor
+                        key={privateDraft?.contentKey ?? 0}
+                        embedded
+                        value={form.content ?? EMPTY_SLATE_VALUE}
+                        onChangeAction={(val) => setField("content", val)}
+                      />
+                    )}
+                  </Section>
+                </>
               }
-              sidebar={
+              aside={
                 <>
                   {privateDraft && <PrivateDraftStatus draft={privateDraft} />}
                   <Section
@@ -228,8 +309,19 @@ export default function PostForm({
                         />
                       </Field>
                     </FormGrid12>
+                    <p className="mt-4 text-sm text-(--text-muted)">
+                      {translate("content.author")} ·{" "}
+                      {initial.authorName ?? translate("content.unassigned")}
+                    </p>
                   </Section>
-                  <Section title={translate("taxonomy.tags")}>
+                  <Section title={translate("media.cover")}>
+                    <CoverMediaField
+                      value={form.cover}
+                      onChange={(media) => setField("cover", media)}
+                      readOnly={Boolean(privateEditing)}
+                    />
+                  </Section>
+                  <Section title={translate("taxonomy.tags")} titleHidden>
                     <TagsField
                       value={form.tags}
                       onChangeAction={(tags) => setField("tags", tags)}
@@ -238,73 +330,14 @@ export default function PostForm({
                       persist={false}
                     />
                   </Section>
-                  {entityId && <DocumentId id={entityId} />}
+                  <EditorDetails
+                    id={entityId}
+                    createdAt={initial.createdAt}
+                    updatedAt={initial.updatedAt}
+                  />
                 </>
               }
-            >
-              <Section title={translate("content.details")}>
-                <FormGrid12>
-                  <Field
-                    label={translate("general.fields.title")}
-                    htmlFor="post-title"
-                    span={7}
-                  >
-                    <Input
-                      id="post-title"
-                      fullWidth
-                      value={form.title}
-                      onChange={(e) => {
-                        onTitleChange(e.target.value);
-                        clearFieldError("title");
-
-                        if (!slugEdited) {
-                          clearFieldError("slug");
-                        }
-                      }}
-                      required
-                      error={fieldErrors.title}
-                    />
-                  </Field>
-
-                  <Field
-                    label={translate("general.fields.slug")}
-                    htmlFor="post-slug"
-                    hint={translate("content.slugHint")}
-                    span={5}
-                  >
-                    <Input
-                      id="post-slug"
-                      fullWidth
-                      value={form.slug}
-                      onChange={(e) => {
-                        setSlugEdited(true);
-                        setField("slug", slugify(e.target.value));
-                        clearFieldError("slug");
-                      }}
-                      required
-                      error={fieldErrors.slug}
-                    />
-                  </Field>
-                </FormGrid12>
-              </Section>
-
-              <Section title={translate("posts.summary")}>
-                <div className="w-full min-w-0 space-y-4">
-                  <PostIntroFields
-                    key={privateDraft?.contentKey ?? 0}
-                    excerpt={form.excerpt ?? EMPTY_SLATE_VALUE}
-                    onExcerptChangeAction={(value) =>
-                      setField("excerpt", value)
-                    }
-                  />
-                  <CoverMediaField
-                    value={form.cover}
-                    onChange={(media) => setField("cover", media)}
-                    readOnly={Boolean(privateEditing)}
-                  />
-                </div>
-              </Section>
-            </AdminPageColumns>
+            />
           </fieldset>
         </LivePreview>
       </AdminPageLayout>

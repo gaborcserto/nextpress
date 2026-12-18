@@ -160,3 +160,69 @@ export function isHeadingActive(
 
   return Boolean(match);
 }
+
+export const BLOCK_TYPE_CHOICES = [
+  "paragraph",
+  "heading-2",
+  "heading-3",
+  "heading-4",
+] as const;
+
+export type BlockTypeChoice = (typeof BLOCK_TYPE_CHOICES)[number];
+
+const headingLevels = {
+  "heading-2": 2,
+  "heading-3": 3,
+  "heading-4": 4,
+} as const satisfies Record<string, 2 | 3 | 4>;
+
+export function parseBlockTypeChoice(value: string): BlockTypeChoice | null {
+  return BLOCK_TYPE_CHOICES.find((choice) => choice === value) ?? null;
+}
+
+export function getBlockTypeChoice(editor: Editor): BlockTypeChoice {
+  for (const choice of BLOCK_TYPE_CHOICES) {
+    if (choice === "paragraph") {
+      continue;
+    }
+
+    if (isHeadingActive(editor, headingLevels[choice])) {
+      return choice;
+    }
+  }
+
+  return "paragraph";
+}
+
+export function setBlockTypeChoice(editor: Editor, choice: BlockTypeChoice) {
+  if (choice === getBlockTypeChoice(editor)) {
+    return;
+  }
+
+  Editor.withoutNormalizing(editor, () => {
+    unwrapSelectedLists(editor);
+
+    const change =
+      choice === "paragraph"
+        ? { type: "paragraph" as const }
+        : { type: "heading" as const, level: headingLevels[choice] };
+
+    Transforms.setNodes(editor, change, {
+      match: (node) => SlateElement.isElement(node),
+    });
+  });
+}
+
+const inlineFormats: readonly MarkFormat[] = [
+  "bold",
+  "italic",
+  "underline",
+  "strikethrough",
+  "code",
+];
+
+export function clearInlineFormatting(editor: Editor): void {
+  for (const format of inlineFormats) {
+    Editor.removeMark(editor, format);
+  }
+}

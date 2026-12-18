@@ -17,5 +17,9 @@ export default async function AdminMediaRoute() {
     return <MediaAccessDenied />;
   }
 
-  return <MediaLibrary />;
+  return (
+    <MediaLibrary
+      canManageFolders={hasAnyRole(session.user.role, ["ADMIN", "EDITOR"])}
+    />
+  );
 }

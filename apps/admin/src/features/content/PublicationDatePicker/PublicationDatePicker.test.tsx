@@ -139,12 +139,12 @@ describe("PublicationDatePicker", () => {
       {
         scenario: "provider-free defaults",
         settings: undefined,
-        expected: "12/01/2026 12:30",
+        expected: "December 1, 2026, 12:30",
       },
       {
         scenario: "explicit Budapest settings",
         settings: budapestSettings,
-        expected: "2026-12-01 13:30",
+        expected: "2026-12-01, 13:30",
       },
     ])(
       "hydrates the publication time with $scenario",
@@ -214,14 +214,51 @@ describe("PublicationDatePicker", () => {
       const { onChange } = renderPicker();
 
       const trigger = screen.getByRole("button", { name: "Open calendar" });
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
       fireEvent.click(trigger);
       const dialog = screen.getByRole("dialog");
       expect(dialog).toHaveAttribute("open");
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
 
       fireEvent.keyDown(dialog, { key: "Escape" });
       expect(dialog).not.toHaveAttribute("open");
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
       expect(trigger).toHaveFocus();
       expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("toggles the calendar from its trigger across repeated clicks", () => {
+      mockDialog();
+      renderPicker();
+
+      const trigger = screen.getByRole("button", { name: "Open calendar" });
+      const dialog = screen.getByRole("dialog", { hidden: true });
+
+      fireEvent.click(trigger);
+      expect(dialog).toHaveAttribute("open");
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+      fireEvent.click(trigger);
+      expect(dialog).not.toHaveAttribute("open");
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+      fireEvent.click(trigger);
+      expect(dialog).toHaveAttribute("open");
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("dismisses on outside pointer input without stealing focus", () => {
+      mockDialog();
+      renderPicker();
+
+      const trigger = screen.getByRole("button", { name: "Open calendar" });
+      const dialog = screen.getByRole("dialog", { hidden: true });
+      fireEvent.click(trigger);
+      fireEvent.pointerDown(document.body);
+
+      expect(dialog).not.toHaveAttribute("open");
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(trigger).not.toHaveFocus();
     });
 
     it("dismisses from the dialog backdrop without committing", () => {
@@ -273,6 +310,23 @@ describe("PublicationDatePicker", () => {
   });
 
   describe("manual input", () => {
+    it("reads back the long localized form the field displays", () => {
+      const { onChange } = renderPicker(
+        { value: preciseTimestamp },
+        { ...utcSettings, dateFormat: "localized" },
+      );
+      const input = getCombinedInput();
+      expect(input).toHaveValue("December 1, 2026, 12:30");
+
+      fireEvent.change(input, {
+        target: { value: "December 1, 2026, 13:45" },
+      });
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(
+        "2026-12-01T13:45:00.000Z",
+      );
+    });
+
     it("commits a complete edit once before blur with minute precision", () => {
       const onChange = renderControlledPicker(preciseTimestamp);
       const input = getCombinedInput();
@@ -298,7 +352,7 @@ describe("PublicationDatePicker", () => {
 
       fireEvent.blur(input);
 
-      expect(input).toHaveValue("12/01/2026 12:30");
+      expect(input).toHaveValue("12/01/2026, 12:30");
       expect(onValidityChange).toHaveBeenLastCalledWith(true);
       expect(onChange).not.toHaveBeenCalled();
     });
@@ -306,12 +360,12 @@ describe("PublicationDatePicker", () => {
     it.each([
       {
         dateFormat: "dmy",
-        display: "01/12/2026 12:30",
+        display: "01/12/2026, 12:30",
         edit: "02/12/2026 13:45",
       },
       {
         dateFormat: "ymd-dots",
-        display: "2026.12.01. 12:30",
+        display: "2026.12.01., 12:30",
         edit: "2026.12.02. 13:45",
       },
     ] as const)(
@@ -339,7 +393,7 @@ describe("PublicationDatePicker", () => {
       );
 
       const combinedField = getCombinedInput();
-      expect(combinedField).toHaveValue("12/01/2026 3:30 PM");
+      expect(combinedField).toHaveValue("12/01/2026, 3:30 PM");
       fireEvent.change(combinedField, {
         target: { value: "12/01/2026 4:15 PM" },
       });
@@ -449,7 +503,7 @@ describe("PublicationDatePicker", () => {
         }),
       );
 
-      expect(getCombinedInput()).toHaveValue("2026-10-25 02:30");
+      expect(getCombinedInput()).toHaveValue("2026-10-25, 02:30");
       expect(calendar.queryByRole("alert")).not.toBeInTheDocument();
       expect(
         calendar.queryByRole("button", { name: /occurrence/i }),
@@ -595,7 +649,7 @@ describe("PublicationDatePicker", () => {
         ["2026-12-01T16:30:00.000Z"],
         ["2026-12-01T16:00:00.000Z"],
       ]);
-      expect(getCombinedInput()).toHaveValue("12/01/2026 16:00");
+      expect(getCombinedInput()).toHaveValue("12/01/2026, 16:00");
       expect(dialog).toHaveAttribute("open");
       expect(
         screen.queryByRole("button", { name: "Apply" }),
@@ -651,7 +705,7 @@ describe("PublicationDatePicker", () => {
         ["2026-12-01T00:59:00.000Z"],
         ["2026-12-01T23:59:00.000Z"],
       ]);
-      expect(getCombinedInput()).toHaveValue("12/01/2026 23:59");
+      expect(getCombinedInput()).toHaveValue("12/01/2026, 23:59");
     });
   });
 

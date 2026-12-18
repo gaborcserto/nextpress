@@ -54,6 +54,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+async function openRowMenu(title: string) {
+  return screen.findByRole("group", { name: `Actions for ${title}` });
+}
+
+async function chooseRowAction(title: string, action: string) {
+  const menu = await openRowMenu(title);
+  fireEvent.click(within(menu).getByRole("button", { name: action }));
+}
+
 it("announces loading without showing an empty state", () => {
   vi.stubGlobal(
     "fetch",
@@ -61,6 +70,7 @@ it("announces loading without showing an empty state", () => {
   );
   renderTaxonomy();
   expect(screen.getByRole("status")).toHaveTextContent(/Loading tags/);
+  expect(screen.getByRole("link", { name: "Categories" })).toBeVisible();
   expect(screen.queryByText("No tags yet")).not.toBeInTheDocument();
 });
 
@@ -76,10 +86,9 @@ it("renders records, slugs, and zero, single, and multiple post usage counts", a
     ),
   );
   renderTaxonomy();
-  const deleteButton = await screen.findByRole("button", {
-    name: "Delete tag Many",
-  });
-  expect(deleteButton).toHaveClass("admin-button-error", "admin-button-ghost");
+  const menu = await openRowMenu("Many");
+  expect(within(menu).getByRole("button", { name: "Delete" })).toBeEnabled();
+  fireEvent.keyDown(menu, { key: "Escape" });
   const rows = screen.getAllByRole("row").slice(1);
   expect(rows).toHaveLength(3);
 
@@ -88,10 +97,17 @@ it("renders records, slugs, and zero, single, and multiple post usage counts", a
     [1, "One", "one-tag", "1"],
     [2, "Unused", "unused-tag", "0"],
   ] as const) {
-    expect(within(rows[index]).getByText(name)).toBeInTheDocument();
+    expect(within(rows[index]).getAllByText(name)[0]).toBeInTheDocument();
     expect(within(rows[index]).getByText(slug)).toBeInTheDocument();
     expect(within(rows[index]).getByText(count)).toBeInTheDocument();
   }
+
+  expect(
+    within(rows[2]).getByText("Unused", { selector: ".admin-badge" }),
+  ).toBeVisible();
+  expect(
+    within(rows[0]).queryByText("Unused", { selector: ".admin-badge" }),
+  ).toBeNull();
 
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
@@ -200,7 +216,7 @@ it("edits a tag name and slug in place and refreshes the list", async () => {
   vi.stubGlobal("fetch", fetch);
   renderTaxonomy();
 
-  fireEvent.click(await screen.findByRole("button", { name: "Edit tag News" }));
+  await chooseRowAction("News", "Edit");
   const dialog = screen.getByRole("dialog", { name: "Edit tag" });
   expect(dialog).toHaveClass("taxonomy-dialog");
   expect(dialog.firstElementChild).toHaveClass("admin-dialog-header");
@@ -217,7 +233,7 @@ it("edits a tag name and slug in place and refreshes the list", async () => {
 
   fireEvent.click(closeButton);
   await waitFor(() => expect(dialog).not.toHaveAttribute("open"));
-  fireEvent.click(screen.getByRole("button", { name: "Edit tag News" }));
+  await chooseRowAction("News", "Edit");
 
   expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("News");
   expect(screen.getByRole("textbox", { name: "Slug" })).toHaveValue("news");
@@ -388,9 +404,8 @@ it.each([401, 403, 500])(
         : "Sign in with an authorized admin account",
     );
     expect(screen.queryByText("No tags yet")).not.toBeInTheDocument();
-    const refreshButton = screen.getByRole("button", { name: "Refresh" });
-    expect(refreshButton.querySelector("svg")).toBeInTheDocument();
-    fireEvent.click(refreshButton);
+    expect(screen.getByRole("link", { name: "Categories" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("No tags yet")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   },
@@ -412,3 +427,43 @@ it.each(["network", "malformed"])(
     expect(screen.queryByText("No tags yet")).not.toBeInTheDocument();
   },
 );
+
+it("deletes every selected tag from one confirmation", async () => {
+  const deleted: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "DELETE") {
+        deleted.push(url);
+
+        return Response.json({ message: "Deleted successfully" });
+      }
+
+      return listResponse([
+        { id: "alpha", name: "Alpha", slug: "alpha", usedCount: 0 },
+        { id: "beta", name: "Beta", slug: "beta", usedCount: 2 },
+      ]);
+    }),
+  );
+  renderTaxonomy();
+
+  fireEvent.click(
+    await screen.findByRole("checkbox", {
+      name: "Select all rows on this page",
+    }),
+  );
+  fireEvent.click(
+    screen
+      .getAllByRole("button", { name: "Delete" })
+      .find((button) => !button.hasAttribute("title"))!,
+  );
+  expect(screen.getByRole("dialog")).toHaveTextContent(
+    "You are about to delete 2 items.",
+  );
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }),
+  );
+
+  await waitFor(() => expect(deleted).toHaveLength(2));
+  expect(deleted).toEqual(["/api/admin/tags/alpha", "/api/admin/tags/beta"]);
+});

@@ -16,6 +16,8 @@ export type MediaLightboxImage = {
   width?: number | null;
   height?: number | null;
   title?: string | null;
+  /** Optional intrinsic dimensions shown directly below the title. */
+  dimensions?: string | null;
   caption?: string | null;
 };
 
@@ -48,4 +50,6 @@ export type MediaLightboxProps = {
   thumbnails?: boolean;
   /** Host class for additional styling; visual roles are CSS custom properties. */
   className?: string;
+  /** Host class for the close control, used to match the host icon-button style. */
+  closeButtonClassName?: string;
 };

@@ -1,0 +1,15 @@
+.details {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-help-size);
+}
+
+.details p {
+  margin: 0;
+}
+
+.details p > span {
+  font-weight: var(--font-weight-semibold);
+}
