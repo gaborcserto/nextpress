@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 const title =
   "Typography and structured content: a public style guide for layout testing (listing fixture)";
 const slug = "typography-and-structured-content-" + "unbroken".repeat(10);
-const widths = [320, 390, 640, 768, 820, 1024, 1280, 1440, 1920];
+const widths = [320, 375, 390, 430, 600, 640, 768, 820, 1024, 1280, 1440];
 
 async function verifyGeometry(titleLink: Locator) {
   const titleBox = await titleLink.boundingBox();
@@ -16,6 +16,7 @@ async function verifyGeometry(titleLink: Locator) {
     const surface = table.closest(".admin-adaptive-list")!;
     const toolbar = surface.querySelector(".admin-list-toolbar")!;
     const search = toolbar.querySelector('input[type="search"]')!;
+    const modifiedHeader = table.querySelector("thead th:nth-child(5)");
     const actions = Array.from(
       row.querySelectorAll(".admin-table-actions .admin-button"),
     );
@@ -51,6 +52,12 @@ async function verifyGeometry(titleLink: Locator) {
       dateLines: Array.from(row.querySelectorAll("time > span")).every(
         (part) => getComputedStyle(part).whiteSpace === "nowrap",
       ),
+      tableDisplay: getComputedStyle(table).display,
+      modifiedHeaderWhiteSpace: modifiedHeader
+        ? getComputedStyle(modifiedHeader).whiteSpace
+        : "missing",
+      modifiedHeaderHeight: modifiedHeader?.getBoundingClientRect().height ?? 0,
+      contentWidth: surface.clientWidth,
     };
   });
 
@@ -58,6 +65,77 @@ async function verifyGeometry(titleLink: Locator) {
   expect(dimensions.toolbarWidth).toBe(dimensions.panelWidth);
   expect(Math.max(...dimensions.overflow)).toBeLessThanOrEqual(1);
   expect(dimensions.dateLines).toBe(true);
+
+  // The table's nowrap header rule applies from 48rem (768px); narrower headers may wrap.
+  if ((titleLink.page().viewportSize()?.width ?? 0) >= 768) {
+    expect(dimensions.modifiedHeaderWhiteSpace).toBe("nowrap");
+    // One-line headers are about 40px; 49px allows sub-pixel rounding but rejects a second wrapped line.
+    expect(dimensions.modifiedHeaderHeight).toBeLessThanOrEqual(49);
+  }
+
+  expect(dimensions.tableDisplay).toBe(
+    dimensions.contentWidth < 608 ? "block" : "table",
+  );
+}
+
+/**
+ * Mobile (viewport below 40rem) stretches the primary action across the header.
+ * Tablet and desktop keep it at natural width, right-aligned: on the title's row
+ * at desktop widths, and on a second row when the content column is compact.
+ */
+async function verifyPageHeader(page: Page, createLabel?: string) {
+  const viewportWidth = page.viewportSize()?.width ?? 0;
+
+  const geometry = await page.evaluate((label) => {
+    const header = document.querySelector(".admin-page-header")!;
+    const heading = header.querySelector(".admin-page-heading")!;
+    const actions = header.querySelector(".admin-page-actions")!;
+    const primary = Array.from(
+      actions.querySelectorAll<HTMLElement>(
+        ".admin-button-primary, .admin-link-icon-button.admin-button-primary",
+      ),
+    ).find((button) => !label || button.textContent?.includes(label));
+    const headerBounds = header.getBoundingClientRect();
+    const headingBounds = heading.getBoundingClientRect();
+    const actionsBounds = actions.getBoundingClientRect();
+    const primaryBounds = primary?.getBoundingClientRect();
+
+    return {
+      headerWidth: header.clientWidth,
+      headerRight: headerBounds.right,
+      headingTop: headingBounds.top,
+      headingBottom: headingBounds.bottom,
+      actionsTop: actionsBounds.top,
+      actionsWidth: actionsBounds.width,
+      primaryLeft: primaryBounds?.left ?? 0,
+      primaryRight: primaryBounds?.right ?? 0,
+      primaryWidth: primaryBounds?.width ?? 0,
+      primaryHeight: primaryBounds?.height ?? 0,
+      primaryDescription: primary
+        ? `${primary.tagName.toLowerCase()}.${primary.className} min-block-size=${getComputedStyle(primary).minBlockSize}`
+        : "none",
+    };
+  }, createLabel ?? null);
+
+  expect(geometry.primaryWidth).toBeGreaterThan(0);
+  expect(
+    geometry.primaryHeight,
+    geometry.primaryDescription,
+  ).toBeGreaterThanOrEqual(40);
+  expect(geometry.primaryHeight).toBeLessThanOrEqual(48);
+
+  if (viewportWidth < 640) {
+    expect(geometry.actionsTop).toBeGreaterThanOrEqual(geometry.headingBottom);
+    expect(
+      Math.abs(geometry.primaryWidth - geometry.actionsWidth),
+    ).toBeLessThanOrEqual(1);
+
+    return;
+  }
+
+  // Tablet and desktop: natural width, right-aligned, whether or not the header wraps.
+  expect(geometry.primaryWidth).toBeLessThan(geometry.headerWidth * 0.55);
+  expect(geometry.primaryRight).toBeCloseTo(geometry.headerRight, 0);
 }
 
 async function saveEvidence(page: Page, name: string) {
@@ -137,7 +215,7 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
     const titleLink = row.getByRole("link", { name: title, exact: true });
     await expect(titleLink).toBeVisible();
     await expect(
-      row.getByRole("button", { name: `Actions for ${title}` }),
+      row.getByRole("group", { name: `Actions for ${title}` }),
     ).toBeVisible();
     await expect(
       table.getByRole("columnheader", { name: "Last modified" }),
@@ -188,19 +266,33 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
       await expect(systems).toHaveCount(2);
 
       for (const systemTitle of ["Home", "Posts"]) {
-        await systems
-          .getByRole("button", { name: `Actions for ${systemTitle}` })
-          .click();
+        const actions = systems.getByRole("group", {
+          name: `Actions for ${systemTitle}`,
+        });
         await expect(
-          page.getByRole("menuitem", { name: "Delete", exact: true }),
+          actions.getByRole("button", { name: "Delete", exact: true }),
         ).toBeDisabled();
-        await page.keyboard.press("Escape");
       }
     }
 
     for (const width of widths) {
       await page.setViewportSize({ width, height: 1024 });
       await verifyGeometry(titleLink);
+      await verifyPageHeader(page, `Create ${heading.slice(0, -1)}`);
+
+      if (width <= 430) {
+        const createAction = page
+          .locator(".admin-page-actions")
+          .getByRole("link", { name: `Create ${heading.slice(0, -1)}` });
+
+        const actionBounds = await createAction.boundingBox();
+
+        const controlsBounds = await page
+          .locator(".admin-page-actions")
+          .boundingBox();
+
+        expect(actionBounds?.width).toBeCloseTo(controlsBounds?.width ?? 0, 0);
+      }
 
       if (width === 390 || width === 1440) {
         await saveEvidence(page, `${heading.toLowerCase()}-${width}-light`);
@@ -219,6 +311,7 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
           page.locator(".admin-sidebar[data-collapsed='true']"),
         ).toBeVisible();
         await verifyGeometry(titleLink);
+        await verifyPageHeader(page, `Create ${heading.slice(0, -1)}`);
         await expand.click();
         await expect(collapse).toBeVisible();
       }
@@ -231,9 +324,11 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
     await page.getByRole("button", { name: "Admin language: English" }).click();
     await page.getByRole("menuitemradio", { name: "Magyar" }).click();
 
-    for (const width of [390, 768, 1280, 1920]) {
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 1024 });
       await verifyGeometry(titleLink);
+      // Hungarian button labels differ, so the header primary is located by position.
+      await verifyPageHeader(page);
     }
 
     await page.setViewportSize({ width: 768, height: 1024 });
@@ -245,4 +340,62 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
       .getByRole("menuitemradio", { name: "Light", exact: true })
       .click();
   }
+
+  for (const path of [
+    "/admin/users",
+    "/admin/taxonomy",
+    "/admin/media",
+    "/admin/settings",
+    "/admin/settings/menus",
+  ]) {
+    for (const width of [390, 600, 768, 820, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 1024 });
+      await page.goto(path);
+      await expect(page.locator(".admin-page-actions")).toBeVisible();
+      await verifyPageHeader(page);
+
+      if ([390, 768, 820, 1440].includes(width)) {
+        await saveEvidence(page, `header${path.replace(/\//g, "-")}-${width}`);
+      }
+    }
+  }
+
+  // Users keeps its title, count and Add button on one row at tablet widths, checked after the list has loaded.
+  for (const width of [768, 820]) {
+    await page.setViewportSize({ width, height: 1024 });
+    await page.goto("/admin/users");
+    await expect(page.locator(".admin-list-toolbar")).toBeVisible();
+    await expect(page.locator(".admin-page-actions")).toContainText(/\d/);
+
+    const actions = page.locator(".admin-page-actions");
+    await expect(actions).toHaveAttribute("data-wrapped", "false");
+
+    const heading = await page.locator(".admin-page-heading").boundingBox();
+    const actionsBox = await actions.boundingBox();
+
+    expect(actionsBox!.y).toBeLessThan(heading!.y + heading!.height);
+  }
+
+  // Keyboard order: header actions come before the list toolbar and accept focus.
+  await page.setViewportSize({ width: 1440, height: 1024 });
+  await page.goto("/admin/users");
+  await expect(page.locator(".admin-list-toolbar")).toBeVisible();
+  const actionsPrecedeToolbar = await page.evaluate(() => {
+    const actions = document.querySelector(".admin-page-actions");
+    const toolbar = document.querySelector(".admin-list-toolbar");
+
+    return Boolean(
+      actions &&
+      toolbar &&
+      actions.compareDocumentPosition(toolbar) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  expect(actionsPrecedeToolbar).toBe(true);
+  const addUser = page
+    .locator(".admin-page-actions")
+    .getByRole("button", { name: /Add user|Felhasználó/ });
+  await addUser.focus();
+  await expect(addUser).toBeFocused();
 });

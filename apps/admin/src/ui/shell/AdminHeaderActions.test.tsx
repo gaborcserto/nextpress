@@ -5,7 +5,7 @@ import { AdminHeaderActions } from "./AdminHeaderActions";
 import { EditorHeaderContext } from "./EditorHeaderContext";
 
 describe("AdminHeaderActions", () => {
-  it("renders actions inside the shared header slot", () => {
+  it("renders actions in the owning page header", () => {
     const headerSlot = document.createElement("div");
     document.body.append(headerSlot);
 
@@ -17,9 +17,8 @@ describe("AdminHeaderActions", () => {
       </EditorHeaderContext.Provider>,
     );
 
-    expect(headerSlot).toContainElement(
-      screen.getByRole("button", { name: "Create Post" }),
-    );
+    expect(screen.getByRole("button", { name: "Create Post" })).toBeVisible();
+    expect(headerSlot).toBeEmptyDOMElement();
 
     headerSlot.remove();
   });

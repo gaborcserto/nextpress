@@ -24,14 +24,16 @@ export function AdminPageLayout({
   return (
     <div className="admin-page" data-workspace={workspace}>
       <header className="admin-page-header">
-        <h1 className={titleHidden ? "sr-only" : "admin-page-title"}>
-          {title}
-        </h1>
-        {description && (
-          <div className="admin-page-description">{description}</div>
-        )}
+        <div className="admin-page-heading">
+          <h1 className={titleHidden ? "sr-only" : "admin-page-title"}>
+            {title}
+          </h1>
+          {description && (
+            <div className="admin-page-description">{description}</div>
+          )}
+        </div>
+        {actions && <AdminHeaderActions>{actions}</AdminHeaderActions>}
       </header>
-      {actions && <AdminHeaderActions>{actions}</AdminHeaderActions>}
       {children}
     </div>
   );

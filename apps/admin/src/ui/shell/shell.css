@@ -428,15 +428,62 @@ html:has(.admin-topbar[data-tall]) {
 .admin-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(1rem, 2.5vw, 1.75rem);
+  gap: clamp(0.75rem, 1.5vw, 1.25rem);
   inline-size: 100%;
+  min-inline-size: 0;
+  container: admin-page / inline-size;
+}
+
+/*
+ * Title and actions share a row while both fit. The header wraps by content
+ * fit rather than a fixed breakpoint, so counters and buttons stay with their
+ * title at tablet widths and never become full-width unless the viewport is mobile.
+ */
+.admin-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
   min-inline-size: 0;
 }
 
-.admin-page-header {
+.admin-page-heading {
   display: grid;
+  flex: 1 1 min(100%, 22rem);
   gap: var(--space-2);
   min-inline-size: 0;
+}
+
+.admin-page-actions {
+  display: flex;
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.admin-page-actions > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+/* The page header supplies the spacing; the editor layout padding would add height above and below. */
+.admin-page-actions > .admin-action-layout {
+  padding: 0;
+}
+
+/*
+ * Wrapped (compact tablet): the group takes the second row. Wrapper groups
+ * fill it so counters stay left and their primary action right; a lone button
+ * keeps its natural width and sits at the right edge.
+ */
+.admin-page-actions[data-wrapped="true"] {
+  flex: 1 1 100%;
+}
+
+.admin-page-actions[data-wrapped="true"] > div {
+  inline-size: 100%;
 }
 
 .admin-page-title {
@@ -450,6 +497,26 @@ html:has(.admin-topbar[data-tall]) {
   line-height: 1.5;
   color: var(--text-muted);
   overflow-wrap: anywhere;
+}
+
+/*
+ * Mobile is a viewport decision: content width alone cannot tell a phone from
+ * a 768px tablet. Only here do the actions span the header and the primary
+ * action fill its row; wrapped tablet headers keep natural button widths.
+ */
+@media (width < 40rem) {
+  .admin-page-actions {
+    inline-size: 100%;
+  }
+
+  .admin-page-actions > * {
+    inline-size: 100%;
+  }
+
+  .admin-page-actions .admin-button-primary {
+    inline-size: 100%;
+    justify-content: center;
+  }
 }
 
 .admin-overview {
