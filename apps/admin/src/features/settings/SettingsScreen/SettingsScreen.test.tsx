@@ -1,3 +1,4 @@
+import { APPEARANCE_CATALOG, DEFAULT_APPEARANCE } from "@nextpress/shared";
 import { OAUTH_PROVIDERS } from "@nextpress/shared/oauth-providers";
 import { DEFAULT_SITE_DATE_TIME } from "@nextpress/shared/site-date-time";
 import { act, fireEvent, render, screen } from "@testing-library/react";
@@ -16,6 +17,23 @@ const { useSettingsScreen, jsonFetcher } = vi.hoisted(() => ({
 vi.mock("./SettingsScreen.hooks", () => ({ useSettingsScreen }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/api", () => ({ jsonFetcher }));
+// The announcement loads through its own endpoint; it is covered in AnnouncementSettings.test.tsx.
+vi.mock("./AnnouncementSettings", () => ({ AnnouncementSettings: () => null }));
+vi.mock("./useAnnouncementSettings", () => ({
+  useAnnouncementSettings: () => ({
+    draft: null,
+    dirty: false,
+    pending: false,
+    loadFailed: false,
+    patch: vi.fn(),
+    retry: vi.fn(),
+    save: vi.fn(async () => true),
+  }),
+}));
+
+function openOAuthPanel() {
+  fireEvent.click(screen.getByText("OAuth providers", { selector: "span" }));
+}
 
 function mockLoadedSettings(overrides: Partial<SettingsScreenState> = {}) {
   useSettingsScreen.mockReturnValue({
@@ -46,15 +64,16 @@ describe("SettingsScreen", () => {
     window.history.replaceState(null, "", window.location.pathname);
   });
 
-  it("localizes the Settings tabs and core controls to Hungarian", () => {
+  it("shows every settings panel on one page with no tab strip, localized to Hungarian", () => {
     document.cookie = "admin-locale=hu; Path=/";
     mockLoadedSettings();
 
     render(<SettingsScreen />);
 
-    expect(screen.getByRole("tab", { name: "Általános" })).toBeVisible();
-    expect(screen.getByRole("tab", { name: "Közzététel" })).toBeVisible();
-    expect(screen.getByRole("tab", { name: "Hitelesítés" })).toBeVisible();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.getByText("Közzététel")).toBeVisible();
+    expect(screen.getByText("Fiók alapértelmezései")).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Módosítások mentése" }),
     ).toBeVisible();
@@ -110,7 +129,7 @@ describe("SettingsScreen", () => {
     expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
   });
 
-  it("keeps legacy Appearance links in the General tab", () => {
+  it("keeps the legacy section anchors on panels of the single page", () => {
     window.history.replaceState(
       null,
       "",
@@ -120,14 +139,88 @@ describe("SettingsScreen", () => {
 
     render(<SettingsScreen />);
 
-    expect(screen.getByRole("tab", { name: "General" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.queryByRole("tab", { name: "Appearance" })).toBeNull();
     expect(document.getElementById("settings-appearance")).toBeInTheDocument();
+    expect(document.getElementById("settings-general")).toBeInTheDocument();
+    expect(document.getElementById("settings-publishing")).toBeInTheDocument();
+    expect(
+      document.getElementById("settings-authentication"),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeVisible();
     expect(document.querySelectorAll("form")).toHaveLength(1);
+  });
+
+  it("collapses the OAuth providers accordion by default and expands providers inside it", () => {
+    mockLoadedSettings({
+      form: normalizeSettingsForm(
+        {
+          oauthProviders: [
+            {
+              provider: "github",
+              enabled: true,
+              clientId: "",
+              hasClientId: false,
+              hasClientSecret: false,
+              operational: false,
+            },
+          ],
+        },
+        "SUBSCRIBER",
+      ),
+    });
+
+    render(<SettingsScreen />);
+
+    const oauth = screen
+      .getByText("OAuth providers", { selector: "span" })
+      .closest("details");
+    expect(oauth).not.toHaveAttribute("open");
+    expect(screen.getByText("1 of 1 enabled")).toBeInTheDocument();
+
+    openOAuthPanel();
+    expect(oauth).toHaveAttribute("open");
+
+    const github = screen
+      .getByText("GitHub", { exact: true })
+      .closest("details");
+    expect(github).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("GitHub", { exact: true }));
+    expect(github).toHaveAttribute("open");
+    expect(
+      screen.getByRole("textbox", { name: "github client ID" }),
+    ).toBeVisible();
+  });
+
+  it("keeps unsaved provider values while the OAuth accordion is collapsed", () => {
+    mockLoadedSettings({
+      form: normalizeSettingsForm(
+        {
+          oauthProviders: [
+            {
+              provider: "github",
+              enabled: true,
+              clientId: "",
+              hasClientId: false,
+              hasClientSecret: false,
+              operational: false,
+            },
+          ],
+        },
+        "SUBSCRIBER",
+      ),
+    });
+
+    render(<SettingsScreen />);
+
+    openOAuthPanel();
+    fireEvent.click(screen.getByText("GitHub", { exact: true }));
+    const secret = screen.getByLabelText("github new secret");
+    fireEvent.change(secret, { target: { value: "unsaved" } });
+
+    fireEvent.click(screen.getByText("GitHub", { exact: true }));
+    openOAuthPanel();
+    openOAuthPanel();
+
+    expect(screen.getByLabelText("github new secret")).toHaveValue("unsaved");
   });
 
   it("names provider controls and disables them during save", () => {
@@ -152,7 +245,7 @@ describe("SettingsScreen", () => {
 
     render(<SettingsScreen />);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Authentication" }));
+    openOAuthPanel();
     fireEvent.click(screen.getByText("GitHub", { exact: true }));
     expect(
       screen.getByRole("checkbox", { name: "Enable github" }),
@@ -187,7 +280,7 @@ describe("SettingsScreen", () => {
 
     render(<SettingsScreen />);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Authentication" }));
+    openOAuthPanel();
     const provider = screen.getByText("GitHub", { exact: true });
     fireEvent.click(provider);
     const secret = screen.getByLabelText("github new secret");
@@ -196,7 +289,6 @@ describe("SettingsScreen", () => {
 
     fireEvent.change(secret, { target: { value: "replacement" } });
     fireEvent.click(provider);
-    fireEvent.click(screen.getByRole("tab", { name: "General" }));
     const saveButton = screen.getByRole("button", {
       name: "Save changes",
     });
@@ -226,7 +318,6 @@ describe("SettingsScreen", () => {
 
     render(<SettingsScreen />);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Publishing" }));
     expect(screen.getByRole("combobox", { name: "Listing mode" })).toHaveValue(
       "PAGINATION",
     );
@@ -252,13 +343,46 @@ describe("SettingsScreen", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
-    expect(screen.getByRole("tabpanel", { name: "Publishing" })).toBeVisible();
     expect(save).not.toHaveBeenCalled();
     expect(
       screen.getByRole("spinbutton", { name: "Posts per page / batch" }),
     ).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Enter a whole number from 1 to 50.",
+    );
+  });
+
+  it("saves a template switch made in Website appearance from the page Save action", async () => {
+    const save = vi.fn().mockResolvedValue(true);
+    jsonFetcher.mockImplementation(async (url: string) =>
+      url.endsWith("/catalog")
+        ? APPEARANCE_CATALOG
+        : { ...DEFAULT_APPEARANCE, websiteTemplate: "magazine" },
+    );
+    mockLoadedSettings({
+      form: normalizeSettingsForm({ siteName: "NextPress" }, "SUBSCRIBER"),
+      save,
+    });
+
+    render(<SettingsScreen />);
+
+    fireEvent.change(
+      await screen.findByRole("combobox", { name: "Website template" }),
+      { target: { value: "minimal" } },
+    );
+    await act(async () => {});
+
+    expect(
+      screen.getByRole("combobox", { name: "Website template" }),
+    ).toHaveValue("minimal");
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    });
+
+    expect(save).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ websiteTemplate: "minimal" }),
     );
   });
 });

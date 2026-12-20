@@ -1,4 +1,5 @@
-import { readRichContent } from "@nextpress/shared/content";
+import { pageLayouts, readRichContent } from "@nextpress/shared/content";
+import { readHomepageSettings } from "@nextpress/shared/homepage-settings";
 import { readPageDocument } from "@nextpress/shared/page-document";
 
 import { ok, bad, notfound, internalError } from "@/lib/api";
@@ -11,6 +12,7 @@ import {
   deletePageService,
   updatePageService,
 } from "@/lib/services/page.server";
+import { readHomepageReferenceLabels } from "@/lib/settings/homepage-settings.server";
 
 import type { EditorialPage } from "@nextpress/shared/api-contracts";
 
@@ -46,6 +48,11 @@ function mapPageToFormValues(
         }
       : {}),
     content: readRichContent(page.content).blocks,
+    // Only the Home layout has a composition; other pages expose none.
+    homepageComposition:
+      page.layout === pageLayouts.home
+        ? readHomepageSettings(page.homepageComposition)
+        : null,
     tags: tags.map((t) => ({
       id: t.id,
       name: t.name,
@@ -93,8 +100,11 @@ async function get(_req: Request, { params }: GetContext) {
       (actor?.role === "AUTHOR" && page.authorId === actor.id);
 
     const item = mapPageToFormValues(page, tags, editable);
+    const homepageReferences = item.homepageComposition
+      ? await readHomepageReferenceLabels(item.homepageComposition)
+      : null;
 
-    return ok({ item });
+    return ok({ item: { ...item, homepageReferences } });
   } catch (error) {
     return internalError(error);
   }

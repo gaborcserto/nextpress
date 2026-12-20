@@ -119,3 +119,47 @@ it("reports posts without a cover and images without alt text", async () => {
     imagesWithoutAlt: 3,
   });
 });
+
+it("returns each recent item with its author name and profile image, or null when there is no author", async () => {
+  const now = new Date("2026-11-23T12:00:00.000Z");
+  prisma.page.findMany.mockResolvedValueOnce([
+    {
+      id: "with-author",
+      type: "POST",
+      title: "Signed",
+      updatedAt: now,
+      publishedAt: null,
+      status: "DRAFT",
+      author: {
+        name: "Ada Lovelace",
+        image: "https://images.example.test/ada.png",
+      },
+    },
+    {
+      id: "no-author",
+      type: "PAGE",
+      title: "Unsigned",
+      updatedAt: now,
+      publishedAt: null,
+      status: "DRAFT",
+      author: null,
+    },
+  ]);
+
+  const summary = await getDashboardSummary(
+    { id: "admin", role: "ADMIN" },
+    now,
+  );
+
+  expect(prisma.page.findMany.mock.calls[0][0].select.author).toEqual({
+    select: { name: true, image: true },
+  });
+  expect(summary.recentContent).toMatchObject([
+    {
+      id: "with-author",
+      authorName: "Ada Lovelace",
+      authorImage: "https://images.example.test/ada.png",
+    },
+    { id: "no-author", authorName: null, authorImage: null },
+  ]);
+});

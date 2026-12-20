@@ -23,25 +23,37 @@ describe("menu row presentation", () => {
     expect(styles).not.toContain('data-status="system"');
   });
 
-  it("places visibility before the rightmost expansion control in a full-width header", () => {
-    const dragHandle = screen.indexOf("FaGripVertical");
-    const title = screen.indexOf("styles.menuItemName}", dragHandle);
+  it("places visibility before the chevron and the removal action in a full-width header", () => {
+    const row = readFileSync(
+      new URL("../../../ui/components/Sortable/Sortable.tsx", import.meta.url),
+      "utf8",
+    );
+    const sharedStyles = readFileSync(
+      new URL(
+        "../../../ui/components/Sortable/Sortable.module.css",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const dragHandle = row.indexOf("FaGripVertical");
+    const title = screen.indexOf("styles.menuItemName}");
     const itemKind = screen.indexOf("styles.menuItemKind}", title);
     const visibility = screen.indexOf('className="menu-visibility', itemKind);
-    const expansion = screen.indexOf('className="menu-expansion', visibility);
+    const expansion = row.indexOf("styles.expansionIcon", dragHandle);
+    const removal = row.indexOf("{remove}", expansion);
 
     expect(dragHandle).toBeGreaterThanOrEqual(0);
-    expect(title).toBeGreaterThan(dragHandle);
+    expect(title).toBeGreaterThan(-1);
     expect(itemKind).toBeGreaterThan(title);
     expect(visibility).toBeGreaterThan(itemKind);
-    expect(expansion).toBeGreaterThan(visibility);
+    expect(expansion).toBeGreaterThan(dragHandle);
+    expect(removal).toBeGreaterThan(expansion);
     expect(styles).toContain("display: flex");
     expect(styles).toContain(
       ".accordionHeader > :global(div:has(> .menu-visibility)) {\n  order: 5",
     );
-    expect(styles).toContain(
-      ".accordionHeader > :global(.menu-expansion) {\n  order: 6",
-    );
+    expect(sharedStyles).toMatch(/\.expansionIcon \{[^}]*order: 6/);
+    expect(sharedStyles).toMatch(/\.remove \{[^}]*order: 7/);
     expect(styles).not.toContain("position: absolute");
   });
 });

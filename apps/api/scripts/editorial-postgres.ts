@@ -311,6 +311,7 @@ async function verifyFamily(family: "content" | "security") {
           "src/lib/testing/editorial-persistence.integration.test.ts",
           "src/lib/testing/legacy-backfill.integration.test.ts",
           "src/lib/testing/legacy-backfill-fence.integration.test.ts",
+          "src/lib/testing/publishing-metadata.integration.test.ts",
           "--maxWorkers=1",
         ]);
       } else {

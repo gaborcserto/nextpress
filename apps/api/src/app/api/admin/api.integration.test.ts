@@ -659,12 +659,10 @@ describe("appearance-only settings updates", () => {
     websiteTemplate: "magazine",
     colorMode: "dark",
     templateSettings: {
-      minimal: { accent: "teal", showCarousel: true, showSidebar: false },
+      minimal: { accent: "teal", showSidebar: false },
       magazine: {
         accent: "gold",
-        showCarousel: false,
         showSidebar: true,
-        featuredLayout: "briefs",
       },
     },
   };

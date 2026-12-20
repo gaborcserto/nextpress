@@ -447,10 +447,7 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
     }
 
     if (path === "/settings") {
-      await expect(page.getByRole("tab", { name: "General" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
+      await expect(page.getByRole("tablist")).toHaveCount(0);
       await expect(
         page.getByRole("heading", { name: "Website appearance", exact: true }),
       ).toBeVisible();
@@ -515,7 +512,7 @@ test("admin typography, themes and representative layouts reflow in Chromium", a
         )
         .toBeCloseTo(stickyInset, 0);
       await screenshot(page, "appearance-dark-1920");
-      await page.getByRole("tab", { name: "Authentication" }).click();
+      await page.locator('[data-slot="oauth"] summary').first().click();
       const github = page.locator("summary").filter({ hasText: /github/i });
       await github.press("Enter");
       await expect(

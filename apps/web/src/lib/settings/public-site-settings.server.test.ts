@@ -16,7 +16,7 @@ afterEach(() => {
   requestHeaders.mockResolvedValue(new Headers());
 });
 
-it("localizes the layout fallback description without translating saved settings", async () => {
+it("shows no description, in any locale, when the API is unavailable", async () => {
   requestHeaders.mockResolvedValue(new Headers({ "x-nextpress-locale": "hu" }));
   vi.stubGlobal(
     "fetch",
@@ -28,9 +28,7 @@ it("localizes the layout fallback description without translating saved settings
     ),
   );
 
-  expect((await getPublicSiteSettingsForLayout()).siteDescription).toBe(
-    "NextPress alapú kiadvány.",
-  );
+  expect((await getPublicSiteSettingsForLayout()).siteDescription).toBe("");
 });
 it("consumes validated public settings with API-owned defaults", async () => {
   const settings = {
@@ -63,9 +61,10 @@ it("uses local layout defaults only when the API is unavailable", async () => {
 
   await expect(getPublicSiteSettingsForLayout()).resolves.toEqual({
     siteName: "NextPress",
-    siteDescription: "A publication powered by NextPress.",
+    siteDescription: "",
     postListingMode: "PAGINATION",
     postsPerPage: 10,
+    announcement: null,
   });
 });
 

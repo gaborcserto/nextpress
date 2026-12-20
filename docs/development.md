@@ -42,6 +42,8 @@ Keep the existing `.env` files and PostgreSQL volume when returning to an instal
 
 If migration reports an unexpected state or permission error, stop and inspect the target and migration status with `npm run db:migration-ready`. Confirm the intended migrator role and credentials, then follow the guarded recovery procedure in [AGENTS.md](../AGENTS.md). Do not reset the database, edit migration history, deploy as the local provisioner, or grant the runtime role access to `_prisma_migrations` to clear an error.
 
+Existing development databases need the reading-time backfill after pulling migrations that add `Page.readingMinutes`: run `npm --workspace @nextpress/db run backfill:reading-minutes` after `npm run prisma:migrate`. Without it, existing stories show no reading time. The script uses the API runtime configuration in `apps/api/.env`.
+
 ### Local Docker volume
 
 The root `.env` selects the Compose database volume through `POSTGRES_VOLUME_NAME`. For a new local database, choose a new name, create it with `docker volume create <volume-name>`, and then start the database with `npm run db:up`. For an existing installation, retain its volume name. Inspect Docker's current context and the exact volume before any manual removal; removing the volume permanently deletes its database data. Do not use prune commands for project cleanup.

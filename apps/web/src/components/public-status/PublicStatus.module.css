@@ -35,10 +35,6 @@
   font-weight: 700;
 }
 
-.brand span {
-  color: var(--accent-text, #c65310);
-}
-
 .message {
   margin: clamp(1.75rem, 5vh, 3rem) 0 0;
   font-family: var(--font-heading);

@@ -79,6 +79,7 @@ const { prisma, session, configureAuth } = vi.hoisted(() => ({
       deleteMany: vi.fn(),
       createMany: vi.fn(),
     },
+    pageRevision: { findFirst: vi.fn(), create: vi.fn() },
     user: { findUnique: vi.fn(), updateMany: vi.fn() },
     role: { findUniqueOrThrow: vi.fn() },
     oAuthProvider: { findMany: vi.fn() },

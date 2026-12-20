@@ -9,33 +9,18 @@ import {
 } from "@nextpress/shared/api-contracts";
 import { isPagePath, pageLayouts } from "@nextpress/shared/content";
 import { pluralCategory } from "@nextpress/shared/i18n";
-import {
-  Fragment,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   FaBeer,
-  FaChevronDown,
   FaEye,
   FaEyeSlash,
   FaIndent,
-  FaGripVertical,
   FaLink,
   FaOutdent,
   FaPlus,
   FaSearch,
 } from "react-icons/fa";
-import {
-  FaArrowDown,
-  FaArrowUp,
-  FaFloppyDisk,
-  FaTrash,
-  FaXmark,
-} from "react-icons/fa6";
+import { FaFloppyDisk, FaXmark } from "react-icons/fa6";
 import { z } from "zod";
 
 import { StatusPill } from "@/features/content/publication/StatusPill";
@@ -46,6 +31,16 @@ import { useAdminLocale } from "@/lib/i18n/admin-locale";
 import { apiErrorMessageKey } from "@/lib/i18n/errors";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { EmptyState } from "@/ui/components/EmptyState";
+import { SelectionOption } from "@/ui/components/SelectionOption";
+import {
+  SortableDragPreview,
+  SortableDropPlaceholder,
+  SortableRemoveButton,
+  SortableRow,
+  sortableHandleId,
+  useSortableReorder,
+} from "@/ui/components/Sortable";
+import sortableStyles from "@/ui/components/Sortable/Sortable.module.css";
 import { TabPanel, TabStrip } from "@/ui/components/TabStrip";
 import { TruncatedText } from "@/ui/components/TruncatedText/TruncatedText";
 import {
@@ -71,7 +66,6 @@ import {
   projectMenuItemDrop,
   projectMenuItemMove,
 } from "./menu-items";
-import { MenuPageOption } from "./MenuPageOption";
 import styles from "./MenusScreen.module.css";
 
 import type {
@@ -84,15 +78,6 @@ import type { AdminMessageKey } from "@/lib/i18n/messages";
 type Menu = z.infer<typeof NavigationMenuListSchema>[number];
 type Location = z.infer<typeof NavigationLocationSchema>;
 type DropTarget = NonNullable<ReturnType<typeof projectMenuItemDrop>>;
-type ActiveDrag = {
-  id: string;
-  x: number;
-  y: number;
-  startX: number;
-  width: number;
-  height: number;
-  depth: number;
-};
 
 const endpoint = "/api/admin/navigation";
 const emptyMenu: NavigationMenuInput = { name: "", locations: [], items: [] };
@@ -124,9 +109,6 @@ export function MenusScreen() {
   const locale = useAdminLocale();
   const translate = useTranslations();
 
-  const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
-  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
-  const dropTargetRef = useRef<DropTarget | null>(null);
   const [menus, setMenus] = useState<Menu[]>([]);
   const [search, setSearch] = useState("");
   const [groups, setGroups] = useState<
@@ -148,7 +130,6 @@ export function MenusScreen() {
     [],
   );
   const focusTarget = useRef<string | null>(null);
-  const previousPositions = useRef<Map<string, DOMRect> | null>(null);
   const [selected, setSelected] = useState("");
   const [activeLocation, setActiveLocation] = useState<Location>("header");
   const [requestedLocation, setRequestedLocation] = useState<Location | null>(
@@ -382,45 +363,66 @@ export function MenusScreen() {
     };
   }, [translate, search]);
 
-  useLayoutEffect(() => {
-    const previous = previousPositions.current;
-    previousPositions.current = null;
+  const sortable = useSortableReorder<DropTarget>({
+    disabled: busy,
+    order: flattenMenuItems(draft.items).map(({ item }) => item.id),
+    restingTarget: (id) => {
+      const item = draft.items.find((entry) => entry.id === id);
 
-    if (
-      previous &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      for (const row of Array.from(
-        document.querySelectorAll<HTMLElement>("[data-menu-item-id]"),
-      )) {
-        const id = row.dataset.menuItemId;
-        const before = id ? previous.get(id) : undefined;
-
-        if (!before) {
-          continue;
-        }
-
-        const after = row.getBoundingClientRect();
-        const x = before.left - after.left;
-        const y = before.top - after.top;
-
-        if (x || y) {
-          row.animate(
-            [
-              { transform: `translate(${x}px, ${y}px)` },
-              { transform: "translate(0, 0)" },
-            ],
-            { duration: 180, easing: "ease-out" },
-          );
-        }
+      if (!item) {
+        return null;
       }
-    }
 
+      const siblings = draft.items.filter(
+        (entry) => entry.parentId === item.parentId,
+      );
+      const siblingIndex = siblings.findIndex((entry) => entry.id === id);
+
+      return projectMenuItemMove(
+        draft.items,
+        id,
+        item.parentId,
+        siblings[siblingIndex + 1]?.id,
+      );
+    },
+    projectTarget: ({ id, clientX, startX, depth, slotIndex, hovered }) => {
+      const requestedDepth = Math.max(
+        0,
+        depth + Math.round((clientX - startX) / menuIndentSize),
+      );
+      const insideTargetId =
+        hovered && requestedDepth > hovered.depth ? hovered.id : undefined;
+
+      return projectMenuItemDrop(
+        draft.items,
+        id,
+        slotIndex,
+        requestedDepth,
+        insideTargetId,
+      );
+    },
+    isSameTarget: (current, next) =>
+      current.parentId === next.parentId &&
+      current.beforeId === next.beforeId &&
+      current.depth === next.depth,
+    placeholderIndex: (target) => menuDropPlaceholderIndex(draft.items, target),
+    commit: placeItem,
+    onStart: () => setMessage(translate("menus.movingMenuItem")),
+    onKeyboardMove: (id, direction) => {
+      const item = draft.items.find((entry) => entry.id === id);
+
+      if (item) {
+        move(item, direction);
+      }
+    },
+  });
+
+  useLayoutEffect(() => {
     if (focusTarget.current) {
       document.getElementById(focusTarget.current)?.focus();
       focusTarget.current = null;
     }
-  }, [draft.items, dropTarget]);
+  }, [draft.items]);
 
   function selectMenu(id: string, available = menus) {
     const menu = available.find((entry) => entry.id === id);
@@ -503,17 +505,29 @@ export function MenusScreen() {
       return entry.id === other.id ? item : entry;
     });
 
-    const moveFocus =
-      destination === 0 || (direction > 0 && destination < siblings.length - 1)
-        ? "down"
-        : "up";
-    focusTarget.current = `menu-${moveFocus}-${item.id}`;
+    focusTarget.current = sortableHandleId(item.id);
     setDraft({ ...draft, items });
     setMessage(
       translate(direction < 0 ? "menus.movedUp" : "menus.movedDown", {
         name: item.label || translate("menus.menuItem"),
       }),
     );
+  }
+
+  function removeItem(item: NavigationItemInput) {
+    focusTarget.current = "menu-add-item";
+    const removed = new Set([
+      item.id,
+      ...draft.items
+        .filter((entry) => ancestors(entry, draft.items).includes(item.id))
+        .map(({ id }) => id),
+    ]);
+
+    setDraft({
+      ...draft,
+      items: draft.items.filter(({ id }) => !removed.has(id)),
+    });
+    setMessage(translate("menus.itemRemoved"));
   }
 
   function applyMenuItems(items: NavigationItemInput[] | null) {
@@ -525,33 +539,6 @@ export function MenusScreen() {
 
     setError("");
     setDraft({ ...draft, items });
-  }
-
-  function captureMenuPositions() {
-    previousPositions.current = new Map(
-      Array.from(
-        document.querySelectorAll<HTMLElement>("[data-menu-item-id]"),
-      ).map((row) => [
-        row.dataset.menuItemId ?? "",
-        row.getBoundingClientRect(),
-      ]),
-    );
-  }
-
-  function setDropProjection(target: DropTarget | null) {
-    const current = dropTargetRef.current;
-
-    if (
-      current?.parentId === target?.parentId &&
-      current?.beforeId === target?.beforeId &&
-      current?.depth === target?.depth
-    ) {
-      return;
-    }
-
-    captureMenuPositions();
-    dropTargetRef.current = target;
-    setDropTarget(target);
   }
 
   function placeItem(id: string, target: DropTarget) {
@@ -582,7 +569,6 @@ export function MenusScreen() {
     }
 
     const moved = items.find((item) => item.id === id);
-    captureMenuPositions();
     setError("");
     setDraft({ ...draft, items });
     setMessage(
@@ -590,108 +576,6 @@ export function MenusScreen() {
         label: moved?.label || translate("menus.menuItem"),
       }),
     );
-  }
-
-  function beginDrag(
-    event: ReactPointerEvent<HTMLButtonElement>,
-    item: NavigationItemInput,
-  ) {
-    if (busy || event.button !== 0) {
-      return;
-    }
-
-    const row = event.currentTarget.closest<HTMLElement>("[data-menu-item-id]");
-    const bounds = row?.getBoundingClientRect();
-    const depth = Number(row?.dataset.menuItemDepth ?? 0);
-    const siblings = draft.items.filter(
-      (entry) => entry.parentId === item.parentId,
-    );
-    const siblingIndex = siblings.findIndex((entry) => entry.id === item.id);
-    const target = projectMenuItemMove(
-      draft.items,
-      item.id,
-      item.parentId,
-      siblings[siblingIndex + 1]?.id,
-    );
-
-    if (!target) {
-      return;
-    }
-
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setDropProjection(target);
-    const width = Math.min(bounds?.width ?? 280, window.innerWidth - 16);
-
-    setActiveDrag({
-      id: item.id,
-      x: event.clientX,
-      y: event.clientY,
-      startX: event.clientX,
-      width,
-      height: bounds?.height ?? 44,
-      depth,
-    });
-    setMessage(translate("menus.movingMenuItem"));
-  }
-
-  function updateDrag(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (!activeDrag) {
-      return;
-    }
-
-    setActiveDrag({ ...activeDrag, x: event.clientX, y: event.clientY });
-    const rows = Array.from(
-      document.querySelectorAll<HTMLElement>("[data-menu-item-id]"),
-    ).filter((row) => row.dataset.menuItemId !== activeDrag.id);
-    const hovered = rows.find((row) => {
-      const bounds = row.getBoundingClientRect();
-
-      return event.clientY >= bounds.top && event.clientY <= bounds.bottom;
-    });
-    const slotIndex = rows.findIndex((row) => {
-      const bounds = row.getBoundingClientRect();
-
-      return event.clientY < bounds.top + bounds.height / 2;
-    });
-    const requestedDepth = Math.max(
-      0,
-      activeDrag.depth +
-        Math.round((event.clientX - activeDrag.startX) / menuIndentSize),
-    );
-    const hoveredDepth = Number(hovered?.dataset.menuItemDepth ?? -1);
-    const insideTargetId =
-      hovered && requestedDepth > hoveredDepth
-        ? hovered.dataset.menuItemId
-        : undefined;
-
-    const projection = projectMenuItemDrop(
-      draft.items,
-      activeDrag.id,
-      slotIndex < 0 ? rows.length : slotIndex,
-      requestedDepth,
-      insideTargetId,
-    );
-
-    if (projection) {
-      setDropProjection(projection);
-    }
-  }
-
-  function finishDrag(event: ReactPointerEvent<HTMLButtonElement>) {
-    event.preventDefault();
-
-    if (activeDrag && dropTargetRef.current) {
-      placeItem(activeDrag.id, dropTargetRef.current);
-    }
-
-    setActiveDrag(null);
-    setDropProjection(null);
-  }
-
-  function cancelDrag() {
-    setActiveDrag(null);
-    setDropProjection(null);
   }
 
   async function persist() {
@@ -742,26 +626,19 @@ export function MenusScreen() {
       return null;
     }
 
-    const placeholderIndex =
-      activeDrag && dropTarget
-        ? menuDropPlaceholderIndex(draft.items, dropTarget)
-        : -1;
+    const { placeholderIndex, drag, target } = sortable;
     const dropPlaceholder =
-      activeDrag && dropTarget ? (
-        <li
+      drag && target ? (
+        <SortableDropPlaceholder
           key="menu-drop-placeholder"
-          aria-hidden="true"
-          className={styles.dropPlaceholder}
-          style={{
-            height: activeDrag.height,
-            marginInlineStart: dropTarget.depth * menuIndentSize,
-            width: `calc(100% - ${dropTarget.depth * menuIndentSize}px)`,
-          }}
+          height={drag.height}
+          depth={target.depth}
+          indent={menuIndentSize}
         />
       ) : null;
 
     return (
-      <ul className="space-y-3">
+      <ul className="space-y-3" data-sortable-list>
         {orderedItems.map(({ item, depth }, rowIndex) => {
           const siblings = draft.items.filter(
             (entry) => entry.parentId === item.parentId,
@@ -815,351 +692,293 @@ export function MenusScreen() {
           return (
             <Fragment key={item.id}>
               {placeholderIndex === rowIndex && dropPlaceholder}
-              <li
-                data-menu-item-id={item.id}
-                data-menu-item-depth={depth}
+              <SortableRow
+                id={item.id}
+                depth={depth}
+                status={titleStatus}
+                dragging={drag?.id === item.id}
+                className={`${styles.menuItemRow} ${!item.visible ? styles.hiddenMenuItem : ""}`}
+                disclosureClassName={styles.accordion}
+                headerClassName={styles.accordionHeader}
                 style={{
                   marginInlineStart: `max(0px, ${depth} * var(--menu-indent, ${menuIndentSize}px))`,
                 }}
-                data-status={titleStatus}
-                className={`relative min-w-0 rounded-(--radius-control) border p-0 transition-[transform,border-color] duration-150 motion-reduce:transition-none ${styles.menuItemRow} ${!item.visible ? styles.hiddenMenuItem : ""} ${activeDrag?.id === item.id ? "opacity-40" : ""}`}
-              >
-                <details className={`group ${styles.accordion}`}>
-                  <summary
-                    className={`cursor-pointer list-none focus-visible:outline-2 focus-visible:outline-(--focus-color) [&::-webkit-details-marker]:hidden ${styles.accordionHeader}`}
-                  >
-                    <button
-                      type="button"
-                      aria-label={translate("menus.dragMenuItemToReorder")}
-                      aria-describedby="menu-drag-instructions"
-                      className="inline-flex size-9 shrink-0 cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0 text-(--text-muted) shadow-none hover:bg-transparent active:bg-transparent active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-(--focus-color)"
-                      onPointerDown={(event) => beginDrag(event, item)}
-                      onPointerMove={updateDrag}
-                      onPointerUp={finishDrag}
-                      onPointerCancel={cancelDrag}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === "Escape" && activeDrag) {
-                          cancelDrag();
-                        }
-                      }}
-                    >
-                      <FaGripVertical aria-hidden="true" className="size-4" />
-                    </button>
-                    <span
-                      className={`${styles.menuItemName} min-w-0 text-base leading-6 font-semibold text-(--text-primary)`}
-                      role="heading"
-                      aria-level={3}
-                    >
-                      <TruncatedText value={title} />
-                    </span>
-                    <span
-                      className={`${styles.menuItemKind} shrink-0 text-sm text-(--text-muted)`}
-                    >
-                      {item.kind === "internal" || item.kind === "external"
-                        ? translate("menus.customLink")
-                        : translate(`menus.kind.${item.kind}`)}
-                    </span>
-                    <Tooltip
-                      id={`menu-visibility-${item.id}`}
-                      content={
-                        item.visible
-                          ? translate("menus.hideMenuItem")
-                          : translate("menus.showMenuItem")
-                      }
-                    >
-                      <button
-                        type="button"
-                        aria-label={
-                          item.visible
-                            ? translate("menus.hideItemFromPublicMenu")
-                            : translate("menus.showItemInPublicMenu")
-                        }
-                        title={
-                          item.visible
-                            ? translate("menus.hideItemFromPublicMenu")
-                            : translate("menus.showItemInPublicMenu")
-                        }
-                        className="menu-visibility inline-flex size-9 shrink-0 items-center justify-center rounded-(--radius-control) border-0 bg-transparent text-(--text-muted) focus-visible:outline-2 focus-visible:outline-(--focus-color)"
-                        onPointerDown={(event) => event.stopPropagation()}
-                        onClick={(event) => {
-                          event.preventDefault();
-                          patchItem(item.id, { visible: !item.visible });
-                        }}
-                      >
-                        {item.visible ? (
-                          <FaEye aria-hidden="true" />
-                        ) : (
-                          <FaEyeSlash aria-hidden="true" />
-                        )}
-                      </button>
-                    </Tooltip>
-                    <FaChevronDown
-                      className="menu-expansion size-4 shrink-0 text-(--text-muted) transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
-                      aria-hidden="true"
-                    />
-                  </summary>
-                  {item.kind === "content" && !hasDestination && (
-                    <p className="px-3 pt-2 text-sm text-(--text-warning)">
-                      {translate("menus.destinationUnavailable")}
-                    </p>
-                  )}
-                  {destination?.status === "PUBLISHED" &&
-                    (!destination.publishedAt ||
-                      Date.parse(destination.publishedAt) > Date.now()) && (
+                handleProps={sortable.getHandleProps(item.id)}
+                handleLabel={translate("menus.dragMenuItemToReorder")}
+                handleDescribedBy="menu-drag-instructions"
+                remove={
+                  <SortableRemoveButton
+                    label={translate("menus.removeItem")}
+                    onRemove={() => removeItem(item)}
+                  />
+                }
+                expansion={
+                  <>
+                    {item.kind === "content" && !hasDestination && (
                       <p className="px-3 pt-2 text-sm text-(--text-warning)">
-                        {translate("menus.destinationUnpublished")}
+                        {translate("menus.destinationUnavailable")}
                       </p>
                     )}
-                  {!item.visible && (
-                    <p className="px-3 pt-2 text-sm text-(--text-muted)">
-                      {translate("menus.manuallyHidden")}
-                    </p>
-                  )}
-                  <div className={styles.accordionContent}>
-                    {(destination?.systemPage || destination?.status) && (
-                      <div className="mb-3 flex flex-wrap gap-2">
-                        {destination.systemPage && (
-                          <span className="admin-badge admin-badge-info">
-                            {translate("menus.systemPage")}
-                          </span>
-                        )}
-                        {destination.status && (
-                          <StatusPill
-                            status={
-                              destination.status === "DRAFT"
-                                ? "DRAFT"
-                                : !destination.publishedAt
-                                  ? "MISSING_DATE"
-                                  : Date.parse(destination.publishedAt) >
-                                      Date.now()
-                                    ? "SCHEDULED"
-                                    : "PUBLISHED"
-                            }
-                          />
-                        )}
-                      </div>
-                    )}
-                    <div className="grid w-full min-w-0 grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2">
-                      <Input
-                        label={translate("menus.label")}
-                        aria-label={translate("menus.itemLabel")}
-                        placeholder={translate("menus.itemLabel")}
-                        value={item.label || defaultLabel || ""}
-                        fullWidth
-                        onChange={(event) =>
-                          patchItem(item.id, { label: event.target.value })
-                        }
-                      />
-                      {(item.kind === "content" ||
-                        item.kind === "taxonomy") && (
-                        <Select
-                          label={
-                            item.kind === "content"
-                              ? translate("menus.page")
-                              : translate(`menus.kind.${item.kind}`)
-                          }
-                          fullWidth
-                          placeholder={translate("menus.selectContent")}
-                          value={item.value}
-                          options={[
-                            ...(!choices.some(({ id }) => id === item.value) &&
-                            item.value
-                              ? [
-                                  {
-                                    value: item.value,
-                                    label: translate("menus.existingReference"),
-                                  },
-                                ]
-                              : []),
-                            ...choices.map(({ id, title }) => ({
-                              value: id,
-                              label: title,
-                            })),
-                          ]}
-                          onChangeAction={(value) => {
-                            patchItem(item.id, { value });
-                          }}
-                        />
+                    {destination?.status === "PUBLISHED" &&
+                      (!destination.publishedAt ||
+                        Date.parse(destination.publishedAt) > Date.now()) && (
+                        <p className="px-3 pt-2 text-sm text-(--text-warning)">
+                          {translate("menus.destinationUnpublished")}
+                        </p>
                       )}
-                      {item.kind === "content" && (
-                        <div className="flex min-w-0 items-baseline gap-2 text-sm sm:col-span-2">
-                          <span className="shrink-0 font-medium text-(--text-secondary)">
-                            {translate("menus.resolvedUrl")}
-                          </span>
-                          <span className="min-w-0 break-all text-(--text-muted)">
-                            {destinations.find(({ id }) => id === item.value)
-                              ?.href ?? item.value}
-                          </span>
+                    {!item.visible && (
+                      <p className="px-3 pt-2 text-sm text-(--text-muted)">
+                        {translate("menus.manuallyHidden")}
+                      </p>
+                    )}
+                    <div className={styles.accordionContent}>
+                      {(destination?.systemPage || destination?.status) && (
+                        <div className="mb-3 flex flex-wrap gap-2">
+                          {destination.systemPage && (
+                            <span className="admin-badge admin-badge-info">
+                              {translate("menus.systemPage")}
+                            </span>
+                          )}
+                          {destination.status && (
+                            <StatusPill
+                              status={
+                                destination.status === "DRAFT"
+                                  ? "DRAFT"
+                                  : !destination.publishedAt
+                                    ? "MISSING_DATE"
+                                    : Date.parse(destination.publishedAt) >
+                                        Date.now()
+                                      ? "SCHEDULED"
+                                      : "PUBLISHED"
+                              }
+                            />
+                          )}
                         </div>
                       )}
-                      {(item.kind === "internal" ||
-                        item.kind === "external") && (
+                      <div className="grid w-full min-w-0 grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2">
                         <Input
-                          label={translate("menus.url")}
-                          aria-label={translate("menus.linkUrl")}
-                          value={item.value}
+                          label={translate("menus.label")}
+                          aria-label={translate("menus.itemLabel")}
+                          placeholder={translate("menus.itemLabel")}
+                          value={item.label || defaultLabel || ""}
                           fullWidth
-                          className="sm:col-start-2"
-                          onChange={(event) => {
-                            const value = event.target.value;
-
-                            patchItem(item.id, {
-                              value,
-                              kind: value.startsWith("/")
-                                ? "internal"
-                                : "external",
-                            });
-                          }}
+                          onChange={(event) =>
+                            patchItem(item.id, { label: event.target.value })
+                          }
                         />
-                      )}
-                      <div
-                        className={`sm:col-span-2 ${
-                          item.kind === "group"
-                            ? "grid min-w-0 grid-cols-1 gap-3"
-                            : `grid min-w-0 grid-cols-1 gap-3 ${styles.parentOptionsWithToggle}`
-                        }`}
-                      >
-                        <Select
-                          label={translate("menus.parentItem")}
-                          id={`menu-parent-${item.id}`}
-                          fullWidth
-                          value={item.parentId ?? ""}
-                          options={[
-                            {
-                              value: "",
-                              label: translate("menus.topLevel"),
-                            },
-                            ...parents
-                              .filter(
-                                (parent) =>
-                                  ancestors(parent, draft.items).length +
-                                    subtreeDepth <
-                                  maxMenuDepth,
-                              )
-                              .map((parent) => ({
-                                value: parent.id,
-                                label:
-                                  parent.label ||
-                                  parent.value ||
-                                  translate("menus.untitledItem"),
-                              })),
-                          ]}
-                          onChangeAction={(value) => {
-                            focusTarget.current = `menu-parent-${item.id}`;
-                            patchItem(item.id, { parentId: value || null });
-                            setMessage(translate("menus.itemLevelChanged"));
-                          }}
-                        />
-                        {item.kind !== "group" && (
-                          <Toggle
-                            checked={item.newTab}
-                            color="primary"
-                            onChangeAction={(newTab) =>
-                              patchItem(item.id, { newTab })
+                        {(item.kind === "content" ||
+                          item.kind === "taxonomy") && (
+                          <Select
+                            label={
+                              item.kind === "content"
+                                ? translate("menus.page")
+                                : translate(`menus.kind.${item.kind}`)
                             }
-                            size="sm"
-                            inlineLabel={translate("menus.openInNewTab")}
+                            fullWidth
+                            placeholder={translate("menus.selectContent")}
+                            value={item.value}
+                            options={[
+                              ...(!choices.some(
+                                ({ id }) => id === item.value,
+                              ) && item.value
+                                ? [
+                                    {
+                                      value: item.value,
+                                      label: translate(
+                                        "menus.existingReference",
+                                      ),
+                                    },
+                                  ]
+                                : []),
+                              ...choices.map(({ id, title }) => ({
+                                value: id,
+                                label: title,
+                              })),
+                            ]}
+                            onChangeAction={(value) => {
+                              patchItem(item.id, { value });
+                            }}
                           />
                         )}
+                        {item.kind === "content" && (
+                          <div className="flex min-w-0 items-baseline gap-2 text-sm sm:col-span-2">
+                            <span className="shrink-0 font-medium text-(--text-secondary)">
+                              {translate("menus.resolvedUrl")}
+                            </span>
+                            <span className="min-w-0 break-all text-(--text-muted)">
+                              {destinations.find(({ id }) => id === item.value)
+                                ?.href ?? item.value}
+                            </span>
+                          </div>
+                        )}
+                        {(item.kind === "internal" ||
+                          item.kind === "external") && (
+                          <Input
+                            label={translate("menus.url")}
+                            aria-label={translate("menus.linkUrl")}
+                            value={item.value}
+                            fullWidth
+                            className="sm:col-start-2"
+                            onChange={(event) => {
+                              const value = event.target.value;
+
+                              patchItem(item.id, {
+                                value,
+                                kind: value.startsWith("/")
+                                  ? "internal"
+                                  : "external",
+                              });
+                            }}
+                          />
+                        )}
+                        <div
+                          className={`sm:col-span-2 ${
+                            item.kind === "group"
+                              ? "grid min-w-0 grid-cols-1 gap-3"
+                              : `grid min-w-0 grid-cols-1 gap-3 ${styles.parentOptionsWithToggle}`
+                          }`}
+                        >
+                          <Select
+                            label={translate("menus.parentItem")}
+                            id={`menu-parent-${item.id}`}
+                            fullWidth
+                            value={item.parentId ?? ""}
+                            options={[
+                              {
+                                value: "",
+                                label: translate("menus.topLevel"),
+                              },
+                              ...parents
+                                .filter(
+                                  (parent) =>
+                                    ancestors(parent, draft.items).length +
+                                      subtreeDepth <
+                                    maxMenuDepth,
+                                )
+                                .map((parent) => ({
+                                  value: parent.id,
+                                  label:
+                                    parent.label ||
+                                    parent.value ||
+                                    translate("menus.untitledItem"),
+                                })),
+                            ]}
+                            onChangeAction={(value) => {
+                              focusTarget.current = `menu-parent-${item.id}`;
+                              patchItem(item.id, { parentId: value || null });
+                              setMessage(translate("menus.itemLevelChanged"));
+                            }}
+                          />
+                          {item.kind !== "group" && (
+                            <Toggle
+                              checked={item.newTab}
+                              color="primary"
+                              onChangeAction={(newTab) =>
+                                patchItem(item.id, { newTab })
+                              }
+                              size="sm"
+                              inlineLabel={translate("menus.openInNewTab")}
+                            />
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-(--surface-border) pt-3">
-                      <AdminIconButton
-                        id={`menu-up-${item.id}`}
-                        type="button"
-                        icon={FaArrowUp}
-                        iconSize={14}
-                        size="md"
-                        variant="ghost"
-                        aria-label={translate("menus.moveUp")}
-                        title={translate("menus.moveUp")}
-                        disabled={index === 0}
-                        onClick={() => move(item, -1)}
-                      />
-                      <AdminIconButton
-                        id={`menu-down-${item.id}`}
-                        type="button"
-                        icon={FaArrowDown}
-                        iconSize={14}
-                        size="md"
-                        variant="ghost"
-                        aria-label={translate("menus.moveDown")}
-                        title={translate("menus.moveDown")}
-                        disabled={index === siblings.length - 1}
-                        onClick={() => move(item, 1)}
-                      />
-                      {index > 0 && (
-                        <AdminIconButton
-                          type="button"
-                          icon={FaIndent}
-                          iconSize={14}
-                          variant="ghost"
-                          size="md"
-                          aria-label={translate("menus.indent")}
-                          title={translate("menus.indent")}
-                          onClick={() =>
-                            applyMenuItems(
-                              moveMenuItem(
-                                draft.items,
-                                item.id,
-                                siblings[index - 1].id,
-                              ),
-                            )
-                          }
-                        />
+                      {(index > 0 || item.parentId) && (
+                        <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-(--surface-border) pt-3">
+                          {index > 0 && (
+                            <AdminIconButton
+                              type="button"
+                              icon={FaIndent}
+                              iconSize={14}
+                              variant="ghost"
+                              size="md"
+                              aria-label={translate("menus.indent")}
+                              title={translate("menus.indent")}
+                              onClick={() =>
+                                applyMenuItems(
+                                  moveMenuItem(
+                                    draft.items,
+                                    item.id,
+                                    siblings[index - 1].id,
+                                  ),
+                                )
+                              }
+                            />
+                          )}
+                          {item.parentId && (
+                            <AdminIconButton
+                              type="button"
+                              icon={FaOutdent}
+                              iconSize={14}
+                              variant="ghost"
+                              size="md"
+                              aria-label={translate("menus.outdent")}
+                              title={translate("menus.outdent")}
+                              onClick={() =>
+                                applyMenuItems(
+                                  moveMenuItem(
+                                    draft.items,
+                                    item.id,
+                                    ancestors(item, draft.items)[1] ?? null,
+                                  ),
+                                )
+                              }
+                            />
+                          )}
+                        </div>
                       )}
-                      {item.parentId && (
-                        <AdminIconButton
-                          type="button"
-                          icon={FaOutdent}
-                          iconSize={14}
-                          variant="ghost"
-                          size="md"
-                          aria-label={translate("menus.outdent")}
-                          title={translate("menus.outdent")}
-                          onClick={() =>
-                            applyMenuItems(
-                              moveMenuItem(
-                                draft.items,
-                                item.id,
-                                ancestors(item, draft.items)[1] ?? null,
-                              ),
-                            )
-                          }
-                        />
-                      )}
-                      <AdminIconButton
-                        type="button"
-                        icon={FaTrash}
-                        iconSize={14}
-                        size="md"
-                        color="error"
-                        variant="ghost"
-                        aria-label={translate("menus.removeItem")}
-                        title={translate("menus.removeItem")}
-                        onClick={() => {
-                          focusTarget.current = "menu-add-item";
-                          const removed = new Set([
-                            item.id,
-                            ...descendants.map(({ id }) => id),
-                          ]);
-                          setDraft({
-                            ...draft,
-                            items: draft.items.filter(
-                              ({ id }) => !removed.has(id),
-                            ),
-                          });
-                          setMessage(translate("menus.itemRemoved"));
-                        }}
-                      />
                     </div>
-                  </div>
-                </details>
-              </li>
+                  </>
+                }
+              >
+                <span
+                  className={`${sortableStyles.title} ${styles.menuItemName} min-w-0 text-base leading-6 font-semibold text-(--text-primary)`}
+                  role="heading"
+                  aria-level={3}
+                >
+                  <TruncatedText value={title} />
+                </span>
+                <span
+                  className={`${styles.menuItemKind} shrink-0 text-sm text-(--text-muted)`}
+                >
+                  {item.kind === "internal" || item.kind === "external"
+                    ? translate("menus.customLink")
+                    : translate(`menus.kind.${item.kind}`)}
+                </span>
+                <Tooltip
+                  id={`menu-visibility-${item.id}`}
+                  content={
+                    item.visible
+                      ? translate("menus.hideMenuItem")
+                      : translate("menus.showMenuItem")
+                  }
+                >
+                  <button
+                    type="button"
+                    aria-label={
+                      item.visible
+                        ? translate("menus.hideItemFromPublicMenu")
+                        : translate("menus.showItemInPublicMenu")
+                    }
+                    title={
+                      item.visible
+                        ? translate("menus.hideItemFromPublicMenu")
+                        : translate("menus.showItemInPublicMenu")
+                    }
+                    className="menu-visibility inline-flex size-9 shrink-0 items-center justify-center rounded-(--radius-control) border-0 bg-transparent text-(--text-muted) focus-visible:outline-2 focus-visible:outline-(--focus-color)"
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      patchItem(item.id, { visible: !item.visible });
+                    }}
+                  >
+                    {item.visible ? (
+                      <FaEye aria-hidden="true" />
+                    ) : (
+                      <FaEyeSlash aria-hidden="true" />
+                    )}
+                  </button>
+                </Tooltip>
+              </SortableRow>
             </Fragment>
           );
         })}
@@ -1253,7 +1072,7 @@ export function MenusScreen() {
                   <div key={kind}>
                     <div className="grid max-h-48 min-w-0 gap-1 overflow-auto rounded-(--radius-control) border border-(--surface-border) p-2">
                       {entries.map(({ id, title, status, systemPage }) => (
-                        <MenuPageOption
+                        <SelectionOption
                           key={id}
                           id={id}
                           title={title}
@@ -1371,25 +1190,14 @@ export function MenusScreen() {
           }
         }}
       />
-      {activeDrag && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed z-50 rounded-(--radius-control) border border-(--accent-solid) bg-(--surface-elevated) px-4 py-3 text-sm shadow-lg"
-          style={{
-            left: Math.max(
-              8,
-              Math.min(
-                activeDrag.x + 12,
-                window.innerWidth - activeDrag.width - 8,
-              ),
-            ),
-            top: activeDrag.y + 12,
-            width: activeDrag.width,
-          }}
-        >
-          {draft.items.find(({ id }) => id === activeDrag.id)?.label ||
-            translate("menus.menuItem")}
-        </div>
+      {sortable.drag && (
+        <SortableDragPreview
+          drag={sortable.drag}
+          label={
+            draft.items.find(({ id }) => id === sortable.drag?.id)?.label ||
+            translate("menus.menuItem")
+          }
+        />
       )}
     </AdminPageLayout>
   );

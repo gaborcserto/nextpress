@@ -144,14 +144,24 @@
   border-block-start: 1px solid var(--color-border);
 }
 
+/* Branding stays at the left edge; the navigation sits at the right edge. The row grows beside the
+   bottom line, which keeps its place on desktop. */
 .footerTop {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
+  flex: 1 1 0;
+  min-inline-size: 0;
   align-items: center;
   gap: 14px 32px;
 }
 
+.footerTop nav {
+  margin-inline-start: 0;
+}
+
 .footerTop .brand {
+  margin-inline-start: auto;
   font-size: 20px;
   color: var(--color-text);
 }
@@ -159,6 +169,7 @@
 .footerTop nav ul {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px 22px;
   margin: 0;
   padding: 0;
@@ -197,16 +208,6 @@
 .product {
   font: 750 15px/1 var(--font-body);
   letter-spacing: -0.04em;
-  color: var(--color-text);
-}
-
-.product span {
-  color: var(--np-accent-light);
-}
-
-[data-color-mode="dark"] .product span,
-[data-color-mode="system"] .product span {
-  color: var(--np-accent-dark);
 }
 
 /* Mobile: full-screen, centred navigation below the bar. */
@@ -343,6 +344,30 @@
   .footerInner {
     width: calc(100% - 32px);
   }
+
+  /* Phones: the navigation links stack vertically, left-aligned. */
+  .footerTop nav ul {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+}
+
+/* Tablet and below: navigation above branding; the bottom line keeps its own row. */
+@media (max-width: 650px) {
+  .footerTop {
+    flex-direction: column;
+    align-items: flex-start;
+    flex-basis: 100%;
+  }
+
+  .footerTop nav {
+    margin-inline-start: 0;
+  }
+
+  .footerTop nav ul {
+    justify-content: flex-start;
+  }
 }
 
 /* 320px phones: the wordmark and the three 44px tool targets must share one row. */
@@ -379,4 +404,47 @@
 .bar .tools svg {
   inline-size: 23px;
   block-size: 23px;
+}
+
+/* Site announcement: a quiet strip above the header, using the Minimal accent for its link. */
+.announcement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 3rem 0.5rem 1rem;
+  position: relative;
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  font-size: 0.875rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.announcementText {
+  margin: 0;
+  text-align: center;
+}
+
+.announcementLink {
+  color: var(--color-link);
+  font-weight: 600;
+}
+
+.announcementLink:hover {
+  color: var(--color-link-hover);
+}
+
+.announcementDismiss {
+  position: absolute;
+  inset-inline-end: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
 }

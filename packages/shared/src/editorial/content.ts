@@ -205,6 +205,16 @@ export function readingMinutes(document: RichDocument): number | null {
   return words > 0 ? Math.max(1, Math.ceil(words / WORDS_PER_MINUTE)) : null;
 }
 
+/**
+ * Persisted reading time for serialized content. Write paths use this so public list
+ * queries can read the stored minutes without loading article bodies.
+ */
+export function readingMinutesFromContent(
+  content: string | null,
+): number | null {
+  return readingMinutes(parsePublicRichContent(content));
+}
+
 export function richContentMediaIds(
   value: RichDocument | string | null,
 ): string[] {

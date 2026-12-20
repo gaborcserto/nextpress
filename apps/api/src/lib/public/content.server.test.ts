@@ -1,14 +1,15 @@
 import { serializeRichContent } from "@nextpress/shared/content";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { findFirst, findMany, findMedia } = vi.hoisted(() => ({
+const { count, findFirst, findMany, findMedia } = vi.hoisted(() => ({
+  count: vi.fn(),
   findFirst: vi.fn(),
   findMedia: vi.fn(),
   findMany: vi.fn(),
 }));
 vi.mock("@nextpress/db", () => ({
   prisma: {
-    page: { findFirst, findMany },
+    page: { count, findFirst, findMany },
     media: { findMany: findMedia },
     $transaction: (
       transaction: (tx: {
@@ -30,6 +31,7 @@ const row = {
   slug: "published",
   title: "Published",
   excerpt: "Legacy summary",
+  readingMinutes: 1,
   content: serializeRichContent([
     { type: "paragraph", children: [{ text: "Body", bold: true }] },
   ]),
@@ -65,6 +67,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   findFirst.mockResolvedValue(row);
   findMany.mockResolvedValue([]);
+  count.mockResolvedValue(0);
   findMedia.mockResolvedValue([]);
 });
 
@@ -453,6 +456,8 @@ describe("public published content boundary", () => {
       publishedAt: new Date(now.getTime() + 60_000),
     };
     const draft = { ...row, slug: "draft", status: "DRAFT" };
+    // Two visible posts; the future and draft records are excluded by the shared where clause.
+    count.mockResolvedValue(2);
     findMany.mockImplementation(
       async (args: {
         where: {
@@ -476,7 +481,9 @@ describe("public published content boundary", () => {
         ]);
         expect(args.skip).toBe(0);
         expect(args.take).toBe(2);
-        expect(args.select).toHaveProperty("content", true);
+        // Summaries use the persisted reading time and never load article bodies.
+        expect(args.select).toHaveProperty("readingMinutes", true);
+        expect(args.select).not.toHaveProperty("content");
         expect(args.select).toHaveProperty("cover.select.url", true);
 
         return [published, publishedNext, future, draft]
@@ -497,7 +504,7 @@ describe("public published content boundary", () => {
               slug,
               title,
               excerpt,
-              content,
+              readingMinutes,
               publishedAt,
               author,
               taxonomies,
@@ -507,7 +514,7 @@ describe("public published content boundary", () => {
               slug,
               title,
               excerpt,
-              content,
+              readingMinutes,
               publishedAt,
               author,
               taxonomies,
@@ -546,6 +553,7 @@ describe("public published content boundary", () => {
         },
       ],
       hasMore: true,
+      total: 2,
     });
   });
 

@@ -19,6 +19,14 @@ enum PublishStatus {
   PUBLISHED
 }
 
+// Optional editorial label shown on stories; stored separately from categories and tags.
+enum EditorialLabel {
+  EXCLUSIVE
+  OPINION
+  ANALYSIS
+  LIVE
+}
+
 enum TaxonomyType {
   CATEGORY
   TAG
@@ -141,6 +149,10 @@ model SiteSettings {
   postsPerPage    Int             @default(10)
   websiteTemplate  String          @default("minimal")
   templateSettings Json            @default("{}")
+  // Editorial homepage composition, separate from navigation menus and template appearance.
+  homepageSettings Json            @default("{}")
+  // Site-wide announcement bar; disabled unless configured.
+  announcementSettings Json        @default("{}")
   colorMode        String          @default("light")
   timeZone        String          @default("UTC")
   dateFormat      String          @default("localized")
@@ -178,6 +190,11 @@ model Page {
   title          String
   excerpt        String?
   content        String // Serialized RichDocument; legacy HTML is read as literal text.
+  // Derived from content by the shared readingMinutes algorithm at every write; lets public lists avoid loading bodies.
+  readingMinutes Int?
+  editorialLabel EditorialLabel?
+  // Homepage composition; meaningful only for the HOME layout. Saved with the page draft and published with it.
+  homepageComposition Json?
   pageDocument   String?
   workingVersion Int           @default(0)
 
@@ -376,6 +393,8 @@ model PageRevision {
   layout         PageLayout
   status         PublishStatus
   publishedAt    DateTime?
+  editorialLabel EditorialLabel?
+  homepageComposition Json?
 
   note String?
 

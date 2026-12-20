@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import { PageSchema, TagIdsSchema } from "../api-contracts";
+import { EditorialLabelSchema } from "../editorial-label";
+import { HomepageSettingsSchema } from "../homepage-settings";
 import { ContentLayoutSchema, SerializedRichContentSchema } from "./content";
 import { PageDestinationSchema, PageDocumentSchema } from "./page-document";
 
@@ -43,6 +45,10 @@ const storedFields = {
   slug: z.string(),
   excerpt: z.string().nullable(),
   content: z.string(),
+  // Snapshots saved before labels existed have no label, which is the same as null.
+  editorialLabel: EditorialLabelSchema.nullable().default(null),
+  // Only the Home page has a composition; other pages keep null.
+  homepageComposition: HomepageSettingsSchema.nullable().default(null),
   pageDocument: PageDocumentSchema.nullable(),
   layout: ContentLayoutSchema,
   inHeaderMenu: z.boolean(),
@@ -100,6 +106,9 @@ export const DraftPatchSchema = z
     excerpt: SerializedRichContentSchema.pipe(
       z.string().max(10_000),
     ).nullable(),
+    // Without this override the stored default would clear the label on any save that omits it.
+    editorialLabel: EditorialLabelSchema.nullable(),
+    homepageComposition: HomepageSettingsSchema.nullable(),
   })
   .partial()
   .refine(distinctTaxonomyTypes, "TAG and CATEGORY IDs must be disjoint");
@@ -109,6 +118,8 @@ export const EditorialFieldSchema = z.enum([
   "title",
   "slug",
   "excerpt",
+  "editorialLabel",
+  "homepageComposition",
   "content",
   "pageDocument",
   "layout",

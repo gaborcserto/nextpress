@@ -102,6 +102,7 @@ export async function RenderPublishedPage(
         posts={batch?.posts ?? []}
         page={pageNumber}
         hasMore={batch?.hasMore ?? false}
+        total={batch?.total}
         postsPerPage={settings.postsPerPage}
         listingMode={settings.postListingMode}
       >

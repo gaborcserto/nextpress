@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import {
   PostListingModeSchema,
@@ -17,7 +17,6 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { flushSync } from "react-dom";
 import {
   FaApple,
   FaDiscord,
@@ -27,7 +26,6 @@ import {
   FaSave,
   FaTwitter,
 } from "react-icons/fa";
-import { FiChevronDown } from "react-icons/fi";
 
 import { ROLES, type RoleName } from "@/lib/auth/roles";
 import { useTranslations } from "@/lib/i18n/use-translations";
@@ -36,6 +34,7 @@ import {
   AdminAsyncButton,
   AdminButton,
   Alert,
+  ExpandablePanel,
   Field,
   FormGrid12,
   Input,
@@ -47,15 +46,11 @@ import { Badge } from "@/ui/primitives/Badge";
 import { AdminPageLayout } from "@/ui/shell/AdminPageLayout";
 import { showToast } from "@/ui/utils";
 
+import { AnnouncementSettings } from "./AnnouncementSettings";
 import AppearanceSettings from "./AppearanceSettings";
 import { DateTimeSettings } from "./DateTimeSettings";
 import { useSettingsScreen } from "./SettingsScreen.hooks";
-import {
-  selectSettingsSection,
-  SettingsPanel,
-  SettingsTabs,
-  useSettingsSection,
-} from "./SettingsTabs";
+import { useAnnouncementSettings } from "./useAnnouncementSettings";
 
 import type { OAuthProviderName } from "@/lib/auth/oauth-providers";
 
@@ -72,6 +67,14 @@ const providerPresentation = {
   google: { name: "Google", icon: FaGoogle },
   twitter: { name: "Twitter", icon: FaTwitter },
 } satisfies Record<OAuthProviderName, { name: string; icon: typeof FaApple }>;
+
+/** Section ids that older links and bookmarks still use; each now names a panel on the single page. */
+const legacySectionAnchors = new Set([
+  "settings-general",
+  "settings-publishing",
+  "settings-authentication",
+  "settings-appearance",
+]);
 
 function updateProviderAtIndex(
   previous: SettingsFormValues,
@@ -107,6 +110,15 @@ function readCredentialUpdates(
   return updates;
 }
 
+/** Opens every collapsed disclosure around an element, so a validation message can be shown. */
+function revealCollapsedAncestors(element: HTMLElement) {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    if (node instanceof HTMLDetailsElement) {
+      node.open = true;
+    }
+  }
+}
+
 export default function SettingsScreen({
   timeZones = ["UTC"],
 }: {
@@ -114,11 +126,11 @@ export default function SettingsScreen({
 }) {
   const router = useRouter();
   const text = useTranslations("settings");
-  const activeSection = useSettingsSection();
   const credentialForm = useRef<HTMLFormElement>(null);
   const [credentialsDirty, setCredentialsDirty] = useState(false);
   const [appearance, setAppearance] = useState<Appearance | null>(null);
   const [appearanceDirty, setAppearanceDirty] = useState(false);
+  const announcement = useAnnouncementSettings();
   const {
     form,
     setForm,
@@ -136,8 +148,10 @@ export default function SettingsScreen({
   const dateTimeDirty =
     JSON.stringify(dateTime) !== JSON.stringify(savedDateTime);
 
-  const unsavedChanges = dirty || credentialsDirty || appearanceDirty;
+  const unsavedChanges =
+    dirty || credentialsDirty || appearanceDirty || announcement.dirty;
 
+  // Stable across renders: the appearance panel reloads only when its own retry changes.
   const updateAppearance = useCallback(
     (selection: Appearance, changed: boolean) => {
       setAppearance(selection);
@@ -161,33 +175,18 @@ export default function SettingsScreen({
     return () => window.removeEventListener("beforeunload", preventLeaving);
   }, [unsavedChanges]);
 
-  const postsPerPageInvalid = !PostsPerPageSchema.safeParse(form.postsPerPage)
-    .success;
-
   useEffect(() => {
-    function scrollToLegacyAppearance() {
-      if (
-        !loaded ||
-        activeSection !== "settings-general" ||
-        window.location.hash !== "#settings-appearance"
-      ) {
-        return;
-      }
+    const id = window.location.hash.slice(1);
 
-      document
-        .getElementById("settings-appearance")
-        ?.scrollIntoView?.({ block: "start" });
+    if (!loaded || !legacySectionAnchors.has(id)) {
+      return;
     }
 
-    scrollToLegacyAppearance();
-    window.addEventListener("hashchange", scrollToLegacyAppearance);
-    window.addEventListener("popstate", scrollToLegacyAppearance);
+    document.getElementById(id)?.scrollIntoView?.({ block: "start" });
+  }, [loaded]);
 
-    return () => {
-      window.removeEventListener("hashchange", scrollToLegacyAppearance);
-      window.removeEventListener("popstate", scrollToLegacyAppearance);
-    };
-  }, [activeSection, loaded]);
+  const postsPerPageInvalid = !PostsPerPageSchema.safeParse(form.postsPerPage)
+    .success;
 
   function updateCredentialsDirty(event: FormEvent<HTMLFormElement>) {
     if (
@@ -210,13 +209,12 @@ export default function SettingsScreen({
     }
 
     if (!SiteDateTimeSchema.safeParse(dateTime).success) {
-      flushSync(() => selectSettingsSection("settings-general"));
       document.getElementById("site-time-zone")?.focus();
 
       return;
     }
 
-    // Mounted controls in inactive panels still participate in the shared save.
+    // Every mounted control takes part in the save, including values inside collapsed panels.
     const invalidInput = Array.from(credentialForm.current.elements).find(
       (control) =>
         control instanceof HTMLInputElement &&
@@ -225,12 +223,7 @@ export default function SettingsScreen({
     );
 
     if (invalidInput instanceof HTMLInputElement) {
-      const panel = invalidInput.closest('[role="tabpanel"]');
-
-      if (panel) {
-        flushSync(() => selectSettingsSection(panel.id));
-      }
-
+      revealCollapsedAncestors(invalidInput);
       invalidInput.reportValidity();
 
       return;
@@ -241,34 +234,41 @@ export default function SettingsScreen({
       form.oauthProviders.map((provider) => provider.provider),
     );
 
-    if (await save(credentials, appearance ?? undefined)) {
-      for (const [provider, submitted] of Object.entries(credentials)) {
-        const input = credentialForm.current?.elements.namedItem(
-          `clientSecret:${provider}`,
-        );
-
-        if (
-          input instanceof HTMLInputElement &&
-          input.value === submitted.clientSecret
-        ) {
-          input.value = "";
-        }
-      }
-
-      const formElement = credentialForm.current;
-
-      if (formElement) {
-        const remaining = readCredentialUpdates(
-          formElement,
-          form.oauthProviders.map(({ provider }) => provider),
-        );
-        setCredentialsDirty(Object.keys(remaining).length > 0);
-      }
-
-      router.refresh();
-      showToast(text("saved"), "success");
-      setAppearanceDirty(false);
+    if (!(await save(credentials, appearance ?? undefined))) {
+      return;
     }
+
+    for (const [provider, submitted] of Object.entries(credentials)) {
+      const input = credentialForm.current?.elements.namedItem(
+        `clientSecret:${provider}`,
+      );
+
+      if (
+        input instanceof HTMLInputElement &&
+        input.value === submitted.clientSecret
+      ) {
+        input.value = "";
+      }
+    }
+
+    const formElement = credentialForm.current;
+
+    if (formElement) {
+      const remaining = readCredentialUpdates(
+        formElement,
+        form.oauthProviders.map(({ provider }) => provider),
+      );
+      setCredentialsDirty(Object.keys(remaining).length > 0);
+    }
+
+    setAppearanceDirty(false);
+
+    if (!(await announcement.save())) {
+      return;
+    }
+
+    router.refresh();
+    showToast(text("saved"), "success");
   };
 
   if (loading && !loaded) {
@@ -291,6 +291,10 @@ export default function SettingsScreen({
     );
   }
 
+  const enabledProviders = form.oauthProviders.filter(
+    ({ enabled }) => enabled,
+  ).length;
+
   return (
     <AdminPageLayout
       title={text("title")}
@@ -309,40 +313,39 @@ export default function SettingsScreen({
         </AdminAsyncButton>
       }
     >
-      <div className="admin-settings-workspace admin-tab-stack [&_section.admin-surface]:shadow-(--shadow-rail) [&_section.admin-surface>header]:bg-(--surface-toolbar)">
-        <SettingsTabs active={activeSection} />
-        <div className="admin-settings-layout">
-          <form
-            id="admin-settings-form"
-            ref={credentialForm}
-            noValidate
-            onChange={updateCredentialsDirty}
-            onSubmit={(event) => void saveSettings(event)}
-            className="space-y-6"
-          >
-            <Alert
-              message={loadError ? text("loadError") : null}
-              status="error"
-            />
-            {loadError && (
-              <AdminAsyncButton loading={loading} onClick={() => void retry()}>
-                {text("retryLoad")}
-              </AdminAsyncButton>
-            )}
-            <Alert message={error ? text("saveError") : null} status="error" />
-            <SettingsPanel
-              id="settings-general"
-              active={activeSection}
-              className="admin-settings-general"
-            >
-              <fieldset disabled={saving} className="min-w-0">
-                <div className="admin-settings-general-layout">
-                  <Section
-                    title={text("siteInfo")}
-                    desc={text("siteInfoDescription")}
+      <div className="admin-settings-workspace">
+        <form
+          id="admin-settings-form"
+          ref={credentialForm}
+          noValidate
+          onChange={updateCredentialsDirty}
+          onSubmit={(event) => void saveSettings(event)}
+          className="grid min-w-0 gap-6"
+        >
+          <Alert
+            message={loadError ? text("loadError") : null}
+            status="error"
+          />
+          {loadError && (
+            <AdminAsyncButton loading={loading} onClick={() => void retry()}>
+              {text("retryLoad")}
+            </AdminAsyncButton>
+          )}
+          <Alert message={error ? text("saveError") : null} status="error" />
+          <fieldset disabled={saving} className="min-w-0">
+            <div className="admin-settings-frame">
+              <div className="admin-settings-columns">
+                <div className="admin-settings-column">
+                  <div
+                    id="settings-general"
+                    data-slot="site"
+                    className="admin-settings-slot"
                   >
-                    <div className="admin-settings-field-grid max-w-3xl">
-                      <div>
+                    <Section
+                      title={text("siteInfo")}
+                      desc={text("siteInfoDescription")}
+                    >
+                      <div className="admin-settings-info-grid">
                         <Field label={text("siteName")} htmlFor="site-name">
                           <Input
                             id="site-name"
@@ -358,9 +361,6 @@ export default function SettingsScreen({
                             }
                           />
                         </Field>
-                      </div>
-
-                      <div>
                         <Field
                           label={text("descriptionLabel")}
                           htmlFor="site-description"
@@ -378,302 +378,326 @@ export default function SettingsScreen({
                             }
                           />
                         </Field>
+                        <div className="admin-settings-span-full">
+                          <Field
+                            label={text("siteUrl")}
+                            htmlFor="site-url"
+                            hint={text("canonicalHint")}
+                          >
+                            <Input
+                              id="site-url"
+                              type="url"
+                              fullWidth
+                              maxLength={2000}
+                              value={form.siteUrl}
+                              onChange={(event) =>
+                                setForm((current) => ({
+                                  ...current,
+                                  siteUrl: event.target.value,
+                                }))
+                              }
+                            />
+                          </Field>
+                        </div>
+                        <div className="admin-settings-span-full">
+                          <Field label={text("ogImage")} htmlFor="og-image-url">
+                            <Input
+                              id="og-image-url"
+                              type="url"
+                              fullWidth
+                              maxLength={2000}
+                              value={form.ogImageUrl}
+                              onChange={(event) =>
+                                setForm((current) => ({
+                                  ...current,
+                                  ogImageUrl: event.target.value,
+                                }))
+                              }
+                            />
+                          </Field>
+                        </div>
                       </div>
-
-                      <div>
-                        <Field
-                          label={text("siteUrl")}
-                          htmlFor="site-url"
-                          hint={text("canonicalHint")}
-                        >
-                          <Input
-                            id="site-url"
-                            type="url"
-                            fullWidth
-                            maxLength={2000}
-                            value={form.siteUrl}
-                            onChange={(event) =>
-                              setForm((current) => ({
-                                ...current,
-                                siteUrl: event.target.value,
-                              }))
-                            }
-                          />
-                        </Field>
-                      </div>
-
-                      <div>
-                        <Field label={text("ogImage")} htmlFor="og-image-url">
-                          <Input
-                            id="og-image-url"
-                            type="url"
-                            fullWidth
-                            maxLength={2000}
-                            value={form.ogImageUrl}
-                            onChange={(event) =>
-                              setForm((current) => ({
-                                ...current,
-                                ogImageUrl: event.target.value,
-                              }))
-                            }
-                          />
-                        </Field>
-                      </div>
-                    </div>
-                  </Section>
-                  <DateTimeSettings
-                    value={dateTime}
-                    timeZones={timeZones}
-                    dirty={dateTimeDirty}
-                    onChange={(value) =>
-                      setForm((current) => ({ ...current, dateTime: value }))
-                    }
-                    onCancel={() =>
-                      setForm((current) => ({
-                        ...current,
-                        dateTime: savedDateTime,
-                      }))
-                    }
-                  />
+                    </Section>
+                  </div>
                   <div
                     id="settings-appearance"
-                    className="admin-settings-appearance-anchor"
+                    data-slot="appearance"
+                    className="admin-settings-slot"
                   >
                     <AppearanceSettings onChangeAction={updateAppearance} />
                   </div>
+                  <div data-slot="announcement" className="admin-settings-slot">
+                    <AnnouncementSettings announcement={announcement} />
+                  </div>
                 </div>
-              </fieldset>
-            </SettingsPanel>
-            <fieldset disabled={saving} className="grid min-w-0 gap-6">
-              <SettingsPanel id="settings-publishing" active={activeSection}>
-                <Section
-                  title={text("publishing")}
-                  desc={text("publishingDescription")}
-                  className="admin-settings-compact-panel"
-                >
-                  <div className="admin-settings-field-grid max-w-xl">
-                    <div>
-                      <Field
-                        label={text("listingMode")}
-                        htmlFor="post-listing-mode"
-                      >
-                        <Select
-                          id="post-listing-mode"
-                          fullWidth
-                          value={form.postListingMode}
-                          options={[
-                            { value: "PAGINATION", label: text("pagination") },
-                            { value: "LOAD_MORE", label: text("loadMore") },
-                          ]}
-                          onChangeAction={(value) => {
-                            const parsed =
-                              PostListingModeSchema.safeParse(value);
+                <div className="admin-settings-column">
+                  <div data-slot="date-time" className="admin-settings-slot">
+                    <DateTimeSettings
+                      value={dateTime}
+                      timeZones={timeZones}
+                      dirty={dateTimeDirty}
+                      onChange={(value) =>
+                        setForm((current) => ({ ...current, dateTime: value }))
+                      }
+                      onCancel={() =>
+                        setForm((current) => ({
+                          ...current,
+                          dateTime: savedDateTime,
+                        }))
+                      }
+                    />
+                  </div>
+                  <div
+                    id="settings-publishing"
+                    data-slot="publishing"
+                    className="admin-settings-slot"
+                  >
+                    <Section
+                      title={text("publishing")}
+                      desc={text("publishingDescription")}
+                    >
+                      <div className="admin-settings-field-grid">
+                        <Field
+                          label={text("listingMode")}
+                          htmlFor="post-listing-mode"
+                        >
+                          <Select
+                            id="post-listing-mode"
+                            fullWidth
+                            value={form.postListingMode}
+                            options={[
+                              {
+                                value: "PAGINATION",
+                                label: text("pagination"),
+                              },
+                              { value: "LOAD_MORE", label: text("loadMore") },
+                            ]}
+                            onChangeAction={(value) => {
+                              const parsed =
+                                PostListingModeSchema.safeParse(value);
 
-                            if (parsed.success) {
+                              if (parsed.success) {
+                                setForm((current) => ({
+                                  ...current,
+                                  postListingMode: parsed.data,
+                                }));
+                              }
+                            }}
+                          />
+                        </Field>
+                        <Field
+                          label={text("postsPerBatch")}
+                          htmlFor="posts-per-page"
+                        >
+                          <Input
+                            id="posts-per-page"
+                            type="number"
+                            fullWidth
+                            required
+                            min={1}
+                            max={50}
+                            step={1}
+                            hint={text("postsPerBatchHint")}
+                            error={
+                              postsPerPageInvalid
+                                ? text("postsPerBatchError")
+                                : undefined
+                            }
+                            value={form.postsPerPage}
+                            onChange={(event) =>
                               setForm((current) => ({
                                 ...current,
-                                postListingMode: parsed.data,
-                              }));
+                                postsPerPage:
+                                  event.target.value === ""
+                                    ? ""
+                                    : event.target.valueAsNumber,
+                              }))
                             }
-                          }}
-                        />
-                      </Field>
-                    </div>
-                    <div>
-                      <Field
-                        label={text("postsPerBatch")}
-                        htmlFor="posts-per-page"
-                      >
-                        <Input
-                          id="posts-per-page"
-                          type="number"
-                          fullWidth
-                          required
-                          min={1}
-                          max={50}
-                          step={1}
-                          hint={text("postsPerBatchHint")}
-                          error={
-                            postsPerPageInvalid
-                              ? text("postsPerBatchError")
-                              : undefined
-                          }
-                          value={form.postsPerPage}
-                          onChange={(event) =>
-                            setForm((current) => ({
-                              ...current,
-                              postsPerPage:
-                                event.target.value === ""
-                                  ? ""
-                                  : event.target.valueAsNumber,
-                            }))
-                          }
-                        />
-                      </Field>
-                    </div>
+                          />
+                        </Field>
+                      </div>
+                    </Section>
                   </div>
-                </Section>
-              </SettingsPanel>
-              <SettingsPanel
-                id="settings-authentication"
-                active={activeSection}
-                className="space-y-6"
-              >
-                <Section
-                  title={text("accountDefaults")}
-                  desc={text("accountDefaultsDescription")}
-                  className="admin-settings-account-defaults"
-                >
-                  <FormGrid12>
-                    <Field
-                      label={text("defaultRole")}
-                      htmlFor="default-user-role"
-                      span={6}
+                  <div
+                    id="settings-authentication"
+                    data-slot="account"
+                    className="admin-settings-slot"
+                  >
+                    <Section
+                      title={text("accountDefaults")}
+                      desc={text("accountDefaultsDescription")}
+                      className="admin-settings-account-defaults"
                     >
-                      <Select
-                        id="default-user-role"
-                        fullWidth
-                        value={form.defaultUserRole}
-                        options={ROLES.map((role) => ({
-                          value: role,
-                          label: text(
-                            `roles.${role.toLowerCase()}` as
-                              | "roles.admin"
-                              | "roles.editor"
-                              | "roles.author"
-                              | "roles.subscriber",
-                          ),
-                        }))}
-                        onChangeAction={(value) =>
-                          setForm((current) => ({
-                            ...current,
-                            defaultUserRole: value as RoleName,
-                          }))
-                        }
-                      />
-                    </Field>
-                  </FormGrid12>
-                </Section>
-
-                <Section title={text("oauth")} desc={text("oauthDescription")}>
-                  <div className="admin-provider-list">
-                    {form.oauthProviders.length ? (
-                      form.oauthProviders.map((provider, index) => {
-                        const configured =
-                          provider.hasClientId && provider.hasClientSecret;
-                        const { name, icon: ProviderIcon } =
-                          providerPresentation[provider.provider];
-
-                        return (
-                          <details
-                            key={provider.provider}
-                            className="admin-provider [&>summary:focus-visible]:outline-2 [&>summary:focus-visible]:outline-(--focus-color) [&>summary>svg]:transition-[rotate] [&>summary>svg]:duration-200 motion-reduce:[&>summary>svg]:transition-none"
-                          >
-                            <summary>
-                              <span className="flex items-center gap-2 font-semibold">
-                                <ProviderIcon aria-hidden="true" />
-                                {name}
-                              </span>
-                              <span className="admin-provider-status">
-                                <Badge
-                                  className={
-                                    configured ? undefined : "admin-badge-muted"
-                                  }
-                                >
-                                  {configured
-                                    ? text("configured")
-                                    : text("credentialsRequired")}
-                                </Badge>
-                                <Badge
-                                  className={
-                                    provider.enabled
-                                      ? undefined
-                                      : "admin-badge-muted"
-                                  }
-                                >
-                                  {provider.enabled
-                                    ? text("enabled")
-                                    : text("disabled")}
-                                </Badge>
-                              </span>
-                              <FiChevronDown aria-hidden="true" />
-                            </summary>
-                            <fieldset className="admin-provider-fields">
-                              <Toggle
-                                aria-label={`${text("enableProvider")} ${provider.provider}`}
-                                checked={provider.enabled}
-                                onChangeAction={(enabled) =>
-                                  setForm((current) =>
-                                    updateProviderAtIndex(current, index, {
-                                      enabled,
-                                    }),
-                                  )
-                                }
-                                inlineLabel={text("allowSignIn")}
-                              />
-                              <Input
-                                label={`${provider.provider} ${text("clientId")}`}
-                                fullWidth
-                                maxLength={2000}
-                                value={provider.clientId}
-                                placeholder={
-                                  provider.hasClientId
-                                    ? text("configuredValue")
-                                    : ""
-                                }
-                                onChange={(event) =>
-                                  setForm((current) =>
-                                    updateProviderAtIndex(current, index, {
-                                      clientId: event.target.value,
-                                    }),
-                                  )
-                                }
-                              />
-                              <Field
-                                label={`${provider.provider} ${text("newSecret")}`}
-                                htmlFor={`oauth-${provider.provider}-secret`}
-                              >
-                                <input
-                                  id={`oauth-${provider.provider}-secret`}
-                                  className="input w-full max-w-full"
-                                  type="password"
-                                  maxLength={10000}
-                                  name={`clientSecret:${provider.provider}`}
-                                  autoComplete="new-password"
-                                  placeholder={
-                                    provider.hasClientSecret
-                                      ? text("configuredSecret")
-                                      : text("required")
-                                  }
-                                />
-                              </Field>
-                            </fieldset>
-                          </details>
-                        );
-                      })
-                    ) : (
-                      <p className="text-sm text-(--text-muted)">
-                        {text("noProviders")}
-                      </p>
-                    )}
+                      <FormGrid12>
+                        <Field
+                          label={text("defaultRole")}
+                          htmlFor="default-user-role"
+                          span={6}
+                        >
+                          <Select
+                            id="default-user-role"
+                            fullWidth
+                            value={form.defaultUserRole}
+                            options={ROLES.map((role) => ({
+                              value: role,
+                              label: text(
+                                `roles.${role.toLowerCase()}` as
+                                  | "roles.admin"
+                                  | "roles.editor"
+                                  | "roles.author"
+                                  | "roles.subscriber",
+                              ),
+                            }))}
+                            onChangeAction={(value) =>
+                              setForm((current) => ({
+                                ...current,
+                                defaultUserRole: value as RoleName,
+                              }))
+                            }
+                          />
+                        </Field>
+                      </FormGrid12>
+                    </Section>
                   </div>
-                </Section>
-              </SettingsPanel>
-              <div className="admin-settings-save">
-                <p
-                  role="status"
-                  className="text-sm font-medium text-(--text-muted)"
-                >
-                  {saving
-                    ? text("saving")
-                    : unsavedChanges
-                      ? text("unsaved")
-                      : ""}
-                </p>
+                  <div data-slot="oauth" className="admin-settings-slot">
+                    <ExpandablePanel
+                      title={text("oauth")}
+                      description={text("oauthDescription")}
+                      meta={
+                        form.oauthProviders.length ? (
+                          <Badge>
+                            {text("oauthSummary", {
+                              enabled: enabledProviders,
+                              total: form.oauthProviders.length,
+                            })}
+                          </Badge>
+                        ) : null
+                      }
+                    >
+                      <div className="admin-provider-list">
+                        {form.oauthProviders.length ? (
+                          form.oauthProviders.map((provider, index) => {
+                            const configured =
+                              provider.hasClientId && provider.hasClientSecret;
+                            const { name, icon: ProviderIcon } =
+                              providerPresentation[provider.provider];
+
+                            return (
+                              <ExpandablePanel
+                                key={provider.provider}
+                                variant="nested"
+                                icon={
+                                  <ProviderIcon
+                                    aria-hidden="true"
+                                    className="size-4 shrink-0"
+                                  />
+                                }
+                                title={name}
+                                meta={
+                                  <>
+                                    <Badge
+                                      className={
+                                        configured
+                                          ? undefined
+                                          : "admin-badge-muted"
+                                      }
+                                    >
+                                      {configured
+                                        ? text("configured")
+                                        : text("credentialsRequired")}
+                                    </Badge>
+                                    <Badge
+                                      className={
+                                        provider.enabled
+                                          ? undefined
+                                          : "admin-badge-muted"
+                                      }
+                                    >
+                                      {provider.enabled
+                                        ? text("enabled")
+                                        : text("disabled")}
+                                    </Badge>
+                                  </>
+                                }
+                              >
+                                <fieldset className="admin-provider-fields">
+                                  <Toggle
+                                    aria-label={`${text("enableProvider")} ${provider.provider}`}
+                                    checked={provider.enabled}
+                                    onChangeAction={(enabled) =>
+                                      setForm((current) =>
+                                        updateProviderAtIndex(current, index, {
+                                          enabled,
+                                        }),
+                                      )
+                                    }
+                                    inlineLabel={text("allowSignIn")}
+                                  />
+                                  <Input
+                                    label={`${provider.provider} ${text("clientId")}`}
+                                    fullWidth
+                                    maxLength={2000}
+                                    value={provider.clientId}
+                                    placeholder={
+                                      provider.hasClientId
+                                        ? text("configuredValue")
+                                        : ""
+                                    }
+                                    onChange={(event) =>
+                                      setForm((current) =>
+                                        updateProviderAtIndex(current, index, {
+                                          clientId: event.target.value,
+                                        }),
+                                      )
+                                    }
+                                  />
+                                  <Field
+                                    label={`${provider.provider} ${text("newSecret")}`}
+                                    htmlFor={`oauth-${provider.provider}-secret`}
+                                  >
+                                    <input
+                                      id={`oauth-${provider.provider}-secret`}
+                                      className="input w-full max-w-full"
+                                      type="password"
+                                      maxLength={10000}
+                                      name={`clientSecret:${provider.provider}`}
+                                      autoComplete="new-password"
+                                      placeholder={
+                                        provider.hasClientSecret
+                                          ? text("configuredSecret")
+                                          : text("required")
+                                      }
+                                    />
+                                  </Field>
+                                </fieldset>
+                              </ExpandablePanel>
+                            );
+                          })
+                        ) : (
+                          <p className="text-sm text-(--text-muted)">
+                            {text("noProviders")}
+                          </p>
+                        )}
+                      </div>
+                    </ExpandablePanel>
+                  </div>
+                </div>
               </div>
-            </fieldset>
-          </form>
-        </div>
+            </div>
+            <div className="admin-settings-save">
+              <p
+                role="status"
+                className="text-sm font-medium text-(--text-muted)"
+              >
+                {saving
+                  ? text("saving")
+                  : unsavedChanges
+                    ? text("unsaved")
+                    : ""}
+              </p>
+            </div>
+          </fieldset>
+        </form>
       </div>
     </AdminPageLayout>
   );

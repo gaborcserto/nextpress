@@ -49,6 +49,23 @@ describe("SignInForm", () => {
     expect(form).toHaveAttribute("method", "post");
   });
 
+  it("places account options before sign in and providers after it", () => {
+    render(<SignInForm providers={["google"]} />);
+
+    const remember = screen.getByRole("checkbox");
+    const submit = screen.getByRole("button", { name: "Sign in" });
+    const provider = screen.getByRole("button", { name: "google" });
+
+    expect(
+      remember.compareDocumentPosition(submit) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      submit.compareDocumentPosition(provider) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("starts with empty credentials and reports validation beside each field", () => {
     render(<SignInForm providers={[]} />);
 

@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const { session, redirect } = vi.hoisted(() => ({
   session: vi.fn(),
@@ -23,9 +23,14 @@ import type { ReactNode } from "react";
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
   redirect.mockImplementation(() => {
     throw new Error("redirect");
   });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 it.each([null, { user: {} }])(

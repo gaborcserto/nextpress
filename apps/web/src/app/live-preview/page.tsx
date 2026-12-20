@@ -1,6 +1,7 @@
 import { PublicWebsiteShell } from "@/components/public-shell/PublicWebsiteShell";
 import {
-  getPublishedPosts,
+  getPublishedCategories,
+  getPublishedHomepage,
   getPublishedTags,
 } from "@/lib/content/public-content.server";
 import { previewAdminOrigin } from "@/lib/security/headers";
@@ -15,9 +16,10 @@ export default async function PreviewPage() {
   const settings = await getPublicSiteSettings();
   const appearance = resolveWebsiteAppearance(settings.appearance);
 
-  const [latest, tagBatch] = await Promise.all([
-    getPublishedPosts({ limit: 5 }),
+  const [homepage, tagBatch, categoryBatch] = await Promise.all([
+    getPublishedHomepage(appearance.websiteTemplate),
     getPublishedTags({ limit: 12 }),
+    getPublishedCategories({ limit: 12 }),
   ]);
 
   return (
@@ -31,8 +33,9 @@ export default async function PreviewPage() {
           listingMode: settings.postListingMode,
           siteName: settings.siteName,
           siteDescription: settings.siteDescription,
-          posts: latest.posts,
+          homepage,
           tagBatch,
+          categoryBatch,
         }}
       />
     </PublicWebsiteShell>

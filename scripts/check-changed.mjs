@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { selectChanges, selectCiChanges } from "./affected-workspaces.mjs";
-import { formatFiles } from "./quality-files.mjs";
+import { FormatterFailure, formatFiles } from "./quality-files.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -210,7 +210,19 @@ function main() {
     return;
   }
 
-  formatFiles(files, { cwd: root, write });
+  try {
+    formatFiles(files, { cwd: root, write });
+  } catch (error) {
+    if (!(error instanceof FormatterFailure)) {
+      throw error;
+    }
+
+    // The formatter has already listed the files; a stack trace would only obscure that.
+    console.error(error.message);
+    process.exitCode = 1;
+
+    return;
+  }
 
   if (formatOnly || selection.mode === "none") {
     return;

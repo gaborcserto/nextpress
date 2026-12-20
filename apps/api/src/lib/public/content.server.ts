@@ -10,7 +10,6 @@ import { PublicTaxonomyParamsSchema } from "@nextpress/shared/api-contracts";
 import {
   ContentSlugSchema,
   pageLayouts,
-  readingMinutes,
   resolvePageType,
   richContentText,
   richContentMediaIds,
@@ -34,7 +33,9 @@ import type {
   PublicPostBatchSchema,
   PublicPostNeighboursSchema,
   PublicTaxonomyBatchSchema,
+  PublicCategoryBatchSchema,
   PublicTagBatchSchema,
+  PublicPageSlide,
 } from "@nextpress/shared/api-contracts";
 import type { z } from "zod";
 
@@ -45,6 +46,7 @@ const publicContentSelect = {
   content: true,
   pageDocument: true,
   publishedAt: true,
+  editorialLabel: true,
   author: { select: { name: true } },
   taxonomies: {
     select: { taxonomy: { select: { type: true, slug: true, name: true } } },
@@ -157,8 +159,9 @@ const publicPostSummarySelect = {
   slug: true,
   title: true,
   excerpt: true,
-  // Read only to estimate reading time; the body itself is never projected into summaries.
-  content: true,
+  // Stored at write time, so summaries never load article bodies.
+  readingMinutes: true,
+  editorialLabel: true,
   publishedAt: true,
   author: { select: { name: true } },
   taxonomies: {
@@ -189,7 +192,7 @@ type PublicContent = z.infer<typeof PublicContentSchema>;
 type PublicPublishedPost = PublicContent;
 type PublicPublishedPage = PublicContent;
 type PublicPageNavigation = z.infer<typeof PublicNavigationSchema>;
-type PublicPostSummary = z.infer<typeof PublicPostSummarySchema>;
+export type PublicPostSummary = z.infer<typeof PublicPostSummarySchema>;
 type PublicPostBatch = z.infer<typeof PublicPostBatchSchema>;
 
 function projectPublicCover(
@@ -281,6 +284,7 @@ async function projectPublicContent(
       : {}),
     slug: row.slug,
     title: row.title,
+    editorialLabel: row.editorialLabel,
     summary: richContentText(intro),
     intro,
     content,
@@ -307,7 +311,8 @@ function projectPublicPostSummary(
     slug: row.slug,
     title: row.title,
     summary: richContentText(parsePublicRichContent(row.excerpt)),
-    readingMinutes: readingMinutes(parsePublicRichContent(row.content)),
+    readingMinutes: row.readingMinutes,
+    editorialLabel: row.editorialLabel,
     publishedAt: row.publishedAt.toISOString(),
     author: row.author?.name ? { name: row.author.name } : null,
     taxonomies: row.taxonomies.map(({ taxonomy }) => ({
@@ -418,10 +423,31 @@ export async function getPublicPageNavigation(): Promise<PublicPageNavigation> {
   };
 }
 
-/** Published summaries only; limit + 1 indicates whether another bounded batch exists. */
-export async function getPublishedPosts({
+/** Clamps untrusted pagination to the public bounds shared by every list endpoint. */
+function boundedPagination({
   limit = DEFAULT_POSTS_PER_PAGE,
   offset = 0,
+}: {
+  limit?: number;
+  offset?: number;
+}): { limit: number; skip: number } {
+  return {
+    limit: Number.isFinite(limit)
+      ? Math.min(MAX_POSTS_PER_PAGE, Math.max(1, Math.floor(limit)))
+      : DEFAULT_POSTS_PER_PAGE,
+    skip: Number.isFinite(offset)
+      ? Math.min(MAX_POSTS_OFFSET, Math.max(0, Math.floor(offset)))
+      : 0,
+  };
+}
+
+/**
+ * Published summaries in list order, with the total count of matching posts. The count uses
+ * the same where clause as the page query, so numbered pagination can derive page counts.
+ */
+export async function getPublishedPosts({
+  limit,
+  offset,
   taxonomy,
   now = new Date(),
 }: {
@@ -430,36 +456,34 @@ export async function getPublishedPosts({
   taxonomy?: z.infer<typeof PublicTaxonomyParamsSchema>;
   now?: Date;
 } = {}): Promise<PublicPostBatch> {
-  const boundedLimit = Number.isFinite(limit)
-    ? Math.min(MAX_POSTS_PER_PAGE, Math.max(1, Math.floor(limit)))
-    : DEFAULT_POSTS_PER_PAGE;
-  const skip = Number.isFinite(offset)
-    ? Math.min(MAX_POSTS_OFFSET, Math.max(0, Math.floor(offset)))
-    : 0;
+  const page = boundedPagination({ limit, offset });
+  const where: Prisma.PageWhereInput = {
+    ...(taxonomy
+      ? {
+          taxonomies: {
+            some: { taxonomy: { type: taxonomy.type, slug: taxonomy.slug } },
+          },
+        }
+      : {}),
+    type: "POST",
+    ...publicPublicationWhere(now),
+  };
 
-  const rows = await prisma.page.findMany({
-    where: {
-      ...(taxonomy
-        ? {
-            taxonomies: {
-              some: { taxonomy: { type: taxonomy.type, slug: taxonomy.slug } },
-            },
-          }
-        : {}),
-      type: "POST",
-      ...publicPublicationWhere(now),
-    },
-    orderBy: [{ publishedAt: "desc" }, { slug: "asc" }],
-    skip,
-    take: boundedLimit + 1,
-    select: publicPostSummarySelect,
-  });
-
-  const hasMore = rows.length > boundedLimit;
+  const [rows, total] = await Promise.all([
+    prisma.page.findMany({
+      where,
+      orderBy: [{ publishedAt: "desc" }, { slug: "asc" }],
+      skip: page.skip,
+      take: page.limit + 1,
+      select: publicPostSummarySelect,
+    }),
+    prisma.page.count({ where }),
+  ]);
 
   return {
-    posts: rows.slice(0, boundedLimit).map(projectPublicPostSummary),
-    hasMore,
+    posts: rows.slice(0, page.limit).map(projectPublicPostSummary),
+    hasMore: rows.length > page.limit,
+    total,
   };
 }
 
@@ -567,41 +591,186 @@ export async function getPublishedTaxonomyPosts(
   };
 }
 
-export async function getPublishedTags({
-  limit = DEFAULT_POSTS_PER_PAGE,
-  offset = 0,
-}: { limit?: number; offset?: number } = {}): Promise<
-  z.infer<typeof PublicTagBatchSchema>
-> {
-  const boundedLimit = Number.isFinite(limit)
-    ? Math.min(MAX_POSTS_PER_PAGE, Math.max(1, Math.floor(limit)))
-    : DEFAULT_POSTS_PER_PAGE;
-  const skip = Number.isFinite(offset)
-    ? Math.min(MAX_POSTS_OFFSET, Math.max(0, Math.floor(offset)))
-    : 0;
+/**
+ * Taxonomy definitions that have at least one published post, ordered by slug. The post count
+ * uses the same publication boundary as the listing, so counts match what the public can open.
+ */
+async function getPublishedTaxonomyDirectory(
+  type: "TAG" | "CATEGORY",
+  pagination: { limit?: number; offset?: number },
+  now = new Date(),
+) {
+  const page = boundedPagination(pagination);
+  const publishedPosts: Prisma.PageWhereInput = {
+    type: "POST",
+    ...publicPublicationWhere(now),
+  };
+  const where: Prisma.TaxonomyWhereInput = {
+    type,
+    pages: { some: { page: publishedPosts } },
+  };
 
-  const rows = await prisma.taxonomy.findMany({
-    where: {
-      type: "TAG",
-      pages: {
-        some: {
-          page: {
-            type: "POST",
-            ...publicPublicationWhere(new Date()),
-          },
-        },
+  const [rows, total] = await Promise.all([
+    prisma.taxonomy.findMany({
+      where,
+      orderBy: { slug: "asc" },
+      skip: page.skip,
+      take: page.limit + 1,
+      select: {
+        slug: true,
+        name: true,
+        _count: { select: { pages: { where: { page: publishedPosts } } } },
       },
-    },
-    orderBy: { slug: "asc" },
-    take: boundedLimit + 1,
-    skip,
-    select: { type: true, slug: true, name: true },
-  });
+    }),
+    prisma.taxonomy.count({ where }),
+  ]);
 
   return {
-    tags: rows
-      .slice(0, boundedLimit)
-      .map(({ slug, name }) => ({ type: "TAG", slug, name })),
-    hasMore: rows.length > boundedLimit,
+    items: rows.slice(0, page.limit).map(({ slug, name, _count }) => ({
+      slug,
+      name,
+      postCount: _count.pages,
+    })),
+    total,
+    hasMore: rows.length > page.limit,
   };
+}
+
+export async function getPublishedTags(
+  pagination: { limit?: number; offset?: number } = {},
+): Promise<z.infer<typeof PublicTagBatchSchema>> {
+  const { items, total, hasMore } = await getPublishedTaxonomyDirectory(
+    "TAG",
+    pagination,
+  );
+
+  return {
+    tags: items.map((tag) => ({ type: "TAG", ...tag })),
+    total,
+    hasMore,
+  };
+}
+
+export async function getPublishedCategories(
+  pagination: { limit?: number; offset?: number } = {},
+): Promise<z.infer<typeof PublicCategoryBatchSchema>> {
+  const { items, total, hasMore } = await getPublishedTaxonomyDirectory(
+    "CATEGORY",
+    pagination,
+  );
+
+  return {
+    categories: items.map((category) => ({ type: "CATEGORY", ...category })),
+    total,
+    hasMore,
+  };
+}
+
+/**
+ * Published story summaries with their internal ids, for homepage composition. Without `ids`
+ * the results use the list order of getPublishedPosts; with `ids` they are returned in the
+ * order of the request, and unavailable ids are omitted.
+ */
+const publicPageSlideSelect = {
+  slug: true,
+  title: true,
+  layout: true,
+  cover: publicContentSelect.cover,
+} satisfies Prisma.PageSelect;
+
+/**
+ * Standard and gallery pages that may appear in the homepage carousel. Home, the posts listing and
+ * other system layouts are never public carousel slides, and drafts, scheduled and private pages
+ * fail the same publication filter as posts.
+ */
+export async function findPublishedPageSlides({
+  ids,
+  now = new Date(),
+}: {
+  ids: string[];
+  now?: Date;
+}): Promise<Array<{ id: string; slide: PublicPageSlide }>> {
+  if (ids.length === 0) {
+    return [];
+  }
+
+  const rows = await prisma.page.findMany({
+    where: {
+      type: "PAGE",
+      layout: { in: [pageLayouts.standard, pageLayouts.gallery] },
+      ...publicPublicationWhere(now),
+      id: { in: ids },
+    },
+    select: { id: true, ...publicPageSlideSelect },
+  });
+
+  const byId = new Map(
+    rows.map(({ id, slug, title, layout, cover }) => [
+      id,
+      {
+        id,
+        slide: {
+          kind: "PAGE" as const,
+          slug,
+          title,
+          layout:
+            layout === pageLayouts.gallery
+              ? ("GALLERY" as const)
+              : ("STANDARD" as const),
+          cover: projectPublicCover(cover),
+        },
+      },
+    ]),
+  );
+
+  return ids.flatMap((id) => {
+    const item = byId.get(id);
+
+    return item ? [item] : [];
+  });
+}
+
+export async function findPublishedPostSummaries({
+  ids,
+  taxonomyId,
+  take,
+  now = new Date(),
+}: {
+  ids?: string[];
+  taxonomyId?: string;
+  take: number;
+  now?: Date;
+}): Promise<Array<{ id: string; summary: PublicPostSummary }>> {
+  if (ids && ids.length === 0) {
+    return [];
+  }
+
+  const rows = await prisma.page.findMany({
+    where: {
+      type: "POST",
+      ...publicPublicationWhere(now),
+      ...(ids ? { id: { in: ids } } : {}),
+      ...(taxonomyId ? { taxonomies: { some: { taxonomyId } } } : {}),
+    },
+    orderBy: [{ publishedAt: "desc" }, { slug: "asc" }],
+    take: ids ? ids.length : take,
+    select: { id: true, ...publicPostSummarySelect },
+  });
+
+  const projected = rows.map(({ id, ...row }) => ({
+    id,
+    summary: projectPublicPostSummary(row),
+  }));
+
+  if (!ids) {
+    return projected;
+  }
+
+  const byId = new Map(projected.map((item) => [item.id, item]));
+
+  return ids.flatMap((id) => {
+    const item = byId.get(id);
+
+    return item ? [item] : [];
+  });
 }

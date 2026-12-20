@@ -3,7 +3,6 @@
   AppearanceCatalogSchema,
   AppearanceSchema,
   DEFAULT_APPEARANCE,
-  FEATURED_LAYOUTS,
   PublicAppearanceSchema,
   TEMPLATE_DEFAULT_SETTINGS,
   TEMPLATE_SURFACES,
@@ -15,7 +14,6 @@
 export type {
   AccentPalette,
   Appearance,
-  FeaturedLayout,
   MagazineSettings,
   MinimalSettings,
   TemplateSettingsMap,
@@ -33,6 +31,7 @@ export {
   PostsPerPageSchema,
 } from "./post-listing-settings";
 export type { PostListingMode } from "./post-listing-settings";
+export { FEATURED_LAYOUTS, type FeaturedLayout } from "./homepage-settings";
 export { compiledSkins, defaultSkin, resolveSkin } from "./skin";
 export type { Skin, SkinId } from "./skin";
 export { tryCatch, unwrapResult } from "./utils/result";

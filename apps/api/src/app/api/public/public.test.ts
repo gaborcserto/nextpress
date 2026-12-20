@@ -8,15 +8,18 @@ import {
 import { serializeRichContent } from "@nextpress/shared/content";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { findFirst, findMany, findUnique, authenticate } = vi.hoisted(() => ({
-  findFirst: vi.fn(),
-  findMany: vi.fn(),
-  findUnique: vi.fn(),
-  authenticate: vi.fn(),
-}));
+const { count, findFirst, findMany, findUnique, authenticate } = vi.hoisted(
+  () => ({
+    count: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    authenticate: vi.fn(),
+  }),
+);
 vi.mock("@nextpress/db", () => ({
   prisma: {
-    page: { findFirst, findMany },
+    page: { count, findFirst, findMany },
     siteSettings: { findUnique },
     $transaction: (
       run: (tx: {
@@ -56,6 +59,7 @@ const row = {
 };
 beforeEach(() => {
   vi.resetAllMocks();
+  count.mockResolvedValue(0);
   findFirst.mockResolvedValue(row);
   findMany.mockResolvedValue([row]);
   findUnique.mockResolvedValue({

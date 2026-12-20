@@ -172,7 +172,7 @@ describe("public HTTP content", () => {
   );
   it("bounds pagination before sending it", async () => {
     request.mockImplementation(async () =>
-      Response.json({ posts: [], hasMore: false }),
+      Response.json({ posts: [], hasMore: false, total: 0 }),
     );
     await getPublishedPosts({ limit: 500, offset: 1_000_000 });
     expect(request.mock.lastCall?.[0]).toContain("limit=50&offset=100000");
@@ -207,6 +207,7 @@ it("validates taxonomy responses and rejects invalid slugs before fetching", asy
     taxonomy: { type: "TAG", slug: "news", name: "News" },
     posts: [],
     hasMore: false,
+    total: 0,
   };
   request.mockResolvedValueOnce(Response.json(batch));
   expect(await getPublishedTaxonomyPosts("TAG", "news", 2, 0)).toEqual(batch);
@@ -227,8 +228,9 @@ it("validates taxonomy responses and rejects invalid slugs before fetching", asy
 it("bounds the global public tag request and validates its contract", async () => {
   request.mockResolvedValueOnce(
     Response.json({
-      tags: [{ type: "TAG", slug: "news", name: "News" }],
+      tags: [{ type: "TAG", slug: "news", name: "News", postCount: 1 }],
       hasMore: false,
+      total: 1,
     }),
   );
   expect(
@@ -237,8 +239,9 @@ it("bounds the global public tag request and validates its contract", async () =
   expect(request.mock.lastCall?.[0]).toContain("tags?limit=50&offset=100000");
   request.mockResolvedValueOnce(
     Response.json({
-      tags: [{ type: "TAG", slug: "../bad", name: "Bad" }],
+      tags: [{ type: "TAG", slug: "../bad", name: "Bad", postCount: 1 }],
       hasMore: false,
+      total: 1,
     }),
   );
   await expect(getPublishedTags()).rejects.toMatchObject({ code: "contract" });

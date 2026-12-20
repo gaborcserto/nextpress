@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   useEffect,
@@ -211,22 +212,6 @@ export default function SignInForm({ providers }: SignInFormProps) {
     >
       <Alert status="error" message={err ? translate(err) : null} />
 
-      {providers.length ? (
-        <OAuthProviderRow
-          onProviderAction={oauth}
-          providers={providers}
-          compact
-        />
-      ) : null}
-
-      {providers.length ? (
-        <div className="my-4">
-          <div className="admin-divider text-xs text-(--text-muted)">
-            {translate("auth.or")}
-          </div>
-        </div>
-      ) : null}
-
       <fieldset disabled={loading} className="grid min-w-0 gap-4">
         <EmailField
           id="signin-email"
@@ -259,15 +244,36 @@ export default function SignInForm({ providers }: SignInFormProps) {
           minLength={6}
         />
 
-        <AuthSubmitButton type="submit" loading={loading} disabled={loading}>
-          {translate("auth.signIn")}
-        </AuthSubmitButton>
-
         <SignInFormFooter
           rememberEmail={rememberEmail}
           onRememberEmailChangeAction={handleRememberEmailChange}
         />
+
+        <AuthSubmitButton type="submit" loading={loading} disabled={loading}>
+          {translate("auth.signIn")}
+        </AuthSubmitButton>
       </fieldset>
+      {providers.length ? (
+        <div className="mt-4">
+          <div className="admin-divider mb-4 text-xs text-(--text-muted)">
+            {translate("auth.or")}
+          </div>
+          <OAuthProviderRow
+            onProviderAction={oauth}
+            providers={providers}
+            compact
+          />
+        </div>
+      ) : null}
+      <p className="mt-4 text-center text-sm text-(--text-muted)">
+        {translate("auth.noAccount")}{" "}
+        <Link
+          href="/auth/sign-up"
+          className="font-semibold text-(--accent-text) underline"
+        >
+          {translate("auth.signUpLink")}
+        </Link>
+      </p>
     </AuthShell>
   );
 }

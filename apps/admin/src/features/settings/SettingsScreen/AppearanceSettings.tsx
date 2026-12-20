@@ -5,11 +5,21 @@ import {
   AppearanceSchema,
   restoreTemplateDefaults,
 } from "@nextpress/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
+import { FiMonitor, FiMoon, FiRotateCcw, FiSun } from "react-icons/fi";
 
 import { jsonFetcher } from "@/lib/api";
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { AdminButton, Alert, Checkbox, Section, Select } from "@/ui/primitives";
+import {
+  AdminButton,
+  Alert,
+  SegmentedControl,
+  Section,
+  Select,
+  ToggleRow,
+} from "@/ui/primitives";
+
+import { AccentSwatches } from "./AccentSwatches";
 
 import type { z } from "zod";
 
@@ -32,12 +42,7 @@ function readSelection(payload: unknown, catalog: AppearanceCatalog) {
 /** Only the active template's settings change; the other template keeps its values. */
 function withActiveSettings(
   selection: AppearanceSelection,
-  patch: Partial<
-    Record<
-      "accent" | "showCarousel" | "showSidebar" | "featuredLayout",
-      string | boolean
-    >
-  >,
+  patch: Partial<Record<"accent" | "showSidebar", string | boolean>>,
 ) {
   const id = selection.websiteTemplate;
 
@@ -73,25 +78,15 @@ function accentLabel(id: string, fallback: string, translate: Translate) {
   }
 }
 
-function layoutLabel(id: string, translate: Translate) {
-  switch (id) {
-    case "lead":
-      return translate("layout.lead");
-    case "balanced":
-      return translate("layout.balanced");
-    case "briefs":
-      return translate("layout.briefs");
-    default:
-      return id;
-  }
-}
-
 export default function AppearanceSettings({
   onChangeAction,
 }: {
   onChangeAction: (selection: AppearanceSelection, dirty: boolean) => void;
 }) {
   const text = useTranslations("settings");
+  // Reading the callback through an effect event keeps the load below tied to `attempt` only: a parent
+  // that passes a new handler on each render must not re-fetch the saved appearance and undo a switch.
+  const reportSelection = useEffectEvent(onChangeAction);
   const [catalog, setCatalog] = useState<AppearanceCatalog>([]);
   const [selection, setSelection] = useState<AppearanceSelection | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -114,7 +109,7 @@ export default function AppearanceSettings({
         const active = readSelection(appearance, templates);
         setCatalog(templates);
         setSelection(active);
-        onChangeAction(active, false);
+        reportSelection(active, false);
       })
       .catch(() => {
         if (!controller.signal.aborted) {
@@ -123,7 +118,7 @@ export default function AppearanceSettings({
       });
 
     return () => controller.abort();
-  }, [attempt, onChangeAction]);
+  }, [attempt]);
 
   const template = catalog.find(({ id }) => id === selection?.websiteTemplate);
   const settings = selection?.templateSettings[selection.websiteTemplate];
@@ -152,8 +147,8 @@ export default function AppearanceSettings({
         <p role="status">{text("appearanceLoading")}</p>
       )}
       {selection && template && settings && (
-        <div className="admin-appearance-settings-form max-w-3xl">
-          <fieldset className="grid min-w-0 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))]">
+        <div className="admin-appearance-settings-form">
+          <div className="admin-settings-info-grid items-start">
             <Select
               label={text("template")}
               fullWidth
@@ -178,82 +173,47 @@ export default function AppearanceSettings({
                 }
               }}
             />
-            <Select
-              label={text("accent")}
-              fullWidth
-              options={template.accents.map(({ id, label }) => ({
-                value: id,
-                label: accentLabel(id, label, text),
-              }))}
-              value={settings.accent}
-              onChangeAction={(value) => {
-                if (template.accents.some(({ id }) => id === value)) {
-                  changeSelection(
-                    withActiveSettings(selection, { accent: value }),
-                  );
-                }
-              }}
-            />
-            <Select
+            <SegmentedControl
+              caption={text("colorMode")}
               label={text("colorMode")}
-              fullWidth
-              options={[
-                { value: "light", label: text("light") },
-                { value: "dark", label: text("dark") },
-                { value: "system", label: text("system") },
-              ]}
               value={selection.colorMode}
-              onChangeAction={(value) => {
-                const mode = AppearanceSchema.shape.colorMode.safeParse(value);
-
-                if (mode.success) {
-                  changeSelection({ ...selection, colorMode: mode.data });
-                }
-              }}
-            />
-          </fieldset>
-          <fieldset className="mt-6 grid min-w-0 gap-3">
-            <Checkbox
-              label={text("featuredCarousel")}
-              checked={settings.showCarousel}
-              onChangeAction={(checked) =>
-                changeSelection(
-                  withActiveSettings(selection, { showCarousel: checked }),
-                )
+              options={[
+                { value: "light", label: text("light"), icon: FiSun },
+                { value: "dark", label: text("dark"), icon: FiMoon },
+                { value: "system", label: text("system"), icon: FiMonitor },
+              ]}
+              onChangeAction={(colorMode) =>
+                changeSelection({ ...selection, colorMode })
               }
             />
-            <Checkbox
-              label={text("sidebar")}
-              checked={settings.showSidebar}
-              onChangeAction={(checked) =>
+          </div>
+          <AccentSwatches
+            label={text("accent")}
+            value={settings.accent}
+            options={template.accents.map(({ id, label, light }) => ({
+              id,
+              label: accentLabel(id, label, text),
+              color: light.accent,
+            }))}
+            onChangeAction={(value) => {
+              if (template.accents.some(({ id }) => id === value)) {
                 changeSelection(
-                  withActiveSettings(selection, { showSidebar: checked }),
-                )
+                  withActiveSettings(selection, { accent: value }),
+                );
               }
-            />
-            {template.featuredLayouts.length > 0 &&
-              "featuredLayout" in settings && (
-                <Select
-                  label={text("featuredLayout")}
-                  fullWidth
-                  options={template.featuredLayouts.map((id) => ({
-                    value: id,
-                    label: layoutLabel(id, text),
-                  }))}
-                  value={settings.featuredLayout}
-                  onChangeAction={(value) => {
-                    if (template.featuredLayouts.some((id) => id === value)) {
-                      changeSelection(
-                        withActiveSettings(selection, {
-                          featuredLayout: value,
-                        }),
-                      );
-                    }
-                  }}
-                />
-              )}
-          </fieldset>
-          <div className="mt-6">
+            }}
+          />
+          <ToggleRow
+            id="appearance-sidebar"
+            label={text("sidebar")}
+            checked={settings.showSidebar}
+            onChangeAction={(checked) =>
+              changeSelection(
+                withActiveSettings(selection, { showSidebar: checked }),
+              )
+            }
+          />
+          <div>
             <AdminButton
               onClick={() =>
                 changeSelection(
@@ -261,6 +221,7 @@ export default function AppearanceSettings({
                 )
               }
             >
+              <FiRotateCcw aria-hidden="true" />
               {text("restoreTemplateDefaults")}
             </AdminButton>
           </div>

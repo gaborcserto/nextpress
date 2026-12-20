@@ -67,7 +67,7 @@ export default function ListFilters({
                   : options[0]?.value
               }
               options={options}
-              className="select-sm"
+
               onChangeAction={(selected) => {
                 const form = formRef.current;
 

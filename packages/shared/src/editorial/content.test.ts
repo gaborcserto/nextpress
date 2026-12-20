@@ -11,6 +11,7 @@ import {
   textDocument,
   isPagePath,
   maxPageDepth,
+  readingMinutesFromContent,
 } from "./content";
 
 describe("rich content contract", () => {
@@ -121,6 +122,36 @@ describe("rich content contract", () => {
     expect(() =>
       serializeRichContent([{ type: "paragraph", children: blocks }]),
     ).toThrow();
+  });
+});
+
+describe("persisted reading time", () => {
+  const words = (count: number) =>
+    Array.from({ length: count }, () => "word").join(" ");
+
+  it("stores no minutes for empty or missing content", () => {
+    expect(readingMinutesFromContent(null)).toBeNull();
+    expect(readingMinutesFromContent("")).toBeNull();
+    expect(
+      readingMinutesFromContent(
+        serializeRichContent([{ type: "paragraph", children: [{ text: "" }] }]),
+      ),
+    ).toBeNull();
+  });
+
+  it("rounds up at the shared 230 words-per-minute rate, with a one-minute minimum", () => {
+    const paragraph = (count: number) =>
+      serializeRichContent([
+        { type: "paragraph", children: [{ text: words(count) }] },
+      ]);
+
+    expect(readingMinutesFromContent(paragraph(1))).toBe(1);
+    expect(readingMinutesFromContent(paragraph(230))).toBe(1);
+    expect(readingMinutesFromContent(paragraph(231))).toBe(2);
+  });
+
+  it("treats legacy or malformed content as literal text instead of failing", () => {
+    expect(readingMinutesFromContent("<p>Hello</p>")).toBe(1);
   });
 });
 

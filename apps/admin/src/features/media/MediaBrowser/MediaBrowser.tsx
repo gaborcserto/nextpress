@@ -47,14 +47,14 @@ import {
   DropdownMenu,
   DropdownTrigger,
 } from "@/ui/primitives/Dropdown";
+import segmentedStyles from "@/ui/primitives/SegmentedControl/SegmentedControl.module.css";
+import { useSegmentIndicator } from "@/ui/primitives/SegmentedControl/useSegmentIndicator";
 import { Tooltip } from "@/ui/primitives/Tooltip/Tooltip";
 
 import { FolderDestination } from "./FolderDestination";
 import styles from "./MediaBrowser.module.css";
-import segmentedStyles from "../MediaLibrary/MediaLibrary.module.css";
 import { MediaThumbnail } from "../MediaThumbnail";
 import { MediaUploads } from "../MediaUploads/MediaUploads";
-import { useSegmentIndicator } from "../useSegmentIndicator";
 
 export const initialMediaQuery = MediaBrowseSchema.parse({});
 
@@ -459,7 +459,7 @@ export function MediaBrowser({
                 name="mime"
                 aria-label={text("format")}
                 defaultValue={query.mime ?? ""}
-                className="select-sm"
+
                 options={[
                   { value: "", label: all ? text("allFiles") : text("any") },
                   ...MediaInputMimeSchema.options.map((mime) => ({
@@ -482,7 +482,7 @@ export function MediaBrowser({
                   name="sort"
                   aria-label={text("sort")}
                   defaultValue={librarySortKey(query)}
-                  className="select-sm"
+
                   options={[
                     { value: "newest", label: text("sortNewest") },
                     { value: "oldest", label: text("sortOldest") },
@@ -500,7 +500,7 @@ export function MediaBrowser({
                   name="sort"
                   aria-label={text("sort")}
                   defaultValue={query.sort}
-                  className="select-sm"
+
                   options={[
                     { value: "createdAt", label: text("createdAt") },
                     { value: "updatedAt", label: text("updatedAt") },

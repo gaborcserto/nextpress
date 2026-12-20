@@ -114,7 +114,6 @@ test("Admin form controls use the browser picker and reflow at large text sizes"
   await expect(listing).toBeFocused();
   await expect(listing).toHaveValue("PAGINATION");
 
-  await page.getByRole("tab", { name: "General" }).click();
   const dateFormat = page.getByRole("combobox", { name: "Date format" });
   await dateFormat.scrollIntoViewIfNeeded();
   await dateFormat.press("Space");
@@ -134,8 +133,6 @@ test("Admin form controls use the browser picker and reflow at large text sizes"
   await capture(page, "date-format-dark-320-large-text");
   await page.keyboard.press("Escape");
   await expect(dateFormat).toBeFocused();
-  await page.getByRole("tab", { name: "Publishing" }).click();
-
   const compactHeight = await listing.evaluate((field) => field.clientHeight);
   await listing.selectOption("LOAD_MORE");
   expect(await listing.evaluate((field) => field.clientHeight)).toBe(
@@ -148,7 +145,7 @@ test("Admin form controls use the browser picker and reflow at large text sizes"
     document.documentElement.style.removeProperty("font-size");
   });
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.getByRole("tab", { name: "Authentication" }).click();
+  await page.locator('[data-slot="oauth"] summary').first().click();
   await page
     .locator("summary")
     .filter({ hasText: /github/i })

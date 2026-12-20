@@ -4,10 +4,9 @@ import { TaxonomyListSchema } from "@nextpress/shared/api-contracts";
 import { pluralCategory } from "@nextpress/shared/i18n";
 import { slugify } from "@nextpress/shared/slugify";
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { FaFolder, FaPlus, FaSave, FaTag, FaTimes } from "react-icons/fa";
 
-import segmentedStyles from "@/features/media/MediaLibrary/MediaLibrary.module.css";
 import { useContentList } from "@/hooks/useContentList";
 import { ApiRequestError, jsonFetcher } from "@/lib/api/client";
 import { useAdminLocale } from "@/lib/i18n/admin-locale";
@@ -39,6 +38,8 @@ import {
   Input,
 } from "@/ui/primitives";
 import { AdminFormDialog } from "@/ui/primitives/AdminDialogHeader/AdminFormDialog";
+import segmentedStyles from "@/ui/primitives/SegmentedControl/SegmentedControl.module.css";
+import { useSegmentIndicator } from "@/ui/primitives/SegmentedControl/useSegmentIndicator";
 import { AdminPageLayout } from "@/ui/shell";
 import { showToast } from "@/ui/utils";
 
@@ -100,43 +101,7 @@ export default function TaxonomyScreen() {
     { type: "TAG" },
   );
   const isCategory = query.values.get("type") === "CATEGORY";
-  const segmentsRef = useRef<HTMLElement>(null);
-
-  useLayoutEffect(() => {
-    const container = segmentsRef.current;
-
-    if (!container) {
-      return;
-    }
-
-    const updateIndicator = () => {
-      const active = container.querySelector<HTMLElement>(
-        '[aria-current="page"]',
-      );
-
-      if (!active) {
-        return;
-      }
-
-      container.style.setProperty("--indicator-left", active.offsetLeft + "px");
-      container.style.setProperty(
-        "--indicator-width",
-        active.offsetWidth + "px",
-      );
-      container.dataset.indicatorReady = "true";
-    };
-    updateIndicator();
-
-    if (typeof ResizeObserver === "undefined") {
-      return;
-    }
-
-    const observer = new ResizeObserver(updateIndicator);
-    observer.observe(container);
-    container.querySelectorAll("a").forEach((link) => observer.observe(link));
-
-    return () => observer.disconnect();
-  }, [isCategory, locale]);
+  const segmentsRef = useSegmentIndicator(isCategory ? "CATEGORY" : "TAG");
   const sortColumn = query.values.get("sort") ?? "name";
   const sortDirection = query.values.get("direction") ?? "asc";
   const heading = translate(
@@ -372,37 +337,31 @@ export default function TaxonomyScreen() {
           className={`${styles.listSurface} shadow-(--shadow-rail) rounded-(--radius-surface)}`}
         >
           <DataListSurface reserveSpace>
-            <ListFilters
-              query={query}
-              fields={fields}
-              searchWidth="responsive"
-              trailingControls={
-                <nav
-                  ref={segmentsRef}
-                  className={`${segmentedStyles.segmented} ${styles.taxonomySegments}`}
-                  aria-label={translate("taxonomy.sections")}
-                >
-                  {taxonomyTypes.map(({ value, label }) => {
-                    const active = (isCategory ? "CATEGORY" : "TAG") === value;
-                    const params = new URLSearchParams(query.values);
-                    params.set("type", value);
-                    params.delete("page");
+            <ListFilters query={query} fields={fields} searchWidth="responsive">
+              <nav
+                ref={segmentsRef}
+                className={segmentedStyles.segmented}
+                aria-label={translate("taxonomy.sections")}
+              >
+                {taxonomyTypes.map(({ value, label }) => {
+                  const active = (isCategory ? "CATEGORY" : "TAG") === value;
+                  const params = new URLSearchParams(query.values);
+                  params.set("type", value);
+                  params.delete("page");
 
-                    return (
-                      <Link
-                        key={value}
-                        href={`/admin/taxonomy?${params}`}
-                        aria-current={active ? "page" : undefined}
-                        className={`${segmentedStyles.segment} ${styles.taxonomySegment}`}
-                        scroll={false}
-                      >
-                        {translate(label)}
-                      </Link>
-                    );
-                  })}
-                </nav>
-              }
-            >
+                  return (
+                    <Link
+                      key={value}
+                      href={`/admin/taxonomy?${params}`}
+                      aria-current={active ? "page" : undefined}
+                      className={segmentedStyles.segment}
+                      scroll={false}
+                    >
+                      {translate(label)}
+                    </Link>
+                  );
+                })}
+              </nav>
               <input
                 type="hidden"
                 name="type"

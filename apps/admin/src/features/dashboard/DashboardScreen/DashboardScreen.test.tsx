@@ -69,6 +69,7 @@ it("summarises content, upcoming publication and drafts with links into the edit
           type: "POST",
           updatedAt: "2026-11-21T09:00:00Z",
           authorName: "Jo",
+          authorImage: null,
           publicationState: "DRAFT",
         },
       ],
@@ -79,6 +80,7 @@ it("summarises content, upcoming publication and drafts with links into the edit
           type: "POST",
           updatedAt: "2026-11-21T09:00:00Z",
           authorName: "Jo",
+          authorImage: null,
           publicationState: "DRAFT",
         },
       ],
@@ -295,6 +297,7 @@ it.each([
       type: "POST",
       updatedAt: "2026-11-21T09:00:00Z",
       authorName: null,
+      authorImage: null,
       publicationState: "DRAFT",
     };
     stubApi(
@@ -326,3 +329,55 @@ it.each([
     }
   },
 );
+
+it("shows each author as a photo, as initials, or as the missing-author fallback", async () => {
+  stubApi(
+    Response.json({
+      ...empty,
+      recentContent: [
+        {
+          id: "photo-post",
+          title: "Photo post",
+          type: "POST",
+          updatedAt: "2026-11-21T09:00:00Z",
+          authorName: "Ada Lovelace",
+          authorImage: "https://images.example.test/ada.png",
+          publicationState: "DRAFT",
+        },
+        {
+          id: "initials-page",
+          title: "Initials page",
+          type: "PAGE",
+          updatedAt: "2026-11-21T08:00:00Z",
+          authorName: "Grace Hopper",
+          authorImage: null,
+          publicationState: "DRAFT",
+        },
+        {
+          id: "orphan-post",
+          title: "Orphan post",
+          type: "POST",
+          updatedAt: "2026-11-21T07:00:00Z",
+          authorName: null,
+          authorImage: null,
+          publicationState: "DRAFT",
+        },
+      ],
+    }),
+  );
+  renderDashboard();
+
+  const photo = await screen.findByRole("img", { name: "Ada Lovelace avatar" });
+  expect(photo.querySelector("img")).toHaveAttribute(
+    "src",
+    "https://images.example.test/ada.png",
+  );
+
+  const initials = screen.getByRole("img", { name: "Grace Hopper avatar" });
+  expect(initials.querySelector("img")).toBeNull();
+  expect(initials).toHaveTextContent("GH");
+
+  const missing = screen.getByRole("img", { name: "No author" });
+  expect(missing.querySelector("img")).toBeNull();
+  expect(missing).toHaveTextContent("?");
+});

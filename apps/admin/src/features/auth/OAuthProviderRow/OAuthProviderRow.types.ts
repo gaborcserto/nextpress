@@ -12,8 +12,6 @@ export type OAuthProviderRowProps = {
   onProviderAction: (provider: Provider) => void | Promise<void>;
   providers?: Provider[];
   compact?: boolean;
-  stacked?: boolean;
-  labelOnMobile?: boolean;
 };
 
 export type ProviderIconMap = Record<

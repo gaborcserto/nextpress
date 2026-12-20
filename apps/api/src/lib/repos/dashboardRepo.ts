@@ -17,7 +17,7 @@ const recentSelect = {
   updatedAt: true,
   publishedAt: true,
   status: true,
-  author: { select: { name: true } },
+  author: { select: { name: true, image: true } },
 } as const;
 const listLimit = 5;
 const draftListLimit = 3;
@@ -29,7 +29,7 @@ type RecentContentRow = {
   updatedAt: Date;
   status: "DRAFT" | "PUBLISHED";
   publishedAt: Date | null;
-  author: { name: string | null } | null;
+  author: { name: string | null; image: string | null } | null;
 };
 
 function toRecentContent(row: RecentContentRow, now: Date) {
@@ -40,6 +40,7 @@ function toRecentContent(row: RecentContentRow, now: Date) {
     updatedAt: updatedAt.toISOString(),
     publicationState: editorialPublicationState(status, publishedAt, now),
     authorName: author?.name ?? null,
+    authorImage: author?.image ?? null,
   };
 }
 

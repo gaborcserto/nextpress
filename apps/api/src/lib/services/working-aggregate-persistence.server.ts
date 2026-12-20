@@ -1,6 +1,9 @@
 import "server-only";
 
-import { pageLayouts } from "@nextpress/shared/content";
+import {
+  pageLayouts,
+  readingMinutesFromContent,
+} from "@nextpress/shared/content";
 import { canonicalEditorialJson } from "@nextpress/shared/editorial-contracts";
 import { documentMime } from "@nextpress/shared/media";
 import { createHash, randomUUID } from "node:crypto";
@@ -18,6 +21,11 @@ import {
 } from "@/lib/validation/working-aggregate";
 
 import { mapEditorialReferenceEdges } from "./editorial-mapping";
+import {
+  homepageCompositionJson,
+  homepageCompositionReferencesMissing,
+} from "./homepage-composition.server";
+import { recordPageRevision } from "./page-revisions.server";
 import {
   assertWorkingAggregateBase,
   captureWorkingAggregate,
@@ -379,6 +387,22 @@ export async function saveWorkingAggregate(
           actor,
         );
 
+        if (command.edit.patch.homepageComposition) {
+          // Composition is a property of the Home page only; references are checked on every draft save.
+          if (edited.snapshot.fields.layout !== pageLayouts.home) {
+            throw new WorkingAggregateConflictError("REFERENCE_CONFLICT");
+          }
+
+          if (
+            await homepageCompositionReferencesMissing(
+              tx,
+              command.edit.patch.homepageComposition,
+            )
+          ) {
+            throw new WorkingAggregateConflictError("REFERENCE_CONFLICT");
+          }
+        }
+
         let aggregate =
           command.operation === "RESET"
             ? captureWorkingAggregate(source)
@@ -624,7 +648,12 @@ export async function saveWorkingAggregate(
                     title: fields.title,
                     slug: fields.slug,
                     content: fields.content,
+                    readingMinutes: readingMinutesFromContent(fields.content),
                     excerpt: fields.excerpt,
+                    editorialLabel: fields.editorialLabel,
+                    homepageComposition: homepageCompositionJson(
+                      fields.homepageComposition,
+                    ),
                     layout: fields.layout,
                     ...(fields.layout === pageLayouts.posts
                       ? { listingTaxonomyId: fields.listingTaxonomyId }
@@ -652,21 +681,23 @@ export async function saveWorkingAggregate(
             });
           }
 
-          await tx.pageRevision.create({
-            data: {
-              pageId: source.id,
-              authorId: actor.id,
+          await recordPageRevision(tx, {
+            pageId: source.id,
+            actorId: actor.id,
+            fields: {
               title: updated.title,
               slug: updated.slug,
               excerpt: updated.excerpt,
               content: updated.content,
               layout: updated.layout,
+              editorialLabel: updated.editorialLabel,
+              homepageComposition: updated.homepageComposition,
               pageDocument: updated.pageDocument,
-              workingVersion: updated.workingVersion,
-              status: updated.status,
-              publishedAt: updated.publishedAt,
-              note: command.operation,
             },
+            status: updated.status,
+            publishedAt: updated.publishedAt,
+            workingVersion: updated.workingVersion,
+            note: command.operation,
           });
           const finalSource = await tx.page.findUniqueOrThrow({
             where: { id: source.id },
@@ -719,6 +750,33 @@ export async function saveWorkingAggregate(
                 ? { supersededReleaseId: current.aggregate.release.id }
                 : {}),
             },
+          });
+        }
+
+        if (!lifecycle) {
+          // Every draft save that changes revision-managed content adds a revision in this transaction.
+          // A restore always adds one, even when it restores the content that is already latest.
+          await recordPageRevision(tx, {
+            pageId: source.id,
+            actorId: actor.id,
+            fields: {
+              title: aggregate.snapshot.fields.title,
+              slug: aggregate.snapshot.fields.slug,
+              excerpt: aggregate.snapshot.fields.excerpt,
+              content: aggregate.snapshot.fields.content,
+              layout: aggregate.snapshot.fields.layout,
+              editorialLabel: aggregate.snapshot.fields.editorialLabel,
+              homepageComposition:
+                aggregate.snapshot.fields.homepageComposition,
+              pageDocument: aggregate.rawPageDocument,
+            },
+            status: "DRAFT",
+            publishedAt: null,
+            workingVersion: source.workingVersion,
+            note: command.operation ?? null,
+            force:
+              command.operation === "RESTORE" ||
+              command.operation === "RESTORE_LEGACY",
           });
         }
 

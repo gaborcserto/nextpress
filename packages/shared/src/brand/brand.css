@@ -1,0 +1,17 @@
+/* Brand colours are fixed and independent of the public template accent. */
+.nextpress-wordmark {
+  --nextpress-brand-orange: #e87524;
+  color: var(--nextpress-wordmark-ink);
+}
+
+.nextpress-wordmark-page {
+  --nextpress-wordmark-ink: light-dark(#000000, #ffffff);
+}
+
+.nextpress-wordmark-inverse {
+  --nextpress-wordmark-ink: #ffffff;
+}
+
+.nextpress-wordmark-dot {
+  color: var(--nextpress-brand-orange);
+}

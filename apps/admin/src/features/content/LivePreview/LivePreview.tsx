@@ -30,6 +30,8 @@ import { Tooltip } from "@/ui/primitives/Tooltip/Tooltip";
 import styles from "./LivePreview.module.css";
 import { slateToString, type SlateLike } from "../editor/editor";
 
+import type { WebsiteTemplateId } from "@nextpress/shared";
+import type { PublicHomepage } from "@nextpress/shared/api-contracts";
 import type { ContentLayout } from "@nextpress/shared/content";
 import type { EditorImage } from "@nextpress/shared/media";
 import type { PageDocument } from "@nextpress/shared/page-document";
@@ -55,6 +57,8 @@ type PreviewValues = {
   gallery?: EditorImage[];
   pageDocument?: PageDocument | null;
 };
+type HomepageDraft = { template: WebsiteTemplateId; homepage: PublicHomepage };
+
 type LivePreviewProps = {
   children?: ReactNode;
   renderHeader?: (previewAction: ReactNode) => ReactNode;
@@ -64,6 +68,8 @@ type LivePreviewProps = {
   values?: PreviewValues;
   snapshot?: PreviewSnapshot;
   privateSnapshot?: PreviewSnapshot;
+  /** Home page only: the unsaved composition resolved for the template the public site uses. */
+  homepageDraft?: HomepageDraft | null;
 };
 
 export default function LivePreview({
@@ -75,6 +81,7 @@ export default function LivePreview({
   snapshot,
   privateSnapshot,
   savedContent,
+  homepageDraft = null,
 }: LivePreviewProps) {
   const text = useTranslations("preview");
   const tooltipId = useId();
@@ -203,6 +210,11 @@ export default function LivePreview({
   }, [fullscreen]);
 
   const currentSnapshot = useRef<PreviewSnapshot | null>(null);
+  const currentHomepageDraft = useRef<HomepageDraft | null>(homepageDraft);
+
+  useEffect(() => {
+    currentHomepageDraft.current = homepageDraft;
+  }, [homepageDraft]);
 
   useEffect(() => {
     const debounce = window.setTimeout(() => {
@@ -319,6 +331,12 @@ export default function LivePreview({
         kind,
         session,
         snapshot: currentSnapshot.current,
+        ...(currentHomepageDraft.current
+          ? {
+              homepageTemplate: currentHomepageDraft.current.template,
+              homepage: currentHomepageDraft.current.homepage,
+            }
+          : {}),
       });
 
       if (!message.success) {

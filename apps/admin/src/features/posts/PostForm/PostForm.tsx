@@ -1,5 +1,6 @@
 "use client";
 
+import { EditorialLabelSchema } from "@nextpress/shared/editorial-label";
 import { slugify } from "@nextpress/shared/slugify";
 import { useState } from "react";
 import { Node, type Descendant } from "slate";
@@ -71,6 +72,7 @@ export default function PostForm({
     return {
       ...built,
       excerpt: normalizeSlateValue(initial.excerpt),
+      editorialLabel: initial.editorialLabel ?? null,
       content: normalizeSlateValue(initial.content),
     } as PostFormValues;
   });
@@ -217,6 +219,51 @@ export default function PostForm({
                       onChangeAction={onSlugChange}
                       onMatchTitleAction={matchTitleSlug}
                     />
+                  </Section>
+                  <Section title={translate("editorialLabel.title")}>
+                    <Field
+                      label={translate("editorialLabel.title")}
+                      htmlFor="post-editorial-label"
+                      hint={translate("editorialLabel.hint")}
+                      span={12}
+                    >
+                      <Select
+                        id="post-editorial-label"
+                        disabled={!!privateEditing}
+                        fullWidth
+                        value={form.editorialLabel ?? ""}
+                        options={[
+                          {
+                            value: "",
+                            label: translate("editorialLabel.none"),
+                          },
+                          {
+                            value: "EXCLUSIVE",
+                            label: translate("editorialLabel.exclusive"),
+                          },
+                          {
+                            value: "OPINION",
+                            label: translate("editorialLabel.opinion"),
+                          },
+                          {
+                            value: "ANALYSIS",
+                            label: translate("editorialLabel.analysis"),
+                          },
+                          {
+                            value: "LIVE",
+                            label: translate("editorialLabel.live"),
+                          },
+                        ]}
+                        onChangeAction={(value) => {
+                          const parsed = EditorialLabelSchema.safeParse(value);
+
+                          setField(
+                            "editorialLabel",
+                            parsed.success ? parsed.data : null,
+                          );
+                        }}
+                      />
+                    </Field>
                   </Section>
                   <Section
                     title={translate("posts.summary")}

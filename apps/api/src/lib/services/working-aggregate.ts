@@ -5,6 +5,7 @@ import {
   canonicalEditorialJson,
   EditorialSnapshotSchema,
 } from "@nextpress/shared/editorial-contracts";
+import { HomepageSettingsSchema } from "@nextpress/shared/homepage-settings";
 import { readPageDocument } from "@nextpress/shared/page-document";
 import { createHash } from "node:crypto";
 
@@ -31,11 +32,31 @@ export type LegacyAggregateSource = Prisma.PageGetPayload<{
   include: { taxonomies: { include: { taxonomy: true } }; gallery: true };
 }>;
 
+/** The reason is kept so callers and clients see the actual conflict, not a generic version conflict. */
 export class WorkingAggregateConflictError extends Error {
-  readonly code = "VERSION_CONFLICT";
+  readonly code: string;
+
+  constructor(code = "VERSION_CONFLICT") {
+    super(code);
+    this.code = code;
+  }
 }
 
 /** Legacy history covers six fields only; retain the current private values for all others. */
+function legacyHomepageComposition(revision: PageRevision) {
+  if (revision.homepageComposition === null) {
+    return null;
+  }
+
+  const parsed = HomepageSettingsSchema.safeParse(revision.homepageComposition);
+
+  if (!parsed.success) {
+    throw new WorkingAggregateConflictError("UNSUPPORTED_LEGACY_REVISION");
+  }
+
+  return parsed.data;
+}
+
 export function restoreLegacyWorkingAggregate(
   current: WorkingAggregate,
   revision: PageRevision,
@@ -71,6 +92,8 @@ export function restoreLegacyWorkingAggregate(
         excerpt: revision.excerpt,
         content: revision.content,
         layout: revision.layout,
+        editorialLabel: revision.editorialLabel,
+        homepageComposition: legacyHomepageComposition(revision),
         pageDocument,
       },
     },

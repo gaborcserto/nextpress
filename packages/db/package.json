@@ -26,6 +26,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "seed": "tsx prisma/seed.ts",
+    "backfill:reading-minutes": "tsx prisma/backfill-reading-minutes.ts",
     "target": "tsx prisma/target.ts",
     "test:coverage": "vitest run --coverage",
     "lint": "node ../../scripts/readability.mjs --verbose && eslint . --max-warnings 0",

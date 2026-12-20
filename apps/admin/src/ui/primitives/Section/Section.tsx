@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { Children, useId } from "react";
 
 import type { SectionProps } from "./Section.types";
 
@@ -16,6 +16,8 @@ export default function Section({
 }: SectionProps) {
   const titleId = useId();
   const plain = variant === "plain";
+  // A panel without body content (for example a disabled announcement) keeps only its header.
+  const hasBody = Children.toArray(children).length > 0;
   const wrap = plain
     ? "rounded-none bg-transparent border-none shadow-none px-0"
     : "admin-surface";
@@ -34,7 +36,7 @@ export default function Section({
           className={
             plain
               ? "mb-3.5 flex items-center justify-between gap-3"
-              : "flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 pb-3 border-b border-(--admin-border-subtle)"
+              : `flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 ${hasBody ? "pb-3 border-b border-(--admin-border-subtle)" : "pb-4"}`
           }
         >
           <div className="min-w-0">
@@ -53,9 +55,11 @@ export default function Section({
           {headerAside}
         </header>
       )}
-      <div className={plain || bodyPadding === "none" ? "" : "p-4 sm:p-6"}>
-        {children}
-      </div>
+      {hasBody && (
+        <div className={plain || bodyPadding === "none" ? "" : "p-4 sm:p-6"}>
+          {children}
+        </div>
+      )}
     </section>
   );
 }

@@ -94,6 +94,8 @@ export const WorkingAggregateEditSchema = z.strictObject({
     slug: true,
     content: true,
     excerpt: true,
+    editorialLabel: true,
+    homepageComposition: true,
     layout: true,
     listingTaxonomyId: true,
     inHeaderMenu: true,

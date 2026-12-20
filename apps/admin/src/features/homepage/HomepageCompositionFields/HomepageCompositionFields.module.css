@@ -1,0 +1,32 @@
+/*
+ * Manual selection opens directly below the configuration strip. Only the panel height changes: the
+ * strip above keeps its position and width. Reduced motion shows the final state immediately.
+ */
+.expand {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-inline-size: 0;
+  animation: expand 180ms ease-out;
+}
+
+.expand > * {
+  min-block-size: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--space-2);
+}
+
+@keyframes expand {
+  from {
+    grid-template-rows: 0fr;
+  }
+
+  to {
+    grid-template-rows: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expand {
+    animation: none;
+  }
+}

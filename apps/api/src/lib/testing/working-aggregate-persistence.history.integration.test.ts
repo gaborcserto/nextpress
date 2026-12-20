@@ -1,3 +1,4 @@
+import { Prisma } from "@nextpress/db/generated/prisma/client";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
@@ -37,6 +38,7 @@ describe.skipIf(!url)("Private aggregate restore and reset history", () => {
       const unsupported = await db.pageRevision.create({
         data: {
           ...historical,
+          homepageComposition: historical.homepageComposition ?? Prisma.DbNull,
           id: randomUUID(),
           pageDocument: '{"version":99,"blocks":[]}',
         },

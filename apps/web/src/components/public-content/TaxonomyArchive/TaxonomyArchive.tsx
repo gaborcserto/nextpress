@@ -89,6 +89,7 @@ export async function TaxonomyArchive(props: TaxonomyArchiveProps) {
       posts={batch.posts}
       page={page}
       hasMore={batch.hasMore}
+      total={batch.total}
       postsPerPage={settings.postsPerPage}
       listingMode="PAGINATION"
     />

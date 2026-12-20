@@ -28,11 +28,6 @@
   background: var(--accent-soft);
 }
 
-.actionsCell {
-  inline-size: 3.5rem;
-  text-align: end;
-}
-
 .statusNote {
   margin: var(--space-1) 0 0;
   color: var(--text-muted);
@@ -58,4 +53,22 @@
 
 .listSurface :global(.admin-filter-toolbar) :global(:is(.input, .select)) {
   --field-edge: var(--toolbar-control-border);
+}
+
+@media (width >= 48rem) {
+  /* A fixed table takes its column widths from the header row. Size the row
+     action column from its three 2rem buttons, 0.25rem gaps and cell padding
+     so it does not receive an equal share of the table width; Title keeps the
+     remaining width. */
+  .table thead th:nth-child(3) {
+    inline-size: 9rem;
+  }
+
+  .table thead th:nth-child(5) {
+    inline-size: 10rem;
+  }
+
+  .table thead th:last-child {
+    inline-size: calc(3 * 2rem + 2 * 0.25rem + 2 * var(--space-4));
+  }
 }

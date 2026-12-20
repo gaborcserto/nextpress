@@ -8,7 +8,12 @@ import {
 import Link from "next/link";
 import { createContext, useContext, useState } from "react";
 
-import { createTranslations, getMessage, getMessages } from "./messages";
+import {
+  createTranslations,
+  getMessage,
+  getMessages,
+  storyCountLabel,
+} from "./messages";
 import { localizedHref, pathLocale } from "./routing";
 
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
@@ -187,4 +192,9 @@ export function LocaleLink({
   }
 
   return <Link {...props} href={destination} onClick={handleClick} />;
+}
+
+/** "1 story" or "2 stories" for a count, in the current locale. Server components render it through this client boundary. */
+export function StoryCount({ count }: { count: number }) {
+  return storyCountLabel(useLocale(), count);
 }

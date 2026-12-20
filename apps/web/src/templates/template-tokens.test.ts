@@ -93,4 +93,6 @@ describe.each(Object.entries(files))("%s tokens", (template, file) => {
       contrast(token(light, "color-text-inverse"), surface),
     ).toBeGreaterThanOrEqual(4.5);
   });
+
+  // Rules are not text, so they need the 3:1 non-text contrast against the page they divide.
 });

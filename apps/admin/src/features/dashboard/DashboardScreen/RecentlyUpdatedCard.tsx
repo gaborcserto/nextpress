@@ -39,6 +39,7 @@ export function RecentlyUpdatedCard({
                 </span>
                 <UserAvatar
                   name={author}
+                  image={item.authorImage}
                   size="sm"
                   ariaLabel={author ? undefined : text("noAuthor")}
                   className={author ? "" : styles.avatarEmpty}

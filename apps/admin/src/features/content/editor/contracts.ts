@@ -1,4 +1,9 @@
 import type { ContentLayout } from "@nextpress/shared/content";
+import type { EditorialLabel } from "@nextpress/shared/editorial-label";
+import type {
+  AdminHomepageSettings,
+  HomepageSettings,
+} from "@nextpress/shared/homepage-settings";
 import type { EditorImage } from "@nextpress/shared/media";
 import type { PageDocument } from "@nextpress/shared/page-document";
 import type { Descendant } from "slate";
@@ -12,6 +17,9 @@ export type ListingKind = "POSTS" | "PRODUCTS" | "EVENTS";
 
 export type PageFormValues = {
   pageDocument?: PageDocument | null;
+  /** Home page composition; present only for the Home layout. */
+  homepageComposition?: HomepageSettings | null;
+  homepageReferences?: AdminHomepageSettings["references"] | null;
   cover?: EditorImage | null;
   /** Read-only record metadata for the details block; never saved back. */
   createdAt?: string;
@@ -50,6 +58,11 @@ export type PostFormValues = {
   slug: string;
   title: string;
   excerpt: Descendant[];
+  /** Optional story label; null when the story has none. */
+  editorialLabel?: EditorialLabel | null;
+  /** Home page composition; present only for the Home layout. */
+  homepageComposition?: HomepageSettings | null;
+  homepageReferences?: AdminHomepageSettings["references"] | null;
   content: Descendant[];
   tags: TagValue[];
   cover: EditorImage | null;

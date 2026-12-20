@@ -201,14 +201,41 @@
   overflow-wrap: anywhere;
 }
 
+.slideTitle a {
+  display: inline-block;
+  transition: transform 0.2s;
+}
+
+.slide:is(:hover, :focus-within) .slideTitle a {
+  transform: translateX(2px);
+}
+
+.slideTitle a:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slideTitle a {
+    transition: none;
+  }
+}
+
+/* Summaries end in an ellipsis at a line limit per breakpoint, so the slide height stays bounded. */
 .slideSummary {
   margin: 0;
   font: 400 18px/1.6 var(--font-prose);
   color: var(--color-text-muted);
   display: -webkit-box;
-  -webkit-line-clamp: 5;
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+@media (max-width: 1000px) {
+  .slideSummary {
+    -webkit-line-clamp: 3;
+  }
 }
 
 @media (max-width: 1000px) {
@@ -255,4 +282,10 @@
   .textOnly {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Editorial label: the Minimal accent, kept as quiet text beside the category. */
+.label {
+  color: var(--accent-text, inherit);
+  font-weight: 600;
 }

@@ -57,6 +57,8 @@ function revision(overrides: Partial<PageRevision> = {}): PageRevision {
     title: "Historical title",
     slug: "original-slug",
     excerpt: null,
+    editorialLabel: null,
+    homepageComposition: null,
     content: "<p>Original bytes</p>",
     pageDocument: JSON.stringify(document),
     workingVersion: 2,

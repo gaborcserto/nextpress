@@ -1,5 +1,6 @@
 "use client";
 
+import { NextPressWordmark } from "@nextpress/shared/brand";
 import { isServiceUnavailable } from "@nextpress/shared/service-unavailable";
 
 import styles from "@/components/public-status/PublicStatus.module.css";
@@ -19,7 +20,7 @@ export default function PublicError({
     <main className={styles.page}>
       <section className={styles.content} aria-labelledby="error-title">
         <p className={styles.brand}>
-          nextpress<span>.</span>
+          <NextPressWordmark tone="page" />
         </p>
         <p className={styles.code}>{unavailable ? "503" : "500"}</p>
         <h1 id="error-title" className={styles.message}>

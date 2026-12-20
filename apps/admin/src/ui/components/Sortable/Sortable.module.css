@@ -1,0 +1,156 @@
+/* Shared reorderable row surface: the Menus item rows and the homepage selection rows use these. */
+.row {
+  position: relative;
+  min-inline-size: 0;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-control);
+  transition:
+    transform 150ms ease,
+    border-color 150ms ease;
+}
+
+.row[data-status="published"] {
+  border-color: color-mix(
+    in srgb,
+    var(--status-success-text) 24%,
+    var(--surface-border)
+  );
+}
+
+/* Titles carry the publication colour, shared by Menus items and homepage selections. */
+.row[data-status="published"] .title {
+  color: var(--status-success-text);
+}
+
+.row[data-status="draft"] .title {
+  color: var(--status-warning-text);
+}
+
+.header {
+  display: flex;
+  min-block-size: 3.25rem;
+  min-inline-size: 0;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-rail);
+}
+
+.row[data-status="published"] .header {
+  background: var(--status-success-bg);
+}
+
+/* Drag handle: a bare icon with no border, coloured by publication status like the row title. */
+.handle {
+  display: inline-flex;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.handle:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+}
+
+.row[data-status="published"] .handle {
+  color: var(--status-success-text);
+}
+
+.row[data-status="draft"] .handle {
+  color: var(--status-warning-text);
+}
+
+.dropPlaceholder {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  border: 2px dashed var(--focus-color);
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+}
+
+/* Disclosure chevron: rotates when the row is open and sits before the trailing removal action. */
+.expansionIcon {
+  flex: none;
+  order: 6;
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--text-muted);
+  transition: transform 150ms ease;
+}
+
+.row > details[open] > summary > .expansionIcon {
+  transform: rotate(180deg);
+}
+
+/* Removing an item from a collection is not deletion, so the default stays subtle. */
+/*
+ * Removal action: a neutral X that becomes a compact solid danger square on hover and press. The
+ * button keeps its full-size target; the square is a 24px layer drawn behind the centred icon.
+ */
+.row .remove {
+  position: relative;
+  flex: none;
+  order: 7;
+  background: transparent;
+  color: var(--text-muted);
+  transition: color 140ms ease;
+}
+
+.row .remove::before {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  translate: -50% -50%;
+  border-radius: var(--radius-tight);
+  background: transparent;
+  content: "";
+  transition: background-color 140ms ease;
+}
+
+.row .remove > svg {
+  position: relative;
+  z-index: 1;
+}
+
+@media (hover: hover) {
+  .row .remove:hover {
+    color: var(--palette-white);
+  }
+
+  .row .remove:hover::before {
+    background: var(--danger-fill);
+  }
+}
+
+.row .remove:active {
+  color: var(--palette-white);
+}
+
+.row .remove:active::before {
+  background: color-mix(in srgb, var(--danger-fill) 80%, black);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row,
+  .expansionIcon,
+  .row .remove,
+  .row .remove::before {
+    transition: none;
+  }
+}

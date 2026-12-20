@@ -11,6 +11,13 @@ import {
   RichDocumentSchema,
 } from "./editorial/content";
 import { PageDocumentSchema } from "./editorial/page-document";
+import { EditorialLabelSchema } from "./editorial-label";
+import {
+  AdminHomepageSettingsSchema,
+  FEATURED_LAYOUTS,
+  HOMEPAGE_LIMITS,
+  HomepageSettingsSchema,
+} from "./homepage-settings";
 import {
   EditorImageSchema,
   GalleryIdsSchema,
@@ -56,6 +63,7 @@ const contentWriteFields = {
   inHeaderMenu: z.boolean(),
   inFooterMenu: z.boolean(),
   publishedAt: z.iso.datetime({ offset: true }).nullable(),
+  editorialLabel: EditorialLabelSchema.nullable(),
 };
 
 /** Create PAGE / POST */
@@ -71,6 +79,8 @@ export const PageSchema = z.object({
   inHeaderMenu: contentWriteFields.inHeaderMenu.optional(),
   inFooterMenu: contentWriteFields.inFooterMenu.optional(),
   publishedAt: contentWriteFields.publishedAt.optional(),
+  editorialLabel: contentWriteFields.editorialLabel.optional(),
+  homepageComposition: HomepageSettingsSchema.nullable().optional(),
   coverId: MediaIdSchema.nullable().optional(),
   pageDocument: PageDocumentSchema.optional(),
   galleryIds: GalleryIdsSchema.optional(),
@@ -97,6 +107,8 @@ export const PageUpdateSchema = z.object({
   inHeaderMenu: contentWriteFields.inHeaderMenu.optional(),
   inFooterMenu: contentWriteFields.inFooterMenu.optional(),
   publishedAt: contentWriteFields.publishedAt.optional(),
+  editorialLabel: contentWriteFields.editorialLabel.optional(),
+  homepageComposition: HomepageSettingsSchema.nullable().optional(),
 
   tagIds: TagIdsSchema.removeDefault().optional(),
 });
@@ -197,6 +209,7 @@ const editorialFields = {
   status: z.enum(["DRAFT", "PUBLISHED"]),
   slug: z.string(),
   title: z.string(),
+  editorialLabel: EditorialLabelSchema.nullable().optional(),
   content: RichBlocksSchema,
   tags: z.array(TagSchema),
   pageDocument: PageDocumentSchema.nullable().optional(),
@@ -213,6 +226,11 @@ export const EditorialPostSchema = z.object({
 });
 export const EditorialPageSchema = z.object({
   ...editorialFields,
+  // Present for the Home layout only; null for every other page.
+  homepageComposition: HomepageSettingsSchema.nullable().optional(),
+  homepageReferences: AdminHomepageSettingsSchema.shape.references
+    .nullable()
+    .optional(),
   cover: EditorImageSchema.nullable().optional(),
   gallery: z.array(EditorImageSchema).optional(),
   publishedAt: date.nullable(),
@@ -284,6 +302,17 @@ export const ContentListSchema = ListPaginationSchema.extend({
       title: z.string(),
       excerpt: nullableString,
       authorName: nullableString.optional(),
+      cover: z
+        .object({
+          id: z.string(),
+          url: z.string(),
+          alt: nullableString,
+          mime: z.string(),
+          width: z.number().int().nullable(),
+          height: z.number().int().nullable(),
+        })
+        .nullable()
+        .optional(),
       createdAt: date.optional(),
       updatedAt: date,
       workingVersion: z.number().int().nonnegative(),
@@ -309,6 +338,8 @@ const dashboardRecentContent = dashboardContent.extend({
   updatedAt: date,
   publicationState,
   authorName: nullableString,
+  // Profile image of the author, when the account has one; the avatar falls back to initials.
+  authorImage: nullableString,
 });
 export const DashboardSummarySchema = z.object({
   posts: z.object({ total: count, published: count }),
@@ -396,10 +427,13 @@ const readingTime = z.number().int().positive().nullable().optional();
 export const PublicPostSummarySchema = z.strictObject({
   ...publicSummary,
   readingMinutes: readingTime,
+  // Optional so older payloads still parse; null or absent means no label.
+  editorialLabel: EditorialLabelSchema.nullable().optional(),
   cover: PublicCoverSchema.optional(),
 });
 export const PublicContentSchema = z.strictObject({
   canonicalPath: z.string().startsWith("/").optional(),
+  editorialLabel: EditorialLabelSchema.nullable().optional(),
   pageType: PageTypeSchema.optional(),
   gallery: z.array(GalleryImageSchema).max(maxGalleryImages).optional(),
   gifMediaIds: z.array(MediaIdSchema).optional(),
@@ -442,6 +476,8 @@ export const PublicContentIndexSchema = z.strictObject({
 export const PublicPostBatchSchema = z.strictObject({
   posts: z.array(PublicPostSummarySchema),
   hasMore: z.boolean(),
+  // Total published posts matching the request filter, for numbered pagination.
+  total: z.number().int().nonnegative(),
 });
 /** The stories immediately before (newer) and after (older) a published post, in list order. */
 export const PublicPostNeighboursSchema = z.strictObject({
@@ -451,22 +487,40 @@ export const PublicPostNeighboursSchema = z.strictObject({
 export const PublicTaxonomyBatchSchema = PublicPostBatchSchema.extend({
   taxonomy: PublicTaxonomySchema,
 });
+/** A taxonomy definition with the number of publicly visible posts assigned to it. */
+const PublicTaxonomyDirectoryEntrySchema = (type: "TAG" | "CATEGORY") =>
+  PublicTaxonomySchema.extend({
+    type: z.literal(type),
+    slug: PublicTaxonomyParamsSchema.shape.slug,
+    postCount: z.number().int().min(1),
+  });
 export const PublicTagBatchSchema = z.strictObject({
   tags: z
-    .array(
-      PublicTaxonomySchema.extend({
-        type: z.literal("TAG"),
-        slug: PublicTaxonomyParamsSchema.shape.slug,
-      }),
-    )
+    .array(PublicTaxonomyDirectoryEntrySchema("TAG"))
     .max(MAX_POSTS_PER_PAGE),
   hasMore: z.boolean(),
+  total: z.number().int().nonnegative(),
+});
+export const PublicCategoryBatchSchema = z.strictObject({
+  categories: z
+    .array(PublicTaxonomyDirectoryEntrySchema("CATEGORY"))
+    .max(MAX_POSTS_PER_PAGE),
+  hasMore: z.boolean(),
+  total: z.number().int().nonnegative(),
 });
 const navigationItem = z.strictObject({ slug: z.string(), title: z.string() });
 export const PublicNavigationSchema = z.strictObject({
   header: z.array(navigationItem),
   footer: z.array(navigationItem),
 });
+/** Public announcement; null text or link means the field is absent. */
+export const PublicAnnouncementSchema = z.strictObject({
+  text: z.string(),
+  linkLabel: z.string().nullable(),
+  linkUrl: z.string().nullable(),
+  dismissible: z.boolean(),
+});
+
 export const PublicSiteSettingsSchema = z.strictObject({
   dateTime: SiteDateTimeSchema.optional(),
   appearance: PublicAppearanceSchema.optional(),
@@ -474,6 +528,8 @@ export const PublicSiteSettingsSchema = z.strictObject({
   siteDescription: z.string(),
   postListingMode: PostListingModeSchema,
   postsPerPage: z.number().int().min(1).max(MAX_POSTS_PER_PAGE),
+  // Optional so payloads from before announcements still parse.
+  announcement: PublicAnnouncementSchema.nullable().optional(),
 });
 export const PublicPaginationSchema = z.object({
   limit: z.coerce
@@ -609,3 +665,52 @@ export const PageHierarchyMutationSchema = z.strictObject({
   previousParentId: hierarchyPageId.nullable(),
   previousSiblingOrder: z.number().int().nonnegative(),
 });
+
+/**
+ * Editorial homepage composition. Selection, exclusion and visibility are resolved on the
+ * server; templates only choose which sections to render.
+ */
+/**
+ * A carousel page slide. Pages carry only the title and cover: no summary, category, date, author
+ * or reading time, which belong to posts.
+ */
+export const PublicPageSlideSchema = z.strictObject({
+  kind: z.literal("PAGE"),
+  slug: z.string(),
+  title: z.string(),
+  layout: z.enum(["STANDARD", "GALLERY"]),
+  cover: PublicCoverSchema.optional(),
+});
+export type PublicPageSlide = z.infer<typeof PublicPageSlideSchema>;
+
+export const PublicHomepageSchema = z.strictObject({
+  // Layout of the featured group for the Magazine template; the other template ignores it.
+  featuredLayout: z.enum(FEATURED_LAYOUTS),
+  carousel: z
+    .array(
+      z.discriminatedUnion("kind", [
+        PublicPostSummarySchema.extend({ kind: z.literal("POST") }),
+        PublicPageSlideSchema,
+      ]),
+    )
+    .max(HOMEPAGE_LIMITS.carouselSlides.max),
+  featured: z.array(PublicPostSummarySchema).max(HOMEPAGE_LIMITS.featuredPicks),
+  latest: z
+    .array(PublicPostSummarySchema)
+    .max(HOMEPAGE_LIMITS.latestStories.max),
+  categories: z
+    .array(
+      z.strictObject({
+        taxonomy: PublicTaxonomySchema.extend({ type: z.literal("CATEGORY") }),
+        posts: z
+          .array(PublicPostSummarySchema)
+          .max(HOMEPAGE_LIMITS.categoryStories),
+      }),
+    )
+    .max(HOMEPAGE_LIMITS.categorySections),
+  ticker: z
+    .array(z.strictObject({ slug: z.string(), title: z.string() }))
+    .max(HOMEPAGE_LIMITS.tickerHeadlines),
+  announcement: PublicAnnouncementSchema.nullable(),
+});
+export type PublicHomepage = z.infer<typeof PublicHomepageSchema>;

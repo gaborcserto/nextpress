@@ -32,7 +32,12 @@ export type PreviewAppearance = Pick<
 > &
   Pick<
     HomeProps,
-    "siteName" | "siteDescription" | "posts" | "tagBatch" | "settings"
+    | "siteName"
+    | "siteDescription"
+    | "homepage"
+    | "tagBatch"
+    | "categoryBatch"
+    | "settings"
   > & { websiteTemplate: WebsiteTemplateId };
 
 function PreviewDocumentListing({
@@ -137,6 +142,7 @@ function PreviewPostsPage({
       page={result?.page ?? 1}
       posts={batch?.posts ?? []}
       hasMore={batch?.hasMore ?? false}
+      total={batch?.total}
       previewNavigation={navigation}
     >
       <PostCover title={snapshot.title} cover={previewCover(snapshot.cover)} />
@@ -161,10 +167,13 @@ export function PreviewPageContent({
   adminOrigin,
   snapshot,
   appearance,
+  homepage,
 }: {
   adminOrigin: string;
   snapshot: LivePreviewSnapshot;
   appearance: PreviewAppearance;
+  /** Home page draft resolved for this template; the published homepage is used when absent. */
+  homepage?: HomeProps["homepage"];
 }) {
   const type = resolvePageType(snapshot.layout);
   const views = previewViews[appearance.websiteTemplate];
@@ -189,7 +198,7 @@ export function PreviewPageContent({
 
   if (type === "home") {
     return (
-      <views.Home {...appearance}>
+      <views.Home {...appearance} homepage={homepage ?? appearance.homepage}>
         <HomeEditorialContent
           content={snapshot.content}
           mediaOrigin={adminOrigin}

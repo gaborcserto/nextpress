@@ -1,12 +1,14 @@
+import { EditorialLabel } from "@/components/public-content/EditorialLabel";
 import {
   hasCoverImage,
   PostCover,
 } from "@/components/public-content/PostCover";
-import { PostTaxonomies } from "@/components/public-content/PostTaxonomies";
 import { publicContentPath } from "@/lib/content/routes";
 import { LocaleLink as Link, LocalizedDate, UiText } from "@/lib/i18n/client";
 
 import styles from "./MagazineStory.module.css";
+
+import type { PublicPageSlide } from "@nextpress/shared/api-contracts";
 
 import type { PublicPostSummary } from "@/lib/content/public-content.server";
 
@@ -33,7 +35,17 @@ function Byline({ post }: { post: PublicPostSummary }) {
 function Eyebrow({ post }: { post: PublicPostSummary }) {
   const category = post.taxonomies.find(({ type }) => type === "CATEGORY");
 
-  return category ? <p className={styles.eyebrow}>{category.name}</p> : null;
+  if (!category && !post.editorialLabel) {
+    return null;
+  }
+
+  return (
+    <p className={styles.eyebrow}>
+      {category ? category.name : null}
+      {category && post.editorialLabel ? " · " : null}
+      <EditorialLabel label={post.editorialLabel} className={styles.label} />
+    </p>
+  );
 }
 
 /** Lead story: a headline band over a wide photograph, the principal editorial entry. */
@@ -125,7 +137,6 @@ export function MagazineCard({
           <p className={styles.cardSummary}>{post.summary}</p>
         ) : null}
         <Byline post={post} />
-        <PostTaxonomies taxonomies={post.taxonomies} />
       </div>
     </article>
   );
@@ -153,6 +164,36 @@ export function MagazinePostCards({ posts }: { posts: PublicPostSummary[] }) {
 }
 
 /** Carousel slide: the headline band sits over the photograph's lower edge. */
+/**
+ * A carousel slide for a standard or gallery page: the cover and title only. Without a cover the
+ * title fills the slide, as it does for a post.
+ */
+export function MagazinePageSlide({ page }: { page: PublicPageSlide }) {
+  return (
+    <article
+      className={hasCoverImage(page.cover) ? styles.slide : styles.slideText}
+    >
+      <PostCover
+        cover={page.cover}
+        title={page.title}
+        card
+        eager
+        className={styles.slideMedia}
+      />
+      <div className={styles.slideCopy}>
+        <h2 className={styles.slideTitle}>
+          <Link
+            className={styles.band}
+            href={publicContentPath("PAGE", page.slug)}
+          >
+            {page.title}
+          </Link>
+        </h2>
+      </div>
+    </article>
+  );
+}
+
 export function MagazineSlide({ post }: { post: PublicPostSummary }) {
   // Without a photograph the headline fills the slide and is centred vertically, not placed in an empty media column.
   return (

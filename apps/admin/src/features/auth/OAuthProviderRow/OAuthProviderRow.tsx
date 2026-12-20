@@ -31,8 +31,6 @@ export function OAuthProviderRow({
   onProviderAction,
   providers = ["facebook", "google", "github"],
   compact = false,
-  stacked = false,
-  labelOnMobile = false,
 }: OAuthProviderRowProps) {
   const [loading, setLoading] = useState<Provider | null>(null);
 
@@ -51,22 +49,15 @@ export function OAuthProviderRow({
   };
 
   const iconSize = compact ? 18 : 20;
-  const itemSize = compact ? "h-11 min-w-[72px]" : "h-12 min-w-[88px]";
 
   return (
-    <div
-      className={
-        stacked
-          ? "mb-2 flex flex-col items-center gap-2"
-          : "mb-2 flex flex-wrap items-center justify-center gap-3"
-      }
-    >
+    <div className="mb-2 flex w-full flex-col gap-2">
       {providers.map((provider) => {
         const Icon = ICONS[provider];
         const isLoading = loading === provider;
 
         return (
-          <div key={provider} className="flex items-center justify-center">
+          <div key={provider} className="w-full">
             <AdminAsyncButton
               aria-label={provider}
               icon={() => <Icon size={iconSize} />}
@@ -74,9 +65,8 @@ export function OAuthProviderRow({
               loading={isLoading}
               className={[
                 "rounded-xl border border-(--surface-border) bg-(--surface-bg)",
-                "hover:bg-(--surface-subtle) transition-colors",
-                "flex items-center justify-center",
-                itemSize,
+                "hover:bg-(--surface-subtle) motion-safe:transition-colors",
+                "flex h-11 w-full items-center justify-center",
                 "px-5",
                 "shadow-sm",
               ].join(" ")}
@@ -85,11 +75,7 @@ export function OAuthProviderRow({
               size={compact ? "sm" : "md"}
               disabled={loading !== null}
             >
-              {labelOnMobile && (
-                <span className="ml-2 text-sm sm:hidden capitalize">
-                  {provider}
-                </span>
-              )}
+              <span className="ml-2 text-sm capitalize">{provider}</span>
             </AdminAsyncButton>
           </div>
         );

@@ -1,6 +1,7 @@
 "use client";
 
 import { pageLayouts } from "@nextpress/shared/content";
+import { DEFAULT_HOMEPAGE_SETTINGS } from "@nextpress/shared/homepage-settings";
 import { slugify } from "@nextpress/shared/slugify";
 import { useState } from "react";
 import { FaLock } from "react-icons/fa";
@@ -20,6 +21,11 @@ import {
 } from "@/features/content/private-drafts/PrivateDraftStatus";
 import PublicationDatePicker from "@/features/content/PublicationDatePicker/PublicationDatePicker";
 import { SlugField } from "@/features/content/SlugField";
+import { HomepageCompositionFields } from "@/features/homepage/HomepageCompositionFields/HomepageCompositionFields";
+import { HomepageSidebarFields } from "@/features/homepage/HomepageCompositionFields/HomepageSidebarFields";
+import { useDraftHomepage } from "@/features/homepage/useDraftHomepage";
+import { useHomepageSources } from "@/features/homepage/useHomepageSources";
+import { useWebsiteTemplate } from "@/features/homepage/useWebsiteTemplate";
 import { DocumentImageField } from "@/features/media/editor-fields/DocumentImageField";
 import {
   CoverMediaField,
@@ -143,6 +149,15 @@ export default function PageForm({
     Boolean(entityId) &&
     initial.type === pageLayouts.posts &&
     initial.slug === "posts";
+  // The Home page is served at the site root, so its URL is not editable and its cover and tags are not shown.
+  const isHomePage = form.type === pageLayouts.home;
+  const homepageDraft = useDraftHomepage(
+    isHomePage ? (form.homepageComposition ?? DEFAULT_HOMEPAGE_SETTINGS) : null,
+  );
+  const website = useWebsiteTemplate(isHomePage);
+  const homepageSources = useHomepageSources(
+    form.homepageReferences ?? { posts: [], categories: [] },
+  );
 
   if (privateDraft?.recovering) {
     return (
@@ -167,6 +182,7 @@ export default function PageForm({
           id={entityId}
           savedContent={initial}
           privateSnapshot={privateDraft?.savedPreview}
+          homepageDraft={homepageDraft}
           values={form}
           renderHeader={(preview) => (
             <EditorActions
@@ -233,11 +249,13 @@ export default function PageForm({
                         value={form.slug}
                         error={fieldErrors.slug}
                         customized={slugEdited}
-                        readOnly={protectedSlug}
+                        readOnly={protectedSlug || isHomePage}
                         lockedReason={
                           protectedSlug
                             ? translate("pages.fixedForSystem")
-                            : undefined
+                            : isHomePage
+                              ? translate("pages.homeUrlFixed")
+                              : undefined
                         }
                         onChangeAction={onSlugChange}
                         onMatchTitleAction={matchTitleSlug}
@@ -263,6 +281,20 @@ export default function PageForm({
                     </div>
                   </Section>
 
+                  {isHomePage && (
+                    <HomepageCompositionFields
+                      value={
+                        form.homepageComposition ?? DEFAULT_HOMEPAGE_SETTINGS
+                      }
+                      sources={homepageSources}
+                      website={website}
+                      disabled={!!privateEditing}
+                      onChangeAction={(next) =>
+                        setField("homepageComposition", next)
+                      }
+                    />
+                  )}
+
                   {form.type === pageLayouts.gallery && (
                     <Section title={translate("media.gallery")}>
                       <GalleryMediaField
@@ -273,7 +305,14 @@ export default function PageForm({
                     </Section>
                   )}
 
-                  <Section title={translate("content.body")} bodyPadding="none">
+                  <Section
+                    title={
+                      isHomePage
+                        ? translate("homepage.introduction")
+                        : translate("content.body")
+                    }
+                    bodyPadding="none"
+                  >
                     {!privateEditing && form.pageDocument !== undefined ? (
                       <DocumentImageField
                         value={form.pageDocument}
@@ -427,22 +466,39 @@ export default function PageForm({
                       {initial.authorName ?? translate("content.unassigned")}
                     </p>
                   </Section>
-                  <Section title={translate("media.cover")}>
-                    <CoverMediaField
-                      value={form.cover}
-                      onChange={(media) => setField("cover", media)}
-                      readOnly={Boolean(privateEditing)}
+                  {isHomePage && (
+                    <HomepageSidebarFields
+                      value={
+                        form.homepageComposition ?? DEFAULT_HOMEPAGE_SETTINGS
+                      }
+                      sources={homepageSources}
+                      website={website}
+                      disabled={!!privateEditing}
+                      onChangeAction={(next) =>
+                        setField("homepageComposition", next)
+                      }
                     />
-                  </Section>
-                  <Section title={translate("taxonomy.tags")} titleHidden>
-                    <TagsField
-                      value={form.tags}
-                      onChangeAction={(tags) => setField("tags", tags)}
-                      loadOptionsAction={loadTagOptionsAction}
-                      createTagAction={createTagAction}
-                      persist={false}
-                    />
-                  </Section>
+                  )}
+                  {!isHomePage && (
+                    <>
+                      <Section title={translate("media.cover")}>
+                        <CoverMediaField
+                          value={form.cover}
+                          onChange={(media) => setField("cover", media)}
+                          readOnly={Boolean(privateEditing)}
+                        />
+                      </Section>
+                      <Section title={translate("taxonomy.tags")} titleHidden>
+                        <TagsField
+                          value={form.tags}
+                          onChangeAction={(tags) => setField("tags", tags)}
+                          loadOptionsAction={loadTagOptionsAction}
+                          createTagAction={createTagAction}
+                          persist={false}
+                        />
+                      </Section>
+                    </>
+                  )}
                   <EditorDetails
                     id={entityId}
                     createdAt={initial.createdAt}

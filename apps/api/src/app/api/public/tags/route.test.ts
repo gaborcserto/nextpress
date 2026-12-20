@@ -1,16 +1,21 @@
 import { PublicTagBatchSchema } from "@nextpress/shared/api-contracts";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { findMany } = vi.hoisted(() => ({ findMany: vi.fn() }));
-vi.mock("@nextpress/db", () => ({ prisma: { taxonomy: { findMany } } }));
+const { count, findMany } = vi.hoisted(() => ({
+  count: vi.fn(),
+  findMany: vi.fn(),
+}));
+vi.mock("@nextpress/db", () => ({
+  prisma: { taxonomy: { count, findMany } },
+}));
 
 import { GET } from "./route";
 
 const tag = {
-  type: "TAG",
   slug: "accessibility",
   name: "Accessibility",
   id: "private-id",
+  _count: { pages: 3 },
 };
 
 const request = (query = "") =>
@@ -19,34 +24,56 @@ const request = (query = "") =>
 beforeEach(() => {
   vi.resetAllMocks();
   findMany.mockResolvedValue([tag]);
+  count.mockResolvedValue(1);
 });
 
-it("selects unique tags from published posts, with bounded ordered projection", async () => {
+it("lists published tags with visible post counts, without private identifiers", async () => {
   const response = await GET(request("?limit=2&offset=4"));
   const body = await response.json();
   expect(response.status).toBe(200);
   expect(response.headers.get("Cache-Control")).toBe("no-store");
   expect(PublicTagBatchSchema.safeParse(body).success).toBe(true);
   expect(JSON.stringify(body)).not.toContain("private-id");
-  expect(findMany).toHaveBeenCalledWith({
-    where: {
-      type: "TAG",
-      pages: {
-        some: {
-          page: {
-            type: "POST",
-            status: "PUBLISHED",
-            publishedAt: { not: null, lte: expect.any(Date) },
-          },
-        },
+  expect(body).toEqual({
+    tags: [
+      {
+        type: "TAG",
+        slug: "accessibility",
+        name: "Accessibility",
+        postCount: 3,
       },
-    },
+    ],
+    hasMore: false,
+    total: 1,
+  });
+});
+
+it("counts and lists only tags with publicly visible posts, using the shared publication boundary", async () => {
+  await GET(request("?limit=2&offset=4"));
+
+  const publishedPosts = {
+    type: "POST",
+    status: "PUBLISHED",
+    publishedAt: { not: null, lte: expect.any(Date) },
+  };
+  const where = {
+    type: "TAG",
+    pages: { some: { page: publishedPosts } },
+  };
+  expect(findMany).toHaveBeenCalledWith({
+    where,
     orderBy: { slug: "asc" },
     take: 3,
     skip: 4,
-    select: { type: true, slug: true, name: true },
+    select: {
+      slug: true,
+      name: true,
+      _count: { select: { pages: { where: { page: publishedPosts } } } },
+    },
   });
+  expect(count).toHaveBeenCalledWith({ where });
 });
+
 it.each([
   "?limit=0",
   "?limit=51",
@@ -59,70 +86,32 @@ it.each([
   expect((await GET(request(query))).status).toBe(400);
   expect(findMany).not.toHaveBeenCalled();
 });
-it("does not list draft-only, scheduled-only, page-only or unassigned tags", async () => {
-  findMany.mockImplementation(
-    async (args: { where: unknown; take: number; skip: number }) => {
-      expect(args.where).toEqual({
-        type: "TAG",
-        pages: {
-          some: {
-            page: {
-              type: "POST",
-              status: "PUBLISHED",
-              publishedAt: { not: null, lte: expect.any(Date) },
-            },
-          },
-        },
-      });
-      const visible = {
-        type: "POST",
-        status: "PUBLISHED",
-        publishedAt: new Date("2025-01-01"),
-      };
-      const records = [
-        { ...tag, pages: [visible, visible] },
-        { ...tag, slug: "draft", pages: [{ ...visible, status: "DRAFT" }] },
-        {
-          ...tag,
-          slug: "scheduled",
-          pages: [{ ...visible, publishedAt: new Date("2999-01-01") }],
-        },
-        { ...tag, slug: "page-only", pages: [{ ...visible, type: "PAGE" }] },
-        { ...tag, slug: "unassigned", pages: [] },
-      ];
 
-      return records
-        .filter((item) =>
-          item.pages.some(
-            (page) =>
-              page.type === "POST" &&
-              page.status === "PUBLISHED" &&
-              page.publishedAt <= new Date(),
-          ),
-        )
-        .slice(args.skip, args.skip + args.take);
-    },
-  );
-  const body = await (await GET(request())).json();
-  expect(body.tags.map((item: { slug: string }) => item.slug)).toEqual([
-    "accessibility",
-  ]);
-});
-it("paginates large collections, returns real empty results and propagates failures", async () => {
+it("reports whether another bounded batch exists and the total number of tags", async () => {
   findMany.mockResolvedValueOnce(
     Array.from({ length: 13 }, (_, index) => ({
       ...tag,
       slug: `tag-${index}`,
     })),
   );
-  const largeBatch = await (await GET(request("?limit=12"))).json();
-  expect(largeBatch.tags).toHaveLength(12);
-  expect(largeBatch.hasMore).toBe(true);
+  count.mockResolvedValueOnce(13);
+
+  const batch = await (await GET(request("?limit=12"))).json();
+
+  expect(batch.tags).toHaveLength(12);
+  expect(batch.hasMore).toBe(true);
+  expect(batch.total).toBe(13);
+});
+
+it("returns a real empty result and never exposes database failures", async () => {
   findMany.mockResolvedValueOnce([]);
+  count.mockResolvedValueOnce(0);
   expect(await (await GET(request())).json()).toEqual({
     tags: [],
     hasMore: false,
+    total: 0,
   });
+
   findMany.mockRejectedValueOnce(new Error("private-db-info"));
   const response = await GET(request());
   expect(response.status).toBe(500);

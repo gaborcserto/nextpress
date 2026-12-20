@@ -169,7 +169,6 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--layout-gap);
   align-items: start;
-  margin-block-end: 64px;
 }
 
 .layout[data-sidebar="true"] {

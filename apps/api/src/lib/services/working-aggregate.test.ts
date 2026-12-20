@@ -1,4 +1,5 @@
 import { ContentLayoutSchema } from "@nextpress/shared/content";
+import { DEFAULT_HOMEPAGE_SETTINGS } from "@nextpress/shared/homepage-settings";
 import { describe, expect, it, vi } from "vitest";
 
 import { WorkingAggregateSchema } from "@/lib/validation/working-aggregate";
@@ -50,6 +51,9 @@ function source(
     title: "Original",
     slug: "original",
     content: "<p>Legacy bytes</p>",
+    readingMinutes: 1,
+    editorialLabel: null,
+    homepageComposition: null,
     excerpt: null,
     pageDocument: '{ "version": 1, "blocks": [] }',
     layout: "EVENT_PAGE",
@@ -122,6 +126,8 @@ describe("inactive working aggregate preparation", () => {
       workingVersion: 1,
       status: "DRAFT" as const,
       publishedAt: null,
+      editorialLabel: null,
+      homepageComposition: null,
       note: null,
       createdAt: instant,
     };
@@ -413,5 +419,65 @@ describe("inactive working aggregate preparation", () => {
         "MISSING_TAXONOMY:LISTING:0",
       ]),
     );
+  });
+});
+
+describe("legacy restore of the Home page", () => {
+  it("restores the editorial label and the complete Home composition from the revision", () => {
+    const aggregate = captureWorkingAggregate(source());
+    const composition = {
+      ...DEFAULT_HOMEPAGE_SETTINGS,
+      carousel: {
+        ...DEFAULT_HOMEPAGE_SETTINGS.carousel,
+        mode: "manual" as const,
+        contentIds: ["page-2", "post-3"],
+      },
+    };
+    const restored = restoreLegacyWorkingAggregate(aggregate, {
+      id: "history",
+      pageId: "page",
+      authorId: "editor",
+      title: "Home",
+      slug: "home",
+      content: "",
+      excerpt: null,
+      layout: "HOME" as const,
+      pageDocument: null,
+      workingVersion: 2,
+      status: "PUBLISHED" as const,
+      publishedAt: instant,
+      editorialLabel: "LIVE" as const,
+      homepageComposition: composition,
+      note: null,
+      createdAt: instant,
+    });
+
+    expect(restored.snapshot.fields.editorialLabel).toBe("LIVE");
+    expect(restored.snapshot.fields.homepageComposition).toEqual(composition);
+  });
+
+  it("refuses a revision whose stored composition no longer parses", () => {
+    const aggregate = captureWorkingAggregate(source());
+
+    expect(() =>
+      restoreLegacyWorkingAggregate(aggregate, {
+        id: "history",
+        pageId: "page",
+        authorId: "editor",
+        title: "Home",
+        slug: "home",
+        content: "",
+        excerpt: null,
+        layout: "HOME" as const,
+        pageDocument: null,
+        workingVersion: 2,
+        status: "DRAFT" as const,
+        publishedAt: null,
+        editorialLabel: null,
+        homepageComposition: { carousel: { mode: "sideways" } },
+        note: null,
+        createdAt: instant,
+      }),
+    ).toThrow("UNSUPPORTED_LEGACY_REVISION");
   });
 });

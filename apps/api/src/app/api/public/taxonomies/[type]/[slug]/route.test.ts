@@ -1,14 +1,15 @@
 import { PublicTaxonomyBatchSchema } from "@nextpress/shared/api-contracts";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { findTaxonomy, findPosts } = vi.hoisted(() => ({
+const { count, findTaxonomy, findPosts } = vi.hoisted(() => ({
+  count: vi.fn(),
   findTaxonomy: vi.fn(),
   findPosts: vi.fn(),
 }));
 vi.mock("@nextpress/db", () => ({
   prisma: {
     taxonomy: { findFirst: findTaxonomy },
-    page: { findMany: findPosts },
+    page: { count, findMany: findPosts },
   },
 }));
 
@@ -36,6 +37,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   findTaxonomy.mockResolvedValue({ ...taxonomy, id: "private-id" });
   findPosts.mockResolvedValue([post]);
+  count.mockResolvedValue(1);
 });
 
 it("projects taxonomy and bounded public summaries independently of cookies", async () => {
@@ -89,10 +91,12 @@ it("distinguishes missing definitions, empty archives and database failures", as
   expect((await GET(request(), context())).status).toBe(404);
   expect(findPosts).not.toHaveBeenCalled();
   findPosts.mockResolvedValueOnce([]);
+  count.mockResolvedValueOnce(0);
   expect(await (await GET(request(), context())).json()).toEqual({
     taxonomy,
     posts: [],
     hasMore: false,
+    total: 0,
   });
   findPosts.mockRejectedValueOnce(new Error("private-db-details"));
   const response = await GET(request(), context());

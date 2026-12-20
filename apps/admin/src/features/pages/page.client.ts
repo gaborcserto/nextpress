@@ -31,6 +31,9 @@ export function pageWorkingPatch(values: PageFormValues): WorkingPatch {
     content: dto.content,
     tagIds: dto.tagIds,
     layout: values.type,
+    ...(values.type === pageLayouts.home
+      ? { homepageComposition: values.homepageComposition ?? null }
+      : {}),
     ...(dto.listingTaxonomyId !== undefined
       ? { listingTaxonomyId: dto.listingTaxonomyId }
       : {}),
@@ -56,6 +59,10 @@ function pageContentFields(
       : {}),
     ...(values.type === pageLayouts.posts
       ? { listingTaxonomyId: values.listingTaxonomyId }
+      : {}),
+    // The Home page owns its composition; other layouts never send one.
+    ...(values.type === pageLayouts.home
+      ? { homepageComposition: values.homepageComposition ?? null }
       : {}),
     ...(values.publishedAt !== undefined
       ? { publishedAt: values.publishedAt }

@@ -5,6 +5,8 @@ import {
   ContentSlugSchema,
   SerializedRichContentSchema,
 } from "./content";
+import { PublicHomepageSchema } from "../api-contracts";
+import { WEBSITE_TEMPLATE_IDS } from "../appearance";
 import {
   EditorImageSchema,
   GalleryImageSchema,
@@ -78,6 +80,10 @@ export const LivePreviewMessageSchema = z.strictObject({
   kind: z.enum(["pages", "posts"]).default("pages"),
   session: z.string().uuid(),
   snapshot: previewSnapshotSchema,
+  // Home page drafts only: the composition resolved by the admin for one template. The preview
+  // uses it only when the template matches the one it renders.
+  homepageTemplate: z.enum(WEBSITE_TEMPLATE_IDS).optional(),
+  homepage: PublicHomepageSchema.optional(),
 });
 
 export type LivePreviewSnapshot = z.infer<

@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 
 import type { Prisma } from "@nextpress/db/generated/prisma/client";
 import type { EditorialSnapshot } from "@nextpress/shared/editorial-contracts";
+import type { EditorialLabel } from "@nextpress/shared/editorial-label";
 
 export type ReferenceTargets = {
   mediaIds: ReadonlySet<string>;
@@ -168,6 +169,7 @@ export function legacyPageMapping(page: {
   title: string;
   slug: string;
   excerpt: string | null;
+  editorialLabel: EditorialLabel | null;
   content: string;
   pageDocument: string | null;
   layout: string;
@@ -197,6 +199,7 @@ export function legacyPageMapping(page: {
       title: page.title,
       slug: page.slug,
       excerpt: page.excerpt,
+      editorialLabel: page.editorialLabel,
       content: page.content,
       pageDocument: page.pageDocument ? JSON.parse(page.pageDocument) : null,
       layout: page.layout,

@@ -1,5 +1,6 @@
 import { pageMediaIds } from "@nextpress/shared/page-document";
 
+import { EditorialLabel } from "@/components/public-content/EditorialLabel";
 import { PostCover } from "@/components/public-content/PostCover";
 import { PostTaxonomies } from "@/components/public-content/PostTaxonomies";
 import { RichContent } from "@/components/RichContent";
@@ -42,6 +43,10 @@ export function MagazinePost({
       <article className={styles.article}>
         <header className={styles.header}>
           {category ? <p className={styles.kicker}>{category.name}</p> : null}
+          <EditorialLabel
+            label={post.editorialLabel}
+            className={styles.kicker}
+          />
           <h1 className={styles.title}>{post.title}</h1>
           {post.intro ? (
             <RichContent content={post.intro} className={styles.lead} />

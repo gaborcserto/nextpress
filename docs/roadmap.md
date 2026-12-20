@@ -8,7 +8,7 @@ v1.0 is a production-ready, self-hosted CMS for a blog and general-purpose websi
 
 ### Optional and deferred
 
-- Optional for v1.0: homepage slider, social media embeds, global Admin search, and Vercel as an additional deployment target.
+- Optional for v1.0: social media embeds, global Admin search, and Vercel as an additional deployment target. The homepage carousel and editorial sections are implemented as part of the homepage management work.
 - Outside mandatory scope: standalone Galleries management, advanced image editing, general-purpose digital asset management, visual page builders, plugin systems, multisite, e-commerce, AI features, additional presets, secure PDF viewer, and production activation of private drafts, autosave and scheduled release.
 - A dedicated publishing calendar is deferred to a future milestone. Admin links the Dashboard Up next card to the Scheduled filter of the Posts and Pages lists until then.
 - Live Preview GIF playback in rich text and structured blocks remains deferred; those previews show a static first frame. Gallery and cover contexts retain their existing GIF behavior.
@@ -54,7 +54,7 @@ Minimal and Magazine are implemented as the public templates. Acceptance is part
 - **Visual review:** the Minimal and Magazine headers, the Magazine carousel controls and slides, the Magazine article, and the gallery were compared with the V32 and V28 references. Discrepancies that were found have been corrected. Magazine's balance and briefs featured layouts have not been reviewed visually.
 - **Verified in this closure pass:** Magazine balanced and briefs featured layouts, expanded search panels, a second posts page, and the 404 page for both templates in light and dark, captured by the acceptance suite in Chromium, Firefox and WebKit. Forced-colors rules and loading placeholders are built but not yet visually reviewed.
 - **Open before acceptance:** the Magazine featured layouts; a full side-by-side visual review of every public page against the references; the Media Library and Admin tab-control E2E failures recorded in the release checkpoint, which are outside the public template change set; and manual screen-reader, reduced-motion and forced-colors verification.
-- **Deferred enhancements:** public author archives, uploaded site logos (the wordmark is the site name), manually curated featured content (the homepage uses the newest posts), and multiple gallery blocks per page. These are product scope decisions, not defects.
+- **Deferred enhancements:** public author archives, uploaded site logos (the wordmark is the site name), and multiple gallery blocks per page. These are product scope decisions, not defects. Homepage composition (carousel, featured, latest, category sections, ticker and announcement) is implemented; see [Features](features.md#public-website). The Home page editor uses one composition panel with a switch per section, a two-column story and category picker, and Live Preview of unsaved composition. Remaining items are browser acceptance of that editor, the guarded content integration run, and owner-approved legacy cleanup of the retired homepage column and stale Appearance keys.
 
 ## Completed work
 

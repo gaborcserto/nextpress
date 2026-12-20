@@ -16,6 +16,8 @@ import {
   PublicContentSchema,
   PublicTaxonomyBatchSchema,
   PublicTagBatchSchema,
+  PublicCategoryBatchSchema,
+  PublicHomepageSchema,
   PublicPostBatchSchema,
   PublicPostNeighboursSchema,
   PublicNavigationSchema,
@@ -41,6 +43,11 @@ import {
   RichBlocksSchema,
   RichDocumentSchema,
 } from "@nextpress/shared/content";
+import {
+  AdminHomepageSettingsSchema,
+  AnnouncementSettingsSchema,
+  HomepageDraftPreviewSchema,
+} from "@nextpress/shared/homepage-settings";
 import {
   DocumentBrowseSchema,
   DocumentFilenameSchema,
@@ -209,8 +216,13 @@ const schemas: Record<string, OpenAPIV3.SchemaObject> = {
   PublicPostNeighbours: schema(PublicPostNeighboursSchema),
   PublicTaxonomyBatch: schema(PublicTaxonomyBatchSchema),
   PublicTagBatch: schema(PublicTagBatchSchema),
+  PublicCategoryBatch: schema(PublicCategoryBatchSchema),
   PublicNavigation: schema(PublicNavigationSchema),
   PublicSiteSettings: schema(PublicSiteSettingsSchema),
+  AdminHomepageSettings: schema(AdminHomepageSettingsSchema),
+  AnnouncementSettings: schema(AnnouncementSettingsSchema),
+  HomepageDraftPreview: schema(HomepageDraftPreviewSchema),
+  PublicHomepage: schema(PublicHomepageSchema),
   Appearance: schema(AppearanceSchema),
   AppearanceCatalog: schema(AppearanceCatalogSchema),
   SessionDiscovery: schema(SessionDiscoverySchema),
@@ -1028,6 +1040,45 @@ paths["/api/admin/settings"] = {
   ),
 };
 
+paths["/api/admin/settings/announcement"] = {
+  get: operation(
+    "readAnnouncementSettings",
+    "Settings",
+    "Read site announcement",
+    ref("AnnouncementSettings"),
+    [401, 403, 500],
+    "ADMIN only. Disabled by default. The link destination is stored only when it is an HTTP(S) URL.",
+    "protected",
+  ),
+  put: operation(
+    "updateAnnouncementSettings",
+    "Settings",
+    "Update site announcement",
+    ref("AnnouncementSettings"),
+    [400, ...mutationCodes, 500],
+    "ADMIN only. Enabled announcements require text. A link requires both a label and an HTTP(S) destination. Requires trusted Origin and application/json; settings mutation rate limit applies.",
+    "protected",
+    "AnnouncementSettings",
+  ),
+};
+
+paths["/api/admin/homepage/preview"] = {
+  post: operation(
+    "previewHomepageDraft",
+    "Homepage",
+    "Resolve an unsaved Home page composition for Live Preview",
+    {
+      type: "object",
+      required: ["homepage"],
+      properties: { homepage: ref("PublicHomepage") },
+    },
+    [400, 401, 403, 500],
+    "Authenticated editors only. Resolves the Home page editor's draft composition for one public template using the same visibility rules as the public homepage. Draft selections of unpublished or scheduled stories are never returned. Nothing is stored.",
+    "protected",
+    "HomepageDraftPreview",
+  ),
+};
+
 paths["/api/admin/settings/appearance"] = {
   get: operation(
     "readAppearance",
@@ -1044,7 +1095,7 @@ paths["/api/admin/settings/appearance"] = {
     "Update website appearance",
     ref("Appearance"),
     [400, ...mutationCodes, 500],
-    "ADMIN only. Strict validation of the active template, colour mode and each template's settings (accent, carousel, sidebar and featured layout). Replaces only appearance fields and preserves general, role and OAuth settings; the inactive template's settings are kept. Requires trusted Origin and application/json; settings mutation rate limit applies.",
+    "ADMIN only. Strict validation of the active template, colour mode and each template's settings (accent and sidebar). Replaces only appearance fields and preserves general, role and OAuth settings; the inactive template's settings are kept. Requires trusted Origin and application/json; settings mutation rate limit applies.",
     "protected",
     "Appearance",
   ),

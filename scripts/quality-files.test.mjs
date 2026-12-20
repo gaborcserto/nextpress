@@ -20,7 +20,11 @@ import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 import { format } from "oxfmt";
 
-import { formatFiles, reportFormatterOutput } from "./quality-files.mjs";
+import {
+  FormatterFailure,
+  formatFiles,
+  reportFormatterOutput,
+} from "./quality-files.mjs";
 import { format as formatReadability } from "./readability-core.mjs";
 import { projectTests } from "./test-staged.mjs";
 
@@ -586,6 +590,29 @@ test("invalid revisions and implicit full writes fail without touching files", (
     );
     assert.notEqual(result.status, 0, args.join(" "));
   }
+});
+
+test("formatting drift is a reported failure, not an internal crash", (t) => {
+  const directory = mkdtempSync(path.join(tmpdir(), "nextpress-format-drift-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const drifted = path.join(directory, "drifted.ts");
+  writeFileSync(drifted, "export const value={a:1}\n");
+
+  assert.throws(
+    () => formatFiles([drifted], { cwd: root }),
+    (error) =>
+      error instanceof FormatterFailure && /check failed/.test(error.message),
+  );
+
+  const result = spawnSync(
+    process.execPath,
+    ["scripts/check-changed.mjs", "--format-check", "--files", drifted],
+    { cwd: root, encoding: "utf8" },
+  );
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Formatting check failed \(1\)\./);
+  assert.doesNotMatch(result.stderr, /at formatFiles|Node\.js v/);
 });
 
 test("CI selection runs on a clean checkout without installed dependencies", (t) => {

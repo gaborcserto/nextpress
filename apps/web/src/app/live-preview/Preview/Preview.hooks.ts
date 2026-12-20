@@ -9,9 +9,20 @@ import {
   PREVIEW_READY_INTERVAL_MS,
 } from "./Preview.constants";
 
+import type { WebsiteTemplateId } from "@nextpress/shared";
+import type { PublicHomepage } from "@nextpress/shared/api-contracts";
+
+type DraftHomepage = {
+  template: WebsiteTemplateId;
+  homepage: PublicHomepage;
+};
+
 export function usePreviewSnapshot(adminOrigin: string) {
   const [kind, setKind] = useState<"pages" | "posts">("pages");
   const [snapshot, setSnapshot] = useState<LivePreviewSnapshot | null>(null);
+  const [draftHomepage, setDraftHomepage] = useState<DraftHomepage | null>(
+    null,
+  );
 
   useEffect(() => {
     const session = window.location.hash.slice(1);
@@ -42,6 +53,14 @@ export function usePreviewSnapshot(adminOrigin: string) {
       window.clearInterval(readyInterval);
       setSnapshot(parsed.data.snapshot);
       setKind(parsed.data.kind);
+      setDraftHomepage(
+        parsed.data.homepage && parsed.data.homepageTemplate
+          ? {
+              template: parsed.data.homepageTemplate,
+              homepage: parsed.data.homepage,
+            }
+          : null,
+      );
     }
 
     window.addEventListener("message", receivePreview);
@@ -66,5 +85,5 @@ export function usePreviewSnapshot(adminOrigin: string) {
     };
   }, [adminOrigin]);
 
-  return { kind, snapshot };
+  return { kind, snapshot, draftHomepage };
 }

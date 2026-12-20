@@ -488,7 +488,7 @@ export default function ContentList({
                     <th scope="col">{translate("general.status")}</th>
                     {sortable("author", authorLabel, "admin-content-secondary")}
                     {sortable("updatedAt", translate("general.updatedAt"))}
-                    <th scope="col" className={styles.actionsCell}>
+                    <th scope="col">
                       <span className="sr-only">
                         {translate("general.actionsHeading")}
                       </span>
@@ -616,7 +616,7 @@ export default function ContentList({
                             )}
                           </td>
 
-                          <td role="cell" className={styles.actionsCell}>
+                          <td role="cell" className="admin-table-actions">
                             <RowActionButtons
                               label={translate("content.rowActions", {
                                 title: item.title,

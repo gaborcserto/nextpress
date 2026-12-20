@@ -1,0 +1,86 @@
+/*
+ * Two-column picker shared by the Featured carousel, Featured stories, category and headline
+ * selectors. The columns split one-third and two-thirds once the panel is wide enough; below that
+ * they stack, so the layout follows the editor width rather than the viewport.
+ */
+.picker {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.columns {
+  display: grid;
+  align-items: start;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+/* The available column keeps room for the three-way content filter, so the split starts at 40rem. */
+@container (width >= 40rem) {
+  .columns {
+    grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr);
+  }
+}
+
+.available,
+.structure {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* Same bounded, scrollable list as the Menus available-items column. */
+.optionList {
+  display: grid;
+  max-block-size: 12rem;
+  min-inline-size: 0;
+  gap: 0.25rem;
+  overflow: auto;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--surface-border);
+  border-radius: var(--radius-control);
+}
+
+.emptySelection {
+  padding: var(--space-3);
+  border: var(--border-width) dashed var(--surface-border);
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  font-size: var(--text-ui-size);
+}
+
+/* Selected rows keep the shared Menus row surface (see ui/components/Sortable); this adds the body. */
+.row {
+  overflow: hidden;
+  background: var(--surface-elevated);
+}
+
+.rowBody {
+  display: grid;
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  gap: 0.125rem;
+}
+
+.rowTitle {
+  overflow: hidden;
+  font-size: var(--text-base, 1rem);
+  font-weight: 600;
+  line-height: 1.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowKind {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: var(--text-ui-size);
+  white-space: nowrap;
+}
+
+.header {
+  flex-wrap: wrap;
+}

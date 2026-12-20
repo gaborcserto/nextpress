@@ -11,7 +11,7 @@ const tag = {
   name: "Accessibility",
 };
 
-it("keeps category and tag links in Magazine list variants", () => {
+it("omits tags from Magazine article cards, as the reference does", () => {
   render(
     <MagazinePostCards
       posts={[
@@ -28,14 +28,9 @@ it("keeps category and tag links in Magazine list variants", () => {
     />,
   );
 
-  expect(screen.getByRole("link", { name: category.name })).toHaveAttribute(
-    "href",
-    "/en/categories/design",
-  );
-  expect(screen.getByRole("link", { name: tag.name })).toHaveAttribute(
-    "href",
-    "/en/tags/accessibility",
-  );
+  expect(screen.getByRole("heading", { name: "Story" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: tag.name })).toBeNull();
+  expect(screen.queryByRole("link", { name: category.name })).toBeNull();
 });
 
 it("shows the category as a marker and omits tags on Minimal cards, as the reference does", () => {

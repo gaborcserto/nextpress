@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MenuPageOption } from "./MenuPageOption";
+import { SelectionOption } from "./SelectionOption";
 
 const pageTitle =
   "A very long page title that should remain on one line and show its full text in a tooltip";
@@ -48,7 +48,7 @@ function setTitleDimensions(
 function renderPageOption(titleText: string) {
   render(
     <div className="max-h-20 overflow-auto">
-      <MenuPageOption
+      <SelectionOption
         id="page-1"
         title={titleText}
         checked={false}
@@ -63,7 +63,7 @@ function renderPageOption(titleText: string) {
   };
 }
 
-describe("MenuPageOption", () => {
+describe("SelectionOption", () => {
   beforeEach(() => {
     ResizeObserverMock.latest = null;
     vi.stubGlobal("ResizeObserver", ResizeObserverMock);
@@ -86,7 +86,7 @@ describe("MenuPageOption", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent(pageTitle);
     expect(checkbox).toHaveAttribute(
       "aria-describedby",
-      "menu-page-title-tooltip-page-1",
+      "selection-option-title-tooltip-page-1",
     );
     expect(document.body).toContainElement(screen.getByRole("tooltip"));
   });
@@ -131,7 +131,7 @@ describe("MenuPageOption", () => {
     expect(checkbox).toHaveAccessibleName(pageTitle);
     expect(checkbox).toHaveAttribute(
       "aria-describedby",
-      "menu-page-title-tooltip-page-1",
+      "selection-option-title-tooltip-page-1",
     );
 
     fireEvent.keyDown(checkbox, { key: "Escape" });
@@ -144,7 +144,7 @@ describe("MenuPageOption", () => {
     const onCheckedChange = vi.fn();
 
     render(
-      <MenuPageOption
+      <SelectionOption
         id="page-1"
         title={pageTitle}
         checked={false}
@@ -159,7 +159,7 @@ describe("MenuPageOption", () => {
 
   it("shows the page publication status in the destination picker", () => {
     render(
-      <MenuPageOption
+      <SelectionOption
         id="draft-page"
         title="Test"
         status="DRAFT"
@@ -169,12 +169,12 @@ describe("MenuPageOption", () => {
     );
 
     expect(screen.getByText("Draft")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /TestDraft/ })).toBeVisible();
+    expect(screen.getByRole("checkbox", { name: /Test.*Draft/ })).toBeVisible();
   });
 
   it("shows the system page badge beside the title without replacing publication status", () => {
     render(
-      <MenuPageOption
+      <SelectionOption
         id="home-page"
         title="Home"
         systemPage

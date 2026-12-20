@@ -18,26 +18,32 @@ import { GET as page } from "./pages/[slug]/route";
 import { GET as post } from "./posts/[slug]/route";
 import { GET as posts } from "./posts/route";
 
-const { findFirst, findMany } = vi.hoisted(() => ({
+const { count, findFirst, findMany } = vi.hoisted(() => ({
+  count: vi.fn(),
   findFirst: vi.fn(),
   findMany: vi.fn(),
 }));
 vi.mock("@nextpress/db", () => ({
   prisma: {
-    page: { findFirst, findMany },
+    page: { count, findFirst, findMany },
     $transaction: (
       transaction: (tx: {
-        page: { findFirst: typeof findFirst; findMany: typeof findMany };
+        page: {
+          count: typeof count;
+          findFirst: typeof findFirst;
+          findMany: typeof findMany;
+        };
       }) => unknown,
-    ) => transaction({ page: { findFirst, findMany } }),
+    ) => transaction({ page: { count, findFirst, findMany } }),
   },
 }));
 vi.mock("@nextpress/db/src/client", () => ({
-  prisma: { page: { findFirst, findMany } },
+  prisma: { page: { count, findFirst, findMany } },
 }));
 
 beforeEach(() => {
   vi.resetAllMocks();
+  count.mockResolvedValue(0);
 });
 
 it.each([page, post])(

@@ -1,5 +1,5 @@
 /*
- * Archive geometry from the Magazine reference: the 3px ink rule opens the page head, the list
+ * Archive geometry from the Magazine reference: the list
  * follows at the reference's spacing, and pagination sits on a hairline.
  */
 .wrap {
@@ -10,8 +10,6 @@
 
 .head {
   margin-block: 16px 36px;
-  padding-block-start: 14px;
-  border-block-start: 3px solid var(--color-text);
 }
 
 .kicker {

@@ -1,3 +1,6 @@
+import { NextPressWordmark } from "@nextpress/shared/brand";
+
+import { AnnouncementBar } from "@/components/public-shell/AnnouncementBar";
 import { HeaderSearch } from "@/components/public-shell/HeaderSearch";
 import { MenuTree } from "@/components/public-shell/navigation/MenuTree";
 import { ScrollHeader } from "@/components/public-shell/ScrollHeader";
@@ -21,10 +24,20 @@ export function MinimalShell({
   children,
   siteName,
   menus = emptyMenus,
+  announcement = null,
 }: ShellProps) {
   return (
     <div className={styles.shell}>
       <SkipLink />
+      <AnnouncementBar
+        announcement={announcement}
+        classes={{
+          root: styles.announcement,
+          text: styles.announcementText,
+          link: styles.announcementLink,
+          dismiss: styles.announcementDismiss,
+        }}
+      />
       <ScrollHeader className={styles.header}>
         <div className={styles.bar}>
           <Link className={styles.brand} href="/" title={siteName}>
@@ -47,14 +60,14 @@ export function MinimalShell({
       <footer className={styles.footer}>
         <div className={styles.footerInner}>
           <div className={styles.footerTop}>
-            <Link className={styles.brand} href="/">
-              <SiteWordmark siteName={siteName} />
-            </Link>
             {menus.footer.length > 0 ? (
               <UiNav label="accessibility.footerNavigation">
                 <MenuTree items={menus.footer} />
               </UiNav>
             ) : null}
+            <Link className={styles.brand} href="/">
+              <SiteWordmark siteName={siteName} />
+            </Link>
           </div>
           <div className={styles.footerBottom}>
             <p>
@@ -62,9 +75,7 @@ export function MinimalShell({
             </p>
             <p className={styles.poweredBy}>
               <UiText id="footer.poweredBy" />{" "}
-              <span className={styles.product}>
-                nextpress<span>.</span>
-              </span>
+              <NextPressWordmark tone="page" className={styles.product} />
             </p>
           </div>
         </div>

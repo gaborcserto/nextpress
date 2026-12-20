@@ -18,7 +18,12 @@ import type { ImageVariantId } from "@nextpress/shared/media";
 type PreviewProps = { adminOrigin: string; appearance: PreviewAppearance };
 
 export function Preview({ adminOrigin, appearance }: PreviewProps) {
-  const { kind, snapshot } = usePreviewSnapshot(adminOrigin);
+  const { kind, snapshot, draftHomepage } = usePreviewSnapshot(adminOrigin);
+  // A draft is shown only for the template this preview renders; otherwise the published homepage is used.
+  const homepage =
+    draftHomepage?.template === appearance.websiteTemplate
+      ? draftHomepage.homepage
+      : undefined;
 
   const loadMedia = useCallback(
     (
@@ -45,6 +50,7 @@ export function Preview({ adminOrigin, appearance }: PreviewProps) {
           adminOrigin={adminOrigin}
           snapshot={snapshot}
           appearance={appearance}
+          homepage={homepage}
         />
       ) : (
         <PreviewPost

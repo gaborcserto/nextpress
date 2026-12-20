@@ -66,36 +66,27 @@ export const TEMPLATE_SURFACES = {
   magazine: { light: "#fafafa", dark: "#181818" },
 } as const;
 
-export const FEATURED_LAYOUTS = ["lead", "balanced", "briefs"] as const;
-
 const minimalAccentIds = ACCENT_PALETTES.minimal.map(({ id }) => id);
 const magazineAccentIds = ACCENT_PALETTES.magazine.map(({ id }) => id);
 
+// Carousel visibility and featured layout belong to the Home page (see homepage-settings.ts).
+// Sidebar visibility stays here because the sidebar is shared by several public page types.
 const MinimalSettingsSchema = z.strictObject({
   accent: z.enum(minimalAccentIds as [string, ...string[]]),
-  showCarousel: z.boolean(),
   showSidebar: z.boolean(),
 });
 const MagazineSettingsSchema = z.strictObject({
   accent: z.enum(magazineAccentIds as [string, ...string[]]),
-  showCarousel: z.boolean(),
   showSidebar: z.boolean(),
-  featuredLayout: z.enum(FEATURED_LAYOUTS),
 });
 
 export const TEMPLATE_DEFAULT_SETTINGS = {
-  minimal: { accent: "burnt-orange", showCarousel: false, showSidebar: true },
-  magazine: {
-    accent: "blue",
-    showCarousel: true,
-    showSidebar: true,
-    featuredLayout: "lead",
-  },
+  minimal: { accent: "burnt-orange", showSidebar: true },
+  magazine: { accent: "blue", showSidebar: true },
 } as const;
 
 export type MinimalSettings = z.infer<typeof MinimalSettingsSchema>;
 export type MagazineSettings = z.infer<typeof MagazineSettingsSchema>;
-export type FeaturedLayout = (typeof FEATURED_LAYOUTS)[number];
 
 /** Settings are kept per template, so switching templates never discards the other one. */
 export const TemplateSettingsSchema = z.strictObject({
@@ -137,14 +128,12 @@ export const APPEARANCE_CATALOG = [
     label: "Minimal",
     defaultAccent: TEMPLATE_DEFAULT_SETTINGS.minimal.accent,
     accents: ACCENT_PALETTES.minimal,
-    featuredLayouts: [] as readonly FeaturedLayout[],
   },
   {
     id: "magazine",
     label: "Magazine",
     defaultAccent: TEMPLATE_DEFAULT_SETTINGS.magazine.accent,
     accents: ACCENT_PALETTES.magazine,
-    featuredLayouts: FEATURED_LAYOUTS,
   },
 ] as const;
 
@@ -159,7 +148,6 @@ const CatalogEntrySchema = z.strictObject({
   label: z.string().min(1),
   defaultAccent: z.string().min(1),
   accents: z.array(AccentPaletteSchema).min(1),
-  featuredLayouts: z.array(z.enum(FEATURED_LAYOUTS)),
 });
 export const AppearanceCatalogSchema = z
   .array(CatalogEntrySchema)
@@ -247,10 +235,6 @@ export function normalizeAppearance(value: unknown): Appearance {
           minimalAccent,
           minimalDefaults.accent,
         ),
-        showCarousel: readBoolean(
-          stored.minimal.showCarousel,
-          minimalDefaults.showCarousel,
-        ),
         showSidebar: readBoolean(
           stored.minimal.showSidebar,
           minimalDefaults.showSidebar,
@@ -262,18 +246,9 @@ export function normalizeAppearance(value: unknown): Appearance {
           magazineAccent,
           magazineDefaults.accent,
         ),
-        showCarousel: readBoolean(
-          stored.magazine.showCarousel,
-          magazineDefaults.showCarousel,
-        ),
         showSidebar: readBoolean(
           stored.magazine.showSidebar,
           magazineDefaults.showSidebar,
-        ),
-        featuredLayout: pick(
-          stored.magazine.featuredLayout,
-          FEATURED_LAYOUTS,
-          magazineDefaults.featuredLayout,
         ),
       },
     },

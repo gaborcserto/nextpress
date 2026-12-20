@@ -12,7 +12,10 @@ import type { ComponentType, ReactNode } from "react";
 import type { z } from "zod";
 
 import type {
+  PublicAnnouncement,
+  PublicCategoryBatch,
   PublicContent,
+  PublicHomepage,
   PublicTagBatch,
   PublicPostSummary,
 } from "@/lib/content/public-content.server";
@@ -31,14 +34,17 @@ export type ShellProps = {
   children: ReactNode;
   siteName: string;
   menus?: PublicMenus;
+  announcement?: PublicAnnouncement | null;
 };
 
 export type HomeProps = {
   children?: ReactNode;
   siteName: string;
   siteDescription: string;
-  posts: PublicPostSummary[];
+  /** Editorial sections resolved on the server; templates render only the sections they support. */
+  homepage: PublicHomepage;
   tagBatch?: PublicTagBatch;
+  categoryBatch?: PublicCategoryBatch;
   settings: TemplateSettings;
   sidebarMenu?: PublicMenuItem[];
 };
@@ -61,6 +67,8 @@ export type ArchiveProps = {
   posts: PublicPostSummary[];
   page: number;
   hasMore: boolean;
+  /** Exact number of published stories matching the archive; undefined when unavailable. */
+  total?: number;
   postsPerPage: number;
   listingMode: "PAGINATION" | "LOAD_MORE";
   previewNavigation?: PreviewArchiveNavigation;

@@ -40,6 +40,7 @@ export function postWorkingPatch(values: PostFormValues): WorkingPatch {
     content: dto.content,
     tagIds: dto.tagIds,
     excerpt: dto.excerpt,
+    editorialLabel: values.editorialLabel ?? null,
   };
 }
 
@@ -54,6 +55,7 @@ function postContentFields(
     slug: values.slug,
     title: values.title,
     excerpt: slateToString(values.excerpt),
+    editorialLabel: values.editorialLabel ?? null,
     content: slateToString(values.content),
     coverId:
       values.cover === undefined ? undefined : (values.cover?.id ?? null),

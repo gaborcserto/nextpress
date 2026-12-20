@@ -7,8 +7,9 @@
   background: var(--surface-bg);
 }
 
+/* Search takes a fixed share so the Grid / List selector stays on the first row at desktop widths. */
 .toolbar {
-  --toolbar-search-width: 24rem;
+  --toolbar-search-width: 18rem;
 }
 
 .surface[data-library] {
@@ -71,7 +72,7 @@
 
 .assetGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.375rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.25rem), 1fr));
   align-items: stretch;
   gap: var(--space-3);
 }

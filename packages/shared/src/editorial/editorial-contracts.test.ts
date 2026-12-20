@@ -45,6 +45,8 @@ const snapshot = {
     title: "Title",
     slug: "title",
     excerpt: null,
+    editorialLabel: "EXCLUSIVE",
+    homepageComposition: null,
     content: "Literal <script>alert(1)</script>",
     pageDocument: null,
     layout: "STANDARD",

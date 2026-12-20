@@ -14,7 +14,7 @@ export function useSegmentIndicator(active: string, enabled = true) {
 
     const updateIndicator = () => {
       const selected = container.querySelector<HTMLElement>(
-        '[aria-pressed="true"]',
+        '[aria-pressed="true"], [aria-current]',
       );
 
       if (!selected) {
@@ -39,9 +39,9 @@ export function useSegmentIndicator(active: string, enabled = true) {
 
     const observer = new ResizeObserver(updateIndicator);
     observer.observe(container);
-    container
-      .querySelectorAll("button")
-      .forEach((button) => observer.observe(button));
+    Array.from(container.children).forEach((segment) =>
+      observer.observe(segment),
+    );
 
     return () => observer.disconnect();
   }, [active, enabled]);

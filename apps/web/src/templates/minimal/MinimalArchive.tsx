@@ -1,8 +1,8 @@
 import { ArchivePageLink } from "@/components/public-content/archive/ArchivePageLink";
 import { LoadMorePostList } from "@/components/public-content/archive/LoadMorePostList";
 import { PostArchivePagination } from "@/components/public-content/archive/PostArchivePagination";
-import { getMaxPostsPage, knownArchiveTotal } from "@/lib/content/post-archive";
-import { UiText } from "@/lib/i18n/client";
+import { archivePageCount, getMaxPostsPage } from "@/lib/content/post-archive";
+import { StoryCount, UiText } from "@/lib/i18n/client";
 
 import styles from "./MinimalArchive.module.css";
 import { MinimalPostCards } from "./MinimalStory";
@@ -19,16 +19,18 @@ export function MinimalArchive({
   posts,
   page,
   hasMore,
+  total,
   postsPerPage,
   listingMode,
   previewNavigation,
 }: ArchiveProps) {
+  // The exact total comes from the API; without it, only the previous and next links are offered.
+  const totalPages =
+    total === undefined ? undefined : archivePageCount(total, postsPerPage);
   const showPagination =
-    listingMode === "PAGINATION" && posts.length > 0 && (page > 1 || hasMore);
-  const total =
-    listingMode === "PAGINATION"
-      ? knownArchiveTotal({ page, hasMore, postsPerPage, count: posts.length })
-      : null;
+    listingMode === "PAGINATION" &&
+    posts.length > 0 &&
+    (totalPages === undefined ? page > 1 || hasMore : totalPages > 1);
 
   return (
     <div className={styles.wrap}>
@@ -37,9 +39,9 @@ export function MinimalArchive({
         <h1 className={styles.title}>
           {name ?? title ?? <UiText id="navigation.posts" />}
         </h1>
-        {total !== null && total > 0 ? (
+        {total !== undefined && total > 0 ? (
           <p className={styles.count}>
-            {total} <UiText id="posts.storyCount" />
+            <StoryCount count={total} />
           </p>
         ) : null}
         {children}
@@ -64,9 +66,12 @@ export function MinimalArchive({
           <PostArchivePagination
             basePath={basePath}
             page={page}
+            totalPages={totalPages}
             previewNavigation={previewNavigation}
           >
-            {hasMore && page < getMaxPostsPage(postsPerPage) ? (
+            {totalPages === undefined &&
+            hasMore &&
+            page < getMaxPostsPage(postsPerPage) ? (
               <ArchivePageLink
                 basePath={basePath}
                 page={page + 1}

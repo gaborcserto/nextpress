@@ -1,0 +1,1 @@
+export { EditorialLabel } from "./EditorialLabel";

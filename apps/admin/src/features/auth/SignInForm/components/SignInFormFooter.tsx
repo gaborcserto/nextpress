@@ -35,16 +35,6 @@ export function SignInFormFooter({
           {translate("auth.forgotPasswordQuestion")}
         </Link>
       </div>
-
-      <p className="text-center text-sm text-(--text-muted)">
-        {translate("auth.noAccount")}{" "}
-        <Link
-          href="/auth/sign-up"
-          className="font-semibold text-(--accent-text) underline"
-        >
-          {translate("auth.signUpLink")}
-        </Link>
-      </p>
     </>
   );
 }

@@ -799,34 +799,95 @@ dialog::backdrop {
   max-inline-size: 36rem;
 }
 
-.admin-settings-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 1rem;
-}
-
+/* Settings is one page: two independent columns when the content is wide enough, otherwise one
+   column ordered by the slot numbers below. Columns never stretch to match each other. */
 .admin-settings-workspace {
   inline-size: 100%;
-}
-
-.admin-settings-general {
   min-inline-size: 0;
 }
 
-.admin-settings-general-layout {
-  display: grid;
-  align-content: start;
+.admin-settings-frame {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
+.admin-settings-columns {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-6);
   min-inline-size: 0;
 }
 
-.admin-settings-general-layout > section {
-  align-self: start;
+.admin-settings-column {
+  display: contents;
 }
 
-.admin-settings-appearance-anchor {
+.admin-settings-slot {
+  min-inline-size: 0;
   scroll-margin-block-start: calc(var(--admin-topbar-height) + 1rem);
+}
+
+[data-slot="site"] {
+  order: 1;
+}
+
+[data-slot="appearance"] {
+  order: 2;
+}
+
+[data-slot="date-time"] {
+  order: 3;
+}
+
+[data-slot="publishing"] {
+  order: 4;
+}
+
+[data-slot="announcement"] {
+  order: 5;
+}
+
+[data-slot="account"] {
+  order: 6;
+}
+
+[data-slot="oauth"] {
+  order: 7;
+}
+
+@container (width >= 52rem) {
+  .admin-settings-columns {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .admin-settings-column {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+}
+
+/* Paired fields share a row when the panel is wide enough; long fields span it. */
+.admin-settings-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: start;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.admin-settings-span-full {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+
+/* Fields are sized by the settings grids, not by the form-grid span utilities that apply at md. */
+.admin-settings-info-grid > .form-control,
+.admin-settings-field-grid > .form-control {
+  grid-column: auto;
 }
 
 html:has(.admin-settings-workspace) {
@@ -838,10 +899,6 @@ html:has(.admin-settings-workspace) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: var(--space-4);
   min-inline-size: 0;
-}
-
-.admin-settings-compact-panel .admin-settings-field-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
 }
 
 .admin-settings-account-defaults .form-control {
@@ -865,40 +922,6 @@ html:has(.admin-settings-workspace) {
 .admin-settings-save .admin-button > span {
   min-inline-size: 0;
   flex-wrap: wrap;
-}
-
-.admin-provider + .admin-provider {
-  border-block-start: 1px solid var(--surface-border);
-}
-
-.admin-provider summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  min-block-size: calc(var(--target-touch) + var(--space-2));
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-control);
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-
-.admin-provider summary::-webkit-details-marker {
-  display: none;
-}
-
-.admin-provider summary:hover,
-.admin-provider[open] summary {
-  background: var(--surface-rail);
-}
-
-.admin-provider summary > svg {
-  grid-column: 2;
-  grid-row: 1;
-}
-
-.admin-provider[open] summary > svg {
-  rotate: 180deg;
 }
 
 .admin-hierarchy-panel {
@@ -951,15 +974,6 @@ html:has(.admin-settings-workspace) {
   padding: var(--space-4);
 }
 
-.admin-provider-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem 0.75rem;
-  color: var(--text-muted);
-  font-size: var(--text-ui-size);
-}
-
 .admin-provider-fields {
   display: grid;
   gap: var(--space-4);
@@ -969,18 +983,71 @@ html:has(.admin-settings-workspace) {
 
 .admin-appearance-settings-form {
   display: grid;
-  gap: 1rem;
-}
-
-.admin-appearance-settings-form > button[type="button"] {
-  justify-self: end;
-  max-inline-size: 100%;
+  gap: var(--space-6);
   min-inline-size: 0;
 }
 
-.admin-appearance-settings-form > button[type="button"] > span {
-  min-inline-size: 0;
+/* The template select and the three-way colour-mode control share one row when the panel allows it. */
+.admin-appearance-settings-form > .admin-settings-info-grid {
+  display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.admin-appearance-settings-form > .admin-settings-info-grid > :first-child {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+
+.admin-appearance-settings-form > .admin-settings-info-grid > :last-child {
+  flex: 1.25 1 18rem;
+  min-inline-size: 0;
+}
+
+/* Accent palettes are fixed colours from the template catalog, so the check mark is white for every swatch. */
+.admin-accent-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target-touch);
+}
+
+.admin-accent-input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.admin-accent-swatch {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: 9999px;
+  color: #fff;
+  transition: box-shadow var(--motion-fast);
+}
+
+.admin-accent-option:has(.admin-accent-input:checked) .admin-accent-swatch {
+  box-shadow:
+    0 0 0 2px var(--surface-bg),
+    0 0 0 4px var(--text-primary);
+}
+
+.admin-accent-option:has(.admin-accent-input:checked) > span:last-child {
+  font-weight: var(--font-weight-semibold);
+}
+
+.admin-accent-option:has(.admin-accent-input:focus-visible)
+  .admin-accent-swatch {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
 }
 
 @media (width >= 64rem) {
@@ -1327,14 +1394,6 @@ html:has(.admin-settings-workspace) {
 @media (width >= 48rem) {
   .admin-profile-layout {
     grid-template-columns: minmax(11rem, 1fr) minmax(0, 3fr);
-  }
-
-  .admin-provider summary {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-
-  .admin-provider summary > svg {
-    grid-column: 3;
   }
 }
 

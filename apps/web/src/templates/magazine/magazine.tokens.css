@@ -18,6 +18,18 @@
   --layout-gap: 32px;
   --ease: cubic-bezier(0.22, 0.75, 0.25, 1);
 
+  /* Editorial rules: two weights. The thick rule is the reference for every section, article and
+     sidebar divider; the thin rule is only the vertical sidebar separator. Colours come from the
+     surface and text tokens, so each mode keeps its own contrast. */
+  --rule-thin: 1px;
+  --rule-major: 3px;
+  --color-rule-thin: var(--color-border);
+  --color-rule-major: var(--color-text);
+
+  /* Homepage rhythm: header to first section, and between sections that have no rule. */
+  --home-lead-gap: 32px;
+  --section-gap: 40px;
+
   --color-page: #fafafa;
   /* Hard-offset edge for buttons, carousel frame and headline bands: the ink in light mode, a dimmed ink in dark. */
   --color-edge: #222222;

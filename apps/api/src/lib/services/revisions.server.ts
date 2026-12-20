@@ -2,6 +2,7 @@ import "server-only";
 
 import { prisma } from "@nextpress/db/src/client";
 import {
+  readingMinutesFromContent,
   richContentDocumentIds,
   richContentMediaIds,
 } from "@nextpress/shared/content";
@@ -25,6 +26,9 @@ import {
 import { resolvePublicationDate } from "@/lib/publication";
 import { editorGallerySelect, editorImageSelect } from "@/lib/repos/pageRepo";
 import { PublicationFieldsSchema } from "@/lib/validation/page";
+
+import { homepageCompositionJson } from "./homepage-composition.server";
+import { recordPageRevision } from "./page-revisions.server";
 
 export class RevisionConflictError extends Error {}
 
@@ -57,9 +61,10 @@ export async function listRevisions(pageId: string, actor: ContentActor) {
     throw new ContentNotFoundError();
   }
 
+  // Chronological, newest first: every revision is appended with its own timestamp.
   const revisions = await prisma.pageRevision.findMany({
     where: { pageId },
-    orderBy: [{ workingVersion: "desc" }, { createdAt: "desc" }],
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 100,
     include: { author: { select: { name: true } } },
   });
@@ -105,7 +110,12 @@ export async function saveRevision(
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(71520261111::bigint)`;
     const current = await tx.page.findFirst({
       where: { id: pageId, ...scope },
-      select: { updatedAt: true },
+      // Working copies keep the label the page already has; this form does not edit labels.
+      select: {
+        updatedAt: true,
+        editorialLabel: true,
+        homepageComposition: true,
+      },
     });
 
     if (!current) {
@@ -163,23 +173,35 @@ export async function saveRevision(
       throw new RevisionConflictError();
     }
 
-    return tx.pageRevision.create({
-      data: {
-        pageId,
-        authorId: actor.id,
-        workingVersion: parsed.expectedVersion + 1,
+    // An unchanged manual save adds no revision; the latest one already holds this content.
+    const recorded = await recordPageRevision(tx, {
+      pageId,
+      actorId: actor.id,
+      fields: {
         title: parsed.title,
         slug: parsed.slug,
         excerpt: parsed.excerpt,
         content: parsed.content,
         layout: parsed.layout,
+        editorialLabel: current.editorialLabel,
+        homepageComposition: current.homepageComposition,
         pageDocument: parsed.pageDocument
           ? serializePageDocument(parsed.pageDocument)
           : null,
-        status: "DRAFT",
-        publishedAt: null,
       },
+      status: "DRAFT",
+      publishedAt: null,
+      workingVersion: parsed.expectedVersion + 1,
+      note: null,
     });
+
+    return (
+      recorded ??
+      tx.pageRevision.findFirstOrThrow({
+        where: { pageId },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      })
+    );
   });
 }
 
@@ -234,6 +256,10 @@ export async function revisionAction(
       title: revision.title,
       slug: revision.slug,
       excerpt: revision.excerpt,
+      editorialLabel: revision.editorialLabel,
+      homepageComposition: homepageCompositionJson(
+        revision.homepageComposition,
+      ),
       content: revision.content,
       layout: revision.layout,
       pageDocument: revision.pageDocument,
@@ -269,11 +295,32 @@ export async function revisionAction(
           ? { status: "DRAFT" }
           : {
               ...snapshot,
+              readingMinutes: readingMinutesFromContent(snapshot.content),
               status: "PUBLISHED",
               publishedAt: resolvePublicationDate(current, {
                 status: "PUBLISHED",
               }),
             },
+    });
+
+    // Publishing and unpublishing are history events in the same transaction as the change.
+    await recordPageRevision(tx, {
+      pageId,
+      actorId: actor.id,
+      fields: {
+        title: page.title,
+        slug: page.slug,
+        excerpt: page.excerpt,
+        content: page.content,
+        layout: page.layout,
+        editorialLabel: page.editorialLabel,
+        homepageComposition: page.homepageComposition,
+        pageDocument: page.pageDocument,
+      },
+      status: page.status,
+      publishedAt: page.publishedAt,
+      workingVersion: page.workingVersion,
+      note: parsed.action,
     });
 
     return {

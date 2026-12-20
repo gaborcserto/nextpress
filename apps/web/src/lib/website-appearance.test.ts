@@ -29,15 +29,14 @@ describe("resolveWebsiteAppearance", () => {
         ...DEFAULT_APPEARANCE.templateSettings,
         magazine: {
           accent: "crimson",
-          showCarousel: false,
           showSidebar: true,
-          featuredLayout: "briefs",
         },
       },
     });
 
     expect(resolved.websiteTemplate).toBe("magazine");
-    expect(resolved.settings).toMatchObject({ featuredLayout: "briefs" });
+    // Carousel and featured layout are Home page settings; Appearance resolves the sidebar and accent.
+    expect(resolved.settings).toMatchObject({ showSidebar: true });
     expect(resolved.accent).toMatchObject({
       "--np-accent-light": "#9c2f3a",
     });

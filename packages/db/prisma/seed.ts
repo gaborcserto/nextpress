@@ -1,3 +1,4 @@
+import { readingMinutesFromContent } from "@nextpress/shared/content";
 import { config } from "dotenv";
 import { resolve } from "node:path";
 
@@ -83,6 +84,7 @@ async function ensureDevelopmentContent(prisma: PrismaClient) {
       title: page.title,
       excerpt: serialized.excerpt,
       content: serialized.content,
+      readingMinutes: readingMinutesFromContent(serialized.content),
       publishedAt: page.publishedAt,
       inHeaderMenu: page.inHeaderMenu ?? false,
       inFooterMenu: page.inFooterMenu ?? false,

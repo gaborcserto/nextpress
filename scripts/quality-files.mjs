@@ -29,6 +29,11 @@ export function reportFormatterOutput(result, { log, verbose = false }) {
   }
 }
 
+// Expected failure: the formatter already reported the offending files.
+export class FormatterFailure extends Error {
+  name = "FormatterFailure";
+}
+
 export function formatFiles(
   files,
   { cwd, write = false, log, verbose = false } = {},
@@ -141,7 +146,7 @@ export function formatFiles(
   }
 
   if (failureStatus !== undefined) {
-    throw new Error(
+    throw new FormatterFailure(
       `Formatting ${write ? "write" : "check"} failed (${failureStatus}).`,
     );
   }

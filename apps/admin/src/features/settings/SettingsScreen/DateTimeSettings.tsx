@@ -32,21 +32,23 @@ export function DateTimeSettings({
 
   return (
     <Section title={text("dateTime")} desc={text("dateTimeDescription")}>
-      <div className="admin-settings-field-grid max-w-3xl">
-        <Input
-          id="site-time-zone"
-          label={text("timeZone")}
-          hint={text("timeZoneHint")}
-          error={validZone ? undefined : text("invalidTimeZone")}
-          fullWidth
-          value={value.timeZone}
-          list="site-time-zone-options"
-          required
-          maxLength={100}
-          onChange={(event) =>
-            onChange({ ...value, timeZone: event.target.value })
-          }
-        />
+      <div className="admin-settings-info-grid">
+        <div className="admin-settings-span-full">
+          <Input
+            id="site-time-zone"
+            label={text("timeZone")}
+            hint={text("timeZoneHint")}
+            error={validZone ? undefined : text("invalidTimeZone")}
+            fullWidth
+            value={value.timeZone}
+            list="site-time-zone-options"
+            required
+            maxLength={100}
+            onChange={(event) =>
+              onChange({ ...value, timeZone: event.target.value })
+            }
+          />
+        </div>
         <datalist id="site-time-zone-options">
           {timeZones.map((zone) => (
             <option key={zone} value={zone} label={zone.replaceAll("_", " ")} />

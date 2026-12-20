@@ -13,50 +13,16 @@ import { FaUpload } from "react-icons/fa";
 import { useSWRConfig } from "swr";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { AdminButton } from "@/ui/primitives";
+import { AdminButton, SegmentedControl } from "@/ui/primitives";
 import { AdminFormDialog } from "@/ui/primitives/AdminDialogHeader/AdminFormDialog";
 import { AdminPageLayout } from "@/ui/shell/AdminPageLayout";
 
 import { isMediaBrowseKey } from "../media-browse-key";
 import { useMediaDrop } from "../useMediaDrop";
-import { useSegmentIndicator } from "../useSegmentIndicator";
 import styles from "./MediaLibrary.module.css";
 import { initialMediaQuery, MediaBrowser } from "../MediaBrowser/MediaBrowser";
 import { MediaDetails } from "../MediaDetails/MediaDetails";
 import { MediaUploads } from "../MediaUploads/MediaUploads";
-
-/** One file-type control: All, Media and Documents share the same URL state. */
-function FileTypeControl({
-  active,
-  onSelect,
-}: {
-  active: AssetKind;
-  onSelect: (kind: AssetKind) => void;
-}) {
-  const text = useTranslations("media");
-  const segmentsRef = useSegmentIndicator(active);
-
-  return (
-    <div
-      ref={segmentsRef}
-      className={styles.segmented}
-      role="group"
-      aria-label={text("fileType")}
-    >
-      {AssetKindSchema.options.map((kind) => (
-        <button
-          key={kind}
-          type="button"
-          className={styles.segment}
-          aria-pressed={kind === active}
-          onClick={() => onSelect(kind)}
-        >
-          {text(`assetKinds.${kind}`)}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 export function MediaLibrary({
   canManageFolders,
@@ -183,9 +149,14 @@ export function MediaLibrary({
           onAsset={(asset) => toggleAsset(asset.id)}
           activeAssetId={assetId.success ? assetId.data : undefined}
           kindControl={
-            <FileTypeControl
-              active={kind}
-              onSelect={(tab) =>
+            <SegmentedControl
+              label={text("fileType")}
+              value={kind}
+              options={AssetKindSchema.options.map((option) => ({
+                value: option,
+                label: text(`assetKinds.${option}`),
+              }))}
+              onChangeAction={(tab) =>
                 setLocation(
                   { ...query, page: 1, mime: undefined },
                   view,

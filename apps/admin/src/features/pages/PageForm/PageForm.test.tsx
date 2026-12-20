@@ -112,7 +112,7 @@ function mockCalendarDialog() {
 
 describe("PageForm", () => {
   it.each([
-    ["HOME", "home", true, false],
+    ["HOME", "home", true, true],
     ["POSTS", "posts", true, true],
     ["STANDARD", "regular", false, false],
   ] as const)(

@@ -1,11 +1,16 @@
 import { FeaturedCarousel } from "@/components/public-content/FeaturedCarousel";
-import { TagLinks } from "@/components/public-content/TagLinks";
+import { TaxonomyCountLinks } from "@/components/public-content/TaxonomyCountLinks";
 import { SidebarMenu } from "@/components/public-shell/SidebarMenu";
-import { publicContentPath, publicTaxonomyPath } from "@/lib/content/routes";
+import { publicContentPath } from "@/lib/content/routes";
 import { LocaleLink as Link, UiNav, UiText } from "@/lib/i18n/client";
 
 import styles from "./MinimalHome.module.css";
-import { MinimalPostCards, MinimalSlide, MinimalStory } from "./MinimalStory";
+import {
+  MinimalPageSlide,
+  MinimalPostCards,
+  MinimalSlide,
+  MinimalStory,
+} from "./MinimalStory";
 
 import type { HomeProps } from "../types";
 
@@ -23,28 +28,28 @@ const nextArrow = (
 );
 
 /**
- * Reading-first home: the introduction, an optional carousel of the newest stories, one featured
- * story, the latest list, and an optional sidebar. Stories are never repeated across sections.
+ * Reading-first home: the introduction, an optional carousel, one featured story, the latest list
+ * and an optional sidebar. The server selects every story and skips stories shown in earlier
+ * sections, so this template only decides which sections to render.
  */
 export function MinimalHome({
   children,
-  siteName,
   siteDescription,
-  posts,
-  tagBatch = { tags: [], hasMore: false },
+  homepage,
+  tagBatch = { tags: [], hasMore: false, total: 0 },
+  categoryBatch = { categories: [], hasMore: false, total: 0 },
   settings,
   sidebarMenu = [],
 }: HomeProps) {
-  const carouselPosts = settings.showCarousel ? posts.slice(0, 3) : [];
-  const [featured, ...latest] = posts.slice(carouselPosts.length);
-  const categories = [
-    ...new Map(
-      posts
-        .flatMap(({ taxonomies }) => taxonomies)
-        .filter(({ type }) => type === "CATEGORY")
-        .map((category) => [category.slug, category]),
-    ).values(),
-  ];
+  // The server resolves carousel visibility for this template; an empty list renders no carousel.
+  const carouselPosts = homepage.carousel;
+  const [featured] = homepage.featured;
+  const latest = homepage.latest;
+  const categories = categoryBatch.categories;
+  const hasStories =
+    carouselPosts.length > 0 || Boolean(featured) || latest.length > 0;
+  // The configured site description is the only introduction text; a blank one is not shown.
+  const description = siteDescription?.trim() || null;
 
   return (
     <div className={styles.home} data-home>
@@ -53,9 +58,7 @@ export function MinimalHome({
           <h1 className={styles.heading}>
             <UiText id="posts.latestHeading" />
           </h1>
-          {siteDescription ? (
-            <p className={styles.lead}>{siteDescription}</p>
-          ) : null}
+          {description ? <p className={styles.lead}>{description}</p> : null}
           <Link className={styles.introLink} href="/posts">
             <UiText id="home.browseArchive" /> →
           </Link>
@@ -66,9 +69,13 @@ export function MinimalHome({
         <FeaturedCarousel
           className={styles.carousel}
           arrows={{ previous: previousArrow, next: nextArrow }}
-          slides={carouselPosts.map((post) => (
-            <MinimalSlide key={post.slug} post={post} />
-          ))}
+          slides={carouselPosts.map((slide) =>
+            slide.kind === "POST" ? (
+              <MinimalSlide key={`post-${slide.slug}`} post={slide} />
+            ) : (
+              <MinimalPageSlide key={`page-${slide.slug}`} page={slide} />
+            ),
+          )}
         />
       ) : null}
       {featured ? (
@@ -95,7 +102,7 @@ export function MinimalHome({
               <MinimalPostCards posts={latest} />
             </section>
           ) : null}
-          {posts.length === 0 ? (
+          {!hasStories ? (
             <p className={styles.empty}>
               <UiText id="posts.empty" />
             </p>
@@ -108,12 +115,14 @@ export function MinimalHome({
         </div>
         {settings.showSidebar ? (
           <aside className={styles.sidebar}>
-            <section className={styles.widget} aria-labelledby="about-title">
-              <h2 id="about-title" className={styles.widgetTitle}>
-                <UiText id="posts.sidebarAbout" />
-              </h2>
-              <p className={styles.aboutName}>{siteName}</p>
-            </section>
+            {description ? (
+              <section className={styles.widget} aria-labelledby="about-title">
+                <h2 id="about-title" className={styles.widgetTitle}>
+                  <UiText id="posts.sidebarAbout" />
+                </h2>
+                <p className={styles.aboutName}>{description}</p>
+              </section>
+            ) : null}
             {categories.length > 0 ? (
               <section
                 className={styles.widget}
@@ -122,15 +131,10 @@ export function MinimalHome({
                 <h2 id="home-categories-title" className={styles.widgetTitle}>
                   <UiText id="taxonomy.categories" />
                 </h2>
-                <ul className={styles.categories}>
-                  {categories.map(({ slug, name }) => (
-                    <li key={slug}>
-                      <Link href={publicTaxonomyPath("CATEGORY", slug)}>
-                        {name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <TaxonomyCountLinks
+                  className={styles.categories}
+                  items={categories}
+                />
               </section>
             ) : null}
             {sidebarMenu.length > 0 ? (
@@ -146,16 +150,20 @@ export function MinimalHome({
                 <h2 id="home-tags-title" className={styles.widgetTitle}>
                   <UiText id="taxonomy.tags" />
                 </h2>
-                <TagLinks tags={tagBatch.tags} />
+                <TaxonomyCountLinks
+                  className={styles.categories}
+                  items={tagBatch.tags}
+                  showCounts={false}
+                />
               </section>
             ) : null}
-            {posts.length > 0 ? (
+            {latest.length > 0 ? (
               <section className={styles.widget} aria-labelledby="recent-title">
                 <h2 id="recent-title" className={styles.widgetTitle}>
                   <UiText id="posts.recent" />
                 </h2>
                 <ul className={styles.recent}>
-                  {posts.slice(0, 3).map((post) => (
+                  {latest.slice(0, 3).map((post) => (
                     <li key={post.slug}>
                       <Link href={publicContentPath("POST", post.slug)}>
                         <span>{post.title}</span>

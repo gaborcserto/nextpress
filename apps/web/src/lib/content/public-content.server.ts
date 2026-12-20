@@ -6,20 +6,25 @@ import {
   MAX_POSTS_PER_PAGE,
 } from "@nextpress/shared";
 import {
+  PublicCategoryBatchSchema,
   PublicContentSchema,
+  PublicHomepageSchema,
   PublicTaxonomyParamsSchema,
   PublicTaxonomyBatchSchema,
   PublicTagBatchSchema,
   PublicNavigationSchema,
   PublicPostBatchSchema,
   PublicPostNeighboursSchema,
-  type PublicPostSummarySchema,
 } from "@nextpress/shared/api-contracts";
 import { ContentSlugSchema } from "@nextpress/shared/content";
 import { cache } from "react";
 
 import { fetchPublic } from "./public-api.server";
 
+import type {
+  PublicPostSummarySchema,
+  PublicAnnouncementSchema,
+} from "@nextpress/shared/api-contracts";
 import type { z } from "zod";
 
 export type PublicContent = z.infer<typeof PublicContentSchema>;
@@ -137,6 +142,27 @@ export const getPublishedTaxonomyPosts = cache(
 );
 
 export type PublicTagBatch = z.infer<typeof PublicTagBatchSchema>;
+export type PublicCategoryBatch = z.infer<typeof PublicCategoryBatchSchema>;
+export type PublicHomepage = z.infer<typeof PublicHomepageSchema>;
+export type PublicAnnouncement = z.infer<typeof PublicAnnouncementSchema>;
+
+/** Editorial homepage sections for one template, resolved on the server with publication rules applied. */
+export const getPublishedHomepage = cache((template: "minimal" | "magazine") =>
+  fetchPublic(`homepage?template=${template}`, PublicHomepageSchema),
+);
+
+/** Authoritative category directory with published story counts. */
+export async function getPublishedCategories({
+  limit = DEFAULT_POSTS_PER_PAGE,
+  offset = 0,
+}: { limit?: number; offset?: number } = {}): Promise<PublicCategoryBatch> {
+  const pagination = normalizePublicListPagination({ limit, offset });
+
+  return fetchPublic(
+    `categories?limit=${pagination.limit}&offset=${pagination.offset}`,
+    PublicCategoryBatchSchema,
+  );
+}
 
 export async function getPublishedTags({
   limit = DEFAULT_POSTS_PER_PAGE,

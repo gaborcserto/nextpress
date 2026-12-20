@@ -1,0 +1,98 @@
+/*
+ * Exclusive choice control shared by Admin toolbars, editors and settings. Segments match the
+ * height of adjacent fields: the toolbar token wins when a filter toolbar sets it, otherwise the
+ * shared control height applies. The container keeps a 1px border with 2px inset, hence the 6px.
+ */
+.segmented {
+  --segment-height: calc(
+    var(--filter-control-height, var(--control-min-height)) - 6px
+  );
+
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border: var(--border-width) solid var(--toolbar-control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-bg);
+  max-inline-size: 100%;
+}
+
+.segmented[data-indicator-ready] {
+  position: relative;
+}
+
+.segmented[data-indicator-ready]::before {
+  position: absolute;
+  inset-block: 2px;
+  left: var(--indicator-left);
+  width: var(--indicator-width);
+  border-radius: calc(var(--radius-control) - 2px);
+  background: var(--accent-solid);
+  content: "";
+  pointer-events: none;
+  transition:
+    left 190ms ease,
+    width 190ms ease;
+}
+
+.segment {
+  position: relative;
+  display: inline-flex;
+  box-sizing: border-box;
+  block-size: var(--segment-height);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segment:hover {
+  background: var(--surface-subtle);
+}
+
+/* Colour alone marks the active segment: a heavier weight would widen the button and shift its neighbours. */
+.segment[aria-pressed="true"],
+.segment[aria-current] {
+  background: var(--accent-solid);
+  color: var(--accent-foreground);
+}
+
+.segmented[data-indicator-ready] .segment[aria-pressed="true"],
+.segmented[data-indicator-ready] .segment[aria-current] {
+  background: transparent;
+}
+
+.segment:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.segment:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segmented[data-indicator-ready]::before {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .segment[aria-pressed="true"],
+  .segment[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

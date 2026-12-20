@@ -1,3 +1,6 @@
+import { NextPressWordmark } from "@nextpress/shared/brand";
+
+import { AnnouncementBar } from "@/components/public-shell/AnnouncementBar";
 import { HeaderSearch } from "@/components/public-shell/HeaderSearch";
 import { MenuTree } from "@/components/public-shell/navigation/MenuTree";
 import { ScrollHeader } from "@/components/public-shell/ScrollHeader";
@@ -22,6 +25,7 @@ export function MagazineShell({
   children,
   siteName,
   menus = emptyMenus,
+  announcement = null,
 }: ShellProps) {
   // Categories are the category entries of the real menus; the rest is navigation.
   const categories = [...menus.footer, ...menus.header].filter(({ href }) =>
@@ -34,6 +38,15 @@ export function MagazineShell({
   return (
     <div className={styles.shell}>
       <SkipLink />
+      <AnnouncementBar
+        announcement={announcement}
+        classes={{
+          root: styles.announcement,
+          text: styles.announcementText,
+          link: styles.announcementLink,
+          dismiss: styles.announcementDismiss,
+        }}
+      />
       <ScrollHeader className={styles.header}>
         <div className={styles.masthead}>
           <Link className={styles.brand} href="/" title={siteName}>
@@ -56,27 +69,29 @@ export function MagazineShell({
       <footer className={styles.footer}>
         <div className={styles.footerInner}>
           <div className={styles.footerTop}>
+            {navigation.length > 0 || categories.length > 0 ? (
+              <div className={styles.footerMenus}>
+                {navigation.length > 0 ? (
+                  <UiNav label="accessibility.footerNavigation">
+                    <h2 className={styles.footerHeading}>
+                      <UiText id="footer.navigation" />
+                    </h2>
+                    <MenuTree items={navigation} />
+                  </UiNav>
+                ) : null}
+                {categories.length > 0 ? (
+                  <nav aria-labelledby="footer-categories">
+                    <h2 id="footer-categories" className={styles.footerHeading}>
+                      <UiText id="footer.categories" />
+                    </h2>
+                    <MenuTree items={categories} />
+                  </nav>
+                ) : null}
+              </div>
+            ) : null}
             <Link className={styles.brand} href="/">
               <SiteWordmark siteName={siteName} />
             </Link>
-            <div className={styles.footerMenus}>
-              {navigation.length > 0 ? (
-                <UiNav label="accessibility.footerNavigation">
-                  <h2 className={styles.footerHeading}>
-                    <UiText id="footer.navigation" />
-                  </h2>
-                  <MenuTree items={navigation} />
-                </UiNav>
-              ) : null}
-              {categories.length > 0 ? (
-                <nav aria-labelledby="footer-categories">
-                  <h2 id="footer-categories" className={styles.footerHeading}>
-                    <UiText id="footer.categories" />
-                  </h2>
-                  <MenuTree items={categories} />
-                </nav>
-              ) : null}
-            </div>
           </div>
           <div className={styles.footerBottom}>
             <p>
@@ -84,9 +99,7 @@ export function MagazineShell({
             </p>
             <p className={styles.poweredBy}>
               <UiText id="footer.poweredBy" />{" "}
-              <span className={styles.product}>
-                nextpress<span>.</span>
-              </span>
+              <NextPressWordmark tone="inverse" className={styles.product} />
             </p>
           </div>
         </div>

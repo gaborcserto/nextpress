@@ -21,7 +21,11 @@ export async function PublicWebsiteShell({
   const { Shell } = appearance.views;
 
   return (
-    <Shell siteName={settings.siteName} menus={navigation}>
+    <Shell
+      siteName={settings.siteName}
+      menus={navigation}
+      announcement={settings.announcement}
+    >
       <SiteDateTimeProvider settings={settings.dateTime}>
         <ReaderSessionTracker />
         {children}

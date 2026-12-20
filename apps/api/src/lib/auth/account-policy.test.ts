@@ -1764,14 +1764,11 @@ it("protects appearance writes with real session, ADMIN, Origin and JSON gates",
     templateSettings: {
       minimal: {
         accent: "burnt-orange",
-        showCarousel: false,
         showSidebar: true,
       },
       magazine: {
         accent: "blue",
-        showCarousel: true,
         showSidebar: true,
-        featuredLayout: "lead",
       },
     },
     colorMode: "dark",

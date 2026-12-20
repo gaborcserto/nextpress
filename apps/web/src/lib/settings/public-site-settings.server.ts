@@ -4,7 +4,6 @@ import { PublicSiteSettingsSchema } from "@nextpress/shared/api-contracts";
 import { cache } from "react";
 
 import { fetchPublic, PublicApiError } from "../content/public-api.server";
-import { getTranslations } from "../i18n/server";
 
 import type { z } from "zod";
 
@@ -20,13 +19,13 @@ export async function getPublicSiteSettingsForLayout(): Promise<PublicSiteSettin
     return await getPublicSiteSettings();
   } catch (error) {
     if (error instanceof PublicApiError && error.status === 503) {
-      const text = await getTranslations();
-
+      // No marketing copy stands in for a description that could not be loaded.
       return {
         siteName: "NextPress",
-        siteDescription: text("site.fallbackDescription"),
+        siteDescription: "",
         postListingMode: "PAGINATION",
         postsPerPage: 10,
+        announcement: null,
       };
     }
 

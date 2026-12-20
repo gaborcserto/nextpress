@@ -1,3 +1,4 @@
+import { EditorialLabel } from "@/components/public-content/EditorialLabel";
 import {
   hasCoverImage,
   PostCover,
@@ -7,7 +8,37 @@ import { LocaleLink as Link, LocalizedDate, UiText } from "@/lib/i18n/client";
 
 import styles from "./MinimalStory.module.css";
 
+import type { PublicPageSlide } from "@nextpress/shared/api-contracts";
+
 import type { PublicPostSummary } from "@/lib/content/public-content.server";
+
+/**
+ * A carousel slide for a standard or gallery page: the cover and title only. Pages have no
+ * summary, category, date or reading time, so none of those containers is rendered.
+ */
+export function MinimalPageSlide({ page }: { page: PublicPageSlide }) {
+  return (
+    <article className={styles.slide}>
+      <PostCover
+        cover={page.cover}
+        title={page.title}
+        card
+        eager
+        className={styles.slideMedia}
+      />
+      <div className={styles.slideCopy}>
+        <h2 className={styles.slideTitle}>
+          <Link
+            className={styles.titleLink}
+            href={publicContentPath("PAGE", page.slug)}
+          >
+            {page.title}
+          </Link>
+        </h2>
+      </div>
+    </article>
+  );
+}
 
 /** Publication date and reading time, as the reference shows them below the summary. */
 function StoryMeta({ post }: { post: PublicPostSummary }) {
@@ -57,7 +88,13 @@ export function MinimalStory({
         className={styles.media}
       />
       <div className={styles.copy}>
-        {category ? <p className={styles.eyebrow}>{category.name}</p> : null}
+        {category || post.editorialLabel ? (
+          <p className={styles.eyebrow}>
+            {category ? category.name : null}
+            {category && post.editorialLabel ? " · " : null}
+            <EditorialLabel label={post.editorialLabel} />
+          </p>
+        ) : null}
         <Heading className={styles.title}>
           <Link
             className={styles.titleLink}
@@ -108,7 +145,13 @@ export function MinimalSlide({ post }: { post: PublicPostSummary }) {
         className={styles.slideMedia}
       />
       <div className={styles.slideCopy}>
-        {category ? <p className={styles.eyebrow}>{category.name}</p> : null}
+        {category || post.editorialLabel ? (
+          <p className={styles.eyebrow}>
+            {category ? category.name : null}
+            {category && post.editorialLabel ? " · " : null}
+            <EditorialLabel label={post.editorialLabel} />
+          </p>
+        ) : null}
         <h2 className={styles.slideTitle}>
           <Link
             className={styles.titleLink}

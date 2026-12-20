@@ -21,11 +21,20 @@ vi.mock("next/link", () => ({
 
 const appearance: PreviewAppearance = {
   websiteTemplate: "minimal",
-  settings: { accent: "burnt-orange", showCarousel: false, showSidebar: true },
+  settings: { accent: "burnt-orange", showSidebar: true },
   siteName: "Site",
   siteDescription: "",
-  posts: [],
-  tagBatch: { tags: [], hasMore: false },
+  homepage: {
+    carousel: [],
+    featured: [],
+    latest: [],
+    categories: [],
+    ticker: [],
+    announcement: null,
+    featuredLayout: "lead",
+  },
+  tagBatch: { tags: [], hasMore: false, total: 0 },
+  categoryBatch: { categories: [], hasMore: false, total: 0 },
   postsPerPage: 1,
   listingMode: "PAGINATION",
 };
@@ -75,6 +84,7 @@ it("ignores a delayed listing response after switching the tag", async () => {
   load.mockReturnValueOnce(oldBatch).mockResolvedValueOnce({
     posts: [],
     hasMore: false,
+    total: 0,
   });
   vi.stubGlobal("opener", window);
   window.location.hash = session;
@@ -96,6 +106,7 @@ it("ignores a delayed listing response after switching the tag", async () => {
         },
       ],
       hasMore: true,
+      total: 1,
     });
   });
 
@@ -271,6 +282,7 @@ it("paginates a filtered Posts preview without leaving the preview session", asy
       },
     ],
     hasMore: page === 1,
+    total: 2,
   }));
   vi.stubGlobal("opener", window);
   window.location.hash = session;

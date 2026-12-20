@@ -9,6 +9,7 @@ const tag = {
   type: "TAG" as const,
   slug: "accessibility",
   name: "A long accented taxonomy name: \u00c1rv\u00edzt\u0171r\u0151 t\u00fck\u00f6rf\u00far\u00f3g\u00e9p",
+  postCount: 1,
 };
 it.each([
   { taxonomies: [category] },

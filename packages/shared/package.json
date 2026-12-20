@@ -18,12 +18,19 @@
     "./oauth-providers": "./src/oauth-providers.ts",
     "./site-date-time": "./src/site-date-time.ts",
     "./settings-contracts": "./src/settings-contracts.ts",
+    "./homepage-settings": "./src/homepage-settings.ts",
+    "./editorial-label": "./src/editorial-label.ts",
     "./editorial-contracts": "./src/editorial/editorial-contracts.ts",
     "./working-aggregate": "./src/editorial/working-aggregate.ts",
     "./request-correlation": "./src/request-correlation.ts",
     "./server-logging": "./src/server-logging.ts",
     "./service-unavailable": "./src/service-unavailable.ts",
-    "./i18n": "./src/i18n.ts"
+    "./i18n": "./src/i18n.ts",
+    "./brand": "./src/brand/NextPressWordmark.tsx",
+    "./brand/brand.css": {
+      "style": "./src/brand/brand.css",
+      "default": "./src/brand/brand.css"
+    }
   },
   "scripts": {
     "lint": "node ../../scripts/readability.mjs --verbose && eslint . --max-warnings 0",

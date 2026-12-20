@@ -46,6 +46,7 @@ function mapPostToFormValues(
         ? null
         : undefined,
     excerpt: readRichContent(page.excerpt).blocks,
+    editorialLabel: page.editorialLabel,
     content: readRichContent(page.content).blocks,
     tags: tags.map((t) => ({
       id: t.id,

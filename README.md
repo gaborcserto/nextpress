@@ -24,7 +24,7 @@ NextPress is in active development toward v1.0. The Admin interface redesign, it
 
 - Render published posts, pages, galleries, category and tag archives, and search results.
 - Support responsive images, light and dark themes, and search engine metadata.
-- Two templates, Minimal (default) and Magazine, with per-template accent, colour mode, carousel, sidebar and featured layout settings in Admin.
+- Two templates, Minimal (default) and Magazine, with per-template accent, colour mode and sidebar settings in Admin. The homepage carousel and sections are edited in the Home page editor.
 - Public pages include the homepage, posts, articles, standard pages, galleries, category and tag archives, search, and not-found and error pages.
 
 ### API and security

@@ -82,7 +82,7 @@ const publishedTags = operation(
   "Tags assigned to publicly published posts",
   ref("PublicTagBatch"),
   [400, 500],
-  "Cookie-independent, uncached delivery. Only TAG definitions assigned to POST/PUBLISHED records with a non-null publication time at or before now are listed. Unique tags ordered by slug, bounded limit-plus-one pagination. Duplicate, unknown and malformed query parameters are rejected. No draft-only, scheduled-only, unassigned or page-only tags.",
+  "Cookie-independent, uncached delivery. Only TAG definitions assigned to POST/PUBLISHED records with a non-null publication time at or before now are listed, each with postCount of those visible posts. Ordered by slug with bounded limit-plus-one pagination; total counts every listed tag. Duplicate, unknown and malformed query parameters are rejected. No draft-only, scheduled-only, unassigned or page-only tags.",
   "public",
 );
 publishedTags.parameters = Object.entries(PublicPaginationSchema.shape).map(
@@ -90,6 +90,41 @@ publishedTags.parameters = Object.entries(PublicPaginationSchema.shape).map(
     parameter(key, "query", schema(value), "Single bounded decimal integer."),
 );
 deliveryPaths["/api/public/tags"] = { get: publishedTags };
+
+const publishedCategories = operation(
+  "publicCategories",
+  "Delivery and discovery",
+  "Categories assigned to publicly published posts",
+  ref("PublicCategoryBatch"),
+  [400, 500],
+  "Cookie-independent, uncached delivery. Only CATEGORY definitions assigned to POST/PUBLISHED records with a non-null publication time at or before now are listed, each with postCount of those visible posts. Ordered by slug with bounded limit-plus-one pagination; total counts every listed category. Duplicate, unknown and malformed query parameters are rejected. Categories with no visible posts are omitted.",
+  "public",
+);
+publishedCategories.parameters = Object.entries(
+  PublicPaginationSchema.shape,
+).map(([key, value]) =>
+  parameter(key, "query", schema(value), "Single bounded decimal integer."),
+);
+deliveryPaths["/api/public/categories"] = { get: publishedCategories };
+
+const publishedHomepage = operation(
+  "publicHomepage",
+  "Delivery and discovery",
+  "Editorial homepage sections",
+  ref("PublicHomepage"),
+  [500],
+  "Cookie-independent, uncached delivery. The optional template query (minimal or magazine) selects the sections that template renders; without it the configured template is used. Only the Home page published state is read, and only publicly visible stories are returned. Sections with a switch off, and sections the template does not support (categories and ticker are Magazine only), are omitted. Carousel visibility follows the Home page setting for that template. featuredLayout is the Magazine layout of the featured group. The announcement is null unless enabled.",
+  "public",
+);
+publishedHomepage.parameters = [
+  parameter(
+    "template",
+    "query",
+    { type: "string", enum: ["minimal", "magazine"] },
+    "Template whose sections are returned.",
+  ),
+];
+deliveryPaths["/api/public/homepage"] = { get: publishedHomepage };
 
 const taxonomyArchive = operation(
   "publicTaxonomyPosts",

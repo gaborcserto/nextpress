@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@nextpress/shared/brand/brand.css";
 @import "../ui/theme/tokens.css";
 @import "../ui/theme/buttons.css";
 @import "../ui/theme/foundation.css";

@@ -66,6 +66,22 @@ export function isColorMode(
   return value === "light" || value === "dark" || value === "system";
 }
 
+/**
+ * "1 story", "2 stories", "0 stories": the form follows the locale's plural rule. Hungarian uses one
+ * form for every count, and its catalogue keeps both entries so the rule stays explicit.
+ */
+export function storyCountLabel(locale: Locale, count: number) {
+  const text = createTranslations(locale);
+  const format = new Intl.NumberFormat(locale);
+
+  return text(
+    pluralCategory(locale, count) === "one"
+      ? "taxonomy.storyCountOne"
+      : "taxonomy.storyCountMany",
+    { count: format.format(count) },
+  );
+}
+
 export function loadedMessage(locale: Locale, count: number, page: number) {
   const text = createTranslations(locale);
   const format = new Intl.NumberFormat(locale);

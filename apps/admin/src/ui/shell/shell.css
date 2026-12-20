@@ -674,9 +674,10 @@ html:has(.admin-topbar[data-tall]) {
 }
 
 .admin-auth {
+  min-block-size: 100vh;
   min-block-size: 100dvh;
-  display: grid;
-  grid-template-rows: auto 1fr;
+  display: flex;
+  flex-direction: column;
   background: var(--surface-subtle);
 }
 
@@ -684,25 +685,68 @@ html:has(.admin-topbar[data-tall]) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 1rem;
   padding: 0.875rem var(--layout-page-gutter);
   background: transparent;
 }
 
 .admin-auth-content {
+  flex: 1;
   display: grid;
   place-items: center;
-  padding: clamp(1.5rem, 7vh, 5rem) var(--layout-auth-gutter);
+  padding: var(--space-6) var(--layout-auth-gutter);
+}
+
+.admin-auth-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.admin-auth-composition {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-6);
+  inline-size: min(100%, 27rem);
+}
+
+.admin-auth-wordmark {
+  font: 750 2rem/1.2 var(--font-sans);
+  letter-spacing: -0.035em;
+  text-transform: lowercase;
 }
 
 .admin-auth-panel {
-  inline-size: min(100%, var(--layout-auth-max-width));
+  inline-size: 100%;
+  padding: var(--space-6);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-surface);
+  background: var(--surface-bg);
+  box-shadow: var(--shadow-rail);
 }
 
 .admin-auth-panel > header {
-  padding-block: 1.25rem 1.5rem;
-  border-block-start: 3px solid var(--accent-solid);
+  padding-block-end: var(--space-6);
+}
+
+@media (width < 40rem) {
+  .admin-auth-header {
+    padding-inline: var(--space-6);
+  }
+
+  .admin-auth-content {
+    place-items: start center;
+    padding-inline: var(--space-6);
+  }
+
+  .admin-auth-panel {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
 }
 
 /* Editor settings column: capped at 360px beside the main cards. */

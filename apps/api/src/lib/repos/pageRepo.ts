@@ -3,7 +3,9 @@ import {
   ContentLayoutSchema,
   resolvePageType,
   richContentMediaIds,
+  readingMinutesFromContent,
   richContentDocumentIds,
+  pageLayouts,
 } from "@nextpress/shared/content";
 import { documentMime } from "@nextpress/shared/media";
 import {
@@ -26,6 +28,15 @@ import {
   editorialPublicationWhere,
   resolvePublicationDate,
 } from "@/lib/publication";
+import { PageConflictError } from "@/lib/services/content.shared";
+import {
+  homepageCompositionJson,
+  homepageCompositionReferencesMissing,
+} from "@/lib/services/homepage-composition.server";
+import {
+  recordPageRevision,
+  type PageRevisionFields,
+} from "@/lib/services/page-revisions.server";
 import { escapeListSearch } from "@/lib/validation/list-query";
 
 import { setTagsForPage } from "./tagRepo";
@@ -240,6 +251,17 @@ export async function listPages(
           title: true,
           excerpt: true,
           author: { select: { name: true } },
+          // Thumbnail for pickers such as the homepage editor; the list never loads article bodies.
+          cover: {
+            select: {
+              id: true,
+              url: true,
+              alt: true,
+              mime: true,
+              width: true,
+              height: true,
+            },
+          },
           createdAt: true,
           updatedAt: true,
           workingVersion: true,
@@ -302,14 +324,35 @@ export async function createPage(
   const cleanSlug = slugify(input.slug);
   await ensureUniqueSlug({ slug: cleanSlug }, db);
 
-  return db.page.create({
+  if (input.homepageComposition) {
+    if ((input.layout ?? pageLayouts.standard) !== pageLayouts.home) {
+      throw new PageConflictError(
+        "Homepage composition requires the Home layout",
+        "REFERENCE_CONFLICT",
+      );
+    }
+
+    if (
+      await homepageCompositionReferencesMissing(db, input.homepageComposition)
+    ) {
+      throw new PageConflictError(
+        "Homepage composition refers to a missing story or category",
+        "REFERENCE_CONFLICT",
+      );
+    }
+  }
+
+  const page = await db.page.create({
     data: {
       type: input.type,
+      homepageComposition: homepageCompositionJson(input.homepageComposition),
       status: input.status,
       slug: cleanSlug,
       title: input.title,
       excerpt: input.excerpt ?? null,
+      editorialLabel: input.editorialLabel ?? null,
       content: input.content ?? "",
+      readingMinutes: readingMinutesFromContent(input.content ?? ""),
       layout: input.layout,
       ...(input.listingTaxonomyId !== undefined
         ? { listingTaxonomyId: input.listingTaxonomyId }
@@ -324,6 +367,19 @@ export async function createPage(
         : {}),
     },
   });
+
+  // The first saved version of a page is the first history entry.
+  await recordPageRevision(db, {
+    pageId: page.id,
+    actorId: input.authorId ?? null,
+    fields: revisionFieldsOf(page),
+    status: page.status,
+    publishedAt: page.publishedAt,
+    workingVersion: page.workingVersion,
+    note: "CREATE",
+  });
+
+  return page;
 }
 
 /**
@@ -351,12 +407,33 @@ export async function updatePage(
 
   const current = await db.page.findUniqueOrThrow({
     where: { id, type, ...contentWriteWhere(actor) },
-    select: { status: true, publishedAt: true },
+    select: { status: true, publishedAt: true, layout: true },
   });
+
+  if (next.homepageComposition) {
+    // Composition belongs to the Home page; the layout is the value this save will store.
+    const layout = next.layout ?? current.layout;
+
+    if (layout !== pageLayouts.home) {
+      throw new PageConflictError(
+        "Homepage composition requires the Home layout",
+        "REFERENCE_CONFLICT",
+      );
+    }
+
+    if (
+      await homepageCompositionReferencesMissing(db, next.homepageComposition)
+    ) {
+      throw new PageConflictError(
+        "Homepage composition refers to a missing story or category",
+        "REFERENCE_CONFLICT",
+      );
+    }
+  }
 
   const publishedAt = resolvePublicationDate(current, next);
 
-  return db.page.update({
+  const page = await db.page.update({
     where: {
       id,
       type,
@@ -365,6 +442,13 @@ export async function updatePage(
     },
     data: {
       ...next,
+      homepageComposition:
+        next.homepageComposition === undefined
+          ? undefined
+          : homepageCompositionJson(next.homepageComposition),
+      ...(next.content !== undefined
+        ? { readingMinutes: readingMinutesFromContent(next.content) }
+        : {}),
       ...(pageDocument
         ? { pageDocument: serializePageDocument(pageDocument) }
         : {}),
@@ -372,6 +456,41 @@ export async function updatePage(
       workingVersion: { increment: 1 },
     },
   });
+
+  // Direct edits are saved versions too. An edit that changes no revision-managed field adds none.
+  await recordPageRevision(db, {
+    pageId: id,
+    actorId: actor.id,
+    fields: revisionFieldsOf(page),
+    status: page.status,
+    publishedAt: page.publishedAt,
+    workingVersion: page.workingVersion,
+    note: "UPDATE",
+  });
+
+  return page;
+}
+
+function revisionFieldsOf(page: {
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  content: string;
+  layout: PageRevisionFields["layout"];
+  editorialLabel: PageRevisionFields["editorialLabel"];
+  homepageComposition: Prisma.JsonValue | null;
+  pageDocument: string | null;
+}): PageRevisionFields {
+  return {
+    title: page.title,
+    slug: page.slug,
+    excerpt: page.excerpt,
+    content: page.content,
+    layout: page.layout,
+    editorialLabel: page.editorialLabel,
+    homepageComposition: page.homepageComposition,
+    pageDocument: page.pageDocument,
+  };
 }
 
 /**

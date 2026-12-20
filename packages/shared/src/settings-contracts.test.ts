@@ -78,12 +78,10 @@ it("accepts validated appearance as an optional part of the unified save", () =>
         websiteTemplate: "magazine",
         colorMode: "dark",
         templateSettings: {
-          minimal: { accent: "teal", showCarousel: false, showSidebar: true },
+          minimal: { accent: "teal", showSidebar: true },
           magazine: {
             accent: "crimson",
-            showCarousel: true,
             showSidebar: false,
-            featuredLayout: "balanced",
           },
         },
       },
@@ -92,12 +90,10 @@ it("accepts validated appearance as an optional part of the unified save", () =>
     websiteTemplate: "magazine",
     colorMode: "dark",
     templateSettings: {
-      minimal: { accent: "teal", showCarousel: false, showSidebar: true },
+      minimal: { accent: "teal", showSidebar: true },
       magazine: {
         accent: "crimson",
-        showCarousel: true,
         showSidebar: false,
-        featuredLayout: "balanced",
       },
     },
   });

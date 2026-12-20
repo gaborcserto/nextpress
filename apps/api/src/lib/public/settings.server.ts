@@ -7,6 +7,10 @@ import {
   PostListingModeSchema,
   normalizePostsPerPage,
 } from "@nextpress/shared";
+import {
+  publicAnnouncementOf,
+  readAnnouncementSettings,
+} from "@nextpress/shared/homepage-settings";
 import { readSiteDateTime } from "@nextpress/shared/site-date-time";
 
 import type { PublicSiteSettingsSchema } from "@nextpress/shared/api-contracts";
@@ -25,6 +29,7 @@ const publicSiteSettingsSelect = {
   timeZone: true,
   dateFormat: true,
   timeFormat: true,
+  announcementSettings: true,
 } satisfies Prisma.SiteSettingsSelect;
 
 export async function getPublicSiteSettings(): Promise<PublicSiteSettings> {
@@ -54,5 +59,9 @@ export async function getPublicSiteSettings(): Promise<PublicSiteSettings> {
       ? postListingMode.data
       : DEFAULT_POST_LISTING_MODE,
     postsPerPage: normalizePostsPerPage(settings?.postsPerPage),
+    // Shown on every page, so the settings payload carries the public view only.
+    announcement: publicAnnouncementOf(
+      readAnnouncementSettings(settings?.announcementSettings),
+    ),
   };
 }

@@ -46,7 +46,11 @@ export default async function PostsPage({ searchParams }: PostsPageProps) {
     (page - 1) * settings.postsPerPage,
   );
 
-  const { posts, hasMore } = batch ?? { posts: [], hasMore: false };
+  const { posts, hasMore, total } = batch ?? {
+    posts: [],
+    hasMore: false,
+    total: 0,
+  };
 
   if (page > 1 && posts.length === 0) {
     redirect(localizedHref("/posts", await getLocale()));
@@ -62,6 +66,7 @@ export default async function PostsPage({ searchParams }: PostsPageProps) {
         posts={posts}
         page={page}
         hasMore={hasMore}
+        total={total}
         postsPerPage={settings.postsPerPage}
         listingMode={settings.postListingMode}
       />

@@ -4,8 +4,9 @@ import { HomeEditorialContent } from "@/components/public-content/HomeEditorialC
 import { PublicWebsiteShell } from "@/components/public-shell/PublicWebsiteShell";
 import { getNavigationForShell } from "@/components/public-shell/PublicWebsiteShell/public-navigation.server";
 import {
+  getPublishedCategories,
   getPublishedHome,
-  getPublishedPosts,
+  getPublishedHomepage,
   getPublishedTags,
 } from "@/lib/content/public-content.server";
 import { getLocale } from "@/lib/i18n/server";
@@ -31,18 +32,18 @@ export async function generateMetadata() {
 }
 
 export default async function Home() {
-  const [settings, home] = await Promise.all([
-    getPublicSiteSettings(),
-    getPublishedHome(),
-  ]);
-
-  const [latest, tagBatch, navigation] = await Promise.all([
-    getPublishedPosts({ limit: 5 }),
-    getPublishedTags({ limit: 12 }),
-    getNavigationForShell(),
-  ]);
-
+  const settings = await getPublicSiteSettings();
   const appearance = resolveWebsiteAppearance(settings.appearance);
+
+  const [home, homepage, tagBatch, categoryBatch, navigation] =
+    await Promise.all([
+      getPublishedHome(),
+      getPublishedHomepage(appearance.websiteTemplate),
+      getPublishedTags({ limit: 12 }),
+      getPublishedCategories({ limit: 12 }),
+      getNavigationForShell(),
+    ]);
+
   const { Home } = appearance.views;
 
   return (
@@ -51,8 +52,9 @@ export default async function Home() {
         <Home
           siteName={settings.siteName}
           siteDescription={settings.siteDescription}
-          posts={latest.posts}
+          homepage={homepage}
           tagBatch={tagBatch}
+          categoryBatch={categoryBatch}
           settings={appearance.settings}
           sidebarMenu={navigation.sidebar}
         >

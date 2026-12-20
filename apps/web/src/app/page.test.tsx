@@ -1,21 +1,37 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+const emptyHomepage = {
+  carousel: [],
+  featured: [],
+  latest: [],
+  categories: [],
+  ticker: [],
+  announcement: null,
+};
+
 const {
+  getPublishedCategories,
   getPublishedHome,
-  getPublishedPosts,
+  getPublishedHomepage,
   getPublishedTags,
   getPublicSiteSettings,
 } = vi.hoisted(() => ({
+  getPublishedCategories: vi
+    .fn()
+    .mockResolvedValue({ categories: [], hasMore: false, total: 0 }),
   getPublishedHome: vi.fn().mockResolvedValue(null),
-  getPublishedPosts: vi.fn().mockResolvedValue({ posts: [], hasMore: false }),
-  getPublishedTags: vi.fn().mockResolvedValue({ tags: [], hasMore: false }),
+  getPublishedHomepage: vi.fn(),
+  getPublishedTags: vi
+    .fn()
+    .mockResolvedValue({ tags: [], hasMore: false, total: 0 }),
   getPublicSiteSettings: vi.fn(),
 }));
 
 vi.mock("@/lib/content/public-content.server", () => ({
+  getPublishedCategories,
   getPublishedHome,
-  getPublishedPosts,
+  getPublishedHomepage,
   getPublishedTags,
 }));
 vi.mock("@/lib/settings/public-site-settings.server", () => ({
@@ -42,6 +58,7 @@ import type { ReactNode } from "react";
 describe("Home", () => {
   it("renders HOME editorial content without page metadata", async () => {
     getPublicSiteSettings.mockResolvedValueOnce({ siteName: "Field Notes" });
+    getPublishedHomepage.mockResolvedValueOnce(emptyHomepage);
     getPublishedHome.mockResolvedValueOnce({
       title: "Welcome to Field Notes",
       content: {
@@ -57,11 +74,12 @@ describe("Home", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText("Welcome body")).toBeVisible();
     expect(document.querySelector("article header")).not.toBeInTheDocument();
-    expect(getPublishedPosts).toHaveBeenCalledWith({ limit: 5 });
+    expect(getPublishedHomepage).toHaveBeenCalled();
   });
 
   it("adds no editorial wrapper for an empty HOME document", async () => {
     getPublicSiteSettings.mockResolvedValueOnce({ siteName: "Field Notes" });
+    getPublishedHomepage.mockResolvedValueOnce(emptyHomepage);
     getPublishedHome.mockResolvedValueOnce({
       title: "Hidden title",
       content: {
@@ -83,18 +101,26 @@ describe("Home", () => {
       siteName: "Field Notes",
       siteDescription: "Stories from the field.",
     });
-    getPublishedPosts.mockResolvedValue({
-      posts: [
-        {
-          slug: "first-story",
-          title: "A first story",
-          summary: "A useful introduction.",
-          publishedAt: "2025-02-03T00:00:00.000Z",
-          author: { name: "A. Writer" },
-          taxonomies: [{ type: "CATEGORY", slug: "essays", name: "Essays" }],
-        },
+    const story = {
+      slug: "first-story",
+      title: "A first story",
+      summary: "A useful introduction.",
+      publishedAt: "2025-02-03T00:00:00.000Z",
+      author: { name: "A. Writer" },
+      cover: null,
+      taxonomies: [{ type: "CATEGORY", slug: "essays", name: "Essays" }],
+    };
+    getPublishedHomepage.mockResolvedValue({
+      ...emptyHomepage,
+      featured: [story],
+      latest: [story],
+    });
+    getPublishedCategories.mockResolvedValue({
+      categories: [
+        { type: "CATEGORY", slug: "essays", name: "Essays", postCount: 1 },
       ],
       hasMore: false,
+      total: 1,
     });
 
     render(await Home());
@@ -105,20 +131,22 @@ describe("Home", () => {
         name: "Latest from the publication",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Stories from the field.")).toBeInTheDocument();
+    // The configured description is the introduction and the About widget text.
+    expect(screen.getAllByText("Stories from the field.")).toHaveLength(2);
     expect(
       screen.getByRole("heading", { name: "Featured post" }),
     ).toBeInTheDocument();
     expect(
       screen.getAllByRole("link", { name: "A first story" })[0],
     ).toHaveAttribute("href", "/en/posts/first-story");
-    expect(screen.getByText("A useful introduction.")).toBeInTheDocument();
+    expect(
+      screen.getAllByText("A useful introduction.").length,
+    ).toBeGreaterThan(0);
     expect(screen.queryByText("By A. Writer")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Essays" })).toHaveAttribute(
-      "href",
-      "/en/categories/essays",
-    );
-    expect(screen.getByText("February 3, 2025, 00:00")).toHaveAttribute(
+    expect(
+      screen.getByRole("link", { name: "Essays 1 story" }),
+    ).toHaveAttribute("href", "/en/categories/essays");
+    expect(screen.getAllByText("February 3, 2025, 00:00")[0]).toHaveAttribute(
       "datetime",
       "2025-02-03T00:00:00.000Z",
     );
@@ -134,7 +162,7 @@ describe("Home", () => {
       siteName: "Field Notes",
       siteDescription: "Stories from the field.",
     });
-    getPublishedPosts.mockResolvedValue({ posts: [], hasMore: false });
+    getPublishedHomepage.mockResolvedValue(emptyHomepage);
 
     render(await Home());
 

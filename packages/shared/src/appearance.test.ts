@@ -107,7 +107,8 @@ describe("appearance contract", () => {
         ...DEFAULT_APPEARANCE.templateSettings,
         magazine: {
           ...TEMPLATE_DEFAULT_SETTINGS.magazine,
-          featuredLayout: "carousel",
+          // Carousel visibility is a Home page setting; Appearance must refuse it.
+          showCarousel: false,
         },
       },
     },
@@ -138,12 +139,10 @@ describe("appearance contract", () => {
     const customised = normalizeAppearance({
       websiteTemplate: "magazine",
       templateSettings: {
-        minimal: { accent: "teal", showCarousel: true, showSidebar: false },
+        minimal: { accent: "teal", showSidebar: false },
         magazine: {
           accent: "gold",
-          showCarousel: false,
           showSidebar: true,
-          featuredLayout: "briefs",
         },
       },
     });
@@ -154,7 +153,6 @@ describe("appearance contract", () => {
 
     expect(switched.templateSettings.minimal).toEqual({
       accent: "teal",
-      showCarousel: true,
       showSidebar: false,
     });
     expect(switched.templateSettings.magazine).toEqual(
@@ -168,14 +166,12 @@ describe("appearance contract", () => {
         templateSettings: {
           minimal: {
             accent: "unknown",
-            showCarousel: true,
             showSidebar: "yes",
           },
         },
       }).templateSettings.minimal,
     ).toEqual({
       accent: "burnt-orange",
-      showCarousel: true,
       showSidebar: true,
     });
   });
@@ -184,12 +180,10 @@ describe("appearance contract", () => {
     const changed = normalizeAppearance({
       websiteTemplate: "magazine",
       templateSettings: {
-        minimal: { accent: "teal", showCarousel: true, showSidebar: false },
+        minimal: { accent: "teal", showSidebar: false },
         magazine: {
           accent: "gold",
-          showCarousel: false,
           showSidebar: false,
-          featuredLayout: "briefs",
         },
       },
     });

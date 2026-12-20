@@ -467,3 +467,18 @@ it("deletes every selected tag from one confirmation", async () => {
   await waitFor(() => expect(deleted).toHaveLength(2));
   expect(deleted).toEqual(["/api/admin/tags/alpha", "/api/admin/tags/beta"]);
 });
+
+it("places the Tags / Categories switch before the search field in the toolbar", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(listResponse([])));
+  renderTaxonomy();
+
+  const sections = await screen.findByRole("navigation", {
+    name: /sections|Taxonómia|szakasz/i,
+  });
+
+  const search = screen.getByRole("searchbox");
+
+  expect(
+    sections.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});

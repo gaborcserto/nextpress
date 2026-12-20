@@ -1,3 +1,5 @@
+@import "@nextpress/shared/brand/brand.css";
+
 :root {
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
@@ -46,6 +48,49 @@ html {
   min-width: 320px;
   scroll-behavior: smooth;
   text-size-adjust: 100%;
+}
+
+/* Keep native page scrolling while matching the active public theme. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 72%, var(--color-page))
+    var(--color-page);
+}
+
+html::-webkit-scrollbar {
+  width: 8px;
+}
+
+html::-webkit-scrollbar-track {
+  background: var(--color-page);
+}
+
+html::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--accent) 72%, var(--color-page));
+  border-radius: 0;
+}
+
+html::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+html::-webkit-scrollbar-thumb:active {
+  background: var(--accent-strong, var(--accent));
+}
+
+html[data-website-template="minimal"]::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+}
+
+html[data-website-template="minimal"] {
+  scrollbar-color: color-mix(in srgb, var(--accent) 72%, var(--color-page))
+    var(--color-page);
+}
+
+@media (forced-colors: active) {
+  html {
+    scrollbar-color: auto;
+  }
 }
 
 body {
