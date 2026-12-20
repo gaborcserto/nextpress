@@ -25,11 +25,17 @@ This document describes behavior present in the repository. Planned work and rel
 
 ## Public website
 
-- The current Blog template provides Classic, Modern and Minimal presets with light and dark themes. Design prototypes exist for Magazine, a new editorial and news-oriented design, and a redesigned blog-oriented Minimal. Neither redesign is implemented in the application yet; the transition replaces Classic and Modern.
-- Public routes include the homepage, Posts and Pages, nested paths, category and tag archives, and search. SEO metadata, sitemap and robots routes are implemented.
-- Public rendering supports gallery images and responsive image variants. Safe video embeds are not implemented.
+- Two templates are available in Admin under Settings, Appearance: **Minimal** (the default; blog and reading-first, with a sans-serif interface and serif prose) and **Magazine** (editorial, with a centred masthead, serif headlines and a newspaper-style home). Each template keeps its own settings, so switching templates does not change the other template.
+- Per-template settings: accent colour from a curated palette (Minimal: burnt orange, teal, plum, forest; Magazine: steel blue, crimson, green, gold), light, dark or system colour mode, featured carousel visibility, sidebar visibility, and Magazine featured layout (lead, balanced or briefs). Restore template defaults resets only the selected template.
+- Public page types: homepage (featured carousel, featured story and latest list), all posts with pagination or load-more, post article, standard page, gallery page, category archive, tag archive, search with results, empty results and pagination, and not-found and error pages.
+- Gallery pages render their formatted text and one masonry gallery block with natural image proportions, captions and the shared lightbox, which supports keyboard and touch navigation. Multiple gallery blocks are not supported.
+- Search lives in the header: a full-width panel opens below the sticky header on every screen size. The language switch and the theme toggle sit with it; on phones the navigation opens from a menu button.
+- Status pages: a not-found page renders inside the active template's shell when site settings load, and as template-independent content otherwise. Route and search loading show template-specific placeholders. Unexpected failures show a recoverable error page with retry and home links, styled by the active template's tokens.
+- Rendering supports responsive image variants, light and dark themes, forced-colors mode, reduced motion, and search engine metadata. Safe video embeds are not implemented.
+- Live Preview shows the chosen template with the author and taxonomy names that the published article shows. Private draft previews show the tags selected in the editor but not the author.
 - Admin and Web interfaces have English and Hungarian catalogs. Content itself is single-language.
-- The WCAG 2.2 AA target applies, but a full release audit and screen-reader verification remain outstanding. Scoped axe checks are not a conformance claim.
+- Not yet available: public author archives, uploaded site logos (the site name is the wordmark), manually curated featured content (the homepage features the newest posts), and multiple gallery blocks per page. These are deferred enhancements, not defects.
+- The WCAG 2.2 AA target applies, but a full release audit and screen-reader verification remain outstanding. Scoped automated checks are not a conformance claim.
 
 ## Settings and users
 

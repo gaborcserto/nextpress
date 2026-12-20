@@ -1,10 +1,10 @@
 .prose {
-  max-inline-size: min(70ch, var(--blog-reading-width, var(--prose-width)));
+  max-inline-size: min(70ch, var(--prose-width));
   min-inline-size: 0;
   color: var(--color-text);
-  font-family: var(--blog-prose-font, var(--font-body));
-  font-size: var(--blog-prose-size, 1.125rem);
-  line-height: var(--blog-prose-leading, 1.75);
+  font-family: var(--font-prose, var(--font-body));
+  font-size: 1.125rem;
+  line-height: 1.75;
   overflow-wrap: anywhere;
 }
 

@@ -211,7 +211,7 @@ export function registerPreview() {
             "data-preview-layout",
             "HOME",
           );
-          await browserExpect(frame.locator("[data-blog-home]")).toBeVisible();
+          await browserExpect(frame.locator("[data-home]")).toBeVisible();
           const previewImage = frame.getByRole("img", {
             name: "Preview thumbnail",
           });
@@ -319,7 +319,7 @@ export function registerPreview() {
     }, 60000);
 
     it.each(
-      (["classic", "modern", "minimal"] as const).flatMap((preset) =>
+      (["minimal", "magazine"] as const).flatMap((preset) =>
         (["STANDARD", "HOME", "POSTS", "GALLERY"] as const).map((layout) => ({
           preset,
           layout,
@@ -363,7 +363,7 @@ export function registerPreview() {
 
           await withoutExistingHomepage(() =>
             withTemporaryAppearance(async () => {
-              const settings = { stylePreset: preset, postsPerPage: 1 };
+              const settings = { websiteTemplate: preset, postsPerPage: 1 };
               await db.siteSettings.upsert({
                 where: { id: "default" },
                 create: settings,
@@ -419,7 +419,7 @@ export function registerPreview() {
               }
 
               await browserExpect(frame.locator("html")).toHaveAttribute(
-                "data-style-preset",
+                "data-website-template",
                 preset,
               );
               await browserExpect(
@@ -433,14 +433,8 @@ export function registerPreview() {
 
               if (layout === "HOME") {
                 await browserExpect(
-                  frame.locator("[data-blog-home]"),
+                  frame.locator("[data-home]"),
                   await browserDiagnostics(page, errors),
-                ).toBeVisible();
-                await browserExpect(
-                  frame.locator("[data-blog-home-lead]"),
-                ).toBeVisible();
-                await browserExpect(
-                  frame.locator("[data-blog-home-support]"),
                 ).toBeVisible();
                 await browserExpect(
                   frame.getByRole("heading", { name: title }),
@@ -457,10 +451,10 @@ export function registerPreview() {
 
               if (layout === "POSTS") {
                 await browserExpect(
-                  frame.locator("[data-blog-posts-archive]"),
+                  frame.locator("[data-post-list]"),
                 ).toBeVisible();
                 await browserExpect(
-                  frame.locator("[data-blog-posts-archive] a").first(),
+                  frame.locator("[data-post-list] a").first(),
                 ).toBeVisible();
               }
 

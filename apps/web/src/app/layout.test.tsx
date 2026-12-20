@@ -19,8 +19,9 @@ vi.mock("@/lib/settings/public-site-settings.server", () => ({
   getPublicSiteSettingsForLayout,
 }));
 vi.mock("next/font/google", () => ({
-  Geist: () => ({ variable: "geist-sans" }),
-  Geist_Mono: () => ({ variable: "geist-mono" }),
+  Inter: () => ({ variable: "font-inter" }),
+  Newsreader: () => ({ variable: "font-newsreader" }),
+  Source_Serif_4: () => ({ variable: "font-source-serif" }),
 }));
 
 import RootLayout, { generateMetadata } from "./layout";
@@ -43,7 +44,7 @@ describe("public layout settings integration", () => {
       markup,
       "text/html",
     ).documentElement;
-    expect(html.getAttribute("data-skin")).toBe("default");
+    expect(html.getAttribute("data-website-template")).toBe("minimal");
     expect(html.getAttribute("data-scroll-behavior")).toBe("smooth");
     expect(html.getAttribute("data-color-mode")).toBe("system");
     expect(html.hasAttribute("data-theme")).toBe(false);
@@ -85,8 +86,7 @@ it.each(["light", "dark", "system"])(
     getPublicSiteSettingsForLayout.mockResolvedValue({
       siteName: "Saved",
       appearance: {
-        websiteTemplate: "blog",
-        stylePreset: "classic",
+        websiteTemplate: "magazine",
         colorMode,
       },
     });
@@ -94,8 +94,7 @@ it.each(["light", "dark", "system"])(
       await RootLayout({ children: <p>Content</p> }),
     );
     expect(markup).toContain(`data-color-mode="${colorMode}"`);
-    expect(markup).toContain('data-website-template="blog"');
-    expect(markup).toContain('data-style-preset="classic"');
+    expect(markup).toContain('data-website-template="magazine"');
   },
 );
 
@@ -106,8 +105,7 @@ it.each(["light", "dark", "system"])(
     getPublicSiteSettingsForLayout.mockResolvedValue({
       siteName: "Saved",
       appearance: {
-        websiteTemplate: "blog",
-        stylePreset: "classic",
+        websiteTemplate: "magazine",
         colorMode: "dark",
       },
     });
@@ -122,8 +120,7 @@ it("rejects invalid visitor preferences and falls back to the saved site mode", 
   getPublicSiteSettingsForLayout.mockResolvedValue({
     siteName: "Saved",
     appearance: {
-      websiteTemplate: "blog",
-      stylePreset: "classic",
+      websiteTemplate: "magazine",
       colorMode: "dark",
     },
   });
@@ -136,8 +133,7 @@ it("uses System for an invalid site color mode without mutating site settings", 
   getPublicSiteSettingsForLayout.mockResolvedValue({
     siteName: "Saved",
     appearance: {
-      websiteTemplate: "blog",
-      stylePreset: "classic",
+      websiteTemplate: "magazine",
       colorMode: "obsolete",
     },
   });

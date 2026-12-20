@@ -1,3 +1,4 @@
+import { DEFAULT_APPEARANCE } from "@nextpress/shared";
 import {
   ContentRecordSchema,
   NavigationMenuListSchema,
@@ -238,14 +239,14 @@ test("publishes nested Page links through the managed header", async ({
   await page.keyboard.press("Escape");
   await expect(nestedLink).toBeHidden();
 
-  for (const preset of ["modern"]) {
+  for (const template of ["minimal"] as const) {
     const appearance = await page.request.put(
       "/api/admin/settings/appearance",
       {
         headers,
         data: {
-          websiteTemplate: "blog",
-          stylePreset: preset,
+          websiteTemplate: template,
+          templateSettings: DEFAULT_APPEARANCE.templateSettings,
           colorMode: "light",
         },
       },
@@ -258,21 +259,23 @@ test("publishes nested Page links through the managed header", async ({
     ).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "hu");
     await expect(page.locator("html")).toHaveAttribute(
-      "data-style-preset",
-      preset,
+      "data-website-template",
+      template,
     );
+    // The sidebar belongs to the home view in both templates; article and page views stay full width.
     await expect(
       page.getByRole("navigation", { name: "Oldalsáv" }),
-    ).toHaveCount(preset === "minimal" ? 1 : 0);
+    ).toHaveCount(0);
 
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const documentWidth = await page.evaluate(
         () => document.documentElement.scrollWidth,
       );
-      expect(documentWidth, `${preset} Page at ${width}px`).toBeLessThanOrEqual(
-        width,
-      );
+      expect(
+        documentWidth,
+        `${template} Page at ${width}px`,
+      ).toBeLessThanOrEqual(width);
     }
   }
 

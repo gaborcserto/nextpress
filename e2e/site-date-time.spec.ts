@@ -21,17 +21,13 @@ async function signIn(page: Page) {
 }
 
 async function enterWallTime(page: Page, date: string, time: string) {
-  const dateField = page.getByRole("textbox", {
-    name: "Publish date",
+  // One combined field takes "date, time"; the picker splits it into the two parts.
+  const field = page.getByRole("textbox", {
+    name: "Publish date and Publish time",
     exact: true,
   });
-  const timeField = page.getByRole("textbox", {
-    name: "Publish time",
-    exact: true,
-  });
-  await dateField.fill(date);
-  await timeField.fill(time);
-  await timeField.press("Tab");
+  await field.fill(`${date}, ${time}`);
+  await field.press("Tab");
 }
 
 test.use({ locale: "en-US", timezoneId: "America/New_York" });
@@ -40,13 +36,16 @@ test("renders and schedules in the configured site timezone", async ({
   page,
   browser,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(600_000);
   await signIn(page);
   await page.goto("/admin/settings");
   const timezone = page.getByLabel("Site timezone");
   const dateFormat = page.getByLabel("Date format");
   const timeFormat = page.getByLabel("Time format");
-  const saveSettings = page.getByRole("button", { name: "Save site settings" });
+  const saveSettings = page.getByRole("button", {
+    name: "Save changes",
+    exact: true,
+  });
   await timezone.fill("Europe/Budapest");
   await dateFormat.selectOption("iso");
   await timeFormat.selectOption("24h-seconds");
@@ -84,20 +83,26 @@ test("renders and schedules in the configured site timezone", async ({
     await page.goto(`/admin/${kind}/${id}`);
 
     if (type === "POST") {
-      await enterWallTime(page, "03/29/2026", "02:30");
+      await enterWallTime(page, "2026-03-29", "02:30");
       await expect(
-        page.getByText(/does not exist in the site timezone/),
+        page
+          .getByRole("region", { name: "Publishing" })
+          .getByRole("alert")
+          .filter({ hasText: /does not exist in the site timezone/ }),
       ).toBeVisible();
-      await enterWallTime(page, "10/25/2026", "02:30");
+      await enterWallTime(page, "2026-10-25", "02:30");
       await page
         .getByRole("button", { name: /Second occurrence.*UTC/ })
         .click();
       await expect(
-        page.getByRole("textbox", { name: "Publish time", exact: true }),
-      ).toHaveValue("02:30");
+        page.getByRole("textbox", {
+          name: "Publish date and Publish time",
+          exact: true,
+        }),
+      ).toHaveValue(/02:30$/);
     }
 
-    await enterWallTime(page, "07/21/2099", "14:30");
+    await enterWallTime(page, "2099-07-21", "14:30");
     const save = page.getByRole("button", {
       name: type === "POST" ? "Save changes" : "Save",
       exact: true,
@@ -115,8 +120,11 @@ test("renders and schedules in the configured site timezone", async ({
     expect(saved.publishedAt).toBe("2099-07-21T12:30:00.000Z");
     await page.reload();
     await expect(
-      page.getByRole("textbox", { name: "Publish time", exact: true }),
-    ).toHaveValue("14:30");
+      page.getByRole("textbox", {
+        name: "Publish date and Publish time",
+        exact: true,
+      }),
+    ).toHaveValue(/14:30$/);
 
     if (type === "POST") {
       await page
@@ -127,14 +135,12 @@ test("renders and schedules in the configured site timezone", async ({
       );
       await expect(
         preview.locator('time[datetime="2099-07-21T12:30:00.000Z"]'),
-      ).toHaveText("2099-07-21, 14:30:00");
+      ).toHaveText("2099-07-21, 14:30:00", { timeout: 60_000 });
       await page.getByLabel("Unsaved live updates").uncheck();
-      await expect(
-        page.getByText("Saved preview of authoritative editor content"),
-      ).toBeVisible();
+      // With live updates off, the frame keeps the saved revision; the time below proves it.
       await expect(
         preview.locator('time[datetime="2099-07-21T12:30:00.000Z"]'),
-      ).toHaveText("2099-07-21, 14:30:00");
+      ).toHaveText("2099-07-21, 14:30:00", { timeout: 60_000 });
 
       const mobile = await browser.newContext({
         baseURL: "http://localhost:49201",

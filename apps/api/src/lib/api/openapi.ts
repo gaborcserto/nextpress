@@ -1033,7 +1033,7 @@ paths["/api/admin/settings/appearance"] = {
     "Read website appearance",
     ref("Appearance"),
     [401, 403, 500],
-    "ADMIN only. Normalizes obsolete stored identifiers.",
+    "ADMIN only. Returns both templates' settings, normalized field by field. Retired Blog identifiers resolve to Minimal, and unknown or malformed fields fall back to that template's defaults.",
     "protected",
   ),
   put: operation(
@@ -1042,7 +1042,7 @@ paths["/api/admin/settings/appearance"] = {
     "Update website appearance",
     ref("Appearance"),
     [400, ...mutationCodes, 500],
-    "ADMIN only. Strict template/preset/mode validation. Appearance fields only; preserves general, role and OAuth settings. Requires trusted Origin and application/json; settings mutation rate limit applies.",
+    "ADMIN only. Strict validation of the active template, colour mode and each template's settings (accent, carousel, sidebar and featured layout). Replaces only appearance fields and preserves general, role and OAuth settings; the inactive template's settings are kept. Requires trusted Origin and application/json; settings mutation rate limit applies.",
     "protected",
     "Appearance",
   ),
@@ -1052,10 +1052,10 @@ paths["/api/admin/settings/appearance/catalog"] = {
   get: operation(
     "listAppearanceTemplates",
     "Settings",
-    "List selectable website templates and style variants",
+    "List selectable website templates and accents",
     ref("AppearanceCatalog"),
     [401, 403, 500],
-    "ADMIN only. Returns the API release's supported renderers, with each template's default and available presets.",
+    "ADMIN only. Returns the API release's supported templates, each with its default accent, accent palettes and available featured layouts.",
     "protected",
   ),
 };

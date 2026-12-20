@@ -1,0 +1,25 @@
+.cloud {
+  margin-block-end: 32px;
+}
+
+.empty {
+  color: var(--color-text-muted);
+}
+
+.pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.pagination a {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.pagination p {
+  margin: 0;
+}

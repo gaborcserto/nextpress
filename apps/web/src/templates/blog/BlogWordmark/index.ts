@@ -1,1 +1,0 @@
-export { BlogWordmark } from "./BlogWordmark";

@@ -139,9 +139,9 @@ model SiteSettings {
   ogImageUrl      String? // default og:image
   postListingMode PostListingMode @default(PAGINATION)
   postsPerPage    Int             @default(10)
-  websiteTemplate String          @default("blog")
-  stylePreset     String          @default("classic")
-  colorMode       String          @default("light")
+  websiteTemplate  String          @default("minimal")
+  templateSettings Json            @default("{}")
+  colorMode        String          @default("light")
   timeZone        String          @default("UTC")
   dateFormat      String          @default("localized")
   timeFormat      String          @default("24h")

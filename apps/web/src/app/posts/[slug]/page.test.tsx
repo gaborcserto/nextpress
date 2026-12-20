@@ -18,7 +18,6 @@ vi.mock("@/lib/settings/public-site-settings.server", () => ({
   getPublicSiteSettings: vi.fn().mockResolvedValue({
     appearance: {
       websiteTemplate: "blog",
-      stylePreset: "classic",
       colorMode: "dark",
     },
   }),
@@ -66,15 +65,14 @@ describe("Public post detail", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("The article body.")).toBeInTheDocument();
     expect(screen.getByText("By Ada Writer")).toBeInTheDocument();
-    expect(screen.getByText("Essays")).toBeInTheDocument();
+    expect(screen.getAllByText("Essays").length).toBeGreaterThan(0);
     expect(screen.getByRole("time")).toHaveAttribute(
       "dateTime",
       post.publishedAt,
     );
-    expect(screen.getByRole("link", { name: "All posts" })).toHaveAttribute(
-      "href",
-      "/en/posts",
-    );
+    expect(
+      screen.getByRole("link", { name: /Back to stories/ }),
+    ).toHaveAttribute("href", "/en/posts");
   });
 
   it("renders without optional author, category, summary, or cover data", async () => {

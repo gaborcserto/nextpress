@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   actor,
   db,
+  prefix,
   url,
   seed,
   command,
@@ -369,5 +370,34 @@ describe.skipIf(!url)("Private aggregate restore and reset history", () => {
         actor,
       ),
     ).rejects.toThrow("DRAFT_VERSION_CONFLICT");
+  });
+  it("returns the published author display name in source metadata", async () => {
+    const author = await db.user.create({
+      data: { name: "Ada Editor", email: `${prefix}-author@example.invalid` },
+    });
+
+    const page = await db.page.create({
+      data: {
+        type: "POST",
+        title: "Authored article",
+        slug: `${prefix}-${randomUUID()}`,
+        content: "Body",
+        status: "PUBLISHED",
+        publishedAt: new Date("2020-01-01T00:00:00Z"),
+        layout: "STANDARD",
+        authorId: author.id,
+      },
+    });
+
+    const { loadWorkingAggregate } =
+      await import("../services/working-aggregate-persistence.server");
+
+    expect(
+      (
+        await loadWorkingAggregate(db, page.id, actor, {
+          includeSourceMetadata: true,
+        })
+      ).authorName,
+    ).toBe("Ada Editor");
   });
 });

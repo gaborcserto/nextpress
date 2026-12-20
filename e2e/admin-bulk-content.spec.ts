@@ -187,9 +187,9 @@ test("duplicate opens a new draft copy of a published Post", async ({
 
   await page.goto(`/admin/posts?q=${suffix}`);
   await page
-    .getByRole("button", { name: `Actions for Copy ${suffix}` })
+    .getByRole("group", { name: `Actions for Copy ${suffix}` })
+    .getByRole("button", { name: "Duplicate", exact: true })
     .click();
-  await page.getByRole("menuitem", { name: "Duplicate", exact: true }).click();
 
   await page.waitForURL(
     (url) =>

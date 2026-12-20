@@ -66,15 +66,15 @@ test("Settings tabs preserve drafts and save changes through one endpoint", asyn
   await secret.fill("disposable-unsaved-fixture");
   await provider.press("Enter");
   await general.click();
-  const variant = page.getByRole("combobox", { name: "Style variant" });
-  await variant.selectOption("modern");
+  const variant = page.getByRole("combobox", { name: "Accent colour" });
+  await variant.selectOption("teal");
   await authentication.click();
   await provider.press("Enter");
   await expect(secret).toHaveValue("disposable-unsaved-fixture");
   await secret.clear();
   await provider.press("Enter");
   await general.click();
-  await expect(variant).toHaveValue("modern");
+  await expect(variant).toHaveValue("teal");
   await expect(saveChanges).toBeVisible();
 
   const putRequests: Array<{ path: string; body: unknown }> = [];
@@ -104,8 +104,7 @@ test("Settings tabs preserve drafts and save changes through one endpoint", asyn
     siteName: "Settings navigation fixture",
     postsPerPage: 12,
     appearance: {
-      websiteTemplate: "blog",
-      stylePreset: "modern",
+      websiteTemplate: "minimal",
     },
   });
   await saveChanges.click();
@@ -121,7 +120,7 @@ test("Settings tabs preserve drafts and save changes through one endpoint", asyn
   await publishing.click();
   await expect(batch).toHaveValue("12");
   await general.click();
-  await expect(variant).toHaveValue("modern");
+  await expect(variant).toHaveValue("teal");
 
   for (const theme of ["Light", "Dark"]) {
     await page.getByRole("button", { name: /^Theme:/ }).click();

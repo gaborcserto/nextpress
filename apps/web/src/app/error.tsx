@@ -2,10 +2,9 @@
 
 import { isServiceUnavailable } from "@nextpress/shared/service-unavailable";
 
+import styles from "@/components/public-status/PublicStatus.module.css";
 import { ActionButton } from "@/components/public-ui/ActionButton";
 import { LocaleLink, UiText } from "@/lib/i18n/client";
-
-import styles from "./not-found.module.css";
 
 export default function PublicError({
   error,

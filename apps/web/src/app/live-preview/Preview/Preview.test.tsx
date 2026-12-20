@@ -20,10 +20,12 @@ vi.mock("next/link", () => ({
 }));
 
 const appearance: PreviewAppearance = {
+  websiteTemplate: "minimal",
+  settings: { accent: "burnt-orange", showCarousel: false, showSidebar: true },
   siteName: "Site",
   siteDescription: "",
   posts: [],
-  listVariant: "compact",
+  tagBatch: { tags: [], hasMore: false },
   postsPerPage: 1,
   listingMode: "PAGINATION",
 };
@@ -149,7 +151,7 @@ describe("preview boundary", () => {
     expect(screen.queryByText(message.snapshot.title)).not.toBeInTheDocument();
     expect(container.querySelector("time")).not.toBeInTheDocument();
     expect(
-      container.querySelector("[data-blog-home]")?.firstElementChild?.tagName,
+      container.querySelector("[data-home]")?.firstElementChild?.tagName,
     ).toBe("H1");
   });
   it.each(["en", "hu"] as const)(
@@ -163,7 +165,7 @@ describe("preview boundary", () => {
         </LocaleProvider>,
       );
       sendLayout("HOME");
-      expect(container.querySelector("[data-blog-home]")).not.toHaveTextContent(
+      expect(container.querySelector("[data-home]")).not.toHaveTextContent(
         "Exact old revision",
       );
       expect(screen.getByText("Structured page heading")).toBeVisible();

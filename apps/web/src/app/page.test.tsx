@@ -21,6 +21,16 @@ vi.mock("@/lib/content/public-content.server", () => ({
 vi.mock("@/lib/settings/public-site-settings.server", () => ({
   getPublicSiteSettings,
 }));
+vi.mock(
+  "@/components/public-shell/PublicWebsiteShell/public-navigation.server",
+  () => ({
+    getNavigationForShell: async () => ({
+      header: [],
+      footer: [],
+      sidebar: [],
+    }),
+  }),
+);
 vi.mock("@/components/public-shell/PublicWebsiteShell", () => ({
   PublicWebsiteShell: ({ children }: { children: ReactNode }) => children,
 }));
@@ -65,7 +75,7 @@ describe("Home", () => {
 
     expect(screen.queryByText("Hidden title")).not.toBeInTheDocument();
     expect(
-      container.querySelector("[data-blog-home]")?.firstElementChild?.tagName,
+      container.querySelector("[data-home]")?.firstElementChild?.tagName,
     ).toBe("H1");
   });
 
@@ -97,16 +107,13 @@ describe("Home", () => {
         name: "Latest from the publication",
       }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Stories from the field.")).toBeInTheDocument();
     expect(
-      screen.queryByText("Stories from the field."),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Latest post" }),
+      screen.getByRole("heading", { name: "Featured post" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "A first story" })).toHaveAttribute(
-      "href",
-      "/en/posts/first-story",
-    );
+    expect(
+      screen.getAllByRole("link", { name: "A first story" })[0],
+    ).toHaveAttribute("href", "/en/posts/first-story");
     expect(screen.getByText("A useful introduction.")).toBeInTheDocument();
     expect(screen.getByText("By A. Writer")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Essays" })).toHaveAttribute(

@@ -7,32 +7,128 @@ import AppearanceSettings from "./AppearanceSettings";
 const { jsonFetcher } = vi.hoisted(() => ({ jsonFetcher: vi.fn() }));
 vi.mock("@/lib/api", () => ({ jsonFetcher }));
 
+const customised = {
+  ...DEFAULT_APPEARANCE,
+  templateSettings: {
+    minimal: { accent: "teal", showCarousel: true, showSidebar: false },
+    magazine: {
+      accent: "gold",
+      showCarousel: false,
+      showSidebar: true,
+      featuredLayout: "briefs",
+    },
+  },
+};
+
 describe("AppearanceSettings", () => {
   beforeEach(() => {
     jsonFetcher.mockReset();
   });
 
-  it("stages appearance edits for the shared settings save", async () => {
+  it("stages accent edits for the shared settings save", async () => {
     jsonFetcher
       .mockResolvedValueOnce(DEFAULT_APPEARANCE)
       .mockResolvedValueOnce(APPEARANCE_CATALOG);
     const onChangeAction = vi.fn();
     render(<AppearanceSettings onChangeAction={onChangeAction} />);
 
-    const preset = await screen.findByRole("combobox", {
-      name: "Style variant",
+    const accent = await screen.findByRole("combobox", {
+      name: "Accent colour",
     });
-    expect(preset).toHaveValue("classic");
-    fireEvent.change(preset, { target: { value: "modern" } });
+    expect(accent).toHaveValue("burnt-orange");
+    fireEvent.change(accent, { target: { value: "teal" } });
     expect(onChangeAction).toHaveBeenLastCalledWith(
-      { ...DEFAULT_APPEARANCE, stylePreset: "modern" },
+      {
+        ...DEFAULT_APPEARANCE,
+        templateSettings: {
+          ...DEFAULT_APPEARANCE.templateSettings,
+          minimal: {
+            ...DEFAULT_APPEARANCE.templateSettings.minimal,
+            accent: "teal",
+          },
+        },
+      },
       true,
     );
   });
 
-  it("offers a retry and prevents saving an incompatible active selection", async () => {
+  it("stages the active template's sidebar and carousel toggles", async () => {
     jsonFetcher
-      .mockResolvedValueOnce({ ...DEFAULT_APPEARANCE, stylePreset: "obsolete" })
+      .mockResolvedValueOnce(DEFAULT_APPEARANCE)
+      .mockResolvedValueOnce(APPEARANCE_CATALOG);
+    const onChangeAction = vi.fn();
+    render(<AppearanceSettings onChangeAction={onChangeAction} />);
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Sidebar" }));
+    expect(onChangeAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        templateSettings: expect.objectContaining({
+          minimal: expect.objectContaining({ showSidebar: false }),
+        }),
+      }),
+      true,
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Featured carousel" }),
+    );
+    expect(onChangeAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        templateSettings: expect.objectContaining({
+          minimal: expect.objectContaining({ showCarousel: true }),
+        }),
+      }),
+      true,
+    );
+  });
+
+  it("keeps the other template's settings when the template changes", async () => {
+    jsonFetcher
+      .mockResolvedValueOnce(customised)
+      .mockResolvedValueOnce(APPEARANCE_CATALOG);
+    const onChangeAction = vi.fn();
+    render(<AppearanceSettings onChangeAction={onChangeAction} />);
+
+    fireEvent.change(
+      await screen.findByRole("combobox", { name: "Website template" }),
+      { target: { value: "minimal" } },
+    );
+
+    expect(onChangeAction).toHaveBeenLastCalledWith(
+      { ...customised, websiteTemplate: "minimal" },
+      true,
+    );
+    expect(screen.getByRole("checkbox", { name: "Sidebar" })).not.toBeChecked();
+  });
+
+  it("restores the active template's defaults without touching the other", async () => {
+    jsonFetcher
+      .mockResolvedValueOnce({ ...customised, websiteTemplate: "magazine" })
+      .mockResolvedValueOnce(APPEARANCE_CATALOG);
+    const onChangeAction = vi.fn();
+    render(<AppearanceSettings onChangeAction={onChangeAction} />);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Restore template defaults",
+      }),
+    );
+
+    expect(onChangeAction).toHaveBeenLastCalledWith(
+      {
+        ...customised,
+        websiteTemplate: "magazine",
+        templateSettings: {
+          ...customised.templateSettings,
+          magazine: DEFAULT_APPEARANCE.templateSettings.magazine,
+        },
+      },
+      true,
+    );
+  });
+
+  it("offers a retry when the stored selection is not in the catalog", async () => {
+    jsonFetcher
+      .mockResolvedValueOnce({ ...DEFAULT_APPEARANCE, websiteTemplate: "blog" })
       .mockResolvedValueOnce(APPEARANCE_CATALOG)
       .mockResolvedValueOnce(DEFAULT_APPEARANCE)
       .mockResolvedValueOnce(APPEARANCE_CATALOG);
@@ -49,20 +145,19 @@ describe("AppearanceSettings", () => {
     );
 
     expect(
-      await screen.findByRole("combobox", { name: "Style variant" }),
-    ).toHaveValue("classic");
+      await screen.findByRole("combobox", { name: "Accent colour" }),
+    ).toHaveValue("burnt-orange");
   });
 
-  it("keeps the proposed variant selected while staging it", async () => {
+  it("shows the featured layout only for the Magazine template", async () => {
     jsonFetcher
       .mockResolvedValueOnce(DEFAULT_APPEARANCE)
       .mockResolvedValueOnce(APPEARANCE_CATALOG);
     render(<AppearanceSettings onChangeAction={vi.fn()} />);
 
-    const preset = await screen.findByRole("combobox", {
-      name: "Style variant",
-    });
-    fireEvent.change(preset, { target: { value: "minimal" } });
-    expect(preset).toHaveValue("minimal");
+    await screen.findByRole("combobox", { name: "Accent colour" });
+    expect(
+      screen.queryByRole("combobox", { name: "Featured layout" }),
+    ).not.toBeInTheDocument();
   });
 });

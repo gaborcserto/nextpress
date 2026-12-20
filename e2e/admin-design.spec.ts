@@ -1005,17 +1005,16 @@ test("mobile overlays and native confirmation support keyboard dismissal and res
   await tagDialog.getByRole("button", { name: "Create tag" }).click();
   await expect(tagDialog).toBeHidden();
   await expect(createTag).toBeFocused();
-  const deleteTag = page.getByRole("button", {
-    name: "Actions for Browser verification tag",
-  });
+  // Row actions are inline buttons inside a labelled group.
+  const deleteTag = page
+    .getByRole("group", { name: "Actions for Browser verification tag" })
+    .getByRole("button", { name: "Delete", exact: true });
   await deleteTag.click();
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const deleteTagDialog = page.getByRole("dialog", { name: "Delete tag?" });
   await expect(deleteTagDialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(deleteTag).toBeFocused();
   await deleteTag.click();
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const deletion = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname.startsWith("/api/admin/tags/") &&
@@ -1133,13 +1132,10 @@ test("mobile overlays and native confirmation support keyboard dismissal and res
     await expect(topbar).toHaveAttribute("data-scrolled", "true");
     await screenshot(page, "pages-scrolled-light-320");
     await page.setViewportSize({ width: 1280, height: 800 });
-    const deleteAction = page.getByRole("button", {
-      name: `Actions for ${fixtureTitle}`,
-    });
+    const deleteAction = page
+      .getByRole("group", { name: `Actions for ${fixtureTitle}` })
+      .getByRole("button", { name: "Delete", exact: true });
     await deleteAction.press("Enter");
-    await page
-      .getByRole("menuitem", { name: "Delete", exact: true })
-      .press("Enter");
     const dialog = page.getByRole("dialog", { name: "Delete item?" });
     const cancel = dialog.getByRole("button", { name: "Cancel" });
     await expect(cancel).toBeFocused();

@@ -54,13 +54,12 @@ test("filters content with keyboard navigation and restores filters from browser
   await expect(
     row.getByRole("link", { name: "Discovery browser gallery", exact: true }),
   ).toBeVisible();
-  await row
-    .getByRole("button", { name: "Actions for Discovery browser gallery" })
-    .click();
+  // Row actions are inline buttons in a labelled group, so the Edit action is reachable without a menu.
   await expect(
-    page.getByRole("menuitem", { name: "Edit", exact: true }),
+    row
+      .getByRole("group", { name: "Actions for Discovery browser gallery" })
+      .getByRole("button", { name: "Edit", exact: true }),
   ).toBeVisible();
-  await page.keyboard.press("Escape");
   await expect(
     page.getByRole("link", { name: "Create Page" }),
   ).toBeInViewport();

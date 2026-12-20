@@ -72,7 +72,7 @@ export function MediaGallery({
               alt={image.alt ?? ""}
               width={image.width ?? 1200}
               height={image.height ?? 800}
-              sizes="(max-width: 43rem) 100vw, (max-width: 72rem) 50vw, 360px"
+              sizes="(max-width: 50rem) 50vw, 33vw"
             />
           );
 

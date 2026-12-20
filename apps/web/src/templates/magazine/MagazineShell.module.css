@@ -1,0 +1,369 @@
+.shell {
+  min-block-size: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-page);
+  color: var(--color-text);
+}
+
+.header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 30;
+  background: var(--color-page);
+  border-block-end: 1px solid var(--color-border);
+  transition: box-shadow 0.25s ease;
+}
+
+.header[data-scrolled="true"] {
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.1);
+}
+
+/* Masthead grid: wordmark left, navigation spanning the row below on desktop, tools at the top right. */
+.masthead {
+  width: min(var(--max), calc(100% - 64px));
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 12px;
+}
+
+.brand {
+  grid-column: 2;
+  justify-self: center;
+  /* A long site name shrinks inside its column instead of widening the masthead. */
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  display: inline-flex;
+  align-items: center;
+  padding-block: 14px 10px;
+  font: 750 44px/1 var(--font-body);
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.brand [data-wordmark-dot] {
+  color: var(--accent);
+}
+
+/* Search, language and theme sit together at the top right, as in the Magazine reference. */
+.tools {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+}
+
+.masthead [data-site-navigation-toggle] {
+  display: none;
+}
+
+.masthead nav[data-site-navigation] {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  padding-block: 6px;
+  border-block-start: 1px solid var(--color-border);
+}
+
+.masthead nav[data-site-navigation] > ul {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.masthead nav[data-site-navigation] a,
+.masthead nav[data-site-navigation] summary {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding: 0 14px;
+  font: 650 14px/1.4 var(--font-body);
+  color: var(--color-text);
+  text-decoration: none;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.masthead nav[data-site-navigation] a:hover,
+.masthead nav[data-site-navigation] summary:hover {
+  background: var(--color-surface-muted);
+}
+
+.masthead nav[data-site-navigation] a[aria-current="page"] {
+  background: var(--color-action);
+  color: var(--color-text-on-action);
+}
+
+.main {
+  flex: 1;
+  padding-block: 0 80px;
+}
+
+/* The footer is always dark, as in the approved reference. */
+.footer {
+  margin-block-start: 64px;
+  padding-block-start: 44px;
+  background: var(--color-surface-inverse);
+  color: var(--color-text-inverse);
+}
+
+.footerInner {
+  width: min(var(--max), calc(100% - 64px));
+  margin-inline: auto;
+  display: grid;
+  gap: 24px;
+}
+
+.footer .brand {
+  grid-column: auto;
+  justify-self: start;
+  padding: 0;
+  font-size: 32px;
+  color: var(--color-text-inverse);
+}
+
+.footer .brand [data-wordmark-dot] {
+  color: var(--color-link-inverse);
+}
+
+.footerTop {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 32px;
+  align-items: start;
+}
+
+.footerTop nav ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footerTop nav a {
+  font-size: 14px;
+  color: var(--color-text-inverse-muted);
+  text-decoration: none;
+}
+
+.footerTop nav a:hover {
+  color: var(--color-text-inverse);
+}
+
+.footerBottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-block: 18px 28px;
+  border-block-start: 1px solid rgb(255 255 255 / 0.2);
+  font-size: 13px;
+  color: var(--color-text-inverse-muted);
+}
+
+.footerBottom p {
+  margin: 0;
+}
+
+.poweredBy {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.product {
+  font: 750 15px/1 var(--font-body);
+  letter-spacing: -0.04em;
+  color: var(--color-text-inverse);
+}
+
+.product span {
+  color: var(--np-accent-dark);
+}
+
+@media (max-width: 1000px) {
+  /* One 64px row as in the reference: wordmark, tools, then the navigation toggle. The row wraps
+     when text is enlarged (WCAG reflow), so nothing is pushed past the viewport. */
+  .masthead {
+    width: calc(100% - 40px);
+    min-block-size: 64px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 12px;
+  }
+
+  .brand {
+    order: 1;
+    padding: 0;
+    font-size: 25px;
+    overflow: hidden;
+  }
+
+  .tools {
+    order: 2;
+    margin-inline-start: auto;
+  }
+
+  .masthead [data-site-navigation-toggle] {
+    order: 3;
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    background: none;
+    border: 0;
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .masthead [data-site-navigation-icon] {
+    position: relative;
+    inline-size: 22px;
+    block-size: 2px;
+    background: currentColor;
+  }
+
+  .masthead [data-site-navigation-icon]::before,
+  .masthead [data-site-navigation-icon]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    block-size: 2px;
+    background: currentColor;
+    transition:
+      transform 0.24s,
+      opacity 0.18s;
+  }
+
+  .masthead [data-site-navigation-icon]::before {
+    transform: translateY(-7px);
+  }
+
+  .masthead [data-site-navigation-icon]::after {
+    transform: translateY(7px);
+  }
+
+  .masthead [aria-expanded="true"] [data-site-navigation-icon] {
+    background: transparent;
+  }
+
+  .masthead [aria-expanded="true"] [data-site-navigation-icon]::before {
+    transform: rotate(45deg);
+  }
+
+  .masthead [aria-expanded="true"] [data-site-navigation-icon]::after {
+    transform: rotate(-45deg);
+  }
+
+  .masthead nav[data-site-navigation] {
+    position: fixed;
+    inset-inline: 0;
+    inset-block: 64px 0;
+    z-index: 20;
+    grid-row: auto;
+    grid-column: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 24px 20px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--color-page);
+    border: 0;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-12px);
+    pointer-events: none;
+    transition:
+      opacity 0.28s,
+      transform 0.28s,
+      visibility 0s 0.28s;
+  }
+
+  .masthead nav[data-site-navigation][data-open="true"] {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+
+  .masthead nav[data-site-navigation] > ul {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .masthead nav[data-site-navigation] a,
+  .masthead nav[data-site-navigation] summary {
+    justify-content: center;
+    min-block-size: 44px;
+    font-size: clamp(24px, 3.5vw, 32px);
+    font-weight: 600;
+    background: none;
+  }
+
+  .masthead nav[data-site-navigation] a[aria-current="page"] {
+    background: none;
+    color: var(--accent-text);
+  }
+
+  .footerInner {
+    width: calc(100% - 40px);
+  }
+
+  .footerTop {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 540px) {
+  .masthead,
+  .footerInner {
+    width: calc(100% - 32px);
+  }
+
+  .footerTop nav ul {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 320px phones: the wordmark and the three 44px tool targets must share one row. */
+@media (max-width: 400px) {
+  .masthead {
+    width: calc(100% - 24px);
+    column-gap: 4px;
+  }
+
+  .brand {
+    font-size: 20px;
+    overflow: hidden;
+    padding-block-end: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header,
+  .masthead nav[data-site-navigation] {
+    transition: none;
+  }
+}
+
+/* The current page pill is a background, which forced colors removes; mark it with a border instead. */
+@media (forced-colors: active) {
+  .masthead nav[data-site-navigation] a[aria-current="page"] {
+    border: 2px solid CanvasText;
+  }
+}

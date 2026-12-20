@@ -76,9 +76,9 @@ test("existing page and post forms create and edit content with Slate preserved"
     expect(created.status()).toBe(201);
     await expect(page).toHaveURL(new RegExp(`/admin/${kind}$`));
     await page
-      .getByRole("button", { name: `Actions for Form fixture ${kind}` })
+      .getByRole("group", { name: `Actions for Form fixture ${kind}` })
+      .getByRole("button", { name: "Edit", exact: true })
       .click();
-    await page.getByRole("menuitem", { name: "Edit" }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/${kind}/[^/]+$`));
     const id = new URL(page.url()).pathname.split("/").at(-1);
 
@@ -174,9 +174,9 @@ test("existing page and post forms create and edit content with Slate preserved"
     ).toBe(`Other editor ${kind}`);
     await page.goto(`/admin/${kind}`);
     await page
-      .getByRole("button", { name: `Actions for Other editor ${kind}` })
+      .getByRole("group", { name: `Actions for Other editor ${kind}` })
+      .getByRole("button", { name: "Delete", exact: true })
       .click();
-    await page.getByRole("menuitem", { name: "Delete" }).click();
     const deletion = page.waitForResponse(
       (response) =>
         response.url().endsWith(`/api/${endpoint}/${id}`) &&
@@ -188,7 +188,7 @@ test("existing page and post forms create and edit content with Slate preserved"
       .click();
     expect((await deletion).status()).toBe(200);
     await expect(
-      page.getByRole("button", {
+      page.getByRole("group", {
         name: `Actions for Other editor ${kind}`,
         exact: true,
       }),

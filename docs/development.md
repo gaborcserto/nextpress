@@ -66,7 +66,7 @@ npm run agents:validate
 
 Use workspace lint and tests for focused changes, for example `npm --workspace admin run lint` and `npm --workspace admin test`. `npm test` does not provision PostgreSQL. API database integration tests are opt-in and must use guarded disposable runners, never a shared or production database.
 
-For database and browser integration suites, use the commands in the owning workspace README and `npm run test:e2e`. Guarded runners create run-owned resources and clean up only resources whose ownership they verify. Keep their documented ports free; do not clean up by name prefix or prune Docker resources.
+For database and browser integration suites, use the commands in the owning workspace README and `npm run test:e2e`. Guarded runners create run-owned resources and clean up only resources whose ownership they verify. `npm run test:e2e` runs each spec file in its own Playwright process, so the per-user mutation budgets (for example 30 content creations per 10 minutes) reset between files; `e2e/media-library.spec.ts` runs one process per test. Pass spec paths to run a subset, for example `npm run test:e2e -- e2e/public-layout.spec.ts`. Playwright output for each file is kept under the ignored `.notes/e2e-results/`. Keep their documented ports free; do not clean up by name prefix or prune Docker resources.
 
 ## Troubleshooting
 

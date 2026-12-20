@@ -46,9 +46,21 @@ export const RevisionRecordSchema = RevisionSnapshotSchema.extend({
   createdAt: z.string(),
   authorName: z.string().nullable().optional(),
 });
+// Names only: the preview renders what a reader sees, never internal identifiers.
+const previewTaxonomySchema = z.strictObject({
+  type: z.enum(["TAG", "CATEGORY"]),
+  slug: z.string().max(200),
+  name: z.string().max(300),
+});
+
 const previewSnapshotSchema = RevisionSnapshotSchema.extend({
   publishedAt: z.iso.datetime({ offset: true }).nullable().optional(),
   listingTagSlug: ContentSlugSchema.nullable().optional(),
+  author: z
+    .strictObject({ name: z.string().max(200) })
+    .nullable()
+    .optional(),
+  taxonomies: z.array(previewTaxonomySchema).max(200).optional(),
   cover: EditorImageSchema.omit({ filename: true, caption: true })
     .nullable()
     .optional(),

@@ -1,0 +1,1 @@
+export { SiteWordmark } from "./SiteWordmark";

@@ -13,7 +13,7 @@ export const metadata = { robots: { index: false, follow: false } };
 
 export default async function PreviewPage() {
   const settings = await getPublicSiteSettings();
-  const { listVariant } = resolveWebsiteAppearance(settings.appearance);
+  const appearance = resolveWebsiteAppearance(settings.appearance);
 
   const [latest, tagBatch] = await Promise.all([
     getPublishedPosts({ limit: 5 }),
@@ -25,7 +25,8 @@ export default async function PreviewPage() {
       <Preview
         adminOrigin={previewAdminOrigin()}
         appearance={{
-          listVariant,
+          websiteTemplate: appearance.websiteTemplate,
+          settings: appearance.settings,
           postsPerPage: settings.postsPerPage,
           listingMode: settings.postListingMode,
           siteName: settings.siteName,

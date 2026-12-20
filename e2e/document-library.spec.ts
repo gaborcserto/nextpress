@@ -66,7 +66,11 @@ test("document uploads authorize attachments and revoke them after unpublishing"
     ).toBeLessThanOrEqual(width);
   }
 
-  await page.getByRole("button", { name: "Upload files" }).click();
+  // The header action and the integrated uploader share this name; the header action comes first.
+  await page
+    .getByRole("button", { name: "Upload files", exact: true })
+    .first()
+    .click();
   await page.getByLabel("Upload PDFs").setInputFiles([
     {
       name: "Árvíztűrő.pdf",

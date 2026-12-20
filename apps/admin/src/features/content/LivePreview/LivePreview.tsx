@@ -50,6 +50,7 @@ type PreviewValues = {
   content?: SlateLike;
   excerpt?: SlateLike;
   listingTag?: { slug: string } | null;
+  tags?: { slug: string; name: string }[];
   cover?: EditorImage | null;
   gallery?: EditorImage[];
   pageDocument?: PageDocument | null;
@@ -236,6 +237,16 @@ export default function LivePreview({
                 : [],
           ),
           listingTagSlug: values.listingTag?.slug ?? null,
+          // Tags come from the editor so unsaved selections appear at once; the author
+          // does not change while editing and is taken from the saved revision.
+          taxonomies: values.tags
+            ? values.tags.map(({ slug, name }) => ({
+                type: "TAG" as const,
+                slug,
+                name,
+              }))
+            : saved?.taxonomies,
+          author: saved?.author ?? null,
         };
       } else {
         currentSnapshot.current = saved;

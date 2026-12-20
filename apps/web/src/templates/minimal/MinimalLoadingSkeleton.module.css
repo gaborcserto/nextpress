@@ -1,0 +1,37 @@
+/* Minimal is the default, so its placeholder also shows when the template attribute is absent. */
+.skeleton {
+  display: none;
+  width: min(var(--max), calc(100% - 64px));
+  margin-inline: auto;
+  padding-block: 40px;
+}
+
+:global(html:not([data-website-template="magazine"])) .skeleton {
+  display: grid;
+  gap: 18px;
+}
+
+.headline,
+.feature,
+.line {
+  border-radius: var(--radius-surface);
+  background: var(--color-surface-muted);
+}
+
+.headline {
+  inline-size: 60%;
+  block-size: 44px;
+}
+
+.feature {
+  block-size: 260px;
+}
+
+.line {
+  block-size: 18px;
+  inline-size: 100%;
+}
+
+.line:nth-child(4) {
+  inline-size: 72%;
+}

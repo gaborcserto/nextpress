@@ -77,7 +77,7 @@ it("preserves obsolete identifiers for safe canonical resolution", async () => {
     postsPerPage: 10,
     appearance: {
       websiteTemplate: "retired",
-      stylePreset: "obsolete",
+      templateSettings: "obsolete",
       colorMode: "dark",
     },
   };

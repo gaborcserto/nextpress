@@ -104,7 +104,6 @@ export async function RenderPublishedPage(
         hasMore={batch?.hasMore ?? false}
         postsPerPage={settings.postsPerPage}
         listingMode={settings.postListingMode}
-        listVariant={appearance.listVariant}
       >
         <PostCover title={page.title} cover={page.cover} />
         <LocalizedDate value={page.publishedAt} />

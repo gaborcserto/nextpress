@@ -1,6 +1,12 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { cpSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { tsImport } from "tsx/esm/api";
 
@@ -32,6 +38,16 @@ const environment = {
   ADMIN_PASSWORD: "Disposable browser passphrase 2026",
   MEDIA_STORAGE_ROOT: path.resolve(".notes", "e2e-media", name),
 };
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function testTitles(specFile) {
+  const source = readFileSync(specFile, "utf8");
+
+  return [...source.matchAll(/^test\("([^"]+)"/gm)].map((match) => match[1]);
+}
 
 function docker(...args) {
   return execFileSync("docker", ["--context", dockerContext, ...args], {
@@ -243,11 +259,73 @@ export default defineConfig({schema: ${JSON.stringify(path.resolve("packages/db/
     environment.NEXTPRESS_E2E_WEB_ARTIFACT = artifact;
   }
 
-  await runTestStep(process.execPath, [
-    "node_modules/@playwright/test/cli.js",
-    "test",
-    ...browserArguments.filter((argument) => argument !== "--browser-only"),
-  ]);
+  // Each spec file starts its own API, Admin and Web processes. Per-user mutation
+  // limits are in-process windows, so a long shared run would otherwise exhaust them
+  // for later files. Files share the disposable database, as before.
+  const playwrightArguments = browserArguments.filter(
+    (argument) => argument !== "--browser-only",
+  );
+  const specArguments = playwrightArguments.filter((argument) =>
+    argument.endsWith(".spec.ts"),
+  );
+  const flagArguments = playwrightArguments.filter(
+    (argument) => !argument.endsWith(".spec.ts"),
+  );
+  const specFiles = specArguments.length
+    ? specArguments
+    : readdirSync("e2e")
+        .filter((name) => name.endsWith(".spec.ts"))
+        .sort()
+        // Playwright reads test arguments as regular expressions, so use forward slashes on every platform.
+        .map((name) => `e2e/${name}`);
+  const failedFiles = [];
+
+  // A file that uploads more assets than the per-user creation budget (30 per 10 minutes) gets a fresh
+  // API process for each of its tests, so one test cannot exhaust the budget for the next.
+  const perTestSpecFiles = new Set(["e2e/media-library.spec.ts"]);
+
+  for (const specFile of specFiles) {
+    const invocations = perTestSpecFiles.has(specFile)
+      ? testTitles(specFile).map((title) => ["--grep", escapeRegExp(title)])
+      : [[]];
+
+    for (const [index, selection] of invocations.entries()) {
+      try {
+        await runTestStep(
+          process.execPath,
+          [
+            "node_modules/@playwright/test/cli.js",
+            "test",
+            specFile,
+            // Keep each run's traces and error context: the next run clears the default output folder.
+            "--output",
+            path.resolve(
+              ".notes",
+              "e2e-results",
+              name,
+              path.basename(specFile, ".spec.ts"),
+              // Per-test invocations get their own folder; otherwise each test would replace the previous evidence.
+              String(index).padStart(3, "0"),
+            ),
+            ...selection,
+            ...flagArguments,
+          ],
+          { timeout: 3_600_000 },
+        );
+      } catch {
+        // An interrupt aborts the checkpoint and stops the run; any other failure is recorded per file.
+        await interruption.checkpoint();
+        failedFiles.push(
+          selection.length ? `${specFile} (${selection[1]})` : specFile,
+        );
+      }
+    }
+  }
+
+  if (failedFiles.length) {
+    throw new Error(`Browser suites failed: ${failedFiles.join(", ")}`);
+  }
+
   await runTestStep(process.execPath, ["scripts/e2e-outage.mjs"]);
 } finally {
   try {

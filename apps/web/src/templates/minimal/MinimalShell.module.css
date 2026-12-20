@@ -1,0 +1,370 @@
+.shell {
+  min-block-size: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-page);
+  color: var(--color-text);
+}
+
+.header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 30;
+  background: var(--color-page);
+  border-block-end: 1px solid transparent;
+  transition:
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.header[data-scrolled="true"] {
+  border-block-end-color: var(--color-border);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.05);
+}
+
+.bar {
+  width: min(var(--max), calc(100% - 64px));
+  min-block-size: 64px;
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 22px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  /* A long site name shrinks inside the bar instead of widening the header. */
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  font: 750 25px/1 var(--font-body);
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.brand [data-wordmark-dot] {
+  color: var(--accent);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Desktop: the navigation sits between the wordmark and the tools on one row. */
+.bar nav[data-site-navigation] {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+}
+
+.bar nav[data-site-navigation] > ul {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bar nav[data-site-navigation] a {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  font: 500 14px/1.4 var(--font-body);
+  color: var(--color-text);
+  text-decoration: none;
+  position: relative;
+}
+
+.bar nav[data-site-navigation] a::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: -5px;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.24s var(--ease);
+}
+
+.bar nav[data-site-navigation] a[aria-current="page"]::after,
+.bar nav[data-site-navigation] a:hover::after,
+.bar nav[data-site-navigation] a:focus-visible::after {
+  transform: scaleX(1);
+}
+
+.bar nav[data-site-navigation] a[aria-current="page"] {
+  color: var(--accent-text);
+}
+
+/* Toggle is hidden on desktop; the panel is always visible. */
+.bar [data-site-navigation-toggle] {
+  display: none;
+}
+
+.bar [data-site-navigation] details > summary {
+  cursor: pointer;
+  list-style: none;
+  font: 500 14px/1.4 var(--font-body);
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  gap: 8px;
+}
+
+.bar [data-site-navigation] details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.main {
+  flex: 1;
+  padding-block: 40px 80px;
+}
+
+.footer {
+  padding-block-start: 44px;
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.footerInner {
+  width: min(var(--max), calc(100% - 64px));
+  margin-inline: auto;
+  display: grid;
+  gap: 24px;
+}
+
+.footerTop {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 24px 32px;
+}
+
+.footerTop nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footerTop nav a {
+  font-size: 14px;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.footerTop nav a:hover {
+  color: var(--color-text);
+}
+
+.footerBottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-block: 18px 28px;
+  border-block-start: 1px solid var(--color-border);
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.footerBottom p {
+  margin: 0;
+}
+
+.poweredBy {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.product {
+  font: 750 15px/1 var(--font-body);
+  letter-spacing: -0.04em;
+  color: var(--color-text);
+}
+
+.product span {
+  color: var(--np-accent-light);
+}
+
+[data-color-mode="dark"] .product span,
+[data-color-mode="system"] .product span {
+  color: var(--np-accent-dark);
+}
+
+/* Mobile: full-screen, centred navigation below the bar. */
+@media (max-width: 1000px) {
+  .bar {
+    width: calc(100% - 40px);
+    min-block-size: 64px;
+  }
+
+  .brand {
+    font-size: 24px;
+    overflow: hidden;
+  }
+
+  /* One row as in the reference: wordmark, then tools and the navigation toggle at the trailing edge. */
+  .tools {
+    order: 2;
+    margin-inline-start: auto;
+  }
+
+  .bar [data-site-navigation-toggle] {
+    order: 3;
+  }
+
+  .bar [data-site-navigation-toggle] {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    background: none;
+    border: 0;
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .bar [data-site-navigation-icon] {
+    position: relative;
+    inline-size: 22px;
+    block-size: 2px;
+    background: currentColor;
+  }
+
+  .bar [data-site-navigation-icon]::before,
+  .bar [data-site-navigation-icon]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    block-size: 2px;
+    background: currentColor;
+    transition:
+      transform 0.24s,
+      opacity 0.18s;
+  }
+
+  .bar [data-site-navigation-icon]::before {
+    transform: translateY(-7px);
+  }
+
+  .bar [data-site-navigation-icon]::after {
+    transform: translateY(7px);
+  }
+
+  .bar [aria-expanded="true"] [data-site-navigation-icon] {
+    background: transparent;
+  }
+
+  .bar [aria-expanded="true"] [data-site-navigation-icon]::before {
+    transform: rotate(45deg);
+  }
+
+  .bar [aria-expanded="true"] [data-site-navigation-icon]::after {
+    transform: rotate(-45deg);
+  }
+
+  .bar nav[data-site-navigation] {
+    position: fixed;
+    inset-inline: 0;
+    inset-block: 64px 0;
+    z-index: 20;
+    flex-direction: column;
+    justify-content: center;
+    padding: 24px 20px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--color-page);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-12px);
+    pointer-events: none;
+    transition:
+      opacity 0.28s,
+      transform 0.28s,
+      visibility 0s 0.28s;
+  }
+
+  .bar nav[data-site-navigation][data-open="true"] {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+
+  .bar nav[data-site-navigation] > ul {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .bar nav[data-site-navigation] a,
+  .bar nav[data-site-navigation] summary {
+    justify-content: center;
+    min-block-size: 44px;
+    padding: 8px 18px;
+    font-size: clamp(24px, 3.5vw, 32px);
+    font-weight: 600;
+  }
+
+  .bar nav[data-site-navigation] a::after {
+    display: none;
+  }
+
+  .footerInner {
+    width: calc(100% - 40px);
+  }
+}
+
+@media (max-width: 540px) {
+  .bar {
+    width: calc(100% - 32px);
+    column-gap: 8px;
+  }
+
+  .footerInner {
+    width: calc(100% - 32px);
+  }
+}
+
+/* 320px phones: the wordmark and the three 44px tool targets must share one row. */
+@media (max-width: 400px) {
+  .bar {
+    width: calc(100% - 24px);
+    column-gap: 4px;
+  }
+
+  .brand {
+    font-size: 20px;
+    overflow: hidden;
+    padding-block-end: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header,
+  .bar nav[data-site-navigation] a::after,
+  .bar nav[data-site-navigation] {
+    transition: none;
+  }
+}
+
+/* The current page is marked by a rule that forced colors would drop; keep it visible with a system color. */
+@media (forced-colors: active) {
+  .bar nav[data-site-navigation] a[aria-current="page"]::after {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

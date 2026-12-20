@@ -20,11 +20,7 @@ export async function PublicWebsiteShell({
   const { Shell } = appearance.views;
 
   return (
-    <Shell
-      siteName={settings.siteName}
-      menus={navigation}
-      supportsSidebar={appearance.navigation.sidebar}
-    >
+    <Shell siteName={settings.siteName} menus={navigation}>
       <SiteDateTimeProvider settings={settings.dateTime}>
         {children}
       </SiteDateTimeProvider>

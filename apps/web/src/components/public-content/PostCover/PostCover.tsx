@@ -1,34 +1,47 @@
 import { ContentMediaImage } from "../ContentMediaImage";
-import styles from "../PostList/post-list.module.css";
 
 import type { PublicPostSummary } from "@/lib/content/public-content.server";
 
 type PostCoverProps = {
   cover: PublicPostSummary["cover"];
   title: string;
+  /** Card covers are smaller renditions; article covers request the larger variant. */
   card?: boolean;
   eager?: boolean;
+  className?: string;
+};
+
+type CoverImage = NonNullable<PublicPostSummary["cover"]> & {
+  width: number;
+  height: number;
 };
 
 /** Unknown dimensions cannot reserve the source aspect ratio reliably. */
+export function hasCoverImage(
+  cover: PublicPostSummary["cover"],
+): cover is CoverImage {
+  return Boolean(
+    cover &&
+    cover.width &&
+    cover.height &&
+    cover.width >= 1 &&
+    cover.height >= 1,
+  );
+}
+
 export function PostCover({
   cover,
   title,
   card = false,
   eager = false,
+  className,
 }: PostCoverProps) {
-  if (
-    !cover ||
-    !cover.width ||
-    !cover.height ||
-    cover.width < 1 ||
-    cover.height < 1
-  ) {
+  if (!cover || !hasCoverImage(cover)) {
     return null;
   }
 
   return (
-    <div className={card ? styles.cardMedia : styles.articleMedia}>
+    <div className={className}>
       <ContentMediaImage
         src={cover.url}
         variants={cover.variants}

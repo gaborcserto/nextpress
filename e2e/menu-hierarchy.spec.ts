@@ -106,14 +106,17 @@ test("persists a nested Group relationship on the assigned Header", async ({
   const structure = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Menu structure" }) });
-  await structure.locator("summary").filter({ hasText: "Group" }).click();
+  await structure
+    .locator("summary")
+    .filter({ hasText: /^Group/ })
+    .click();
   await structure
     .getByRole("textbox", { name: "Item label" })
     .fill("Parent branch");
   await addGroup.click();
   await structure
     .locator("summary")
-    .filter({ hasText: "Group" })
+    .filter({ hasText: /^Group/ })
     .last()
     .click();
   await structure

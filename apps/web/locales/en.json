@@ -32,7 +32,6 @@
   "posts.loadedOne": "Loaded {count} more post. Page {page}.",
   "posts.loadedMany": "Loaded {count} more posts. Page {page}.",
   "taxonomy.tags": "Tags",
-  "taxonomy.allTags": "All tags",
   "taxonomy.emptyTags": "There are no published tags yet.",
   "taxonomy.categoriesLabel": "Categories:",
   "taxonomy.tagsLabel": "Tags:",
@@ -88,5 +87,15 @@
   "search.loading": "Searching...",
   "search.error": "Search could not be loaded. Please try again.",
   "search.pagination": "Search result pages",
-  "search.countOne": "1 result"
+  "search.countOne": "1 result",
+  "posts.featured": "Featured post",
+  "posts.featuredStories": "Featured stories",
+  "posts.sidebarAbout": "About",
+  "footer.poweredBy": "Powered by",
+  "carousel.label": "Top stories",
+  "carousel.previous": "Previous story",
+  "carousel.next": "Next story",
+  "carousel.slide": "Story {number}",
+  "post.backToStories": "Back to stories",
+  "loading.page": "Loading page…"
 }

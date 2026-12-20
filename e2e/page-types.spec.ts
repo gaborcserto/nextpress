@@ -107,13 +107,13 @@ test("edits page types and routes only the eligible homepage", async ({
   await expect(page.getByLabel("Page type")).toHaveValue(pageLayouts.home);
   await page.getByRole("button", { name: "Live Preview", exact: true }).click();
   const preview = page.frameLocator('iframe[title="Public frontend preview"]');
-  await expect(preview.locator("[data-blog-home]")).toBeVisible();
+  await expect(preview.locator("[data-home]")).toBeVisible();
   await expect(preview.getByRole("heading", { name: home.title })).toHaveCount(
     0,
   );
   await page.getByLabel("Preview language").selectOption("hu");
   await expect(preview.locator("html")).toHaveAttribute("lang", "hu");
-  await expect(preview.locator("[data-blog-home]")).toBeVisible();
+  await expect(preview.locator("[data-home]")).toBeVisible();
   await page.getByRole("button", { name: "Close Live Preview" }).click();
   await page.getByLabel("Status", { exact: true }).selectOption("PUBLISHED");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -129,10 +129,10 @@ test("edits page types and routes only the eligible homepage", async ({
   await page.getByRole("menuitemradio", { name: "English" }).click();
 
   await page.goto(`${web}/en`);
-  await expect(page.locator("[data-blog-home]")).toBeVisible();
+  await expect(page.locator("[data-home]")).toBeVisible();
   await expect(page.getByRole("heading", { name: home.title })).toHaveCount(0);
   await page.goto(`${web}/hu`);
-  await expect(page.locator("[data-blog-home]")).toBeVisible();
+  await expect(page.locator("[data-home]")).toBeVisible();
   await expect(page.getByRole("heading", { name: home.title })).toHaveCount(0);
   await page.goto(`${web}/en/pages/${home.slug}`);
   await expect(page.getByRole("heading", { name: home.title })).toBeVisible();

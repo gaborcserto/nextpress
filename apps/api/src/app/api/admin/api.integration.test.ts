@@ -1,3 +1,4 @@
+import { APPEARANCE_CATALOG, DEFAULT_APPEARANCE } from "@nextpress/shared";
 import { SettingsSavedSchema } from "@nextpress/shared/settings-contracts";
 import { APIError } from "better-auth/api";
 import { afterEach, describe, expect, beforeEach, it, vi } from "vitest";
@@ -366,7 +367,11 @@ describe("admin API route integration", () => {
       );
       expect(googleCall?.[0].update).not.toHaveProperty("clientSecret");
 
-      for (const field of ["websiteTemplate", "stylePreset", "colorMode"]) {
+      for (const field of [
+        "websiteTemplate",
+        "templateSettings",
+        "colorMode",
+      ]) {
         expect(
           prisma.siteSettings.upsert.mock.calls[0]?.[0].update,
         ).not.toHaveProperty(field);
@@ -651,9 +656,17 @@ describe("admin API route integration", () => {
 
 describe("appearance-only settings updates", () => {
   const appearance = {
-    websiteTemplate: "blog",
-    stylePreset: "classic",
+    websiteTemplate: "magazine",
     colorMode: "dark",
+    templateSettings: {
+      minimal: { accent: "teal", showCarousel: true, showSidebar: false },
+      magazine: {
+        accent: "gold",
+        showCarousel: false,
+        showSidebar: true,
+        featuredLayout: "briefs",
+      },
+    },
   };
   it.each([null, "EDITOR"] as const)("denies role %s", async (role) => {
     authState.role = role;
@@ -665,39 +678,18 @@ describe("appearance-only settings updates", () => {
     ).toBe(role ? 403 : 401);
     expect(prisma.siteSettings.upsert).not.toHaveBeenCalled();
   });
-  it("returns the available templates and their selectable variants", async () => {
+  it("returns the available templates and their selectable accents", async () => {
     const response = await getAppearanceCatalog(request("GET"), { params: {} });
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual([
-      {
-        id: "blog",
-        label: "Blog",
-        defaultPreset: "classic",
-        presets: [
-          {
-            id: "classic",
-            label: "Classic",
-            navigation: { sidebar: false },
-          },
-          {
-            id: "modern",
-            label: "Modern",
-            navigation: { sidebar: false },
-          },
-          {
-            id: "minimal",
-            label: "Minimal",
-            navigation: { sidebar: true },
-          },
-        ],
-      },
-    ]);
+    expect(await response.json()).toEqual(APPEARANCE_CATALOG);
     expect(prisma.siteSettings.findUnique).not.toHaveBeenCalled();
   });
   it.each([
     { websiteTemplate: "corporate" },
-    { stylePreset: "unavailable" },
+    { websiteTemplate: "blog" },
+    { templateSettings: "classic" },
+    { templateSettings: { minimal: { accent: "red" } } },
     { colorMode: "sepia" },
     { defaultUserRole: "ADMIN" },
   ])("rejects invalid writes %j", async (invalid) => {
@@ -719,7 +711,11 @@ describe("appearance-only settings updates", () => {
       where: { id: "default" },
       create: { id: "default", ...appearance },
       update: appearance,
-      select: { websiteTemplate: true, stylePreset: true, colorMode: true },
+      select: {
+        websiteTemplate: true,
+        templateSettings: true,
+        colorMode: true,
+      },
     });
     expect(prisma.oAuthProvider.upsert).not.toHaveBeenCalled();
   });
@@ -727,35 +723,31 @@ describe("appearance-only settings updates", () => {
 
 it("reads only appearance through the administrative appearance operation", async () => {
   prisma.siteSettings.findUnique.mockResolvedValue({
-    websiteTemplate: "blog",
-    stylePreset: "classic",
+    websiteTemplate: "magazine",
+    templateSettings: DEFAULT_APPEARANCE.templateSettings,
     colorMode: "system",
   });
   const response = await getAppearance(request("GET"), { params: {} });
   expect(await response.json()).toEqual({
-    websiteTemplate: "blog",
-    stylePreset: "classic",
+    ...DEFAULT_APPEARANCE,
+    websiteTemplate: "magazine",
     colorMode: "system",
   });
   expect(prisma.siteSettings.findUnique).toHaveBeenCalledWith({
     where: { id: "default" },
-    select: { websiteTemplate: true, stylePreset: true, colorMode: true },
+    select: { websiteTemplate: true, templateSettings: true, colorMode: true },
   });
 });
 
 it("uses safe defaults when the stored template has become unavailable", async () => {
   prisma.siteSettings.findUnique.mockResolvedValue({
     websiteTemplate: "retired",
-    stylePreset: "modern",
+    templateSettings: "not-json",
     colorMode: "obsolete",
   });
 
   const response = await getAppearance(request("GET"), { params: {} });
 
-  expect(await response.json()).toEqual({
-    websiteTemplate: "blog",
-    stylePreset: "classic",
-    colorMode: "light",
-  });
+  expect(await response.json()).toEqual(DEFAULT_APPEARANCE);
   expect(prisma.siteSettings.upsert).not.toHaveBeenCalled();
 });

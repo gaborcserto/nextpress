@@ -32,7 +32,6 @@
   "posts.loadedOne": "{count} további bejegyzés betöltve. Oldal: {page}.",
   "posts.loadedMany": "{count} további bejegyzés betöltve. Oldal: {page}.",
   "taxonomy.tags": "Címkék",
-  "taxonomy.allTags": "Összes címke",
   "taxonomy.emptyTags": "Még nincsenek nyilvános címkék.",
   "taxonomy.categoriesLabel": "Kategóriák:",
   "taxonomy.tagsLabel": "Címkék:",
@@ -88,5 +87,15 @@
   "search.loading": "Keresés…",
   "search.error": "A keresés nem tölthető be. Próbáld újra.",
   "search.pagination": "Találati oldalak",
-  "search.countOne": "1 találat"
+  "search.countOne": "1 találat",
+  "posts.featured": "Kiemelt cikk",
+  "posts.featuredStories": "Kiemelt cikkek",
+  "posts.sidebarAbout": "Rólunk",
+  "footer.poweredBy": "Működteti:",
+  "carousel.label": "Kiemelt írások",
+  "carousel.previous": "Előző írás",
+  "carousel.next": "Következő írás",
+  "carousel.slide": "{number}. írás",
+  "post.backToStories": "Vissza a cikkekhez",
+  "loading.page": "Oldal betöltése…"
 }

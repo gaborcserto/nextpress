@@ -21,7 +21,6 @@ vi.mock("@/lib/settings/public-site-settings.server", () => ({
     postListingMode: "LOAD_MORE",
     appearance: {
       websiteTemplate: "blog",
-      stylePreset: "classic",
       colorMode: "light",
     },
   }),

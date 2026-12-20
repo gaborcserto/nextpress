@@ -80,7 +80,7 @@ describe("Public error recovery", () => {
       markup,
       "text/html",
     ).documentElement;
-    expect(html.getAttribute("data-skin")).toBe("default");
+    expect(html.getAttribute("data-website-template")).toBe("minimal");
     expect(html.getAttribute("data-color-mode")).toBe("light");
     expect(html.hasAttribute("data-theme")).toBe(false);
   });

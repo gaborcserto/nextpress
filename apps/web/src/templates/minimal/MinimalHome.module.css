@@ -1,0 +1,275 @@
+.home {
+  width: min(var(--max), calc(100% - 64px));
+  margin-inline: auto;
+}
+
+.heading {
+  margin: 56px 0 28px;
+  font: 600 clamp(30px, 4vw, 40px) / 1.15 var(--font-display);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.carousel {
+  margin-block-end: 48px;
+}
+
+/* Controls: transparent arrows, line markers; the active marker takes the accent. */
+.carousel [data-carousel-controls] {
+  justify-content: center;
+  gap: 16px;
+  margin-block-start: 12px;
+}
+
+.carousel [data-carousel-controls] button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.carousel [data-carousel-controls] [data-carousel-direction] {
+  inline-size: 44px;
+  block-size: 44px;
+}
+
+.carousel
+  [data-carousel-controls]
+  [data-carousel-direction]:is(:hover, :focus-visible) {
+  color: var(--accent-text);
+}
+
+.carousel [data-carousel-controls] [data-carousel-direction] svg {
+  inline-size: 24px;
+  block-size: 24px;
+}
+
+.carousel [data-carousel-dots] {
+  gap: 4px;
+}
+
+.carousel [data-carousel-dot] {
+  inline-size: 30px;
+  block-size: 44px;
+}
+
+/* Outlined markers; the current slide is filled with the accent, as in the Minimal reference. */
+.carousel [data-carousel-dot]::after {
+  content: "";
+  inline-size: 10px;
+  block-size: 10px;
+  border: 1px solid var(--color-border-strong);
+  transition: background 0.2s ease;
+}
+
+.carousel [data-carousel-dot][aria-pressed="true"]::after {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.carousel [data-carousel-dot]:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.carousel [data-carousel-status] {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--layout-gap);
+  align-items: start;
+  margin-block-end: 64px;
+}
+
+.layout[data-sidebar="true"] {
+  grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
+}
+
+.column,
+.sidebar {
+  min-inline-size: 0;
+}
+
+.section {
+  margin-block-end: 56px;
+}
+
+.sectionHeading,
+.widgetTitle {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0 0 20px;
+  font: 600 14px/1.4 var(--font-body);
+}
+
+.sectionHeading::before,
+.widgetTitle::before {
+  content: "";
+  inline-size: 11px;
+  block-size: 11px;
+  flex: none;
+  background: var(--accent);
+}
+
+.empty {
+  color: var(--color-text-muted);
+}
+
+.more {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.more a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.widget {
+  margin-block-end: 26px;
+  padding-block-end: 24px;
+  border-block-end: 1px solid var(--color-border);
+}
+
+.widget:last-child {
+  margin-block-end: 0;
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+.widget p {
+  margin: 0;
+  font: 400 16px/1.6 var(--font-prose);
+  color: var(--color-text-muted);
+}
+
+.sidebar nav ul {
+  display: grid;
+  gap: 4px;
+}
+
+.sidebar nav a {
+  display: block;
+  padding: 8px 6px 8px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.sidebar nav a:hover,
+.sidebar nav a:focus-visible {
+  color: var(--accent-text);
+}
+
+.recent {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent a {
+  display: block;
+  padding: 9px 0;
+  font-size: 14px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.recent a:hover,
+.recent a:focus-visible {
+  color: var(--accent-text);
+}
+
+.sidebar > nav {
+  margin-block-end: 26px;
+  padding-block-end: 24px;
+  border-block-end: 1px solid var(--color-border);
+}
+
+@media (min-width: 1200px) {
+  .layout[data-sidebar="true"] .sidebar {
+    padding-inline-start: 26px;
+    border-inline-start: 1px solid var(--color-border);
+  }
+}
+
+@media (max-width: 1199px) {
+  .layout[data-sidebar="true"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+
+  .sidebar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 32px;
+    padding-block-start: 24px;
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .sidebar .widget,
+  .sidebar > nav {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .sidebar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .home {
+    width: calc(100% - 40px);
+  }
+
+  .heading {
+    margin-block-start: 28px;
+  }
+
+  .carousel {
+    margin-block-end: 32px;
+  }
+}
+
+@media (max-width: 540px) {
+  .home {
+    width: calc(100% - 32px);
+  }
+}
+
+/* Forced colors remove backgrounds, so the markers and controls use system colors instead. */
+@media (forced-colors: active) {
+  .carousel [data-carousel-dot]::after {
+    border-color: CanvasText;
+  }
+
+  .carousel [data-carousel-dot][aria-pressed="true"]::after {
+    background: Highlight;
+    border-color: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .carousel [data-carousel-controls] [data-carousel-direction] {
+    border: 1px solid ButtonText;
+  }
+}

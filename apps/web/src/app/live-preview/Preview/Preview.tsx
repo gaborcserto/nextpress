@@ -2,20 +2,15 @@
 
 import { useCallback } from "react";
 
-import { ContentArticle } from "@/components/ContentArticle";
 import { PreviewMediaContext } from "@/components/public-content/ContentMediaImage";
-import { PostCover } from "@/components/public-content/PostCover";
-import { RichContent } from "@/components/RichContent";
-import { parsePublicRichContent } from "@/lib/content/rich-content";
-import { LocalizedDate, UiText } from "@/lib/i18n/client";
+import { UiText } from "@/lib/i18n/client";
 
 import { usePreviewSnapshot } from "./Preview.hooks";
 import {
   PreviewPageContent,
-  PreviewDocumentBlocks,
-  previewCover,
   type PreviewAppearance,
 } from "./PreviewPageContent";
+import { PreviewPost } from "./PreviewPost";
 import { requestPreviewMedia } from "./request-preview-media";
 
 import type { ImageVariantId } from "@nextpress/shared/media";
@@ -52,34 +47,11 @@ export function Preview({ adminOrigin, appearance }: PreviewProps) {
           appearance={appearance}
         />
       ) : (
-        <ContentArticle
-          kind="posts"
-          title={snapshot.title}
-          content={snapshot.content}
-          mediaOrigin={adminOrigin}
-          intro={
-            <>
-              {snapshot.publishedAt && (
-                <LocalizedDate value={snapshot.publishedAt} />
-              )}
-              {snapshot.excerpt && (
-                <RichContent
-                  content={parsePublicRichContent(snapshot.excerpt)}
-                  mediaOrigin={adminOrigin}
-                />
-              )}
-              <PostCover
-                cover={previewCover(snapshot.cover)}
-                title={snapshot.title}
-              />
-            </>
-          }
-        >
-          <PreviewDocumentBlocks
-            adminOrigin={adminOrigin}
-            raw={snapshot.pageDocument}
-          />
-        </ContentArticle>
+        <PreviewPost
+          appearance={appearance}
+          adminOrigin={adminOrigin}
+          snapshot={snapshot}
+        />
       )}
     </PreviewMediaContext.Provider>
   );

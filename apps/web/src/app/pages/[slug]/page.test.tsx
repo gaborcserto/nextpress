@@ -20,7 +20,6 @@ vi.mock("@/lib/settings/public-site-settings.server", () => ({
     postListingMode: "PAGINATION",
     appearance: {
       websiteTemplate: "blog",
-      stylePreset: "classic",
       colorMode: "dark",
     },
   }),

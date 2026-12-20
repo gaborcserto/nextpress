@@ -1,4 +1,8 @@
-import type { WebsiteTemplateId, StylePresetId } from "@nextpress/shared";
+import type {
+  MagazineSettings,
+  MinimalSettings,
+  WebsiteTemplateId,
+} from "@nextpress/shared";
 import type {
   PublicMenuItem,
   PublicSearchQuerySchema,
@@ -7,35 +11,45 @@ import type {
 import type { ComponentType, ReactNode } from "react";
 import type { z } from "zod";
 
-import type { PostListVariant } from "@/components/public-content/PostList";
 import type {
   PublicContent,
   PublicTagBatch,
   PublicPostSummary,
 } from "@/lib/content/public-content.server";
 
-export type { WebsiteTemplateId, StylePresetId } from "@nextpress/shared";
+/** The active template's settings; each template reads only the fields it supports. */
+export type { WebsiteTemplateId };
+
+export type TemplateSettings = MinimalSettings | MagazineSettings;
+
+export type PublicMenus = Record<
+  "header" | "footer" | "sidebar",
+  PublicMenuItem[]
+>;
+
 export type ShellProps = {
   children: ReactNode;
   siteName: string;
-  menus?: Record<"header" | "footer" | "sidebar", PublicMenuItem[]>;
-  supportsSidebar?: boolean;
+  menus?: PublicMenus;
 };
 
 export type HomeProps = {
   children?: ReactNode;
-  tagBatch?: PublicTagBatch;
   siteName: string;
   siteDescription: string;
   posts: PublicPostSummary[];
-  listVariant: PostListVariant;
+  tagBatch?: PublicTagBatch;
+  settings: TemplateSettings;
+  sidebarMenu?: PublicMenuItem[];
 };
+
 export type PreviewArchiveNavigation = {
   changePage: (page: number) => void;
   loadPage: (
     page: number,
   ) => Promise<{ posts: PublicPostSummary[]; hasMore: boolean } | null>;
 };
+
 export type ArchiveProps = {
   title?: string;
   basePath?: string;
@@ -46,30 +60,34 @@ export type ArchiveProps = {
   hasMore: boolean;
   postsPerPage: number;
   listingMode: "PAGINATION" | "LOAD_MORE";
-  listVariant: PostListVariant;
   previewNavigation?: PreviewArchiveNavigation;
 };
+
 export type TagIndexProps = PublicTagBatch & {
   page: number;
   tagsPerPage: number;
 };
+
 export type DetailProps = { content: PublicContent; children?: ReactNode };
 export type PostProps = DetailProps & { additionalPosts?: PublicPostSummary[] };
-export type WebsiteTemplate = {
-  id: WebsiteTemplateId;
-  presets: readonly StylePresetId[];
-  views: {
-    Shell: ComponentType<ShellProps>;
-    Home: ComponentType<HomeProps>;
-    Archive: ComponentType<ArchiveProps>;
-    Search: ComponentType<SearchProps>;
-    Tags: ComponentType<TagIndexProps>;
-    Post: ComponentType<PostProps>;
-    Page: ComponentType<DetailProps>;
-  };
-};
 
 export type SearchProps = {
   query: z.infer<typeof PublicSearchQuerySchema>;
   data: z.infer<typeof PublicSearchResultSchema>;
+};
+
+/** Views share one contract, so routes and live preview render either template the same way. */
+export type TemplateViews = {
+  Shell: ComponentType<ShellProps>;
+  Home: ComponentType<HomeProps>;
+  Archive: ComponentType<ArchiveProps>;
+  Search: ComponentType<SearchProps>;
+  Tags: ComponentType<TagIndexProps>;
+  Post: ComponentType<PostProps>;
+  Page: ComponentType<DetailProps>;
+};
+
+export type WebsiteTemplate = {
+  id: WebsiteTemplateId;
+  views: TemplateViews;
 };

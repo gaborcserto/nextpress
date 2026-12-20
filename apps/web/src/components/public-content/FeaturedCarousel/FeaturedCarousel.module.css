@@ -1,0 +1,33 @@
+/* Mechanics only: templates style the controls, dots and slide surfaces through the data attributes. */
+.viewport {
+  overflow: hidden;
+}
+
+.track {
+  display: flex;
+  transition: transform 0.5s var(--easing-standard);
+}
+
+.slide {
+  flex: 0 0 100%;
+  min-inline-size: 0;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    transition: none;
+  }
+}

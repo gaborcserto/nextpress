@@ -1,0 +1,127 @@
+/*
+ * Magazine design tokens: a neutral editorial surface with a serif display face. The footer
+ * is always dark, as in the approved reference, so its inverse roles are fixed per mode.
+ */
+[data-website-template="magazine"] {
+  color-scheme: light;
+  --accent: var(--np-accent-light);
+  --accent-text: var(--np-accent-light-text);
+  --accent-strong: var(--np-accent-light-text);
+  --on-accent: #ffffff;
+  --font-display: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --font-prose: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --max: 1320px;
+  --sidebar-width: 270px;
+  --layout-gap: 32px;
+  --ease: cubic-bezier(0.22, 0.75, 0.25, 1);
+
+  --color-page: #fafafa;
+  --color-surface: #fafafa;
+  --color-surface-muted: #eeeeee;
+  --color-surface-elevated: #eeeeee;
+  --color-control-hover: rgb(34 34 34 / 0.06);
+  --color-text: #222222;
+  --color-text-muted: #606060;
+  --color-text-secondary: #606060;
+  --color-border: #dedede;
+  --color-border-strong: #777777;
+  --color-link: var(--accent-text);
+  --color-link-hover: var(--accent-text);
+  --color-action: #222222;
+  --color-action-hover: #000000;
+  --color-text-on-action: #ffffff;
+  --color-surface-inverse: #111111;
+  --color-text-inverse: #f5f5f5;
+  --color-text-inverse-muted: #bdbdbd;
+  --color-link-inverse: var(--np-accent-dark-text);
+  --color-focus-inverse: #ffffff;
+  --color-focus-ring: var(--accent);
+  --color-error: #b42318;
+  --color-success: #18794e;
+  --color-warning: #8a4b08;
+  --color-info: #175cd3;
+  --color-selection: color-mix(in srgb, var(--accent) 24%, transparent);
+  --color-text-on-selection: #222222;
+
+  --font-body:
+    var(--font-inter), system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-heading: var(--font-display);
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --radius-control: 4px;
+  --radius-surface: 5px;
+  --radius-pill: 999px;
+  --shadow-raised: 0 1px 3px rgb(0 0 0 / 12%);
+  --palette-paper: #fafafa;
+  --palette-ink: #222222;
+  --filter-monochrome-image: none;
+}
+
+[data-website-template="magazine"][data-color-mode="dark"],
+[data-website-template="magazine"][data-color-mode="system"] {
+  --accent: var(--np-accent-dark);
+  --accent-text: var(--np-accent-dark-text);
+  --accent-strong: var(--np-accent-dark-text);
+  --on-accent: #172026;
+}
+
+[data-website-template="magazine"][data-color-mode="dark"] {
+  color-scheme: dark;
+  --color-page: #181818;
+  --color-surface: #181818;
+  --color-surface-muted: #242424;
+  --color-surface-elevated: #242424;
+  --color-control-hover: rgb(241 241 241 / 0.06);
+  --color-text: #f1f1f1;
+  --color-text-muted: #bdbdbd;
+  --color-text-secondary: #bdbdbd;
+  --color-border: #383838;
+  --color-border-strong: #aaaaaa;
+  --color-action: #f1f1f1;
+  --color-action-hover: #ffffff;
+  --color-text-on-action: #181818;
+  --color-surface-inverse: #111111;
+  --color-text-inverse: #f5f5f5;
+  --color-text-inverse-muted: #bdbdbd;
+  --color-link-inverse: var(--np-accent-dark-text);
+  --color-focus-inverse: #ffffff;
+  --color-error: #ff8a80;
+  --color-success: #7ddcaa;
+  --color-warning: #f5c27a;
+  --color-info: #9ec3ff;
+  --color-text-on-selection: #f1f1f1;
+  --palette-paper: #181818;
+  --palette-ink: #f1f1f1;
+  --filter-monochrome-image: grayscale(1) invert(0.83);
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-website-template="magazine"][data-color-mode="system"] {
+    color-scheme: dark;
+    --color-page: #181818;
+    --color-surface: #181818;
+    --color-surface-muted: #242424;
+    --color-surface-elevated: #242424;
+    --color-control-hover: rgb(241 241 241 / 0.06);
+    --color-text: #f1f1f1;
+    --color-text-muted: #bdbdbd;
+    --color-text-secondary: #bdbdbd;
+    --color-border: #383838;
+    --color-border-strong: #aaaaaa;
+    --color-action: #f1f1f1;
+    --color-action-hover: #ffffff;
+    --color-text-on-action: #181818;
+    --color-surface-inverse: #111111;
+    --color-text-inverse: #f5f5f5;
+    --color-text-inverse-muted: #bdbdbd;
+    --color-link-inverse: var(--np-accent-dark-text);
+    --color-focus-inverse: #ffffff;
+    --color-error: #ff8a80;
+    --color-success: #7ddcaa;
+    --color-warning: #f5c27a;
+    --color-info: #9ec3ff;
+    --color-text-on-selection: #f1f1f1;
+    --palette-paper: #181818;
+    --palette-ink: #f1f1f1;
+    --filter-monochrome-image: grayscale(1) invert(0.83);
+  }
+}

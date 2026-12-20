@@ -1,3 +1,4 @@
+import { DEFAULT_APPEARANCE } from "@nextpress/shared";
 import { ContentRecordSchema } from "@nextpress/shared/api-contracts";
 import { serializeRichContent } from "@nextpress/shared/content";
 import {
@@ -379,13 +380,10 @@ test("uploads static and animated GIFs without autoplay in the library", async (
       { timeout: 30_000 },
     ),
   );
-  await page
-    .getByRole("region", { name: "Upload files" })
-    .getByLabel("Upload files")
-    .setInputFiles([
-      { name: "still.gif", mimeType: "image/gif", buffer: still },
-      { name: "moving.gif", mimeType: "image/gif", buffer: animated },
-    ]);
+  await page.getByLabel("Upload files", { exact: true }).setInputFiles([
+    { name: "still.gif", mimeType: "image/gif", buffer: still },
+    { name: "moving.gif", mimeType: "image/gif", buffer: animated },
+  ]);
 
   for (const response of await Promise.all(uploads)) {
     expect(response.status()).toBe(201);
@@ -519,18 +517,15 @@ test("uploads media, edits metadata and browses the same assets on desktop and m
     page.getByRole("heading", { name: "Media Library" }),
   ).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Upload files", exact: true }).click();
-  await page
-    .getByRole("region", { name: "Upload files" })
-    .getByLabel("Upload files")
-    .setInputFiles([
-      { name: "Árvíztűrő.png", mimeType: "image/png", buffer: png },
-      { name: "Disposable.png", mimeType: "image/png", buffer: png },
-      {
-        name: "Invalid.png",
-        mimeType: "image/png",
-        buffer: Buffer.from("not an image"),
-      },
-    ]);
+  await page.getByLabel("Upload files", { exact: true }).setInputFiles([
+    { name: "Árvíztűrő.png", mimeType: "image/png", buffer: png },
+    { name: "Disposable.png", mimeType: "image/png", buffer: png },
+    {
+      name: "Invalid.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("not an image"),
+    },
+  ]);
 
   await expect(uploadRows(page).filter({ hasText: "· Uploaded" })).toHaveCount(
     2,
@@ -774,23 +769,23 @@ test("saves ordered Gallery images and a cover, previews unsaved changes and pro
   await page.reload();
   await expect(group.getByRole("listitem").first()).toContainText(assets[1]);
 
-  for (const preset of ["minimal", "modern", "classic"]) {
+  for (const template of ["minimal", "magazine"] as const) {
     const appearance = await page.request.put(
       "/api/admin/settings/appearance",
       {
         headers,
         data: {
-          websiteTemplate: "blog",
-          stylePreset: preset,
-          colorMode: preset === "modern" ? "dark" : "light",
+          websiteTemplate: template,
+          templateSettings: DEFAULT_APPEARANCE.templateSettings,
+          colorMode: "light",
         },
       },
     );
     expect(appearance.status()).toBe(200);
     await page.goto(`${web}/en/pages/${gallery.slug}`);
     await expect(page.locator("html")).toHaveAttribute(
-      "data-style-preset",
-      preset,
+      "data-website-template",
+      template,
     );
     const images = page.locator("figure img");
     await expect(images).toHaveCount(2);
@@ -944,16 +939,13 @@ test("keeps the media details dialog modal and restores focus and scrolling on E
   await signIn(page);
   await page.goto("/admin/media");
   await page.getByRole("button", { name: "Upload files", exact: true }).click();
-  await page
-    .getByRole("region", { name: "Upload files" })
-    .getByLabel("Upload files")
-    .setInputFiles([
-      {
-        name: "modal-lifecycle.png",
-        mimeType: "image/png",
-        buffer: png,
-      },
-    ]);
+  await page.getByLabel("Upload files", { exact: true }).setInputFiles([
+    {
+      name: "modal-lifecycle.png",
+      mimeType: "image/png",
+      buffer: png,
+    },
+  ]);
   const trigger = page.getByRole("button", {
     name: "modal-lifecycle.png Missing alt text",
     exact: true,
@@ -1625,14 +1617,14 @@ test("@cross-browser views gallery images in the shared lightbox in Admin and on
     }
   }
 
-  for (const preset of ["classic", "modern", "minimal"]) {
+  for (const template of ["minimal", "magazine"] as const) {
     const appearance = await page.request.put(
       "/api/admin/settings/appearance",
       {
         headers,
         data: {
-          websiteTemplate: "blog",
-          stylePreset: preset,
+          websiteTemplate: template,
+          templateSettings: DEFAULT_APPEARANCE.templateSettings,
           colorMode: "light",
         },
       },
@@ -1640,8 +1632,8 @@ test("@cross-browser views gallery images in the shared lightbox in Admin and on
     expect(appearance.status()).toBe(200);
     await page.goto(`${web}/en/pages/${gallery.slug}`);
     await expect(page.locator("html")).toHaveAttribute(
-      "data-style-preset",
-      preset,
+      "data-website-template",
+      template,
     );
     const galleryImage = page.getByRole("link", { name: "Lightbox subject 1" });
     await expect(galleryImage).toBeVisible();
@@ -1676,7 +1668,7 @@ test("@cross-browser views gallery images in the shared lightbox in Admin and on
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(320);
     await page.screenshot({
-      path: `.notes/admin-redesign/media-02c-${project}-${preset}-gallery.png`,
+      path: `.notes/admin-redesign/media-02c-${project}-${template}-gallery.png`,
       animations: "disabled",
     });
 
@@ -1695,7 +1687,7 @@ test("@cross-browser views gallery images in the shared lightbox in Admin and on
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(320);
       await page.screenshot({
-        path: `.notes/admin-redesign/media-02c-${project}-${preset}-${kind}.png`,
+        path: `.notes/admin-redesign/media-02c-${project}-${template}-${kind}.png`,
         animations: "disabled",
       });
     }

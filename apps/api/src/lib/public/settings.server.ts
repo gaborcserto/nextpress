@@ -16,7 +16,7 @@ type PublicSiteSettings = z.infer<typeof PublicSiteSettingsSchema>;
 
 const publicSiteSettingsSelect = {
   websiteTemplate: true,
-  stylePreset: true,
+  templateSettings: true,
   colorMode: true,
   siteName: true,
   siteDescription: true,
@@ -42,7 +42,7 @@ export async function getPublicSiteSettings(): Promise<PublicSiteSettings> {
     appearance: normalizeAppearance(
       settings && {
         websiteTemplate: settings.websiteTemplate,
-        stylePreset: settings.stylePreset,
+        templateSettings: settings.templateSettings,
         colorMode: settings.colorMode,
       },
     ),

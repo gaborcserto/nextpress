@@ -145,7 +145,7 @@ test("a signed-in user can save their display name and reload it", async ({
   await expect(name).toHaveValue("Disposable profile name");
 });
 
-test("Settings selects a persisted Blog variant used by published pages and preview", async ({
+test("Settings persist the template accent across published pages and preview", async ({
   page,
 }) => {
   const created = await page.request.post("/api/pages", {
@@ -173,16 +173,17 @@ test("Settings selects a persisted Blog variant used by published pages and prev
   expect((await saveSettings).status()).toBe(200);
 
   const template = page.getByRole("combobox", { name: "Website template" });
-  const variant = page.getByRole("combobox", { name: "Style variant" });
-  await expect(template).toHaveValue("blog");
+  const variant = page.getByRole("combobox", { name: "Accent colour" });
+  await expect(template).toHaveValue("minimal");
   await expect(variant.locator("option")).toHaveText([
-    "Classic",
-    "Modern",
-    "Minimal",
+    "Burnt orange",
+    "Teal",
+    "Plum",
+    "Forest",
   ]);
 
-  for (const preset of ["modern", "minimal", "classic"]) {
-    await variant.selectOption(preset);
+  for (const accent of ["teal", "plum", "burnt-orange"]) {
+    await variant.selectOption(accent);
     await page
       .getByRole("button", { name: "Save changes", exact: true })
       .click();
@@ -190,15 +191,15 @@ test("Settings selects a persisted Blog variant used by published pages and prev
       page.getByRole("status").filter({ hasText: "Settings saved." }),
     ).toBeVisible();
     await page.reload();
-    await expect(variant).toHaveValue(preset);
+    await expect(variant).toHaveValue(accent);
     await page.getByRole("tab", { name: "General" }).click();
     await expect(siteName).toHaveValue("Appearance testing publication");
 
     const published = await page.context().newPage();
     await published.goto(`${publicOrigin}/pages/appearance-fixture`);
     await expect(published.locator("html")).toHaveAttribute(
-      "data-style-preset",
-      preset,
+      "data-website-template",
+      "minimal",
     );
 
     await page.goto(`/admin/pages/${id}`);
@@ -209,8 +210,8 @@ test("Settings selects a persisted Blog variant used by published pages and prev
       'iframe[title="Public frontend preview"]',
     );
     await expect(preview.locator("html")).toHaveAttribute(
-      "data-style-preset",
-      preset,
+      "data-website-template",
+      "minimal",
     );
     const previewHeading = preview.getByRole("heading", {
       name: "Appearance fixture",

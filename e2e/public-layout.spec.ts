@@ -1,3 +1,4 @@
+import { DEFAULT_APPEARANCE } from "@nextpress/shared";
 import { MediaAssetSchema } from "@nextpress/shared/media";
 import { OAUTH_PROVIDERS } from "@nextpress/shared/oauth-providers";
 import { expect, test } from "@playwright/test";
@@ -101,8 +102,8 @@ test.beforeAll(async ({ request }) => {
   expect(settings.status()).toBe(200);
 });
 
-for (const preset of ["classic", "modern", "minimal"] as const) {
-  test(`${preset} routes reflow at supported widths with settled navigation`, async ({
+for (const template of ["minimal", "magazine"] as const) {
+  test(`${template} routes reflow at supported widths with settled navigation`, async ({
     page,
   }, testInfo) => {
     const pageErrors: string[] = [];
@@ -123,8 +124,8 @@ for (const preset of ["classic", "modern", "minimal"] as const) {
       {
         headers: { ...headers, "content-type": "application/json" },
         data: {
-          websiteTemplate: "blog",
-          stylePreset: preset,
+          websiteTemplate: template,
+          templateSettings: DEFAULT_APPEARANCE.templateSettings,
           colorMode: "light",
         },
       },
@@ -180,7 +181,7 @@ for (const preset of ["classic", "modern", "minimal"] as const) {
           expect(imageGeometry.ratio).toBeGreaterThan(1.3);
           expect(imageGeometry.ratio).toBeLessThanOrEqual(2.1);
 
-          if (route !== "article" && preset !== "classic") {
+          if (route !== "article") {
             expect(imageGeometry.objectFit).toBe("cover");
           }
         }
@@ -212,10 +213,30 @@ for (const preset of ["classic", "modern", "minimal"] as const) {
               right: Math.round(element.getBoundingClientRect().right),
             })),
         }));
-        console.log(JSON.stringify({ preset, route, width, resizedGeometry }));
+        console.log(
+          JSON.stringify({ template, route, width, resizedGeometry }),
+        );
         await expect
           .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-          .toBeLessThanOrEqual(width);
+          .toBeLessThanOrEqual(width)
+          .catch(async (error: Error) => {
+            // Name the components that overflow, so the failure points at the cause.
+            const offenders = await page.evaluate(() =>
+              Array.from(document.querySelectorAll("body *"))
+                .map((element) => ({
+                  tag: element.tagName.toLowerCase(),
+                  className: String(element.className).slice(0, 80),
+                  right: Math.round(element.getBoundingClientRect().right),
+                  text: (element.textContent ?? "").trim().slice(0, 60),
+                }))
+                .filter((item) => item.right > innerWidth + 1)
+                .slice(0, 12),
+            );
+
+            throw new Error(
+              `${error.message}\n${JSON.stringify(offenders, null, 2)}`,
+            );
+          });
         await page.locator("html").evaluate((html) => {
           html.style.fontSize = "";
         });
@@ -316,6 +337,16 @@ for (const width of [320, 390, 768, 1440]) {
       viewport: innerWidth,
       document: document.documentElement.scrollWidth,
       body: document.body.scrollWidth,
+      // Named offenders make an overflow failure point at the component that causes it.
+      offenders: Array.from(document.querySelectorAll("body *"))
+        .map((element) => ({
+          tag: element.tagName.toLowerCase(),
+          className: String(element.className).slice(0, 80),
+          right: Math.round(element.getBoundingClientRect().right),
+          text: (element.textContent ?? "").trim().slice(0, 60),
+        }))
+        .filter((item) => item.right > innerWidth + 1)
+        .slice(0, 12),
       preloads: Array.from(
         document.querySelectorAll<HTMLLinkElement>('link[rel="preload"]'),
       ).map((link) => ({ href: link.href, as: link.as })),
@@ -323,7 +354,11 @@ for (const width of [320, 390, 768, 1440]) {
         .map((script) => script.src)
         .filter(Boolean),
     }));
-    expect(geometry.document).toBeLessThanOrEqual(width);
+    // The offender list is part of the assertion message, so overflow failures name their components.
+    expect(
+      geometry.document,
+      JSON.stringify(geometry.offenders, null, 2),
+    ).toBeLessThanOrEqual(width);
     expect(geometry.body).toBeLessThanOrEqual(width);
     await page.screenshot({
       path: testInfo.outputPath("posts.png"),

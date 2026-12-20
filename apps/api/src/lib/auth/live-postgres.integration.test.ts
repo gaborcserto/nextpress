@@ -1,3 +1,4 @@
+import { DEFAULT_APPEARANCE } from "@nextpress/shared";
 import { EMPTY_RICH_CONTENT } from "@nextpress/shared/content";
 import {
   SettingsResponseSchema,
@@ -423,8 +424,8 @@ describe.skipIf(!testDatabaseUrl)(
             body: JSON.stringify({
               ...settings,
               appearance: {
-                websiteTemplate: "blog",
-                stylePreset: "modern",
+                websiteTemplate: "magazine",
+                templateSettings: DEFAULT_APPEARANCE.templateSettings,
                 colorMode: "dark",
               },
               siteName: "NextPress",
@@ -469,14 +470,14 @@ describe.skipIf(!testDatabaseUrl)(
           select: {
             siteName: true,
             websiteTemplate: true,
-            stylePreset: true,
+            templateSettings: true,
             colorMode: true,
           },
         });
         expect(persisted).toEqual({
           siteName: "NextPress",
-          websiteTemplate: "blog",
-          stylePreset: "modern",
+          websiteTemplate: "magazine",
+          templateSettings: DEFAULT_APPEARANCE.templateSettings,
           colorMode: "dark",
         });
 
@@ -496,8 +497,8 @@ describe.skipIf(!testDatabaseUrl)(
                 ...settings,
                 siteName: "Must roll back",
                 appearance: {
-                  websiteTemplate: "blog",
-                  stylePreset: "minimal",
+                  websiteTemplate: "minimal",
+                  templateSettings: DEFAULT_APPEARANCE.templateSettings,
                   colorMode: "light",
                 },
               }),
@@ -509,11 +510,15 @@ describe.skipIf(!testDatabaseUrl)(
           await expect(
             prisma.siteSettings.findUniqueOrThrow({
               where: { id: "default" },
-              select: { siteName: true, stylePreset: true, colorMode: true },
+              select: {
+                siteName: true,
+                websiteTemplate: true,
+                colorMode: true,
+              },
             }),
           ).resolves.toEqual({
             siteName: "NextPress",
-            stylePreset: "modern",
+            websiteTemplate: "magazine",
             colorMode: "dark",
           });
         } finally {
@@ -533,8 +538,8 @@ describe.skipIf(!testDatabaseUrl)(
               ...settings,
               siteName: "Must not persist",
               appearance: {
-                websiteTemplate: "blog",
-                stylePreset: "unknown",
+                websiteTemplate: "retired",
+                templateSettings: "unknown",
                 colorMode: "dark",
               },
             }),
@@ -545,11 +550,11 @@ describe.skipIf(!testDatabaseUrl)(
         await expect(
           prisma.siteSettings.findUniqueOrThrow({
             where: { id: "default" },
-            select: { siteName: true, stylePreset: true, colorMode: true },
+            select: { siteName: true, websiteTemplate: true, colorMode: true },
           }),
         ).resolves.toEqual({
           siteName: "NextPress",
-          stylePreset: "modern",
+          websiteTemplate: "magazine",
           colorMode: "dark",
         });
       } finally {

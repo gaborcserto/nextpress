@@ -18,7 +18,7 @@ vi.mock("@/lib/content/public-api.server", async (importOriginal) => {
 vi.mock("@/lib/settings/public-site-settings.server", () => ({
   getPublicSiteSettings,
 }));
-vi.mock("@/templates/blog/navigation/MenuTree", () => ({
+vi.mock("@/components/public-shell/navigation/MenuTree", () => ({
   MenuTree: ({ items }: { items: PublicMenuItem[] }) => (
     <ul>
       {items.map(({ href, label }, index) => (
@@ -60,10 +60,7 @@ beforeEach(() => {
   });
   getPublicSiteSettings.mockResolvedValue({
     siteName: "Example Publication",
-    appearance: {
-      websiteTemplate: "blog",
-      stylePreset: "classic",
-    },
+    appearance: { websiteTemplate: "minimal", colorMode: "light" },
   });
 });
 
@@ -71,7 +68,9 @@ it("keeps the configured header and footer around normal page content", async ()
   render(await PublicWebsiteShell({ children: <p>Normal page</p> }));
 
   expect(
-    screen.getByRole("link", { name: "Example Publication" }),
+    within(screen.getByRole("banner")).getByRole("link", {
+      name: "Example Publication",
+    }),
   ).toHaveAttribute("href", "/en/");
   expect(screen.getByRole("banner")).toBeInTheDocument();
   expect(screen.getByRole("contentinfo")).toBeInTheDocument();
@@ -90,30 +89,17 @@ it("keeps the configured header and footer around normal page content", async ()
   expect(screen.getByText("Normal page")).toBeInTheDocument();
 });
 
-it.each([
-  { preset: "classic", visible: false },
-  { preset: "modern", visible: false },
-  { preset: "minimal", visible: true },
-])(
-  "uses the $preset template sidebar capability",
-  async ({ preset, visible }) => {
-    getPublicSiteSettings.mockResolvedValue({
-      siteName: "Example Publication",
-      appearance: { websiteTemplate: "blog", stylePreset: preset },
-    });
+it("leaves the sidebar to the template home view rather than the shell", async () => {
+  render(await PublicWebsiteShell({ children: <p>Normal page</p> }));
 
-    render(await PublicWebsiteShell({ children: <p>Normal page</p> }));
-
-    const sidebar = screen.queryByRole("navigation", { name: "Sidebar" });
-    expect(Boolean(sidebar)).toBe(visible);
-  },
-);
+  expect(screen.queryByRole("navigation", { name: "Sidebar" })).toBeNull();
+});
 
 it("omits the sidebar and footer landmarks when their menus are empty", async () => {
   fetchPublic.mockResolvedValue({ header: [], footer: [], sidebar: [] });
   getPublicSiteSettings.mockResolvedValue({
     siteName: "Example Publication",
-    appearance: { websiteTemplate: "blog", stylePreset: "minimal" },
+    appearance: { websiteTemplate: "minimal", colorMode: "light" },
   });
 
   render(await PublicWebsiteShell({ children: <p>Normal page</p> }));

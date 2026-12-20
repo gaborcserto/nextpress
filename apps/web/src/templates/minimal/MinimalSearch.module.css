@@ -1,0 +1,20 @@
+.wrap {
+  width: min(var(--max), calc(100% - 64px));
+  margin-inline: auto;
+}
+
+.head {
+  margin-block: 40px 28px;
+}
+
+.title {
+  margin: 0;
+  font: 650 clamp(30px, 4.5vw, 44px) / 1.15 var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+@media (max-width: 650px) {
+  .wrap {
+    width: calc(100% - 40px);
+  }
+}

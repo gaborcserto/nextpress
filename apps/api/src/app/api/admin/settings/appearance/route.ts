@@ -8,7 +8,7 @@ import { SITE_SETTINGS_ID } from "@/lib/settings/site-settings";
 export const runtime = "nodejs";
 const select = {
   websiteTemplate: true,
-  stylePreset: true,
+  templateSettings: true,
   colorMode: true,
 } as const;
 
@@ -42,8 +42,8 @@ export const PUT = withAuth(
       return bad("Invalid appearance payload");
     }
 
-    const { websiteTemplate, stylePreset, colorMode } = parsed.data;
-    const data = { websiteTemplate, stylePreset, colorMode };
+    const { websiteTemplate, templateSettings, colorMode } = parsed.data;
+    const data = { websiteTemplate, templateSettings, colorMode };
 
     try {
       const settings = await prisma.siteSettings.upsert({

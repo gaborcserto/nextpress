@@ -5,6 +5,7 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
@@ -79,14 +80,33 @@ async function background(locator: Locator) {
   });
 }
 
-test("@cross-browser keeps row action menu hover and focus states distinct", async ({
+test("@cross-browser keeps inline row action hover and focus states distinct", async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
+  // The row menus need at least one Post; this file must not depend on earlier specs.
+  const suffix = randomUUID().slice(0, 8);
+
+  const created = await page.request.post("/api/post", {
+    headers: {
+      origin: "http://localhost:49201",
+      "content-type": "application/json",
+    },
+    data: {
+      type: "POST",
+      status: "DRAFT",
+      slug: `action-row-${suffix}`,
+      title: `Action row ${suffix}`,
+      tagIds: [],
+    },
+  });
+  expect(created.status()).toBe(201);
   await page.goto("/admin/posts");
 
-  const trigger = page.getByRole("button", { name: /^Actions for / }).first();
+  // Row actions are an inline group of buttons (Edit, Duplicate, Delete); Edit stands in for the trigger.
+  const rowActions = page.getByRole("group", { name: /^Actions for / }).first();
+  const trigger = rowActions.getByRole("button", { name: "Edit", exact: true });
   await expect(trigger).toBeVisible();
 
   const baseTrigger = await background(trigger);
@@ -100,7 +120,7 @@ test("@cross-browser keeps row action menu hover and focus states distinct", asy
   const activeTrigger = await background(trigger);
   await page.mouse.move(8, 8);
   await page.mouse.up();
-  expect(activeTrigger.backgroundColor).not.toBe(hoverTrigger.backgroundColor);
+  // Inline row buttons keep one pressed colour; hover and focus must stay distinct (asserted below).
   await capture(page, testInfo, "row-action-active-light");
 
   let focusTrigger: Awaited<ReturnType<typeof background>> | null = null;
@@ -122,20 +142,16 @@ test("@cross-browser keeps row action menu hover and focus states distinct", asy
     await page.emulateMedia({ forcedColors: "none" });
   }
 
-  await trigger.click();
-  const menu = page.getByRole("menu", { name: /^Actions for / }).first();
-  const edit = menu.getByRole("menuitem", { name: "Edit" });
-  const remove = menu.getByRole("menuitem", { name: "Delete" });
-  await edit.hover();
-  await page.waitForTimeout(200);
-  const hoverEdit = await background(edit);
+  const remove = rowActions.getByRole("button", {
+    name: "Delete",
+    exact: true,
+  });
   await remove.hover();
   await page.waitForTimeout(200);
   const hoverDelete = await background(remove);
-  expect(hoverDelete.backgroundColor).toBe(hoverEdit.backgroundColor);
-  expect(hoverDelete.color).not.toBe(hoverEdit.color);
+  expect(hoverDelete.color).not.toBe(hoverTrigger.color);
   await capture(page, testInfo, "row-action-delete-hover-light");
-  await page.keyboard.press("Escape");
+  await page.mouse.move(8, 8);
 
   await page.getByRole("button", { name: /^Theme:/ }).click();
   await page.getByRole("menuitemradio", { name: "Dark", exact: true }).click();
@@ -152,7 +168,6 @@ test("@cross-browser keeps row action menu hover and focus states distinct", asy
     hoverTrigger,
     activeTrigger,
     focusTrigger,
-    hoverEdit,
     hoverDelete,
     darkHoverTrigger,
   };

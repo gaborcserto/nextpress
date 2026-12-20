@@ -4,7 +4,7 @@ This is the canonical v1.0 plan. It records remaining scope and release requirem
 
 ## Product scope
 
-v1.0 is a production-ready, self-hosted CMS for a blog and general-purpose website. Design prototypes exist for Magazine, an editorial and news-oriented design, and a redesigned blog-oriented Minimal. Their application implementation is planned as the replacement for the current Classic and Modern presets. The target includes a homepage with featured content, Posts, general Pages and Gallery Pages, responsive video embeds, navigation and footer, search and SEO, light/dark themes, and responsive accessible layouts. Admin supports editorial content, media, taxonomy, navigation, Profile, Settings, Users and OAuth. English and Hungarian interfaces, WCAG 2.2 AA, security, measured performance, database and recovery readiness, and operator/editor documentation are release requirements.
+v1.0 is a production-ready, self-hosted CMS for a blog and general-purpose website. Its public website provides two implemented templates, Minimal (the default) and Magazine, replacing the earlier Classic and Modern presets. Remaining public work is the verification listed under [Public website acceptance](#public-website-acceptance).resets. The target includes a homepage with featured content, Posts, general Pages and Gallery Pages, responsive video embeds, navigation and footer, search and SEO, light/dark themes, and responsive accessible layouts. Admin supports editorial content, media, taxonomy, navigation, Profile, Settings, Users and OAuth. English and Hungarian interfaces, WCAG 2.2 AA, security, measured performance, database and recovery readiness, and operator/editor documentation are release requirements.
 
 ### Optional and deferred
 
@@ -22,7 +22,7 @@ P1 items block release. P2 items are required before release but can be schedule
 | P1       | Responsive video embeds             | Support a limited approved provider set with strict URL validation, sandboxing, privacy-conscious defaults, compatible CSP and responsive rendering. No arbitrary server fetch or user-supplied iframe markup.                        |
 | P1       | Editor media tools                  | Complete image insertion and replacement, suitable presentation controls, and integration with supported video and gallery content. Preserve serialization, validation, revisions, keyboard use, recovery, preview and authorization. |
 | P1       | Admin settings and users            | Complete Profile, Settings, Users and OAuth flows, including localized accessible forms, validation and recovery.                                                                                                                     |
-| P1       | Public website redesign             | Deliver Minimal and Magazine, retiring Classic and Modern. Verify routes, themes, homepage and featured content, editorial content, navigation, search, SEO, media, responsiveness and accessibility.                                 |
+| P1       | Public website acceptance           | Minimal and Magazine are implemented; complete the reference fidelity, cross-browser and accessibility evidence listed under Public website acceptance.                                                                               |
 | P1       | Self-hosted deployment              | Select and verify the reference topology, durable database and media storage, backups, restore and operational procedures.                                                                                                            |
 | P1       | Database baseline                   | Assess persistence consolidation and prepare a safe install and upgrade plan. Preserve custom objects and editorial data; no destructive cutover without an approved plan.                                                            |
 | P1       | Operational security                | Verify ingress, request limits, storage isolation, crash recovery, secrets, audit retention, deployed origins, OAuth and paired database/media recovery.                                                                              |
@@ -39,12 +39,22 @@ MEDIA-02D and MEDIA-02E acceptance is complete. Authenticated development-runtim
 
 - Whether to accept or defer the standards review recommendations and remaining maintainability criteria.
 - Approval and configuration details for environment-only OAuth credentials.
-- Magazine's final design scope, the default template, and behavior for settings saved under Classic or Modern.
 - Supported deployment targets and the reference self-hosted topology, including durable media storage.
 - Whether private drafts, autosave and scheduled release should be enabled in production.
 - Whether any persistence cutover, migration baseline or immutable-history retention change is acceptable.
 - Supported browsers and assistive technologies.
 - Whether optional homepage slider, social embeds or global Admin search should enter v1.0 scope.
+
+## Public website acceptance
+
+Minimal and Magazine are implemented as the public templates. Acceptance is partial; the evidence and open items are:
+
+- **Layout:** no horizontal overflow at 320, 360, 390, 768, 1024, 1280 and 1440 px in either template, checked by the public layout suite and a probe of the production build. Text enlarged to 200% reflows without overflow at 320, 390 and 768 px.
+- **Browsers:** the public visual acceptance suite passes in Chromium, Firefox and WebKit. It captures home, posts, article, gallery, standard page, search with results and without, tag and category archives, and not-found, for both templates in light and dark at the acceptance widths.
+- **Visual review:** the Minimal and Magazine headers, the Magazine carousel controls and slides, the Magazine article, and the gallery were compared with the V32 and V28 references. Discrepancies that were found have been corrected. Magazine's balance and briefs featured layouts have not been reviewed visually.
+- **Verified in this closure pass:** Magazine balanced and briefs featured layouts, expanded search panels, a second posts page, and the 404 page for both templates in light and dark, captured by the acceptance suite in Chromium, Firefox and WebKit. Forced-colors rules and loading placeholders are built but not yet visually reviewed.
+- **Open before acceptance:** the Magazine featured layouts; a full side-by-side visual review of every public page against the references; the Media Library and Admin tab-control E2E failures recorded in the release checkpoint, which are outside the public template change set; and manual screen-reader, reduced-motion and forced-colors verification.
+- **Deferred enhancements:** public author archives, uploaded site logos (the wordmark is the site name), manually curated featured content (the homepage uses the newest posts), and multiple gallery blocks per page. These are product scope decisions, not defects.
 
 ## Completed work
 

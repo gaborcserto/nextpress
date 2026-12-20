@@ -15,7 +15,6 @@ vi.mock("@/lib/settings/public-site-settings.server", () => ({
   getPublicSiteSettings: async () => ({
     appearance: {
       websiteTemplate: "blog",
-      stylePreset: "classic",
       colorMode: "light",
     },
   }),

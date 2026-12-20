@@ -72,9 +72,17 @@ describe("admin settings contracts", () => {
   it("includes a staged website appearance in the shared save payload", () => {
     const form = normalizeSettingsForm(undefined, "SUBSCRIBER");
     const appearance = {
-      websiteTemplate: "blog",
-      stylePreset: "modern",
+      websiteTemplate: "magazine",
       colorMode: "dark",
+      templateSettings: {
+        minimal: { accent: "teal", showCarousel: false, showSidebar: true },
+        magazine: {
+          accent: "crimson",
+          showCarousel: true,
+          showSidebar: false,
+          featuredLayout: "balanced",
+        },
+      },
     } as const;
 
     expect(buildSettingsPayload(form, {}, appearance).appearance).toEqual(

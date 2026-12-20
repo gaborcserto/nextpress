@@ -1,0 +1,208 @@
+.story,
+.featured {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 20px;
+  align-items: center;
+}
+
+.story {
+  grid-template-columns: minmax(110px, 30%) minmax(0, 1fr);
+  padding: 26px 0;
+  border-block-end: 1px solid var(--color-border);
+}
+
+.featured {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.textOnly {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.story::before,
+.featured::before {
+  content: "";
+  position: absolute;
+  inset: 8px -12px;
+  z-index: -1;
+  border-radius: 6px;
+  background: var(--color-control-hover);
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+
+.story:is(:hover, :focus-within)::before,
+.featured:is(:hover, :focus-within)::before {
+  opacity: 1;
+}
+
+.media {
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-surface-muted);
+}
+
+.media img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.copy {
+  min-inline-size: 0;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font: 600 13px/1.4 var(--font-body);
+  color: var(--accent-text);
+}
+
+.eyebrow::before {
+  content: "";
+  inline-size: 7px;
+  block-size: 7px;
+  background: var(--accent);
+}
+
+.title {
+  margin: 8px 0;
+  font: 600 20px/1.3 var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.featured .title {
+  font-size: 28px;
+  font-weight: 700;
+}
+
+/* The whole card is clickable through the title link; tags stay independently clickable. */
+.titleLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.titleLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.story dl,
+.featured dl {
+  position: relative;
+  z-index: 2;
+}
+
+.story:is(:hover, :focus-within) .titleLink,
+.featured:is(:hover, :focus-within) .titleLink {
+  color: var(--accent-text);
+}
+
+.summary {
+  margin: 0;
+  font: 400 16px/1.6 var(--font-prose);
+  color: var(--color-text-muted);
+}
+
+.byline::before {
+  content: "·";
+  margin-inline: 6px;
+}
+
+.meta {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li:last-child .story {
+  border-block-end: 0;
+}
+
+.empty {
+  padding-block: 24px;
+  color: var(--color-text-muted);
+}
+
+/* Carousel slide: wide image beside a short summary; stacked on small screens. */
+.slide {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 32px;
+  align-items: center;
+  background: var(--color-surface-muted);
+}
+
+.slideMedia {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+}
+
+.slideMedia img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.slideCopy {
+  padding: 24px 28px 24px 0;
+}
+
+.slideTitle {
+  margin: 8px 0 12px;
+  font: 700 28px/1.25 var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+@media (max-width: 1000px) {
+  .slide {
+    gap: 20px;
+  }
+}
+
+@media (max-width: 650px) {
+  .slide {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .slideCopy {
+    padding: 20px;
+  }
+
+  .slideTitle {
+    font-size: 24px;
+  }
+
+  .story,
+  .featured {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    align-items: start;
+    padding-block: 22px;
+  }
+
+  .featured .title {
+    font-size: 26px;
+  }
+}

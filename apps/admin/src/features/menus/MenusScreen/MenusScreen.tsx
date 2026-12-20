@@ -1,6 +1,6 @@
 "use client";
 
-import { AppearanceCatalogSchema } from "@nextpress/shared";
+import { AppearanceSchema } from "@nextpress/shared";
 import {
   maxMenuDepth,
   maxMenuItems,
@@ -181,32 +181,18 @@ export function MenusScreen() {
   useEffect(() => {
     const controller = new AbortController();
 
-    void Promise.all([
-      apiFetch("/api/admin/settings/appearance", { signal: controller.signal }),
-      apiFetch("/api/admin/settings/appearance/catalog", {
-        signal: controller.signal,
-      }),
-    ])
-      .then(async ([appearanceResponse, catalogResponse]) => {
-        if (!appearanceResponse.ok || !catalogResponse.ok) {
+    apiFetch("/api/admin/settings/appearance", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) {
           throw new Error("Unable to load navigation capabilities");
         }
 
-        const appearance = z
-          .object({ websiteTemplate: z.string(), stylePreset: z.string() })
-          .parse(await appearanceResponse.json());
-        const catalog = AppearanceCatalogSchema.parse(
-          await catalogResponse.json(),
-        );
-        const template = catalog.find(
-          ({ id }) => id === appearance.websiteTemplate,
-        );
-        const preset = template?.presets.find(
-          ({ id }) => id === appearance.stylePreset,
-        );
+        const appearance = AppearanceSchema.parse(await response.json());
 
         if (!controller.signal.aborted) {
-          setSidebarSupported(preset?.navigation.sidebar ?? false);
+          setSidebarSupported(
+            appearance.templateSettings[appearance.websiteTemplate].showSidebar,
+          );
         }
       })
       .catch(() => {

@@ -1,0 +1,42 @@
+.skeleton {
+  display: none;
+  width: min(var(--max), calc(100% - 64px));
+  margin-inline: auto;
+  padding-block: 32px;
+}
+
+:global(html[data-website-template="magazine"]) .skeleton {
+  display: grid;
+  gap: 24px;
+}
+
+.rule {
+  block-size: 3px;
+  background: var(--color-text);
+}
+
+.lead,
+.story {
+  border-radius: var(--radius-surface);
+  background: var(--color-surface-muted);
+}
+
+.lead {
+  block-size: 320px;
+}
+
+.stack {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.story {
+  block-size: 180px;
+}
+
+@media (max-width: 800px) {
+  .stack {
+    grid-template-columns: 1fr;
+  }
+}

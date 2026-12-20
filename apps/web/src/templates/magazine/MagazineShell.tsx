@@ -1,0 +1,75 @@
+import { HeaderSearch } from "@/components/public-shell/HeaderSearch";
+import { MenuTree } from "@/components/public-shell/navigation/MenuTree";
+import { ScrollHeader } from "@/components/public-shell/ScrollHeader";
+import { SiteNavigation } from "@/components/public-shell/SiteNavigation";
+import { SiteWordmark } from "@/components/public-shell/SiteWordmark";
+import { VisitorControls } from "@/components/public-shell/VisitorControls";
+import { SkipLink } from "@/components/public-ui/SkipLink";
+import { LocaleLink as Link, UiNav, UiText } from "@/lib/i18n/client";
+
+import styles from "./MagazineShell.module.css";
+
+import type { ShellProps } from "../types";
+
+const emptyMenus: NonNullable<ShellProps["menus"]> = {
+  header: [],
+  footer: [],
+  sidebar: [],
+};
+
+/** Centred masthead: the wordmark sits above a full-width navigation row. */
+export function MagazineShell({
+  children,
+  siteName,
+  menus = emptyMenus,
+}: ShellProps) {
+  return (
+    <div className={styles.shell}>
+      <SkipLink />
+      <ScrollHeader className={styles.header}>
+        <div className={styles.masthead}>
+          <Link className={styles.brand} href="/" title={siteName}>
+            <SiteWordmark siteName={siteName} />
+          </Link>
+          <div className={styles.tools}>
+            <HeaderSearch />
+            <VisitorControls />
+          </div>
+          <SiteNavigation>
+            {menus.header.length > 0 ? (
+              <MenuTree items={menus.header} dropdown />
+            ) : null}
+          </SiteNavigation>
+        </div>
+      </ScrollHeader>
+      <main id="main-content" className={styles.main} tabIndex={-1}>
+        {children}
+      </main>
+      <footer className={styles.footer}>
+        <div className={styles.footerInner}>
+          <div className={styles.footerTop}>
+            <Link className={styles.brand} href="/">
+              <SiteWordmark siteName={siteName} />
+            </Link>
+            {menus.footer.length > 0 ? (
+              <UiNav label="accessibility.footerNavigation">
+                <MenuTree items={menus.footer} />
+              </UiNav>
+            ) : null}
+          </div>
+          <div className={styles.footerBottom}>
+            <p>
+              © {new Date().getFullYear()} {siteName}
+            </p>
+            <p className={styles.poweredBy}>
+              <UiText id="footer.poweredBy" />{" "}
+              <span className={styles.product}>
+                nextpress<span>.</span>
+              </span>
+            </p>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

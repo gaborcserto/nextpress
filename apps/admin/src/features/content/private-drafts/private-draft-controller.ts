@@ -109,6 +109,10 @@ export class PrivateDraftController<T> {
     }
   }
 
+  authorName() {
+    return this.draft.authorName ?? null;
+  }
+
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
 

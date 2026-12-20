@@ -64,7 +64,6 @@ export default async function PostsPage({ searchParams }: PostsPageProps) {
         hasMore={hasMore}
         postsPerPage={settings.postsPerPage}
         listingMode={settings.postListingMode}
-        listVariant={appearance.listVariant}
       />
     </PublicWebsiteShell>
   );

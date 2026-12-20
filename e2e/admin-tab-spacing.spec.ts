@@ -1,12 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+// Taxonomy switches Tag and Category with a segmented filter in the list toolbar, not a tab strip with a content panel.
 const screens = [
   { name: "Menus", path: "/admin/settings/menus", tabs: '[role="tablist"]' },
-  {
-    name: "Taxonomy",
-    path: "/admin/taxonomy",
-    tabs: 'nav[aria-label="Taxonomy sections"]',
-  },
   { name: "Settings", path: "/admin/settings", tabs: '[role="tablist"]' },
 ];
 

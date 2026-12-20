@@ -1,40 +1,32 @@
-import { expect, it } from "vitest";
+// @vitest-environment node
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
 
 import { resolveWebsiteTemplate, websiteTemplates } from "./registry";
 
-it("registers Blog with all implemented presets", () => {
-  expect(websiteTemplates.map(({ id, presets }) => ({ id, presets }))).toEqual([
-    { id: "blog", presets: ["classic", "modern", "minimal"] },
-  ]);
-  expect(Object.keys(resolveWebsiteTemplate().views)).toEqual([
-    "Shell",
-    "Home",
-    "Archive",
-    "Search",
-    "Tags",
-    "Post",
-    "Page",
-  ]);
-});
-it.each([undefined, "corporate", "../../code", {}, ["blog"]])(
-  "falls back to Blog for %j",
-  (identity) => {
-    expect(resolveWebsiteTemplate(identity).id).toBe("blog");
-  },
-);
-it.each([undefined, "obsolete", {}, ["classic"]])(
-  "falls back to Classic for %j",
-  (preset) => {
-    expect(resolveWebsiteTemplate("blog", preset).stylePreset).toBe("classic");
-  },
-);
+describe("website template registry", () => {
+  it("offers exactly the Minimal and Magazine templates", () => {
+    expect(websiteTemplates.map(({ id }) => id)).toEqual([
+      "minimal",
+      "magazine",
+    ]);
+  });
 
-it.each(["classic", "modern", "minimal"])(
-  "resolves %s with shared Blog views",
-  (preset) => {
-    expect(resolveWebsiteTemplate("blog", preset).stylePreset).toBe(preset);
-    expect(resolveWebsiteTemplate("blog", preset).views).toEqual(
-      resolveWebsiteTemplate().views,
-    );
-  },
-);
+  it("gives every template the full view contract", () => {
+    for (const { views } of websiteTemplates) {
+      expect(Object.keys(views).sort()).toEqual(
+        ["Archive", "Home", "Page", "Post", "Search", "Shell", "Tags"].sort(),
+      );
+    }
+  });
+
+  it("resolves each template identity to its own views", () => {
+    const minimal = resolveWebsiteTemplate("minimal");
+    const magazine = resolveWebsiteTemplate("magazine");
+
+    expect(minimal.id).toBe("minimal");
+    expect(magazine.id).toBe("magazine");
+    expect(minimal.views.Home).not.toBe(magazine.views.Home);
+  });
+});

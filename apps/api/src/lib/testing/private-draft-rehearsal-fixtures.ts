@@ -175,7 +175,11 @@ async function withPageAuthor<T>(
 async function withTemporaryAppearance<T>(run: () => Promise<T>) {
   const original = await db.siteSettings.findUnique({
     where: { id: "default" },
-    select: { stylePreset: true, postsPerPage: true },
+    select: {
+      websiteTemplate: true,
+      templateSettings: true,
+      postsPerPage: true,
+    },
   });
 
   try {
@@ -184,7 +188,10 @@ async function withTemporaryAppearance<T>(run: () => Promise<T>) {
     if (original) {
       await db.siteSettings.update({
         where: { id: "default" },
-        data: original,
+        data: {
+          ...original,
+          templateSettings: original.templateSettings ?? {},
+        },
       });
     } else {
       await db.siteSettings.deleteMany({ where: { id: "default" } });

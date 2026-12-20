@@ -1,1 +1,0 @@
-export { BlogPostFooter } from "./BlogPostFooter";

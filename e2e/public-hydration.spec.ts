@@ -15,6 +15,12 @@ function recordHydrationErrors(page: Page) {
   });
   page.on("requestfailed", (request) => {
     const url = new URL(request.url());
+
+    // Browsers cancel the favicon fetch during navigation (Firefox reports NS_BINDING_ABORTED); that is not an application failure.
+    if (url.pathname === "/favicon.ico") {
+      return;
+    }
+
     errors.push(
       `Request failed: ${url.pathname} (${request.failure()?.errorText})`,
     );

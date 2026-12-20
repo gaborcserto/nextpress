@@ -53,6 +53,7 @@ export function usePrivateDraft<T extends PageFormValues | PostFormValues>(
 
   const snapshot = state?.snapshot;
   const acknowledgedValues = controller?.acknowledgedValues();
+  const authorName = controller?.authorName() ?? null;
   const savedPreview = useMemo<LivePreviewSnapshot | null>(() => {
     if (!snapshot) {
       return null;
@@ -81,8 +82,17 @@ export function usePrivateDraft<T extends PageFormValues | PostFormValues>(
         acknowledgedValues && "type" in acknowledgedValues
           ? (acknowledgedValues.listingTag?.slug ?? null)
           : null,
+      author: authorName ? { name: authorName } : null,
+      taxonomies:
+        acknowledgedValues && "tags" in acknowledgedValues
+          ? acknowledgedValues.tags.map(({ slug, name }) => ({
+              type: "TAG" as const,
+              slug,
+              name,
+            }))
+          : undefined,
     };
-  }, [snapshot, acknowledgedValues]);
+  }, [snapshot, acknowledgedValues, authorName]);
 
   if (!controller || !state || !editing || !savedPreview) {
     return null;

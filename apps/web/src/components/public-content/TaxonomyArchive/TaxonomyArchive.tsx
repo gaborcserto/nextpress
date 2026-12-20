@@ -65,7 +65,7 @@ export async function TaxonomyArchive(props: TaxonomyArchiveProps) {
     redirect(localizedHref(basePath, await getLocale()));
   }
 
-  const { views, listVariant } = resolveWebsiteAppearance(settings.appearance);
+  const { views } = resolveWebsiteAppearance(settings.appearance);
   const { Archive } = views;
 
   return (
@@ -77,7 +77,6 @@ export async function TaxonomyArchive(props: TaxonomyArchiveProps) {
       hasMore={batch.hasMore}
       postsPerPage={settings.postsPerPage}
       listingMode="PAGINATION"
-      listVariant={listVariant}
     />
   );
 }

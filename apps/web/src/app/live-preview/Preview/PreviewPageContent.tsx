@@ -13,12 +13,12 @@ import { MediaGallery } from "@/components/public-content/MediaGallery";
 import { PostCover } from "@/components/public-content/PostCover";
 import { RichContent } from "@/components/RichContent";
 import { LocalizedDate, UiText } from "@/lib/i18n/client";
-import { BlogArchive } from "@/templates/blog/BlogArchive";
-import { BlogHome } from "@/templates/blog/BlogHome";
-import { BlogPage } from "@/templates/blog/BlogPage";
+import { previewViews } from "@/templates/client-views";
 
+import { previewPublicContent } from "./PreviewPost";
 import { getPreviewDocumentListing, getPreviewPosts } from "../actions";
 
+import type { WebsiteTemplateId } from "@nextpress/shared";
 import type { EditorImage } from "@nextpress/shared/media";
 import type { LivePreviewSnapshot } from "@nextpress/shared/revisions";
 import type { ReactNode } from "react";
@@ -28,9 +28,12 @@ import type { ArchiveProps, HomeProps } from "@/templates/types";
 
 export type PreviewAppearance = Pick<
   ArchiveProps,
-  "postsPerPage" | "listingMode" | "listVariant"
+  "postsPerPage" | "listingMode"
 > &
-  Pick<HomeProps, "siteName" | "siteDescription" | "posts" | "tagBatch">;
+  Pick<
+    HomeProps,
+    "siteName" | "siteDescription" | "posts" | "tagBatch" | "settings"
+  > & { websiteTemplate: WebsiteTemplateId };
 
 function PreviewDocumentListing({
   kind,
@@ -88,6 +91,7 @@ function PreviewPostsPage({
   appearance: PreviewAppearance;
   children: ReactNode;
 }) {
+  const { Archive } = previewViews[appearance.websiteTemplate];
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<{
     page: number;
@@ -126,7 +130,7 @@ function PreviewPostsPage({
   const batch = result?.batch;
 
   return (
-    <BlogArchive
+    <Archive
       {...appearance}
       title={snapshot.title}
       basePath={`/pages/${encodeURIComponent(snapshot.slug)}`}
@@ -149,7 +153,7 @@ function PreviewPostsPage({
           <UiText id="posts.loadError" />
         </p>
       )}
-    </BlogArchive>
+    </Archive>
   );
 }
 
@@ -163,6 +167,7 @@ export function PreviewPageContent({
   appearance: PreviewAppearance;
 }) {
   const type = resolvePageType(snapshot.layout);
+  const views = previewViews[appearance.websiteTemplate];
   const blocks = (
     <PreviewDocumentBlocks
       raw={snapshot.pageDocument}
@@ -184,23 +189,23 @@ export function PreviewPageContent({
 
   if (type === "home") {
     return (
-      <BlogHome {...appearance}>
+      <views.Home {...appearance}>
         <HomeEditorialContent
           content={snapshot.content}
           mediaOrigin={adminOrigin}
         />
         {blocks}
-      </BlogHome>
+      </views.Home>
     );
   }
 
   return (
-    <BlogPage content={{ ...snapshot, cover: previewCover(snapshot.cover) }}>
+    <views.Page content={previewPublicContent(snapshot)}>
       {blocks}
       {type === "gallery" && (
         <MediaGallery images={snapshot.gallery} previewViewer />
       )}
-    </BlogPage>
+    </views.Page>
   );
 }
 

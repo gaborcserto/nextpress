@@ -1,1 +1,0 @@
-export { ContentArticle } from "./ContentArticle";

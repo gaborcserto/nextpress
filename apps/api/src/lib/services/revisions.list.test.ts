@@ -31,6 +31,12 @@ beforeEach(() => {
     cover: null,
     gallery: [],
     listingTaxonomy: null,
+    author: { name: "Page author" },
+    taxonomies: [
+      {
+        taxonomy: { type: "TAG", slug: "accessibility", name: "Accessibility" },
+      },
+    ],
   });
   revisionFindMany.mockResolvedValue([
     {
@@ -57,4 +63,14 @@ it("returns the current update time and saved revision author name", async () =>
       include: { author: { select: { name: true } } },
     }),
   );
+});
+
+it("gives the preview the author and taxonomy names without internal identifiers", async () => {
+  const result = await listRevisions("page", actor);
+
+  expect(result.current.author).toEqual({ name: "Page author" });
+  expect(result.current.taxonomies).toEqual([
+    { type: "TAG", slug: "accessibility", name: "Accessibility" },
+  ]);
+  expect(result.current).not.toHaveProperty("listingTaxonomy");
 });

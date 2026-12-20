@@ -3,12 +3,22 @@
   AppearanceCatalogSchema,
   AppearanceSchema,
   DEFAULT_APPEARANCE,
-  normalizeAppearance,
+  FEATURED_LAYOUTS,
   PublicAppearanceSchema,
+  TEMPLATE_DEFAULT_SETTINGS,
+  TEMPLATE_SURFACES,
+  TemplateSettingsSchema,
+  normalizeAppearance,
+  restoreTemplateDefaults,
+  WEBSITE_TEMPLATE_IDS,
 } from "./appearance";
 export type {
+  AccentPalette,
   Appearance,
-  StylePresetId,
+  FeaturedLayout,
+  MagazineSettings,
+  MinimalSettings,
+  TemplateSettingsMap,
   WebsiteTemplateId,
 } from "./appearance";
 export {

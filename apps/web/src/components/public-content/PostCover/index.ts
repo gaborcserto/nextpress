@@ -1,1 +1,1 @@
-export { PostCover } from "./PostCover";
+export { hasCoverImage, PostCover } from "./PostCover";

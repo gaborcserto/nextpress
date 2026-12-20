@@ -1,0 +1,46 @@
+.wrap {
+  width: min(var(--max), calc(100% - 64px));
+  margin-inline: auto;
+}
+
+.head {
+  margin-block: 40px 32px;
+}
+
+.title {
+  margin: 0;
+  font: 650 clamp(30px, 4.5vw, 44px) / 1.15 var(--font-display);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.section {
+  max-width: 880px;
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0 0 20px;
+  font: 600 14px/1.4 var(--font-body);
+}
+
+.sectionHeading::before {
+  content: "";
+  inline-size: 11px;
+  block-size: 11px;
+  background: var(--color-border-strong);
+}
+
+@media (max-width: 650px) {
+  .wrap {
+    width: calc(100% - 40px);
+  }
+}
+
+@media (max-width: 540px) {
+  .wrap {
+    width: calc(100% - 32px);
+  }
+}

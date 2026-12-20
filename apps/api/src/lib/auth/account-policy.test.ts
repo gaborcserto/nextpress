@@ -1760,8 +1760,20 @@ it("protects appearance writes with real session, ADMIN, Origin and JSON gates",
   const auth = await registeredAuth();
   const { cookie } = await signIn(auth);
   const appearance = {
-    websiteTemplate: "blog",
-    stylePreset: "classic",
+    websiteTemplate: "magazine",
+    templateSettings: {
+      minimal: {
+        accent: "burnt-orange",
+        showCarousel: false,
+        showSidebar: true,
+      },
+      magazine: {
+        accent: "blue",
+        showCarousel: true,
+        showSidebar: true,
+        featuredLayout: "lead",
+      },
+    },
     colorMode: "dark",
   };
 

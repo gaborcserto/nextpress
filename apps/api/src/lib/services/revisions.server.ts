@@ -44,6 +44,12 @@ export async function listRevisions(pageId: string, actor: ContentActor) {
       cover: { select: editorImageSelect },
       gallery: editorGallerySelect,
       listingTaxonomy: { select: { slug: true, type: true } },
+      author: { select: { name: true } },
+      taxonomies: {
+        select: {
+          taxonomy: { select: { type: true, slug: true, name: true } },
+        },
+      },
     },
   });
 
@@ -58,7 +64,7 @@ export async function listRevisions(pageId: string, actor: ContentActor) {
     include: { author: { select: { name: true } } },
   });
 
-  const { listingTaxonomy, gallery, ...current } = page;
+  const { listingTaxonomy, gallery, author, taxonomies, ...current } = page;
 
   return {
     version: page.workingVersion,
@@ -77,6 +83,8 @@ export async function listRevisions(pageId: string, actor: ContentActor) {
         })),
       listingTagSlug:
         listingTaxonomy?.type === "TAG" ? listingTaxonomy.slug : null,
+      author: author?.name ? { name: author.name } : null,
+      taxonomies: taxonomies.map(({ taxonomy }) => taxonomy),
     },
     revisions: revisions.map(({ author, ...revision }) => ({
       ...revision,

@@ -73,13 +73,11 @@ export function VisitorControls() {
           {
             value: "en",
             label: text["language.english"],
-            mobileLabel: "EN",
             lang: "en",
           },
           {
             value: "hu",
             label: text["language.hungarian"],
-            mobileLabel: "HU",
             lang: "hu",
           },
         ]}

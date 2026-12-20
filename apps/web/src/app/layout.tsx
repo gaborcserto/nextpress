@@ -1,28 +1,34 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, Newsreader, Source_Serif_4 } from "next/font/google";
 import { cookies } from "next/headers";
 
-import { publicAppearance } from "@/lib/appearance";
 import { LocaleProvider, PreferenceProvider } from "@/lib/i18n/client";
 import { isColorMode } from "@/lib/i18n/messages";
 import { getLocale } from "@/lib/i18n/server";
 import { getPublicSiteSettingsForLayout } from "@/lib/settings/public-site-settings.server";
 import { siteOrigin } from "@/lib/settings/seo";
-import { resolvePublicSkin, resolveColorMode } from "@/lib/skin";
 import { resolveWebsiteAppearance } from "@/lib/website-appearance";
 
 import type { Metadata } from "next";
+
 import "./globals.css";
-import "./skins/default.css";
-import "../templates/blog/presets.css";
+import "../templates/minimal/minimal.tokens.css";
+import "../templates/magazine/magazine.tokens.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+// Latin Extended covers Hungarian. Preloading stays off so templates fetch only the faces they paint.
+const inter = Inter({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-inter",
+  preload: false,
 });
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const sourceSerif = Source_Serif_4({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-source-serif",
+  preload: false,
+});
+const newsreader = Newsreader({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-newsreader",
+  preload: false,
 });
 
 export const dynamic = "force-dynamic";
@@ -46,36 +52,27 @@ export default async function RootLayout({
 }>) {
   const settings = await getPublicSiteSettingsForLayout();
   const appearance = resolveWebsiteAppearance(settings.appearance);
-  const skin = resolvePublicSkin(publicAppearance.theme);
   const locale = await getLocale();
+  const siteMode = settings.appearance?.colorMode;
   const savedMode = (await cookies()).get("np-color-mode")?.value;
-  let preference = settings.appearance?.colorMode;
-
-  if (!isColorMode(preference)) {
-    preference = "system";
-  }
+  let preference = isColorMode(siteMode) ? siteMode : "system";
 
   if (isColorMode(savedMode)) {
     preference = savedMode;
   }
 
-  const mode = resolveColorMode(skin, preference);
-
   return (
     <html
       lang={locale}
       data-scroll-behavior="smooth"
-      className={`${geistSans.variable} ${geistMono.variable}`}
+      className={`${inter.variable} ${sourceSerif.variable} ${newsreader.variable}`}
       data-website-template={appearance.websiteTemplate}
-      data-style-preset={appearance.stylePreset}
-      data-skin={skin.id}
-      data-color-mode={mode}
+      data-color-mode={preference}
+      style={appearance.accent}
     >
       <body>
         <LocaleProvider locale={locale}>
-          <PreferenceProvider mode={mode ?? "light"}>
-            {children}
-          </PreferenceProvider>
+          <PreferenceProvider mode={preference}>{children}</PreferenceProvider>
         </LocaleProvider>
       </body>
     </html>

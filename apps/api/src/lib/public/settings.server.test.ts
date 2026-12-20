@@ -1,3 +1,4 @@
+import { DEFAULT_APPEARANCE } from "@nextpress/shared";
 import { DEFAULT_SITE_DATE_TIME } from "@nextpress/shared/site-date-time";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -42,17 +43,13 @@ describe("public site settings boundary", () => {
       siteDescription: "Independent reporting.",
       postListingMode: "LOAD_MORE",
       postsPerPage: 25,
-      appearance: {
-        websiteTemplate: "blog",
-        stylePreset: "classic",
-        colorMode: "light",
-      },
+      appearance: DEFAULT_APPEARANCE,
     });
     expect(findUnique).toHaveBeenCalledWith({
       where: { id: "default" },
       select: {
         websiteTemplate: true,
-        stylePreset: true,
+        templateSettings: true,
         colorMode: true,
         siteName: true,
         siteDescription: true,
@@ -96,11 +93,7 @@ describe("public site settings boundary", () => {
         siteDescription: "A publication powered by NextPress.",
         postListingMode: "PAGINATION",
         postsPerPage: 10,
-        appearance: {
-          websiteTemplate: "blog",
-          stylePreset: "classic",
-          colorMode: "light",
-        },
+        appearance: DEFAULT_APPEARANCE,
       });
     },
   );
@@ -119,11 +112,7 @@ describe("public site settings boundary", () => {
       siteDescription: "A publication powered by NextPress.",
       postListingMode: "PAGINATION",
       postsPerPage: 10,
-      appearance: {
-        websiteTemplate: "blog",
-        stylePreset: "classic",
-        colorMode: "light",
-      },
+      appearance: DEFAULT_APPEARANCE,
     });
   });
 
@@ -139,11 +128,7 @@ describe("public site settings boundary", () => {
       siteDescription: "A publication powered by NextPress.",
       postListingMode: "PAGINATION",
       postsPerPage: 10,
-      appearance: {
-        websiteTemplate: "blog",
-        stylePreset: "classic",
-        colorMode: "light",
-      },
+      appearance: DEFAULT_APPEARANCE,
     });
   });
 
@@ -157,12 +142,20 @@ describe("public site settings boundary", () => {
 
 it.each([
   [
-    { websiteTemplate: "retired", stylePreset: "modern", colorMode: "dark" },
-    { websiteTemplate: "blog", stylePreset: "classic", colorMode: "dark" },
+    {
+      websiteTemplate: "retired",
+      templateSettings: "obsolete",
+      colorMode: "dark",
+    },
+    { ...DEFAULT_APPEARANCE, colorMode: "dark" },
   ],
   [
-    { websiteTemplate: "blog", stylePreset: "obsolete", colorMode: "obsolete" },
-    { websiteTemplate: "blog", stylePreset: "classic", colorMode: "light" },
+    {
+      websiteTemplate: "blog",
+      templateSettings: { minimal: { accent: "red" } },
+      colorMode: "obsolete",
+    },
+    DEFAULT_APPEARANCE,
   ],
 ])(
   "normalizes persisted obsolete identifiers without exposing other fields",

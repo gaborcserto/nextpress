@@ -1,3 +1,4 @@
+import { DEFAULT_APPEARANCE } from "@nextpress/shared";
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -131,20 +132,22 @@ test("representative Admin dashboard and create-user dialog pass axe", async ({
   await expect(page.getByRole("button", { name: "Add user" })).toBeFocused();
 });
 
-test("Public preset home pages pass axe after hydration", async ({ page }) => {
+test("Public template home pages pass axe after hydration", async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
 
-  for (const preset of ["classic", "modern", "minimal"] as const) {
+  for (const template of ["minimal", "magazine"] as const) {
     for (const colorMode of ["light", "dark"] as const) {
       const response = await page.request.put(
         `${adminOrigin}/api/admin/settings/appearance`,
         {
           headers: { ...headers, "content-type": "application/json" },
           data: {
-            websiteTemplate: "blog",
-            stylePreset: preset,
+            websiteTemplate: template,
+            templateSettings: DEFAULT_APPEARANCE.templateSettings,
             colorMode,
           },
         },
@@ -159,10 +162,10 @@ test("Public preset home pages pass axe after hydration", async ({ page }) => {
         await expect(
           page.getByRole("heading", { name: "Latest from the publication" }),
         ).toBeVisible();
-        await capture(page, `public-${preset}-${colorMode}-home-${width}`);
+        await capture(page, `public-${template}-${colorMode}-home-${width}`);
         await expectNoAxeViolations(
           page,
-          `Public ${preset} ${colorMode} home ${width}`,
+          `Public ${template} ${colorMode} home ${width}`,
         );
 
         if (width === 390 && colorMode === "light") {
@@ -188,7 +191,10 @@ test("Public preset home pages pass axe after hydration", async ({ page }) => {
           expect(Number.parseFloat(transitionDuration)).toBeLessThanOrEqual(
             0.001,
           );
-          await expectNoAxeViolations(page, `Public ${preset} open navigation`);
+          await expectNoAxeViolations(
+            page,
+            `Public ${template} open navigation`,
+          );
           await page.keyboard.press("Escape");
           await expect(navigationToggle).toBeFocused();
         }

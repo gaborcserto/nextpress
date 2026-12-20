@@ -49,6 +49,11 @@ const events = {
     level: "warn",
     outcome: "failure",
   },
+  "public.status.base_fallback": {
+    category: "operational",
+    level: "warn",
+    outcome: "failure",
+  },
   "user.role.changed": { category: "audit", level: "info", outcome: "success" },
   "navigation.menu.created": {
     category: "audit",

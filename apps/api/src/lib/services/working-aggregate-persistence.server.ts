@@ -190,6 +190,13 @@ export async function loadWorkingAggregate(
               FROM "NPWorkingRevision" WHERE "pageId" = ${pageId}
               ORDER BY version DESC LIMIT 100`
           : undefined;
+        const author =
+          options.includeSourceMetadata && source.authorId
+            ? await tx.user.findUnique({
+                where: { id: source.authorId },
+                select: { name: true },
+              })
+            : null;
         const legacyHistory = options.includeSourceMetadata
           ? await tx.pageRevision.findMany({
               where: { pageId },
@@ -215,6 +222,7 @@ export async function loadWorkingAggregate(
                     raw: source.pageDocument,
                   }),
                 tagLabels,
+                authorName: author?.name ?? null,
                 history: history?.map((revision) => ({
                   version: revision.version,
                   title: revision.title,

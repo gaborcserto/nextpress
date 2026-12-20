@@ -173,7 +173,7 @@ test("@cross-browser organizes folders and preserves media while showing respons
     { base64: png.toString("base64"), filename },
   );
   await expect(
-    page.getByText("Drop files here to upload", { exact: true }),
+    page.getByText("Drop files to upload", { exact: true }),
   ).toBeVisible();
   const uploadResponse = page.waitForResponse(
     (response) =>

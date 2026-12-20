@@ -2,6 +2,7 @@ import { PageDocument } from "@/components/PageDocument";
 import { ContentMediaProvider } from "@/components/public-content/ContentMediaImage";
 import { HomeEditorialContent } from "@/components/public-content/HomeEditorialContent";
 import { PublicWebsiteShell } from "@/components/public-shell/PublicWebsiteShell";
+import { getNavigationForShell } from "@/components/public-shell/PublicWebsiteShell/public-navigation.server";
 import {
   getPublishedHome,
   getPublishedPosts,
@@ -35,9 +36,10 @@ export default async function Home() {
     getPublishedHome(),
   ]);
 
-  const [latest, tagBatch] = await Promise.all([
+  const [latest, tagBatch, navigation] = await Promise.all([
     getPublishedPosts({ limit: 5 }),
     getPublishedTags({ limit: 12 }),
+    getNavigationForShell(),
   ]);
 
   const appearance = resolveWebsiteAppearance(settings.appearance);
@@ -51,7 +53,8 @@ export default async function Home() {
           siteDescription={settings.siteDescription}
           posts={latest.posts}
           tagBatch={tagBatch}
-          listVariant={appearance.listVariant}
+          settings={appearance.settings}
+          sidebarMenu={navigation.sidebar}
         >
           {home && (
             <>

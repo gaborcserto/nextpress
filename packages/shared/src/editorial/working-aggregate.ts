@@ -135,6 +135,8 @@ export const WorkingAggregateEnvelopeSchema = z.strictObject({
   currentSourceVersion: z.number().int().nonnegative().optional(),
   pendingPrivateChanges: z.boolean().optional(),
   tagLabels: z.array(TagSchema).optional(),
+  // The published author's display name only; the owner identifier stays on the server.
+  authorName: z.string().max(200).nullable().optional(),
   history: z
     .array(
       z.strictObject({

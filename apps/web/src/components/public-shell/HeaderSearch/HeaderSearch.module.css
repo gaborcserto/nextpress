@@ -1,5 +1,6 @@
-﻿.search {
-  position: relative;
+/* The field is positioned against the sticky header, so it opens as a full-width panel below it. */
+.search {
+  position: static;
   flex-shrink: 0;
 }
 .trigger {
@@ -29,19 +30,19 @@
 .field {
   position: absolute;
   z-index: 15;
-  inset-block-start: 0;
-  inset-inline-end: 0;
+  inset-block-start: 100%;
+  inset-inline: 0;
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  inline-size: min(22rem, 55vi);
+  box-sizing: border-box;
   min-block-size: var(--target-touch);
-  padding-inline: 0.75rem;
+  padding-block: 0.25rem;
+  padding-inline: max(1rem, calc((100% - var(--max, 1080px)) / 2 + 0.75rem));
   color: var(--color-text);
-  background: var(--blog-header-background);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  clip-path: inset(-4px 0 -8rem 100%);
+  background: var(--color-page);
+  border-block-end: 1px solid var(--color-border);
+  clip-path: inset(0 0 100% 0);
   opacity: 0;
   visibility: hidden;
   transition:
@@ -49,12 +50,14 @@
     opacity var(--duration-panel) var(--easing-panel),
     visibility 0s var(--duration-panel);
 }
+
 .search[data-open="true"] .field {
-  clip-path: inset(-4px -4px -8rem -4px);
+  clip-path: inset(0 0 0 0);
   opacity: 1;
   visibility: visible;
   transition-delay: 0s;
 }
+
 .field input {
   min-inline-size: 0;
   inline-size: 100%;
@@ -108,27 +111,5 @@
 .field input::placeholder {
   color: var(--color-text-muted);
 }
-@media (width < 56rem) {
-  .search {
-    margin-block-start: 0.25rem;
-  }
-  .trigger {
-    display: none;
-  }
-  .search .field {
-    position: relative;
-    box-sizing: border-box;
-    inline-size: 100%;
-    min-block-size: var(--target-touch);
-    padding-inline: 0.625rem;
-    visibility: visible;
-    opacity: 1;
-    clip-path: none;
-    transition: none;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .field {
-    transition: none;
-  }
 }

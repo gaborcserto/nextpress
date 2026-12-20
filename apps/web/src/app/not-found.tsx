@@ -1,32 +1,22 @@
-import { UiNav, UiText } from "@/lib/i18n/client";
-import { BlogEditorialLink } from "@/templates/blog/BlogEditorialLink";
+import { getPublicStatusShell } from "@/components/public-shell/PublicWebsiteShell/public-status-shell.server";
+import { PublicNotFoundContent } from "@/components/public-status/PublicNotFoundContent";
 
-import styles from "./not-found.module.css";
+/**
+ * The active template's shell wraps the 404 when site settings load. Otherwise the Base content
+ * renders alone, so a configuration or API outage cannot make the not-found page fail too.
+ */
+export default async function NotFound() {
+  const shell = await getPublicStatusShell();
 
-export default function NotFound() {
+  if (!shell) {
+    return <PublicNotFoundContent />;
+  }
+
+  const { Shell } = shell.views;
+
   return (
-    <main className={styles.page}>
-      <section className={styles.content} aria-labelledby="not-found-title">
-        <h1 className={styles.code} id="not-found-title">
-          <span>4</span>
-          <span className={styles.zero}>0</span>
-          <span>4</span>
-        </h1>
-        <p className={styles.message}>
-          <UiText id="errors.notFound" />
-        </p>
-        <p className={styles.description}>
-          <UiText id="errors.missingPage" />
-        </p>
-        <UiNav
-          className={styles.navigation}
-          label="accessibility.recoveryNavigation"
-        >
-          <BlogEditorialLink href="/" arrow>
-            <UiText id="navigation.backHome" />
-          </BlogEditorialLink>
-        </UiNav>
-      </section>
-    </main>
+    <Shell siteName={shell.siteName} menus={shell.menus}>
+      <PublicNotFoundContent />
+    </Shell>
   );
 }

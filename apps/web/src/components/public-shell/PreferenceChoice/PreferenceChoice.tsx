@@ -11,7 +11,6 @@ import type { IconType } from "react-icons";
 type PreferenceOption = {
   value: string;
   label: string;
-  mobileLabel?: string;
   lang?: string;
   icon?: IconType;
 };
@@ -174,39 +173,6 @@ export function PreferenceChoice({
           )}
         </div>
       </div>
-      <fieldset className={styles.mobile}>
-        <legend className="visually-hidden">{label}</legend>
-        <span className={styles.mobileIcon} aria-hidden="true">
-          {icon}
-        </span>
-        <div className={styles.options}>
-          {options.map(
-            ({
-              value: optionValue,
-              label: optionLabel,
-              mobileLabel,
-              lang,
-              icon: Icon,
-            }) => (
-              <button
-                type="button"
-                key={optionValue}
-                lang={lang}
-                aria-pressed={value === optionValue}
-                onClick={() => onChange(optionValue)}
-              >
-                {Icon && <Icon aria-hidden="true" />}
-                <span>{mobileLabel ?? optionLabel}</span>
-                <IoCheckmarkOutline
-                  className={styles.check}
-                  data-selected={value === optionValue}
-                  aria-hidden="true"
-                />
-              </button>
-            ),
-          )}
-        </div>
-      </fieldset>
     </>
   );
 }

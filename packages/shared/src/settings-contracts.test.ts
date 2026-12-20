@@ -75,15 +75,31 @@ it("accepts validated appearance as an optional part of the unified save", () =>
     SettingsUpdateSchema.parse({
       ...input,
       appearance: {
-        websiteTemplate: "blog",
-        stylePreset: "modern",
+        websiteTemplate: "magazine",
         colorMode: "dark",
+        templateSettings: {
+          minimal: { accent: "teal", showCarousel: false, showSidebar: true },
+          magazine: {
+            accent: "crimson",
+            showCarousel: true,
+            showSidebar: false,
+            featuredLayout: "balanced",
+          },
+        },
       },
     }).appearance,
   ).toEqual({
-    websiteTemplate: "blog",
-    stylePreset: "modern",
+    websiteTemplate: "magazine",
     colorMode: "dark",
+    templateSettings: {
+      minimal: { accent: "teal", showCarousel: false, showSidebar: true },
+      magazine: {
+        accent: "crimson",
+        showCarousel: true,
+        showSidebar: false,
+        featuredLayout: "balanced",
+      },
+    },
   });
   expect(
     SettingsUpdateSchema.safeParse({
