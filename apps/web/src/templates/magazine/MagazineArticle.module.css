@@ -17,7 +17,7 @@
   display: inline-block;
   margin-block-end: 24px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--color-text-muted);
   text-decoration: none;
 }
@@ -28,28 +28,27 @@
 }
 
 .header {
-  padding-block-start: 14px;
   margin-block-end: 36px;
-  border-block-start: 3px solid var(--color-text);
 }
 
 .kicker {
   margin: 0 0 12px;
-  font: 650 12px/1.4 var(--font-body);
-  letter-spacing: 0.045em;
+  font: 750 13px/1.4 var(--font-body);
+  font-stretch: var(--label-stretch);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--accent-text);
 }
 
 .title {
   margin: 0;
-  font: 650 clamp(34px, 5vw, 56px) / 1.1 var(--font-display);
-  letter-spacing: -0.015em;
+  font: 750 clamp(34px, 5vw, 60px) / 1.04 var(--font-headline);
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
 .lead {
-  margin: 16px 0 0;
+  margin: 14px 0 0;
   font: 400 21px/1.5 var(--font-display);
   color: var(--color-text-muted);
 }
@@ -87,22 +86,24 @@
 
 .prose h2,
 .prose h3 {
-  font-family: var(--font-display);
+  font-family: var(--font-headline);
   text-wrap: balance;
 }
 
 .prose h2 {
   margin-block-start: 1.9em;
   font-size: 30px;
-  font-weight: 650;
-  line-height: 1.2;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
 }
 
 .prose h3 {
   margin-block-start: 1.6em;
   font-size: 23px;
-  font-weight: 650;
-  line-height: 1.25;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 .prose blockquote {
@@ -135,10 +136,19 @@
   border-block-start: 1px solid var(--color-border);
 }
 
+/* The related block is wider than the article column, centred on it, as in the reference. */
+@media (min-width: 1001px) {
+  .more {
+    inline-size: min(1000px, 100vw - 64px);
+    margin-inline: calc((720px - min(1000px, 100vw - 64px)) / 2);
+  }
+}
+
 .moreHeading {
   margin: 0 0 24px;
-  font: 750 22px/1.2 var(--font-body);
-  letter-spacing: -0.02em;
+  font: 850 32px/1 var(--font-body);
+  font-stretch: var(--label-stretch);
+  text-transform: uppercase;
 }
 
 @media (max-width: 650px) {
@@ -155,4 +165,52 @@
   .wrap {
     width: calc(100% - 32px);
   }
+}
+
+/* Back link and article column share the reference's 720px reading column. */
+.wrap > nav {
+  max-inline-size: 720px;
+  margin-inline: auto;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0;
+}
+
+.meta > * + *::before {
+  content: "·";
+  margin-inline: 6px;
+}
+
+.author {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* Tags: compact italic hashtags in the reference, with the # drawn by the stylesheet. */
+.footer [data-taxonomy="TAG"] a {
+  font-size: 13px;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.footer [data-taxonomy="TAG"] a::before {
+  content: "#";
+}
+
+.footer [data-taxonomy="TAG"] a:is(:hover, :focus-visible) {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Related headlines are set smaller than the story headlines, as in the reference. */
+.more h3 {
+  font-size: 19px;
+  line-height: 1.25;
 }

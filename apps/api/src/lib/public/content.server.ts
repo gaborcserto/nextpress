@@ -10,6 +10,7 @@ import { PublicTaxonomyParamsSchema } from "@nextpress/shared/api-contracts";
 import {
   ContentSlugSchema,
   pageLayouts,
+  readingMinutes,
   resolvePageType,
   richContentText,
   richContentMediaIds,
@@ -31,6 +32,7 @@ import type {
   PublicNavigationSchema,
   PublicPostSummarySchema,
   PublicPostBatchSchema,
+  PublicPostNeighboursSchema,
   PublicTaxonomyBatchSchema,
   PublicTagBatchSchema,
 } from "@nextpress/shared/api-contracts";
@@ -155,6 +157,8 @@ const publicPostSummarySelect = {
   slug: true,
   title: true,
   excerpt: true,
+  // Read only to estimate reading time; the body itself is never projected into summaries.
+  content: true,
   publishedAt: true,
   author: { select: { name: true } },
   taxonomies: {
@@ -303,6 +307,7 @@ function projectPublicPostSummary(
     slug: row.slug,
     title: row.title,
     summary: richContentText(parsePublicRichContent(row.excerpt)),
+    readingMinutes: readingMinutes(parsePublicRichContent(row.content)),
     publishedAt: row.publishedAt.toISOString(),
     author: row.author?.name ? { name: row.author.name } : null,
     taxonomies: row.taxonomies.map(({ taxonomy }) => ({
@@ -456,6 +461,77 @@ export async function getPublishedPosts({
     posts: rows.slice(0, boundedLimit).map(projectPublicPostSummary),
     hasMore,
   };
+}
+
+export type PublicPostNeighbours = z.infer<typeof PublicPostNeighboursSchema>;
+
+type AdjacentDirection = "newer" | "older";
+
+/**
+ * Criteria for the published story immediately before (newer) or after (older) a post in the list
+ * order of getPublishedPosts: publication time descending, then slug ascending for equal times.
+ * The result is the nearest neighbour in that order, so no collection is read to find it.
+ */
+export function adjacentPublishedPostWhere(
+  current: { slug: string; publishedAt: Date },
+  direction: AdjacentDirection,
+  now: Date,
+): Prisma.PageWhereInput {
+  const { slug, publishedAt } = current;
+  const position =
+    direction === "newer"
+      ? {
+          OR: [
+            { publishedAt: { gt: publishedAt } },
+            { publishedAt, slug: { lt: slug } },
+          ],
+        }
+      : {
+          OR: [
+            { publishedAt: { lt: publishedAt } },
+            { publishedAt, slug: { gt: slug } },
+          ],
+        };
+
+  return { type: "POST", ...publicPublicationWhere(now), ...position };
+}
+
+/** The nearest neighbour is the first record when the search runs in the opposite list order. */
+export function adjacentPublishedPostOrder(
+  direction: AdjacentDirection,
+): Prisma.PageOrderByWithRelationInput[] {
+  return direction === "newer"
+    ? [{ publishedAt: "asc" }, { slug: "desc" }]
+    : [{ publishedAt: "desc" }, { slug: "asc" }];
+}
+
+/** Public navigation fields only for a published post; null when the post is not publicly visible. */
+export async function getPublishedPostNeighbours(
+  slug: string,
+  now = new Date(),
+): Promise<PublicPostNeighbours | null> {
+  const current = await prisma.page.findFirst({
+    where: { type: "POST", slug, ...publicPublicationWhere(now) },
+    select: { slug: true, publishedAt: true },
+  });
+
+  if (!current?.publishedAt) {
+    return null;
+  }
+
+  const anchor = { slug: current.slug, publishedAt: current.publishedAt };
+  const select = { slug: true, title: true } as const;
+  const [newer, older] = await Promise.all(
+    (["newer", "older"] as const).map((direction) =>
+      prisma.page.findFirst({
+        where: adjacentPublishedPostWhere(anchor, direction, now),
+        orderBy: adjacentPublishedPostOrder(direction),
+        select,
+      }),
+    ),
+  );
+
+  return { newer: newer ?? null, older: older ?? null };
 }
 
 export async function getPublishedTaxonomyPosts(

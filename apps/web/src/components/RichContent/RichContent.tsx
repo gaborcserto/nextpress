@@ -61,7 +61,11 @@ function renderLeaves(leaves: RichText[], mediaOrigin?: string): ReactNode {
   ));
 }
 
-function renderBlock(block: RichBlock, mediaOrigin?: string): ReactNode {
+function renderBlock(
+  block: RichBlock,
+  mediaOrigin?: string,
+  headingId?: string,
+): ReactNode {
   if (block.type === "image") {
     return (
       <ContentMediaImage
@@ -99,7 +103,11 @@ function renderBlock(block: RichBlock, mediaOrigin?: string): ReactNode {
       // The canonical schema permits only h2 through h6; the page owns h1.
       const Heading = headings[block.level];
 
-      return <Heading data-align={block.align}>{text}</Heading>;
+      return (
+        <Heading id={headingId} data-align={block.align}>
+          {text}
+        </Heading>
+      );
     }
     case "blockquote":
       return (
@@ -127,17 +135,22 @@ export function RichContent({
   content,
   className,
   mediaOrigin,
+  headingIds,
 }: {
   content: RichDocument | string | null;
   className?: string;
   mediaOrigin?: string;
+  /** Anchor ids keyed by block index; the article table of contents links to them. */
+  headingIds?: ReadonlyMap<number, string>;
 }) {
   const document = parsePublicRichContent(content);
 
   return (
     <div className={[styles.prose, className].filter(Boolean).join(" ")}>
       {document.blocks.map((block, index) => (
-        <Fragment key={index}>{renderBlock(block, mediaOrigin)}</Fragment>
+        <Fragment key={index}>
+          {renderBlock(block, mediaOrigin, headingIds?.get(index))}
+        </Fragment>
       ))}
     </div>
   );

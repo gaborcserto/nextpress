@@ -11,7 +11,7 @@ import styles from "./HeaderSearch.module.css";
 
 import type { FocusEvent, FormEvent, KeyboardEvent } from "react";
 
-export function HeaderSearch() {
+export function HeaderSearch({ className }: { className?: string }) {
   const text = useTranslations("search");
   const locale = useLocale();
   const router = useRouter();
@@ -113,7 +113,7 @@ export function HeaderSearch() {
   return (
     <div
       ref={container}
-      className={styles.search}
+      className={[styles.search, className].filter(Boolean).join(" ")}
       data-open={open}
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}

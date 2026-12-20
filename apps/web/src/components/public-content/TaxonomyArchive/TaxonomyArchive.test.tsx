@@ -53,7 +53,7 @@ beforeEach(() => {
 it("reuses the editorial archive with scoped pagination and taxonomy links", async () => {
   render(await TaxonomyArchive(props("2")));
   expect(
-    screen.getByRole("heading", { level: 1, name: "Category: Design" }),
+    screen.getByRole("heading", { level: 1, name: "Design" }),
   ).toBeVisible();
   expect(screen.getByRole("link", { name: "Previous page" })).toHaveAttribute(
     "href",
@@ -63,10 +63,10 @@ it("reuses the editorial archive with scoped pagination and taxonomy links", asy
     "href",
     "/en/categories/design?page=3",
   );
-  expect(screen.getByRole("link", { name: "Design" })).toHaveAttribute(
-    "href",
-    "/en/categories/design",
-  );
+  // Minimal cards show the category as a marker, so the archive does not link back to itself.
+  expect(
+    screen.queryByRole("link", { name: "Design" }),
+  ).not.toBeInTheDocument();
   expect(read).toHaveBeenCalledWith("CATEGORY", "design", 2, 2);
 });
 it("canonicalizes each archive page and uses the real taxonomy name", async () => {

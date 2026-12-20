@@ -1,26 +1,34 @@
+/*
+ * Story presentations from the Minimal reference: the list row, the featured post and the carousel
+ * slide. Long summaries are clamped so they cannot dominate a row or change the slide geometry.
+ */
+
 .story,
 .featured {
   position: relative;
   isolation: isolate;
   display: grid;
-  gap: 20px;
   align-items: center;
 }
 
+/* List row: 30% thumbnail and text, separated by a hairline, as in the reference. */
 .story {
   grid-template-columns: minmax(110px, 30%) minmax(0, 1fr);
+  gap: 20px;
   padding: 26px 0;
   border-block-end: 1px solid var(--color-border);
 }
 
 .featured {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 22px 30px;
 }
 
 .textOnly {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* The whole card is the title link; the hover tint sits behind the card. */
 .story::before,
 .featured::before {
   content: "";
@@ -34,16 +42,28 @@
   pointer-events: none;
 }
 
+.featured::before {
+  inset: -12px;
+}
+
 .story:is(:hover, :focus-within)::before,
 .featured:is(:hover, :focus-within)::before {
   opacity: 1;
 }
 
 .media {
-  aspect-ratio: 3 / 2;
   overflow: hidden;
-  border-radius: 3px;
   background: var(--color-surface-muted);
+}
+
+.story .media {
+  aspect-ratio: 3 / 2;
+  border-radius: 3px;
+}
+
+.featured .media {
+  aspect-ratio: 4 / 3;
+  border-radius: 4px;
 }
 
 .media img {
@@ -69,23 +89,25 @@
   content: "";
   inline-size: 7px;
   block-size: 7px;
+  flex: none;
   background: var(--accent);
 }
 
 .title {
   margin: 8px 0;
-  font: 600 20px/1.3 var(--font-display);
+  font: 650 21px/1.3 var(--font-display);
   letter-spacing: -0.02em;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
 .featured .title {
-  font-size: 28px;
-  font-weight: 700;
+  margin: 8px 0 12px;
+  font-size: clamp(28px, 3vw, 34px);
+  font-weight: 750;
 }
 
-/* The whole card is clickable through the title link; tags stay independently clickable. */
+/* Whole-card link: the title link covers the card, and the tags-free card has no other links. */
 .titleLink {
   color: inherit;
   text-decoration: none;
@@ -98,12 +120,6 @@
   z-index: 1;
 }
 
-.story dl,
-.featured dl {
-  position: relative;
-  z-index: 2;
-}
-
 .story:is(:hover, :focus-within) .titleLink,
 .featured:is(:hover, :focus-within) .titleLink {
   color: var(--accent-text);
@@ -113,11 +129,14 @@
   margin: 0;
   font: 400 16px/1.6 var(--font-prose);
   color: var(--color-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.byline::before {
-  content: "·";
-  margin-inline: 6px;
+.featured .summary {
+  font-size: 18px;
 }
 
 .meta {
@@ -143,13 +162,15 @@
   color: var(--color-text-muted);
 }
 
-/* Carousel slide: wide image beside a short summary; stacked on small screens. */
+/* Carousel slide: wide image beside a short summary. */
 .slide {
   display: grid;
   grid-template-columns: 1.35fr 1fr;
   gap: 32px;
   align-items: center;
   background: var(--color-surface-muted);
+  border-radius: var(--radius-surface);
+  overflow: hidden;
 }
 
 .slideMedia {
@@ -164,14 +185,30 @@
 }
 
 .slideCopy {
+  min-inline-size: 0;
   padding: 24px 28px 24px 0;
+}
+
+.slideCopy .eyebrow {
+  margin-block-end: 8px;
 }
 
 .slideTitle {
   margin: 8px 0 12px;
-  font: 700 28px/1.25 var(--font-display);
-  letter-spacing: -0.02em;
+  font: 750 clamp(28px, 3vw, 34px) / 1.2 var(--font-display);
+  letter-spacing: -0.025em;
   text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.slideSummary {
+  margin: 0;
+  font: 400 18px/1.6 var(--font-prose);
+  color: var(--color-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 @media (max-width: 1000px) {
@@ -186,23 +223,36 @@
     gap: 0;
   }
 
+  .slideMedia {
+    aspect-ratio: 16 / 9;
+  }
+
   .slideCopy {
     padding: 20px;
   }
 
   .slideTitle {
-    font-size: 24px;
+    font-size: 26px;
   }
 
   .story,
   .featured {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
-    align-items: start;
     padding-block: 22px;
+    align-items: start;
+  }
+
+  .story .media,
+  .featured .media {
+    aspect-ratio: 16 / 9;
   }
 
   .featured .title {
     font-size: 26px;
+  }
+
+  .textOnly {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

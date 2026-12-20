@@ -33,17 +33,3 @@ if (
     },
   });
 }
-
-/* jsdom has no layout engine or ResizeObserver. Header wrapping is verified in Chromium. */
-if (typeof ResizeObserver === "undefined") {
-  Object.defineProperty(globalThis, "ResizeObserver", {
-    configurable: true,
-    value: class ResizeObserverStub {
-      observe() {}
-
-      unobserve() {}
-
-      disconnect() {}
-    },
-  });
-}

@@ -79,37 +79,42 @@ async function verifyGeometry(titleLink: Locator) {
 }
 
 /**
- * Mobile (viewport below 40rem) stretches the primary action across the header.
- * Tablet and desktop keep it at natural width, right-aligned: on the title's row
- * at desktop widths, and on a second row when the content column is compact.
+ * Page actions live in the global header's second row, below the breadcrumb
+ * row and above the main content title. Below 40rem a lone primary action
+ * spans the row; groups and tablet or desktop primaries keep natural width,
+ * right-aligned.
  */
 async function verifyPageHeader(page: Page, createLabel?: string) {
   const viewportWidth = page.viewportSize()?.width ?? 0;
 
   const geometry = await page.evaluate((label) => {
-    const header = document.querySelector(".admin-page-header")!;
-    const heading = header.querySelector(".admin-page-heading")!;
-    const actions = header.querySelector(".admin-page-actions")!;
+    const globalHeader = document.querySelector(".admin-topbar")!;
+    const actions = document.querySelector(
+      ".admin-header-actions-slot .admin-action-controls",
+    )!;
+    const pageTitle = document.querySelector(".admin-page-title")!;
     const primary = Array.from(
       actions.querySelectorAll<HTMLElement>(
         ".admin-button-primary, .admin-link-icon-button.admin-button-primary",
       ),
     ).find((button) => !label || button.textContent?.includes(label));
-    const headerBounds = header.getBoundingClientRect();
-    const headingBounds = heading.getBoundingClientRect();
+    const headerBounds = globalHeader.getBoundingClientRect();
     const actionsBounds = actions.getBoundingClientRect();
+    const titleBounds = pageTitle.getBoundingClientRect();
     const primaryBounds = primary?.getBoundingClientRect();
 
     return {
-      headerWidth: header.clientWidth,
-      headerRight: headerBounds.right,
-      headingTop: headingBounds.top,
-      headingBottom: headingBounds.bottom,
+      headerWidth: globalHeader.clientWidth,
+      headerBottom: headerBounds.bottom,
+      titleTop: titleBounds.top,
       actionsTop: actionsBounds.top,
+      actionsBottom: actionsBounds.bottom,
+      actionsRight: actionsBounds.right,
       actionsWidth: actionsBounds.width,
-      primaryLeft: primaryBounds?.left ?? 0,
-      primaryRight: primaryBounds?.right ?? 0,
+      lone:
+        actions.children.length === 1 && actions.firstElementChild === primary,
       primaryWidth: primaryBounds?.width ?? 0,
+      primaryRight: primaryBounds?.right ?? 0,
       primaryHeight: primaryBounds?.height ?? 0,
       primaryDescription: primary
         ? `${primary.tagName.toLowerCase()}.${primary.className} min-block-size=${getComputedStyle(primary).minBlockSize}`
@@ -124,18 +129,23 @@ async function verifyPageHeader(page: Page, createLabel?: string) {
   ).toBeGreaterThanOrEqual(40);
   expect(geometry.primaryHeight).toBeLessThanOrEqual(48);
 
+  // The main content title begins below the complete global header.
+  expect(geometry.titleTop).toBeGreaterThanOrEqual(geometry.headerBottom);
+  expect(geometry.actionsBottom).toBeLessThanOrEqual(geometry.headerBottom);
+
   if (viewportWidth < 640) {
-    expect(geometry.actionsTop).toBeGreaterThanOrEqual(geometry.headingBottom);
-    expect(
-      Math.abs(geometry.primaryWidth - geometry.actionsWidth),
-    ).toBeLessThanOrEqual(1);
+    if (geometry.lone) {
+      expect(
+        Math.abs(geometry.primaryWidth - geometry.actionsWidth),
+      ).toBeLessThanOrEqual(1);
+    }
 
     return;
   }
 
-  // Tablet and desktop: natural width, right-aligned, whether or not the header wraps.
+  // Tablet and desktop: natural width, right-aligned.
   expect(geometry.primaryWidth).toBeLessThan(geometry.headerWidth * 0.55);
-  expect(geometry.primaryRight).toBeCloseTo(geometry.headerRight, 0);
+  expect(geometry.primaryRight).toBeCloseTo(geometry.actionsRight, 0);
 }
 
 async function saveEvidence(page: Page, name: string) {
@@ -280,20 +290,6 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
       await verifyGeometry(titleLink);
       await verifyPageHeader(page, `Create ${heading.slice(0, -1)}`);
 
-      if (width <= 430) {
-        const createAction = page
-          .locator(".admin-page-actions")
-          .getByRole("link", { name: `Create ${heading.slice(0, -1)}` });
-
-        const actionBounds = await createAction.boundingBox();
-
-        const controlsBounds = await page
-          .locator(".admin-page-actions")
-          .boundingBox();
-
-        expect(actionBounds?.width).toBeCloseTo(controlsBounds?.width ?? 0, 0);
-      }
-
       if (width === 390 || width === 1440) {
         await saveEvidence(page, `${heading.toLowerCase()}-${width}-light`);
       }
@@ -351,7 +347,9 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
     for (const width of [390, 600, 768, 820, 1024, 1440]) {
       await page.setViewportSize({ width, height: 1024 });
       await page.goto(path);
-      await expect(page.locator(".admin-page-actions")).toBeVisible();
+      await expect(
+        page.locator(".admin-header-actions-slot .admin-action-controls"),
+      ).toBeVisible();
       await verifyPageHeader(page);
 
       if ([390, 768, 820, 1440].includes(width)) {
@@ -360,20 +358,23 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
     }
   }
 
-  // Users keeps its title, count and Add button on one row at tablet widths, checked after the list has loaded.
+  // Users keeps its count and Add button in the global header row at tablet widths, checked after the list has loaded.
   for (const width of [768, 820]) {
     await page.setViewportSize({ width, height: 1024 });
     await page.goto("/admin/users");
     await expect(page.locator(".admin-list-toolbar")).toBeVisible();
-    await expect(page.locator(".admin-page-actions")).toContainText(/\d/);
+    await expect(page.locator(".admin-header-actions-slot")).toContainText(
+      /\d/,
+    );
 
-    const actions = page.locator(".admin-page-actions");
-    await expect(actions).toHaveAttribute("data-wrapped", "false");
+    const actions = page.locator(
+      ".admin-header-actions-slot .admin-action-controls",
+    );
 
-    const heading = await page.locator(".admin-page-heading").boundingBox();
+    const title = await page.locator(".admin-page-title").boundingBox();
     const actionsBox = await actions.boundingBox();
 
-    expect(actionsBox!.y).toBeLessThan(heading!.y + heading!.height);
+    expect(actionsBox!.y).toBeLessThan(title!.y);
   }
 
   // Keyboard order: header actions come before the list toolbar and accept focus.
@@ -381,7 +382,7 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
   await page.goto("/admin/users");
   await expect(page.locator(".admin-list-toolbar")).toBeVisible();
   const actionsPrecedeToolbar = await page.evaluate(() => {
-    const actions = document.querySelector(".admin-page-actions");
+    const actions = document.querySelector(".admin-header-actions-slot");
     const toolbar = document.querySelector(".admin-list-toolbar");
 
     return Boolean(
@@ -394,7 +395,7 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
 
   expect(actionsPrecedeToolbar).toBe(true);
   const addUser = page
-    .locator(".admin-page-actions")
+    .locator(".admin-header-actions-slot")
     .getByRole("button", { name: /Add user|Felhasználó/ });
   await addUser.focus();
   await expect(addUser).toBeFocused();

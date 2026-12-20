@@ -17,6 +17,7 @@ import {
   PublicTaxonomyBatchSchema,
   PublicTagBatchSchema,
   PublicPostBatchSchema,
+  PublicPostNeighboursSchema,
   PublicNavigationSchema,
   PublicMenusSchema,
   PageHierarchyMutationSchema,
@@ -205,6 +206,7 @@ const schemas: Record<string, OpenAPIV3.SchemaObject> = {
   PublicContent: schema(PublicContentSchema),
   // Summary cover is optional for consumer-first rollout; contains public URL/alt/dimensions only.
   PublicPostBatch: schema(PublicPostBatchSchema),
+  PublicPostNeighbours: schema(PublicPostNeighboursSchema),
   PublicTaxonomyBatch: schema(PublicTaxonomyBatchSchema),
   PublicTagBatch: schema(PublicTagBatchSchema),
   PublicNavigation: schema(PublicNavigationSchema),

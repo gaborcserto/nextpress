@@ -23,6 +23,14 @@ export function MagazineShell({
   siteName,
   menus = emptyMenus,
 }: ShellProps) {
+  // Categories are the category entries of the real menus; the rest is navigation.
+  const categories = [...menus.footer, ...menus.header].filter(({ href }) =>
+    href?.startsWith("/categories/"),
+  );
+  const navigation = menus.footer.filter(
+    ({ href }) => !href?.startsWith("/categories/"),
+  );
+
   return (
     <div className={styles.shell}>
       <SkipLink />
@@ -32,7 +40,7 @@ export function MagazineShell({
             <SiteWordmark siteName={siteName} />
           </Link>
           <div className={styles.tools}>
-            <HeaderSearch />
+            <HeaderSearch className={styles.search} />
             <VisitorControls />
           </div>
           <SiteNavigation>
@@ -51,11 +59,24 @@ export function MagazineShell({
             <Link className={styles.brand} href="/">
               <SiteWordmark siteName={siteName} />
             </Link>
-            {menus.footer.length > 0 ? (
-              <UiNav label="accessibility.footerNavigation">
-                <MenuTree items={menus.footer} />
-              </UiNav>
-            ) : null}
+            <div className={styles.footerMenus}>
+              {navigation.length > 0 ? (
+                <UiNav label="accessibility.footerNavigation">
+                  <h2 className={styles.footerHeading}>
+                    <UiText id="footer.navigation" />
+                  </h2>
+                  <MenuTree items={navigation} />
+                </UiNav>
+              ) : null}
+              {categories.length > 0 ? (
+                <nav aria-labelledby="footer-categories">
+                  <h2 id="footer-categories" className={styles.footerHeading}>
+                    <UiText id="footer.categories" />
+                  </h2>
+                  <MenuTree items={categories} />
+                </nav>
+              ) : null}
+            </div>
           </div>
           <div className={styles.footerBottom}>
             <p>

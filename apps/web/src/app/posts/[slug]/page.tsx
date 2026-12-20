@@ -5,6 +5,7 @@ import { ContentMediaProvider } from "@/components/public-content/ContentMediaIm
 import { PublicWebsiteShell } from "@/components/public-shell/PublicWebsiteShell";
 import {
   getPublishedPost,
+  getPublishedPostNeighbours,
   getPublishedPosts,
 } from "@/lib/content/public-content.server";
 import { getLocale } from "@/lib/i18n/server";
@@ -40,9 +41,10 @@ export default async function PostPage({ params }: PostPageProps) {
     notFound();
   }
 
-  const [settings, additional] = await Promise.all([
+  const [settings, additional, neighbours] = await Promise.all([
     getPublicSiteSettings(),
     getPublishedPosts({ limit: 5 }),
+    getPublishedPostNeighbours(post.slug),
   ]);
 
   const appearance = resolveWebsiteAppearance(settings.appearance);
@@ -51,7 +53,11 @@ export default async function PostPage({ params }: PostPageProps) {
   return (
     <PublicWebsiteShell>
       <ContentMediaProvider media={post.contentMedia}>
-        <Post content={post} additionalPosts={additional.posts}>
+        <Post
+          content={post}
+          additionalPosts={additional.posts}
+          neighbours={neighbours}
+        >
           {post.pageDocument && (
             <PageDocument
               document={post.pageDocument}

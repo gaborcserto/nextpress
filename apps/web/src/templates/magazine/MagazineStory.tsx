@@ -10,14 +10,21 @@ import styles from "./MagazineStory.module.css";
 
 import type { PublicPostSummary } from "@/lib/content/public-content.server";
 
+/** Author, publication date and reading time, as the reference shows them under a story. */
 function Byline({ post }: { post: PublicPostSummary }) {
   return (
     <p className={styles.meta}>
-      <LocalizedDate value={post.publishedAt} />
       {post.author ? (
         <span className={styles.byline}>
           <UiText id="posts.by" /> {post.author.name}
         </span>
+      ) : null}
+      <LocalizedDate value={post.publishedAt} />
+      {post.readingMinutes ? (
+        <>
+          {" · "}
+          {post.readingMinutes} <UiText id="posts.minutesRead" />
+        </>
       ) : null}
     </p>
   );
@@ -172,6 +179,7 @@ export function MagazineSlide({ post }: { post: PublicPostSummary }) {
         {post.summary ? (
           <p className={styles.slideSummary}>{post.summary}</p>
         ) : null}
+        <Byline post={post} />
       </div>
     </article>
   );

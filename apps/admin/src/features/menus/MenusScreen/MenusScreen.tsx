@@ -1180,35 +1180,31 @@ export function MenusScreen() {
     <AdminPageLayout
       title={translate("general.navigation.menus")}
       description={translate("menus.manageYourWebsiteNavigation")}
+      status={
+        dirty ? (
+          <span role="status">{translate("menus.unsavedChanges")}</span>
+        ) : null
+      }
       actions={
-        <div className="admin-action-layout">
-          <div className="admin-action-status">
-            {dirty && (
-              <span role="status">{translate("menus.unsavedChanges")}</span>
-            )}
-          </div>
-          <div className="admin-action-controls">
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <AdminButton
-                variant="ghost"
-                disabled={busy || !dirty}
-                onClick={() => selectMenu(selected)}
-              >
-                <FaXmark aria-hidden="true" />
-                {translate("general.actions.cancel")}
-              </AdminButton>
-              <AdminAsyncButton
-                color="primary"
-                icon={FaFloppyDisk}
-                disabled={busy || !dirty}
-                loading={pending === "save"}
-                onClick={() => void persist()}
-              >
-                {translate("general.actions.save")}
-              </AdminAsyncButton>
-            </div>
-          </div>
-        </div>
+        <>
+          <AdminButton
+            variant="ghost"
+            disabled={busy || !dirty}
+            onClick={() => selectMenu(selected)}
+          >
+            <FaXmark aria-hidden="true" />
+            {translate("general.actions.cancel")}
+          </AdminButton>
+          <AdminAsyncButton
+            color="primary"
+            icon={FaFloppyDisk}
+            disabled={busy || !dirty}
+            loading={pending === "save"}
+            onClick={() => void persist()}
+          >
+            {translate("general.actions.save")}
+          </AdminAsyncButton>
+        </>
       }
     >
       {error && <p role="alert">{translate(error)}</p>}

@@ -195,6 +195,16 @@ export function richContentText(document: RichDocument): string {
     .join("\n");
 }
 
+/** Average adult silent reading speed; the published estimate rounds up and is at least one minute. */
+const WORDS_PER_MINUTE = 230;
+
+/** Reading time from the text of a document, or null when it has no text. */
+export function readingMinutes(document: RichDocument): number | null {
+  const words = richContentText(document).split(/\s+/).filter(Boolean).length;
+
+  return words > 0 ? Math.max(1, Math.ceil(words / WORDS_PER_MINUTE)) : null;
+}
+
 export function richContentMediaIds(
   value: RichDocument | string | null,
 ): string[] {

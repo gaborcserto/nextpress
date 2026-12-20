@@ -52,6 +52,9 @@ export type PreviewArchiveNavigation = {
 
 export type ArchiveProps = {
   title?: string;
+  /** Archive type label (Category, Tag) and the bare taxonomy name, for templates that set them apart. */
+  kicker?: string;
+  name?: string;
   basePath?: string;
   pageSlug?: string;
   children?: ReactNode;
@@ -69,7 +72,16 @@ export type TagIndexProps = PublicTagBatch & {
 };
 
 export type DetailProps = { content: PublicContent; children?: ReactNode };
-export type PostProps = DetailProps & { additionalPosts?: PublicPostSummary[] };
+/** The stories immediately before (newer) and after (older) a post in list order. */
+export type PostNeighbours = {
+  newer: { slug: string; title: string } | null;
+  older: { slug: string; title: string } | null;
+};
+
+export type PostProps = DetailProps & {
+  additionalPosts?: PublicPostSummary[];
+  neighbours?: PostNeighbours;
+};
 
 export type SearchProps = {
   query: z.infer<typeof PublicSearchQuerySchema>;

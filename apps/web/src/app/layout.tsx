@@ -1,4 +1,3 @@
-import { Inter, Newsreader, Source_Serif_4 } from "next/font/google";
 import { cookies } from "next/headers";
 
 import { LocaleProvider, PreferenceProvider } from "@/lib/i18n/client";
@@ -8,28 +7,13 @@ import { getPublicSiteSettingsForLayout } from "@/lib/settings/public-site-setti
 import { siteOrigin } from "@/lib/settings/seo";
 import { resolveWebsiteAppearance } from "@/lib/website-appearance";
 
+import { publicFontClassNames } from "./public-fonts";
+
 import type { Metadata } from "next";
 
 import "./globals.css";
 import "../templates/minimal/minimal.tokens.css";
 import "../templates/magazine/magazine.tokens.css";
-
-// Latin Extended covers Hungarian. Preloading stays off so templates fetch only the faces they paint.
-const inter = Inter({
-  subsets: ["latin", "latin-ext"],
-  variable: "--font-inter",
-  preload: false,
-});
-const sourceSerif = Source_Serif_4({
-  subsets: ["latin", "latin-ext"],
-  variable: "--font-source-serif",
-  preload: false,
-});
-const newsreader = Newsreader({
-  subsets: ["latin", "latin-ext"],
-  variable: "--font-newsreader",
-  preload: false,
-});
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +49,7 @@ export default async function RootLayout({
     <html
       lang={locale}
       data-scroll-behavior="smooth"
-      className={`${inter.variable} ${sourceSerif.variable} ${newsreader.variable}`}
+      className={publicFontClassNames(appearance.websiteTemplate)}
       data-website-template={appearance.websiteTemplate}
       data-color-mode={preference}
       style={appearance.accent}

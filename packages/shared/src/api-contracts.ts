@@ -391,8 +391,11 @@ const publicSummary = {
   author: z.strictObject({ name: z.string() }).nullable(),
   taxonomies: z.array(PublicTaxonomySchema),
 };
+// Optional so older payloads still parse; present for every post in current responses.
+const readingTime = z.number().int().positive().nullable().optional();
 export const PublicPostSummarySchema = z.strictObject({
   ...publicSummary,
+  readingMinutes: readingTime,
   cover: PublicCoverSchema.optional(),
 });
 export const PublicContentSchema = z.strictObject({
@@ -439,6 +442,11 @@ export const PublicContentIndexSchema = z.strictObject({
 export const PublicPostBatchSchema = z.strictObject({
   posts: z.array(PublicPostSummarySchema),
   hasMore: z.boolean(),
+});
+/** The stories immediately before (newer) and after (older) a published post, in list order. */
+export const PublicPostNeighboursSchema = z.strictObject({
+  newer: z.strictObject({ slug: z.string(), title: z.string() }).nullable(),
+  older: z.strictObject({ slug: z.string(), title: z.string() }).nullable(),
 });
 export const PublicTaxonomyBatchSchema = PublicPostBatchSchema.extend({
   taxonomy: PublicTaxonomySchema,

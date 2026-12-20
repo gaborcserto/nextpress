@@ -12,6 +12,7 @@ import {
   PublicTagBatchSchema,
   PublicNavigationSchema,
   PublicPostBatchSchema,
+  PublicPostNeighboursSchema,
   type PublicPostSummarySchema,
 } from "@nextpress/shared/api-contracts";
 import { ContentSlugSchema } from "@nextpress/shared/content";
@@ -26,6 +27,7 @@ export type PublicPublishedPost = PublicContent;
 export type PublicPublishedPage = PublicContent;
 export type PublicPageNavigation = z.infer<typeof PublicNavigationSchema>;
 export type PublicPostSummary = z.infer<typeof PublicPostSummarySchema>;
+export type PublicPostNeighbours = z.infer<typeof PublicPostNeighboursSchema>;
 export type PublicPostBatch = z.infer<typeof PublicPostBatchSchema>;
 
 export function normalizePublicListPagination({
@@ -99,6 +101,19 @@ export async function getPublishedPosts({
     PublicPostBatchSchema,
   );
 }
+
+/** The stories immediately before (newer) and after (older) a published post, in list order. */
+export const getPublishedPostNeighbours = cache(
+  async (slug: string): Promise<PublicPostNeighbours> => {
+    const neighbours = await fetchPublic(
+      `posts/${encodeURIComponent(slug)}/adjacent`,
+      PublicPostNeighboursSchema,
+      true,
+    );
+
+    return neighbours ?? { newer: null, older: null };
+  },
+);
 
 export const getPublishedTaxonomyPosts = cache(
   async (

@@ -55,7 +55,7 @@ export function PostTaxonomies({
             <dd>
               <ul>
                 {items.map(({ slug, name }) => (
-                  <li key={slug}>
+                  <li key={slug} data-taxonomy={type}>
                     <Link
                       className={linkStyles.link}
                       href={publicTaxonomyPath(type, slug)}

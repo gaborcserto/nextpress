@@ -74,9 +74,7 @@ describe("Home", () => {
     const { container } = render(await Home());
 
     expect(screen.queryByText("Hidden title")).not.toBeInTheDocument();
-    expect(
-      container.querySelector("[data-home]")?.firstElementChild?.tagName,
-    ).toBe("H1");
+    expect(container.querySelector("[data-home] h1")?.tagName).toBe("H1");
   });
 
   it("renders the configured publication and latest published post summaries", async () => {
@@ -115,7 +113,7 @@ describe("Home", () => {
       screen.getAllByRole("link", { name: "A first story" })[0],
     ).toHaveAttribute("href", "/en/posts/first-story");
     expect(screen.getByText("A useful introduction.")).toBeInTheDocument();
-    expect(screen.getByText("By A. Writer")).toBeInTheDocument();
+    expect(screen.queryByText("By A. Writer")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Essays" })).toHaveAttribute(
       "href",
       "/en/categories/essays",

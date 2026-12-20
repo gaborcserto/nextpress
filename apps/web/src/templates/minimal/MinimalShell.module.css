@@ -39,7 +39,7 @@
   /* A long site name shrinks inside the bar instead of widening the header. */
   min-inline-size: 0;
   max-inline-size: 100%;
-  font: 750 25px/1 var(--font-body);
+  font: 750 27px/1 var(--font-body);
   letter-spacing: -0.05em;
   white-space: nowrap;
   color: var(--color-text);
@@ -56,17 +56,17 @@
   gap: 2px;
 }
 
-/* Desktop: the navigation sits between the wordmark and the tools on one row. */
+/* Desktop: the navigation trails the wordmark and sits before the tools on one row. */
 .bar nav[data-site-navigation] {
   display: flex;
   flex: 1;
-  justify-content: center;
+  justify-content: flex-end;
 }
 
 .bar nav[data-site-navigation] > ul {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 24px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -128,24 +128,32 @@
   padding-block: 40px 80px;
 }
 
+/* One quiet line on the page surface, as in the Minimal reference: wordmark and links, then the colophon. */
 .footer {
-  padding-block-start: 44px;
-  background: var(--color-surface-muted);
   color: var(--color-text);
 }
 
 .footerInner {
   width: min(var(--max), calc(100% - 64px));
   margin-inline: auto;
-  display: grid;
-  gap: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 32px;
+  padding-block: 28px 36px;
+  border-block-start: 1px solid var(--color-border);
 }
 
 .footerTop {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 24px 32px;
+  align-items: center;
+  gap: 14px 32px;
+}
+
+.footerTop .brand {
+  font-size: 20px;
+  color: var(--color-text);
 }
 
 .footerTop nav ul {
@@ -170,10 +178,8 @@
 .footerBottom {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 24px;
-  padding-block: 18px 28px;
-  border-block-start: 1px solid var(--color-border);
+  gap: 6px 20px;
+  margin-inline-start: auto;
   font-size: 13px;
   color: var(--color-text-muted);
 }
@@ -207,11 +213,11 @@
 @media (max-width: 1000px) {
   .bar {
     width: calc(100% - 40px);
-    min-block-size: 64px;
+    min-block-size: 60px;
   }
 
   .brand {
-    font-size: 24px;
+    font-size: 25px;
     overflow: hidden;
   }
 
@@ -278,7 +284,7 @@
   .bar nav[data-site-navigation] {
     position: fixed;
     inset-inline: 0;
-    inset-block: 64px 0;
+    inset-block: 60px 0;
     z-index: 20;
     flex-direction: column;
     justify-content: center;
@@ -367,4 +373,10 @@
     background: Highlight;
     forced-color-adjust: none;
   }
+}
+
+/* Search and visitor icons: the reference draws 23px outline glyphs. */
+.bar .tools svg {
+  inline-size: 23px;
+  block-size: 23px;
 }

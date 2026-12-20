@@ -7,7 +7,7 @@ import { useMessages } from "@/lib/i18n/client";
 
 import styles from "./FeaturedCarousel.module.css";
 
-import type { KeyboardEvent, ReactNode } from "react";
+import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 
 /**
  * Shared carousel mechanics. Templates own the presentation: the wrapper receives a class,
@@ -16,9 +16,15 @@ import type { KeyboardEvent, ReactNode } from "react";
 export function FeaturedCarousel({
   slides,
   className,
+  arrows = {
+    previous: <IoChevronBack aria-hidden="true" focusable="false" />,
+    next: <IoChevronForward aria-hidden="true" focusable="false" />,
+  },
 }: {
   slides: ReactNode[];
   className?: string;
+  /** Template-specific arrow glyphs; the default chevrons are shared by templates that do not set them. */
+  arrows?: { previous: ReactNode; next: ReactNode };
 }) {
   const text = useMessages();
   const [current, setCurrent] = useState(0);
@@ -79,10 +85,11 @@ export function FeaturedCarousel({
           aria-label={text["carousel.previous"]}
           onClick={() => show(current - 1)}
         >
-          <IoChevronBack aria-hidden="true" focusable="false" />
+          {arrows.previous}
         </button>
         <div
           className={styles.dots}
+          style={{ "--active-slide": current } as CSSProperties}
           data-carousel-dots
           role="group"
           aria-label={text["carousel.label"]}
@@ -110,7 +117,7 @@ export function FeaturedCarousel({
           aria-label={text["carousel.next"]}
           onClick={() => show(current + 1)}
         >
-          <IoChevronForward aria-hidden="true" focusable="false" />
+          {arrows.next}
         </button>
       </div>
     </section>

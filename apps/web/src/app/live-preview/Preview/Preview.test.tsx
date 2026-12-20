@@ -150,9 +150,7 @@ describe("preview boundary", () => {
 
     expect(screen.queryByText(message.snapshot.title)).not.toBeInTheDocument();
     expect(container.querySelector("time")).not.toBeInTheDocument();
-    expect(
-      container.querySelector("[data-home]")?.firstElementChild?.tagName,
-    ).toBe("H1");
+    expect(container.querySelector("[data-home] h1")?.tagName).toBe("H1");
   });
   it.each(["en", "hu"] as const)(
     "renders HOME editorial content in the homepage for %s",

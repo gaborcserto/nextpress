@@ -1,22 +1,74 @@
+/*
+ * Minimal homepage composition from the V40 reference: introduction, carousel, featured post,
+ * latest list and sidebar. Colours and spacing come from the Minimal tokens, so the selected accent
+ * applies everywhere.
+ */
+
 .home {
   width: min(var(--max), calc(100% - 64px));
   margin-inline: auto;
 }
 
+/* Introduction: heading, description and the archive link, in the reference's measure. */
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  margin: 72px 0 56px;
+}
+
+.introCopy {
+  flex: 1 1 520px;
+  max-width: 760px;
+}
+
 .heading {
-  margin: 56px 0 28px;
-  font: 600 clamp(30px, 4vw, 40px) / 1.15 var(--font-display);
-  letter-spacing: -0.025em;
+  margin: 0;
+  font: 700 clamp(40px, 6.4vw, 76px) / 1.02 var(--font-display);
+  letter-spacing: -0.04em;
   text-wrap: balance;
 }
 
+.lead {
+  max-inline-size: 44ch;
+  margin: 20px 0 0;
+  font: 400 clamp(18px, 1.8vw, 21px) / 1.55 var(--font-prose);
+  color: var(--color-text-muted);
+}
+
+.introLink {
+  display: inline-block;
+  margin-block-start: 18px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.introLink:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Carousel: the reference's frame, arrows, sliding marker and status. */
 .carousel {
   margin-block-end: 48px;
 }
 
-/* Controls: transparent arrows, line markers; the active marker takes the accent. */
+.carousel [data-carousel-viewport] {
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+}
+
+.carousel [data-carousel-track] {
+  transition: transform 0.38s var(--ease);
+}
+
 .carousel [data-carousel-controls] {
+  display: flex;
   justify-content: center;
+  align-items: center;
   gap: 16px;
   margin-block-start: 12px;
 }
@@ -26,48 +78,76 @@
   place-items: center;
   padding: 0;
   border: 0;
-  background: transparent;
+  background: none;
   color: var(--color-text);
   cursor: pointer;
 }
 
-.carousel [data-carousel-controls] [data-carousel-direction] {
+.carousel [data-carousel-direction] {
   inline-size: 44px;
   block-size: 44px;
 }
 
-.carousel
-  [data-carousel-controls]
-  [data-carousel-direction]:is(:hover, :focus-visible) {
+.carousel [data-carousel-direction] svg {
+  inline-size: 24px;
+  block-size: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  transition: transform 0.2s;
+}
+
+.carousel [data-carousel-direction]:is(:hover, :focus-visible) {
   color: var(--accent-text);
 }
 
-.carousel [data-carousel-controls] [data-carousel-direction] svg {
-  inline-size: 24px;
-  block-size: 24px;
+.carousel [data-carousel-direction="previous"]:hover svg {
+  transform: translateX(-2px);
+}
+
+.carousel [data-carousel-direction="next"]:hover svg {
+  transform: translateX(2px);
+}
+
+.carousel [data-carousel-direction]:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 3px;
 }
 
 .carousel [data-carousel-dots] {
+  position: relative;
+  display: flex;
   gap: 4px;
 }
 
 .carousel [data-carousel-dot] {
   inline-size: 30px;
   block-size: 44px;
+  display: grid;
+  place-items: center;
 }
 
-/* Outlined markers; the current slide is filled with the accent, as in the Minimal reference. */
 .carousel [data-carousel-dot]::after {
   content: "";
   inline-size: 10px;
   block-size: 10px;
   border: 1px solid var(--color-border-strong);
-  transition: background 0.2s ease;
 }
 
-.carousel [data-carousel-dot][aria-pressed="true"]::after {
-  border-color: var(--accent);
+/* One accent marker slides to the current slide, as the reference's indicator does. */
+.carousel [data-carousel-dots]::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 17px;
+  inset-inline-start: 10px;
+  inline-size: 10px;
+  block-size: 10px;
   background: var(--accent);
+  pointer-events: none;
+  transform: translateX(calc(var(--active-slide, 0) * var(--dot-step)));
+  transition: transform 0.38s var(--ease);
 }
 
 .carousel [data-carousel-dot]:focus-visible {
@@ -76,10 +156,12 @@
 }
 
 .carousel [data-carousel-status] {
+  min-inline-size: 3.5ch;
   margin: 0;
   font-size: 13px;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .layout {
@@ -103,6 +185,7 @@
   margin-block-end: 56px;
 }
 
+/* Section heads: a small square marker, neutral for Latest and accent for Featured. */
 .sectionHeading,
 .widgetTitle {
   display: flex;
@@ -112,11 +195,26 @@
   font: 600 14px/1.4 var(--font-body);
 }
 
-.sectionHeading::before,
-.widgetTitle::before {
+.sectionHeading::before {
   content: "";
   inline-size: 11px;
   block-size: 11px;
+  flex: none;
+  background: var(--color-border-strong);
+}
+
+.featuredHeading::before {
+  background: var(--accent);
+}
+
+.widgetTitle {
+  margin-block-end: 14px;
+}
+
+.widgetTitle::before {
+  content: "";
+  inline-size: 8px;
+  block-size: 8px;
   flex: none;
   background: var(--accent);
 }
@@ -138,6 +236,7 @@
   text-underline-offset: 3px;
 }
 
+/* Sidebar sections: divided by hairlines, with the reference's category and recent link styles. */
 .widget {
   margin-block-end: 26px;
   padding-block-end: 24px;
@@ -156,23 +255,97 @@
   color: var(--color-text-muted);
 }
 
-.sidebar nav ul {
-  display: grid;
-  gap: 4px;
+.aboutName {
+  margin: 0;
+  font: 650 16px/1.4 var(--font-body);
+  color: var(--color-text);
 }
 
-.sidebar nav a {
-  display: block;
+.categories {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.categories a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   padding: 8px 6px 8px 0;
+  border-radius: 4px;
   font-size: 14px;
   font-weight: 600;
   color: var(--color-text);
   text-decoration: none;
+  transition:
+    background-color 0.22s,
+    color 0.22s,
+    padding-left 0.22s;
 }
 
-.sidebar nav a:hover,
-.sidebar nav a:focus-visible {
+.categories a::before {
+  content: "";
+  inline-size: 7px;
+  block-size: 7px;
+  flex: none;
+  background: var(--color-border-strong);
+  transition: background-color 0.22s;
+}
+
+.categories a:is(:hover, :focus-visible, [aria-current]) {
+  padding-inline-start: 6px;
+  background: var(--color-control-hover);
   color: var(--accent-text);
+}
+
+.categories a:is(:hover, :focus-visible, [aria-current])::before {
+  background: var(--accent);
+}
+
+/* Tags: compact bordered chips with a square marker, as in the reference. */
+.tagWidget ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tagWidget a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  transition:
+    color 0.2s,
+    border-color 0.2s,
+    background-color 0.2s;
+}
+
+.tagWidget a::before {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  background: var(--color-border-strong);
+  transition: background-color 0.2s;
+}
+
+.tagWidget a:is(:hover, :focus-visible) {
+  color: var(--accent-text);
+  border-color: var(--accent);
+  background: var(--color-page);
+}
+
+.tagWidget a:is(:hover, :focus-visible)::before {
+  background: var(--accent);
 }
 
 .recent {
@@ -189,10 +362,10 @@
   font-size: 14px;
   color: var(--color-text);
   text-decoration: none;
+  transition: color 0.2s;
 }
 
-.recent a:hover,
-.recent a:focus-visible {
+.recent a:is(:hover, :focus-visible) {
   color: var(--accent-text);
 }
 
@@ -200,6 +373,24 @@
   margin-block-end: 26px;
   padding-block-end: 24px;
   border-block-end: 1px solid var(--color-border);
+}
+
+.sidebar nav ul {
+  display: grid;
+  gap: 4px;
+}
+
+.sidebar nav a {
+  display: block;
+  padding: 8px 6px 8px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.sidebar nav a:is(:hover, :focus-visible) {
+  color: var(--accent-text);
 }
 
 @media (min-width: 1200px) {
@@ -242,8 +433,15 @@
     width: calc(100% - 40px);
   }
 
-  .heading {
-    margin-block-start: 28px;
+  .intro {
+    flex-direction: column;
+    align-items: start;
+    margin: 36px 0;
+  }
+
+  /* In a column the 520px basis would become a fixed height, leaving a gap below the copy. */
+  .introCopy {
+    flex: none;
   }
 
   .carousel {
@@ -257,19 +455,26 @@
   }
 }
 
-/* Forced colors remove backgrounds, so the markers and controls use system colors instead. */
+@media (prefers-reduced-motion: reduce) {
+  .carousel [data-carousel-track],
+  .carousel [data-carousel-dots]::after,
+  .carousel [data-carousel-direction] svg {
+    transition: none;
+  }
+}
+
+/* Forced colors remove backgrounds, so the markers and arrows use system colors instead. */
 @media (forced-colors: active) {
   .carousel [data-carousel-dot]::after {
     border-color: CanvasText;
   }
 
-  .carousel [data-carousel-dot][aria-pressed="true"]::after {
+  .carousel [data-carousel-dots]::after {
     background: Highlight;
-    border-color: Highlight;
     forced-color-adjust: none;
   }
 
-  .carousel [data-carousel-controls] [data-carousel-direction] {
+  .carousel [data-carousel-direction] {
     border: 1px solid ButtonText;
   }
 }

@@ -8,14 +8,19 @@
   --accent-text: var(--np-accent-light-text);
   --accent-strong: var(--np-accent-light-text);
   --on-accent: #ffffff;
+  --font-headline:
+    var(--font-bricolage), var(--font-archivo), system-ui, sans-serif;
   --font-display: var(--font-newsreader), Georgia, "Times New Roman", serif;
-  --font-prose: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --font-prose: var(--font-display);
+  --label-stretch: 72%;
   --max: 1320px;
   --sidebar-width: 270px;
   --layout-gap: 32px;
   --ease: cubic-bezier(0.22, 0.75, 0.25, 1);
 
   --color-page: #fafafa;
+  /* Hard-offset edge for buttons, carousel frame and headline bands: the ink in light mode, a dimmed ink in dark. */
+  --color-edge: #222222;
   --color-surface: #fafafa;
   --color-surface-muted: #eeeeee;
   --color-surface-elevated: #eeeeee;
@@ -44,8 +49,8 @@
   --color-text-on-selection: #222222;
 
   --font-body:
-    var(--font-inter), system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  --font-heading: var(--font-display);
+    var(--font-archivo), system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-heading: var(--font-headline);
   --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   --radius-control: 4px;
   --radius-surface: 5px;
@@ -67,6 +72,7 @@
 [data-website-template="magazine"][data-color-mode="dark"] {
   color-scheme: dark;
   --color-page: #181818;
+  --color-edge: color-mix(in oklab, #f1f1f1 62%, #181818);
   --color-surface: #181818;
   --color-surface-muted: #242424;
   --color-surface-elevated: #242424;
@@ -98,6 +104,7 @@
   [data-website-template="magazine"][data-color-mode="system"] {
     color-scheme: dark;
     --color-page: #181818;
+    --color-edge: color-mix(in oklab, #f1f1f1 62%, #181818);
     --color-surface: #181818;
     --color-surface-muted: #242424;
     --color-surface-elevated: #242424;

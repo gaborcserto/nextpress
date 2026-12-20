@@ -19,27 +19,30 @@
   box-shadow: 0 4px 18px rgb(0 0 0 / 0.1);
 }
 
-/* Masthead grid: wordmark left, navigation spanning the row below on desktop, tools at the top right. */
+/*
+ * Single-row masthead at every scroll position, as in the Magazine reference:
+ * wordmark left, navigation centred, search and visitor controls right.
+ */
 .masthead {
   width: min(var(--max), calc(100% - 64px));
+  min-block-size: 76px;
   margin-inline: auto;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  grid-template-rows: auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: 12px;
 }
 
 .brand {
-  grid-column: 2;
-  justify-self: center;
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
   /* A long site name shrinks inside its column instead of widening the masthead. */
   min-inline-size: 0;
   max-inline-size: 100%;
   display: inline-flex;
   align-items: center;
-  padding-block: 14px 10px;
-  font: 750 44px/1 var(--font-body);
+  font: 750 30px/1 var(--font-body);
   letter-spacing: -0.05em;
   white-space: nowrap;
   color: var(--color-text);
@@ -50,7 +53,6 @@
   color: var(--accent);
 }
 
-/* Search, language and theme sit together at the top right, as in the Magazine reference. */
 .tools {
   grid-column: 3;
   grid-row: 1;
@@ -64,17 +66,15 @@
 }
 
 .masthead nav[data-site-navigation] {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  padding-block: 6px;
-  border-block-start: 1px solid var(--color-border);
+  grid-column: 2;
+  grid-row: 1;
+  min-inline-size: 0;
 }
 
 .masthead nav[data-site-navigation] > ul {
   display: flex;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -85,8 +85,9 @@
   display: flex;
   align-items: center;
   min-block-size: 44px;
-  padding: 0 14px;
+  padding: 0 8px;
   font: 650 14px/1.4 var(--font-body);
+  white-space: nowrap;
   color: var(--color-text);
   text-decoration: none;
   transition:
@@ -99,9 +100,77 @@
   background: var(--color-surface-muted);
 }
 
+/* Search and visitor icons: the reference uses 23px outline glyphs. */
+.masthead .tools svg,
+.masthead .search svg {
+  inline-size: 23px;
+  block-size: 23px;
+}
+
+/* The current item takes the accent with a small hard shadow, the quieter V35 indicator. */
 .masthead nav[data-site-navigation] a[aria-current="page"] {
-  background: var(--color-action);
+  background: var(--accent);
   color: var(--color-text-on-action);
+  box-shadow: 3px 3px 0 var(--color-edge);
+}
+
+/*
+ * V35 search: the field takes the navigation column and the navigation fades out while it is open.
+ * The shared search keeps its behavior; its wrapper and visitor controls are placed in the row.
+ */
+@media (min-width: 1001px) {
+  .tools {
+    display: contents;
+  }
+
+  .search {
+    display: contents;
+  }
+
+  .search > button {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .tools > :last-child {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  .search > form {
+    grid-column: 2;
+    grid-row: 1;
+    position: static;
+    align-self: center;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    padding-inline: 12px 4px;
+    border: 1px solid var(--color-border);
+    border-radius: 0;
+    background: var(--color-surface-muted);
+    clip-path: inset(0 100% 0 0);
+  }
+
+  .search[data-open="true"] > form {
+    clip-path: inset(0 0 0 0);
+  }
+
+  .masthead nav[data-site-navigation] {
+    transition:
+      opacity 0.26s ease,
+      visibility 0.26s;
+  }
+
+  .masthead:has(.search[data-open="true"]) nav[data-site-navigation] {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .masthead nav[data-site-navigation] {
+    transition: none;
+  }
 }
 
 .main {
@@ -128,7 +197,7 @@
   grid-column: auto;
   justify-self: start;
   padding: 0;
-  font-size: 32px;
+  font-size: 27px;
   color: var(--color-text-inverse);
 }
 
@@ -145,8 +214,7 @@
 
 .footerTop nav ul {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 28px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -196,29 +264,89 @@
 @media (max-width: 1000px) {
   /* One 64px row as in the reference: wordmark, tools, then the navigation toggle. The row wraps
      when text is enlarged (WCAG reflow), so nothing is pushed past the viewport. */
+  /*
+   * Phone and tablet: wordmark, search, visitor controls and menu toggle share the first row; the
+   * search field takes a second full-width row when the visitor opens it, as in the reference.
+   */
   .masthead {
     width: calc(100% - 40px);
     min-block-size: 64px;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     align-items: center;
-    column-gap: 12px;
+    column-gap: 4px;
+  }
+
+  .tools,
+  .search {
+    display: contents;
+  }
+
+  .search > button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .tools > :last-child {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .search > form {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    position: static;
+    min-inline-size: 0;
+    min-block-size: 0;
+    max-block-size: 0;
+    overflow: hidden;
+    margin-block-start: 0;
+    padding-block: 0;
+    border-width: 0;
+    opacity: 0;
+    visibility: hidden;
+    clip-path: none;
+    transition:
+      max-block-size 0.26s ease,
+      padding 0.26s ease,
+      opacity 0.2s ease,
+      visibility 0s 0.26s;
+  }
+
+  .search[data-open="true"] > form {
+    min-block-size: var(--target-touch);
+    max-block-size: 4rem;
+    margin-block-start: 10px;
+    padding-block: 0;
+    border-width: 1px;
+    border-style: solid;
+    border-color: var(--color-border);
+    background: var(--color-surface-muted);
+    padding-inline: 12px 4px;
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  /* The overlay navigation takes the reference's condensed, heavy label treatment. */
+  .masthead nav[data-site-navigation] a,
+  .masthead nav[data-site-navigation] summary {
+    font-weight: 800;
+    font-stretch: var(--label-stretch);
+    text-transform: uppercase;
   }
 
   .brand {
-    order: 1;
+    grid-column: 1;
+    grid-row: 1;
     padding: 0;
     font-size: 25px;
     overflow: hidden;
   }
 
-  .tools {
-    order: 2;
-    margin-inline-start: auto;
-  }
-
   .masthead [data-site-navigation-toggle] {
-    order: 3;
+    grid-column: 4;
+    grid-row: 1;
     display: grid;
     place-items: center;
     inline-size: 44px;
@@ -365,5 +493,32 @@
 @media (forced-colors: active) {
   .masthead nav[data-site-navigation] a[aria-current="page"] {
     border: 2px solid CanvasText;
+  }
+}
+
+/* Editorial footer: brand, then Navigation and Categories as vertical columns; the copyright row closes it. */
+.footerMenus {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.footerMenus nav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.footerHeading {
+  margin: 0 0 4px;
+  font: 600 14px/1.5 var(--font-body);
+  color: var(--color-text-inverse);
+}
+
+@media (max-width: 540px) {
+  .footerTop,
+  .footerMenus {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

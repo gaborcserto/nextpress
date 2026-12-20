@@ -44,7 +44,18 @@ async function readArchive({
   const text = messages[await getLocale()];
   const title = `${type === "CATEGORY" ? text["taxonomy.category"] : text["taxonomy.tag"]}: ${batch.taxonomy.name}`;
 
-  return { batch, page, settings, basePath, title };
+  const kicker =
+    type === "CATEGORY" ? text["taxonomy.category"] : text["taxonomy.tag"];
+
+  return {
+    batch,
+    page,
+    settings,
+    basePath,
+    title,
+    kicker,
+    name: batch.taxonomy.name,
+  };
 }
 
 export async function taxonomyArchiveMetadata(props: TaxonomyArchiveProps) {
@@ -59,7 +70,8 @@ export async function taxonomyArchiveMetadata(props: TaxonomyArchiveProps) {
 }
 
 export async function TaxonomyArchive(props: TaxonomyArchiveProps) {
-  const { batch, page, settings, basePath, title } = await readArchive(props);
+  const { batch, page, settings, basePath, title, kicker, name } =
+    await readArchive(props);
 
   if (page > 1 && batch.posts.length === 0) {
     redirect(localizedHref(basePath, await getLocale()));
@@ -71,6 +83,8 @@ export async function TaxonomyArchive(props: TaxonomyArchiveProps) {
   return (
     <Archive
       title={title}
+      kicker={kicker}
+      name={name}
       basePath={basePath}
       posts={batch.posts}
       page={page}

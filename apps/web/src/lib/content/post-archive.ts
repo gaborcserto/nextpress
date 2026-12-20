@@ -26,3 +26,21 @@ export function parsePostsPage(
     ? page
     : 1;
 }
+
+/**
+ * The exact number of stories when this is the last page: earlier pages are full, so the total is
+ * known. While more pages exist the total is not known, and no count is shown.
+ */
+export function knownArchiveTotal({
+  page,
+  hasMore,
+  postsPerPage,
+  count,
+}: {
+  page: number;
+  hasMore: boolean;
+  postsPerPage: number;
+  count: number;
+}): number | null {
+  return hasMore ? null : (page - 1) * postsPerPage + count;
+}

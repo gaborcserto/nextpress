@@ -8,7 +8,10 @@ type AdminPageLayoutProps = {
   /** Keeps the page heading for assistive technology when the screen shows the content instead. */
   titleHidden?: boolean;
   description?: ReactNode;
+  /** Rendered in the global header's action row, not beside the title. */
   actions?: ReactNode;
+  /** Counters or state summary shown on the left of the action row. */
+  status?: ReactNode;
   workspace?: "wide" | "editor" | "settings" | "focused";
   children: ReactNode;
 };
@@ -18,21 +21,22 @@ export function AdminPageLayout({
   titleHidden = false,
   description,
   actions,
+  status,
   workspace = "wide",
   children,
 }: AdminPageLayoutProps) {
   return (
     <div className="admin-page" data-workspace={workspace}>
+      {(actions || status) && (
+        <AdminHeaderActions status={status}>{actions}</AdminHeaderActions>
+      )}
       <header className="admin-page-header">
-        <div className="admin-page-heading">
-          <h1 className={titleHidden ? "sr-only" : "admin-page-title"}>
-            {title}
-          </h1>
-          {description && (
-            <div className="admin-page-description">{description}</div>
-          )}
-        </div>
-        {actions && <AdminHeaderActions>{actions}</AdminHeaderActions>}
+        <h1 className={titleHidden ? "sr-only" : "admin-page-title"}>
+          {title}
+        </h1>
+        {description && (
+          <div className="admin-page-description">{description}</div>
+        )}
       </header>
       {children}
     </div>

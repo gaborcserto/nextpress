@@ -5,7 +5,7 @@ import { AdminHeaderActions } from "./AdminHeaderActions";
 import { EditorHeaderContext } from "./EditorHeaderContext";
 
 describe("AdminHeaderActions", () => {
-  it("renders actions in the owning page header", () => {
+  it("renders actions in the shared global header slot", () => {
     const headerSlot = document.createElement("div");
     document.body.append(headerSlot);
 
@@ -17,8 +17,32 @@ describe("AdminHeaderActions", () => {
       </EditorHeaderContext.Provider>,
     );
 
-    expect(screen.getByRole("button", { name: "Create Post" })).toBeVisible();
-    expect(headerSlot).toBeEmptyDOMElement();
+    expect(headerSlot).toContainElement(
+      screen.getByRole("button", { name: "Create Post" }),
+    );
+    expect(headerSlot.querySelector(".admin-action-controls")).not.toBeNull();
+
+    headerSlot.remove();
+  });
+
+  it("renders the status beside the controls in the slot", () => {
+    const headerSlot = document.createElement("div");
+    document.body.append(headerSlot);
+
+    render(
+      <EditorHeaderContext.Provider value={headerSlot}>
+        <AdminHeaderActions status={<span role="status">3 posts</span>}>
+          <button type="button">Create Post</button>
+        </AdminHeaderActions>
+      </EditorHeaderContext.Provider>,
+    );
+
+    expect(headerSlot.querySelector(".admin-action-status")).toHaveTextContent(
+      "3 posts",
+    );
+    expect(headerSlot.querySelector(".admin-action-controls")).toContainElement(
+      screen.getByRole("button", { name: "Create Post" }),
+    );
 
     headerSlot.remove();
   });

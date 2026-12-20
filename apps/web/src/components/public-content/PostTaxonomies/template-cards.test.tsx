@@ -11,36 +11,34 @@ const tag = {
   name: "Accessibility",
 };
 
-it.each([MinimalPostCards, MagazinePostCards])(
-  "includes categories and tags in each list variant",
-  (List) => {
-    render(
-      <List
-        posts={[
-          {
-            slug: "story",
-            title: "Story",
-            summary: "",
-            publishedAt: "2025-01-01T00:00:00Z",
-            author: null,
-            cover: null,
-            taxonomies: [category, tag],
-          },
-        ]}
-      />,
-    );
-    expect(screen.getByRole("link", { name: category.name })).toHaveAttribute(
-      "href",
-      "/en/categories/design",
-    );
-    expect(screen.getByRole("link", { name: tag.name })).toHaveAttribute(
-      "href",
-      "/en/tags/accessibility",
-    );
-  },
-);
+it("keeps category and tag links in Magazine list variants", () => {
+  render(
+    <MagazinePostCards
+      posts={[
+        {
+          slug: "story",
+          title: "Story",
+          summary: "",
+          publishedAt: "2025-01-01T00:00:00Z",
+          author: null,
+          cover: null,
+          taxonomies: [category, tag],
+        },
+      ]}
+    />,
+  );
 
-it("places taxonomy after the date in Minimal story entries", () => {
+  expect(screen.getByRole("link", { name: category.name })).toHaveAttribute(
+    "href",
+    "/en/categories/design",
+  );
+  expect(screen.getByRole("link", { name: tag.name })).toHaveAttribute(
+    "href",
+    "/en/tags/accessibility",
+  );
+});
+
+it("shows the category as a marker and omits tags on Minimal cards, as the reference does", () => {
   render(
     <MinimalPostCards
       posts={[
@@ -51,29 +49,53 @@ it("places taxonomy after the date in Minimal story entries", () => {
           publishedAt: "2025-01-01T00:00:00Z",
           author: null,
           cover: null,
+          readingMinutes: 4,
           taxonomies: [category, tag],
         },
       ]}
     />,
   );
-  const title = screen.getByRole("heading", { name: "Story" });
-  const date = screen.getByText("January 1, 2025, 00:00");
-  const summary = screen.getByText("A short excerpt.");
-  const categoryLink = screen.getByRole("link", { name: category.name });
-  const tagLink = screen.getByRole("link", { name: tag.name });
 
+  expect(screen.getByText(category.name).tagName).toBe("P");
+  expect(
+    screen.queryByRole("link", { name: category.name }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: tag.name }),
+  ).not.toBeInTheDocument();
+});
+
+it("orders the Minimal card as marker, headline, summary, then date and reading time", () => {
+  render(
+    <MinimalPostCards
+      posts={[
+        {
+          slug: "story",
+          title: "Story",
+          summary: "A short excerpt.",
+          publishedAt: "2025-01-01T00:00:00Z",
+          author: null,
+          cover: null,
+          readingMinutes: 4,
+          taxonomies: [category],
+        },
+      ]}
+    />,
+  );
+
+  const marker = screen.getByText(category.name);
+  const title = screen.getByRole("heading", { name: "Story" });
+  const summary = screen.getByText("A short excerpt.");
+  const date = screen.getByText("January 1, 2025, 00:00");
+
+  expect(
+    marker.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   expect(
     title.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(
     summary.compareDocumentPosition(date) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
-  expect(
-    date.compareDocumentPosition(categoryLink) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(
-    categoryLink.compareDocumentPosition(tagLink) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
+  expect(date.parentElement).toHaveTextContent("4 min read");
 });

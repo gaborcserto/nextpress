@@ -2,9 +2,15 @@ vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "en" }));
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getPublishedPost, getPublishedPosts, notFound } = vi.hoisted(() => ({
+const {
+  getPublishedPost,
+  getPublishedPosts,
+  getPublishedPostNeighbours,
+  notFound,
+} = vi.hoisted(() => ({
   getPublishedPost: vi.fn(),
   getPublishedPosts: vi.fn(),
+  getPublishedPostNeighbours: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error("not-found");
   }),
@@ -12,6 +18,7 @@ const { getPublishedPost, getPublishedPosts, notFound } = vi.hoisted(() => ({
 
 vi.mock("@/lib/content/public-content.server", () => ({
   getPublishedPost,
+  getPublishedPostNeighbours,
   getPublishedPosts,
 }));
 vi.mock("@/lib/settings/public-site-settings.server", () => ({
@@ -25,7 +32,10 @@ vi.mock("@/lib/settings/public-site-settings.server", () => ({
 vi.mock("@/components/public-shell/PublicWebsiteShell", () => ({
   PublicWebsiteShell: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("next/navigation", () => ({ notFound }));
+vi.mock("next/navigation", () => ({
+  notFound,
+  useRouter: () => ({ back: vi.fn(), push: vi.fn() }),
+}));
 
 import PostPage, { generateMetadata } from "./page";
 
@@ -51,6 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   getPublishedPost.mockResolvedValue(post);
   getPublishedPosts.mockResolvedValue({ posts: [], hasMore: false });
+  getPublishedPostNeighbours.mockResolvedValue({ newer: null, older: null });
 });
 
 describe("Public post detail", () => {
@@ -64,15 +75,16 @@ describe("Public post detail", () => {
       screen.getByRole("heading", { level: 1, name: "A first story" }),
     ).toBeInTheDocument();
     expect(screen.getByText("The article body.")).toBeInTheDocument();
-    expect(screen.getByText("By Ada Writer")).toBeInTheDocument();
+    expect(screen.getByText("Ada Writer")).toBeInTheDocument();
     expect(screen.getAllByText("Essays").length).toBeGreaterThan(0);
     expect(screen.getByRole("time")).toHaveAttribute(
       "dateTime",
       post.publishedAt,
     );
-    expect(
-      screen.getByRole("link", { name: /Back to stories/ }),
-    ).toHaveAttribute("href", "/en/posts");
+    expect(screen.getByRole("link", { name: "Close article" })).toHaveAttribute(
+      "href",
+      "/en/posts",
+    );
   });
 
   it("renders without optional author, category, summary, or cover data", async () => {
@@ -91,7 +103,7 @@ describe("Public post detail", () => {
       screen.getByRole("heading", { level: 1, name: "A first story" }),
     ).toBeInTheDocument();
     expect(screen.getByText("The article body.")).toBeInTheDocument();
-    expect(screen.queryByText(/By /)).not.toBeInTheDocument();
+    expect(screen.queryByText("Written by")).not.toBeInTheDocument();
   });
 
   it("uses the same unavailable response for missing or non-public posts", async () => {

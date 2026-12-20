@@ -14,12 +14,14 @@
   --sidebar-width: 250px;
   --layout-gap: 40px;
   --ease: cubic-bezier(0.22, 0.75, 0.25, 1);
+  --dot-step: 34px;
 
   --color-page: #eeede9;
   --color-surface: #eeede9;
   --color-surface-muted: #e3e1dd;
   --color-surface-elevated: #e3e1dd;
   --color-control-hover: rgb(48 48 48 / 0.035);
+  --color-reader-panel: color-mix(in oklab, var(--color-page) 45%, #fff);
   --color-text: #303030;
   --color-text-muted: #5c5c5c;
   --color-text-secondary: #5c5c5c;
@@ -69,6 +71,7 @@
   --color-surface-muted: #202226;
   --color-surface-elevated: #202226;
   --color-control-hover: rgb(244 244 245 / 0.04);
+  --color-reader-panel: color-mix(in oklab, var(--color-page) 92%, #fff);
   --color-text: #f4f4f5;
   --color-text-muted: #b4b6bd;
   --color-text-secondary: #b4b6bd;
@@ -100,6 +103,7 @@
     --color-surface-muted: #202226;
     --color-surface-elevated: #202226;
     --color-control-hover: rgb(244 244 245 / 0.04);
+    --color-reader-panel: color-mix(in oklab, var(--color-page) 92%, #fff);
     --color-text: #f4f4f5;
     --color-text-muted: #b4b6bd;
     --color-text-secondary: #b4b6bd;

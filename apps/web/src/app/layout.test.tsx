@@ -19,6 +19,8 @@ vi.mock("@/lib/settings/public-site-settings.server", () => ({
   getPublicSiteSettingsForLayout,
 }));
 vi.mock("next/font/google", () => ({
+  Archivo: () => ({ variable: "font-archivo" }),
+  Bricolage_Grotesque: () => ({ variable: "font-bricolage" }),
   Inter: () => ({ variable: "font-inter" }),
   Newsreader: () => ({ variable: "font-newsreader" }),
   Source_Serif_4: () => ({ variable: "font-source-serif" }),

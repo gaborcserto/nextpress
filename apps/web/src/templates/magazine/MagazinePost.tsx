@@ -3,6 +3,7 @@ import { pageMediaIds } from "@nextpress/shared/page-document";
 import { PostCover } from "@/components/public-content/PostCover";
 import { PostTaxonomies } from "@/components/public-content/PostTaxonomies";
 import { RichContent } from "@/components/RichContent";
+import { articleOutline } from "@/lib/content/article-outline";
 import { selectMoreArticles } from "@/lib/content/more-articles";
 import {
   LocaleLink as Link,
@@ -29,6 +30,7 @@ export function MagazinePost({
 
   const category = post.taxonomies.find(({ type }) => type === "CATEGORY");
   const more = selectMoreArticles(post.slug, additionalPosts);
+  const minutes = articleOutline(post.content).minutes;
 
   return (
     <div className={styles.wrap}>
@@ -47,12 +49,15 @@ export function MagazinePost({
             <p className={styles.lead}>{post.summary}</p>
           ) : null}
           <p className={styles.meta}>
+            {post.author ? (
+              <span className={styles.author}>{post.author.name}</span>
+            ) : null}
             {post.publishedAt ? (
               <LocalizedDate value={post.publishedAt} />
             ) : null}
-            {post.author ? (
-              <span className={styles.byline}>
-                <UiText id="posts.by" /> {post.author.name}
+            {minutes ? (
+              <span>
+                {minutes} <UiText id="posts.minutesRead" />
               </span>
             ) : null}
           </p>
@@ -76,7 +81,7 @@ export function MagazinePost({
             aria-labelledby="more-articles-title"
           >
             <h2 id="more-articles-title" className={styles.moreHeading}>
-              <UiText id="posts.moreArticles" />
+              <UiText id="posts.relatedStories" />
             </h2>
             <MagazinePostCards posts={more} />
           </section>

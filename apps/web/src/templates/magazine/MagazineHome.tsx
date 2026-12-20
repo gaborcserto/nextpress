@@ -99,7 +99,7 @@ export function MagazineHome({
             ) : null}
             {tagBatch.tags.length > 0 ? (
               <section
-                className={styles.widget}
+                className={`${styles.widget} ${styles.tagWidget}`}
                 aria-labelledby="home-tags-title"
               >
                 <h2 id="home-tags-title" className={styles.widgetTitle}>

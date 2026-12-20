@@ -476,7 +476,7 @@ describe("public published content boundary", () => {
         ]);
         expect(args.skip).toBe(0);
         expect(args.take).toBe(2);
-        expect(args.select).not.toHaveProperty("content");
+        expect(args.select).toHaveProperty("content", true);
         expect(args.select).toHaveProperty("cover.select.url", true);
 
         return [published, publishedNext, future, draft]
@@ -497,6 +497,7 @@ describe("public published content boundary", () => {
               slug,
               title,
               excerpt,
+              content,
               publishedAt,
               author,
               taxonomies,
@@ -506,6 +507,7 @@ describe("public published content boundary", () => {
               slug,
               title,
               excerpt,
+              content,
               publishedAt,
               author,
               taxonomies,
@@ -537,6 +539,7 @@ describe("public published content boundary", () => {
           slug: "published",
           title: "Published",
           summary: "A short summary",
+          readingMinutes: 1,
           publishedAt: published.publishedAt.toISOString(),
           author: { name: "Author" },
           taxonomies: [{ type: "TAG", name: "News", slug: "news" }],

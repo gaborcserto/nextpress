@@ -1,3 +1,4 @@
+import { ReaderSessionTracker } from "@/components/public-content/ReaderSession/ReaderSessionTracker";
 import { SiteDateTimeProvider } from "@/lib/i18n/client";
 import { getPublicSiteSettings } from "@/lib/settings/public-site-settings.server";
 import { resolveWebsiteAppearance } from "@/lib/website-appearance";
@@ -22,6 +23,7 @@ export async function PublicWebsiteShell({
   return (
     <Shell siteName={settings.siteName} menus={navigation}>
       <SiteDateTimeProvider settings={settings.dateTime}>
+        <ReaderSessionTracker />
         {children}
       </SiteDateTimeProvider>
     </Shell>

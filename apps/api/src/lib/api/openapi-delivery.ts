@@ -15,6 +15,11 @@ export const deliveryPaths: OpenAPIV3.PathsObject = {};
 for (const [path, result, operationId] of [
   ["public/posts", "PublicPostBatch", "publicPosts"],
   ["public/posts/{slug}", "PublicContent", "publicPost"],
+  [
+    "public/posts/{slug}/adjacent",
+    "PublicPostNeighbours",
+    "publicPostNeighbours",
+  ],
   ["public/pages/{slug}", "PublicContent", "publicPage"],
   ["public/home", "PublicContent", "publicHome"],
   ["public/menus", "PublicMenus", "publicMenus"],

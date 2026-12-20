@@ -2,7 +2,6 @@ import {
   hasCoverImage,
   PostCover,
 } from "@/components/public-content/PostCover";
-import { PostTaxonomies } from "@/components/public-content/PostTaxonomies";
 import { publicContentPath } from "@/lib/content/routes";
 import { LocaleLink as Link, LocalizedDate, UiText } from "@/lib/i18n/client";
 
@@ -10,7 +9,25 @@ import styles from "./MinimalStory.module.css";
 
 import type { PublicPostSummary } from "@/lib/content/public-content.server";
 
-/** Story card used by every Minimal list: a row with a square-cornered image and text. */
+/** Publication date and reading time, as the reference shows them below the summary. */
+function StoryMeta({ post }: { post: PublicPostSummary }) {
+  return (
+    <p className={styles.meta}>
+      <LocalizedDate value={post.publishedAt} />
+      {post.readingMinutes ? (
+        <>
+          {" · "}
+          {post.readingMinutes} <UiText id="posts.minutesRead" />
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+/**
+ * Story card used by every Minimal list. Tags and bylines stay on the article page, as the
+ * reference card does by default; a missing cover gives a text-only card.
+ */
 export function MinimalStory({
   post,
   eager = false,
@@ -50,15 +67,7 @@ export function MinimalStory({
           </Link>
         </Heading>
         {post.summary ? <p className={styles.summary}>{post.summary}</p> : null}
-        <p className={styles.meta}>
-          <LocalizedDate value={post.publishedAt} />
-          {post.author ? (
-            <span className={styles.byline}>
-              <UiText id="posts.by" /> {post.author.name}
-            </span>
-          ) : null}
-        </p>
-        <PostTaxonomies taxonomies={post.taxonomies} />
+        <StoryMeta post={post} />
       </div>
     </article>
   );
@@ -85,8 +94,10 @@ export function MinimalPostCards({ posts }: { posts: PublicPostSummary[] }) {
   );
 }
 
-/** Carousel slide: the same story, presented as a wide image with a short summary. */
+/** Carousel slide: the same story as a wide image beside its category, headline, summary and meta. */
 export function MinimalSlide({ post }: { post: PublicPostSummary }) {
+  const category = post.taxonomies.find(({ type }) => type === "CATEGORY");
+
   return (
     <article className={styles.slide}>
       <PostCover
@@ -97,6 +108,7 @@ export function MinimalSlide({ post }: { post: PublicPostSummary }) {
         className={styles.slideMedia}
       />
       <div className={styles.slideCopy}>
+        {category ? <p className={styles.eyebrow}>{category.name}</p> : null}
         <h2 className={styles.slideTitle}>
           <Link
             className={styles.titleLink}
@@ -105,7 +117,10 @@ export function MinimalSlide({ post }: { post: PublicPostSummary }) {
             {post.title}
           </Link>
         </h2>
-        {post.summary ? <p className={styles.summary}>{post.summary}</p> : null}
+        {post.summary ? (
+          <p className={styles.slideSummary}>{post.summary}</p>
+        ) : null}
+        <StoryMeta post={post} />
       </div>
     </article>
   );
