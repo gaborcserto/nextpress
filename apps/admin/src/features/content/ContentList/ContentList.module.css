@@ -8,6 +8,12 @@
   min-inline-size: 0;
 }
 
+@media (width >= 40rem) {
+  .actions > :last-child {
+    margin-inline-start: auto;
+  }
+}
+
 .table th {
   text-align: start;
 }

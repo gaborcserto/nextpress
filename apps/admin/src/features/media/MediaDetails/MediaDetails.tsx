@@ -477,7 +477,7 @@ function MetadataForm({
           )}
 
           <label className="grid gap-1">
-            {documents ? documentText("caption") : text("caption")}
+            {documents ? documentText("metadataCaption") : text("caption")}
             <textarea
               name="caption"
               className="textarea w-full"

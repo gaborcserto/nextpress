@@ -9,6 +9,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const screenshotDirectory = ".notes/admin-redesign/action-button-regression";
 
 async function signIn(page: Page) {
@@ -26,10 +28,8 @@ async function signIn(page: Page) {
     })
     .toBe(true);
   await page.keyboard.press("Escape");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/, { timeout: 30_000 });
 }

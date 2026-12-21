@@ -1,15 +1,15 @@
 import { ContentRecordSchema } from "@nextpress/shared/api-contracts";
 import { expect, test } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const publicOrigin = "http://localhost:49200";
 const headers = { origin: "http://localhost:49201" };
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/sign-in/);
 });
@@ -173,17 +173,13 @@ test("Settings persist the template accent across published pages and preview", 
   expect((await saveSettings).status()).toBe(200);
 
   const template = page.getByRole("combobox", { name: "Website template" });
-  const variant = page.getByRole("combobox", { name: "Accent colour" });
+  const accents = page.getByRole("group", { name: "Accent colour" });
+  await template.selectOption("minimal");
   await expect(template).toHaveValue("minimal");
-  await expect(variant.locator("option")).toHaveText([
-    "Burnt orange",
-    "Teal",
-    "Plum",
-    "Forest",
-  ]);
+  await expect(accents.getByRole("radio")).toHaveCount(4);
 
-  for (const accent of ["teal", "plum", "burnt-orange"]) {
-    await variant.selectOption(accent);
+  for (const accent of ["Teal", "Plum", "Burnt orange"]) {
+    await accents.getByRole("radio", { name: accent, exact: true }).check();
     await page
       .getByRole("button", { name: "Save changes", exact: true })
       .click();
@@ -191,8 +187,9 @@ test("Settings persist the template accent across published pages and preview", 
       page.getByRole("status").filter({ hasText: "Settings saved." }),
     ).toBeVisible();
     await page.reload();
-    await expect(variant).toHaveValue(accent);
-    await page.getByRole("tab", { name: "General" }).click();
+    await expect(
+      accents.getByRole("radio", { name: accent, exact: true }),
+    ).toBeChecked();
     await expect(siteName).toHaveValue("Appearance testing publication");
 
     const published = await page.context().newPage();

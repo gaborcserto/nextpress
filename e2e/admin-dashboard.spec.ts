@@ -4,9 +4,11 @@ import {
 } from "@nextpress/shared/api-contracts";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const origin = "http://localhost:49201";
 const api = "http://localhost:49202/api/admin/dashboard";
-const password = "Disposable browser passphrase 2026";
+const password = adminPassword;
 const headers = { origin };
 
 test.beforeAll(() => {
@@ -20,10 +22,7 @@ test.beforeAll(() => {
   }
 });
 
-async function signIn(
-  request: APIRequestContext,
-  email = "admin@example.invalid",
-) {
+async function signIn(request: APIRequestContext, email = currentAdminEmail()) {
   const response = await request.post("/api/auth/sign-in/email", {
     headers,
     data: { email, password },

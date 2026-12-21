@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const widths = [1440, 820, 390];
 
 async function measureButton(button: Locator) {
@@ -75,8 +77,8 @@ test("centers Menus Save and Cancel across widths and keeps Save stable while pe
   const auth = await page.request.post("/api/auth/sign-in/email", {
     headers: { origin: "http://localhost:49201" },
     data: {
-      email: "admin@example.invalid",
-      password: "Disposable browser passphrase 2026",
+      email: currentAdminEmail(),
+      password: adminPassword,
     },
   });
   expect(auth.status()).toBe(200);

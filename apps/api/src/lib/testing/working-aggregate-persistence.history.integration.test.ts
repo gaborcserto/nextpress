@@ -113,6 +113,14 @@ describe.skipIf(!url)("Private aggregate restore and reset history", () => {
       ).rejects.toThrow();
       const { loadWorkingAggregate } =
         await import("../services/working-aggregate-persistence.server");
+
+      const restored = await db.pageRevision.findFirstOrThrow({
+        where: { pageId: page.id, note: "RESTORE_LEGACY" },
+      });
+      expect(restored).toMatchObject({
+        authorId: actor.id,
+        title: historical.title,
+      });
       expect(
         (
           await loadWorkingAggregate(db, page.id, actor, {
@@ -120,6 +128,11 @@ describe.skipIf(!url)("Private aggregate restore and reset history", () => {
           })
         ).legacyHistory,
       ).toEqual([
+        {
+          id: restored.id,
+          title: restored.title,
+          createdAt: restored.createdAt.toISOString(),
+        },
         {
           id: historical.id,
           title: historical.title,

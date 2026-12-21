@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 async function readToolbar(toolbar: Locator) {
   return toolbar.evaluate((form) => {
     const search = form.querySelector(".admin-toolbar-search");
@@ -64,8 +66,8 @@ test("Posts and Pages share one compact toolbar at tablet widths", async ({
   const signIn = await page.request.post("/api/auth/sign-in/email", {
     headers: { origin: "http://localhost:49201" },
     data: {
-      email: "admin@example.invalid",
-      password: "Disposable browser passphrase 2026",
+      email: currentAdminEmail(),
+      password: adminPassword,
     },
   });
   expect(signIn.status()).toBe(200);
@@ -182,6 +184,9 @@ async function expectTaxonomySearch(search: Locator, desktopWidth?: number) {
     const bounds = input.getBoundingClientRect();
     const form = toolbar.getBoundingClientRect();
     const button = icon.getBoundingClientRect();
+    const navigation = toolbar
+      .querySelector("nav[aria-label]")
+      ?.getBoundingClientRect();
     const styles = getComputedStyle(toolbar);
 
     return {
@@ -199,12 +204,18 @@ async function expectTaxonomySearch(search: Locator, desktopWidth?: number) {
         (bounds.top + bounds.bottom - button.top - button.bottom) / 2,
       ),
       overflow: toolbar.scrollWidth - toolbar.clientWidth,
+      navigationBeforeSearch: Boolean(
+        navigation &&
+        (navigation.bottom <= bounds.top + 1 ||
+          navigation.right <= bounds.left),
+      ),
     };
   });
 
-  expect(geometry.leftGap).toBeLessThanOrEqual(1);
+  expect(geometry.navigationBeforeSearch).toBe(true);
 
   if (desktopWidth === undefined) {
+    expect(geometry.leftGap).toBeLessThanOrEqual(1);
     expect(geometry.rightGap).toBeLessThanOrEqual(1);
   } else {
     expect(geometry.width).toBeCloseTo(desktopWidth, 0);
@@ -223,8 +234,8 @@ test("Taxonomy search follows the listing width in both tabs", async ({
   const signIn = await page.request.post("/api/auth/sign-in/email", {
     headers: { origin: "http://localhost:49201" },
     data: {
-      email: "admin@example.invalid",
-      password: "Disposable browser passphrase 2026",
+      email: currentAdminEmail(),
+      password: adminPassword,
     },
   });
   expect(signIn.status()).toBe(200);

@@ -9,6 +9,8 @@ import { OAUTH_PROVIDERS } from "@nextpress/shared/oauth-providers";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const web = "http://localhost:49200";
 const api = "http://localhost:49202";
 const headers = {
@@ -18,10 +20,8 @@ const headers = {
 
 async function signIn(page: Page) {
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/sign-in/, { timeout: 30_000 });
 }

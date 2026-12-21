@@ -1,4 +1,8 @@
-async function expireFixtureSession() {
+async function expireFixtureSession(email: string | undefined) {
+  if (!email) {
+    throw new Error("Session expiry requires the identity email");
+  }
+
   const url = new URL(process.env.DATABASE_URL ?? "");
 
   if (
@@ -13,7 +17,7 @@ async function expireFixtureSession() {
 
   try {
     await prisma.session.updateMany({
-      where: { user: { email: "admin@example.invalid" } },
+      where: { user: { email } },
       data: { expires: new Date(0) },
     });
   } finally {
@@ -21,7 +25,7 @@ async function expireFixtureSession() {
   }
 }
 
-expireFixtureSession().catch(() => {
+expireFixtureSession(process.argv[2]).catch(() => {
   console.error("Disposable session expiry fixture failed");
   process.exitCode = 1;
 });

@@ -5,6 +5,8 @@ import {
 } from "@nextpress/shared/api-contracts";
 import { expect, test, type Page } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const adminHeaders = {
   origin: "http://localhost:49201",
   "content-type": "application/json",
@@ -12,10 +14,8 @@ const adminHeaders = {
 
 async function signIn(page: Page) {
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/sign-in/, { timeout: 30_000 });
 }
@@ -66,6 +66,8 @@ async function ensurePublishedHomepage(page: Page) {
 
     expect(published.status()).toBe(200);
   }
+
+  return homepage.title;
 }
 
 test("persists a nested Group relationship on the assigned Header", async ({
@@ -74,7 +76,7 @@ test("persists a nested Group relationship on the assigned Header", async ({
   test.setTimeout(90_000);
 
   await signIn(page);
-  await ensurePublishedHomepage(page);
+  const homepageTitle = await ensurePublishedHomepage(page);
   await page.goto("/admin/settings/menus");
   await expect(
     page.getByRole("heading", { name: "Menus", exact: true }),
@@ -85,7 +87,7 @@ test("persists a nested Group relationship on the assigned Header", async ({
     .filter({ has: page.getByRole("heading", { name: "Add menu items" }) });
   const homepageOption = addItems
     .locator("label")
-    .filter({ hasText: "Published Homepage fixture" });
+    .filter({ hasText: homepageTitle });
   await expect(homepageOption.getByText("System page")).toBeVisible();
   await expect(
     homepageOption.getByText("Published", { exact: true }),
@@ -93,13 +95,13 @@ test("persists a nested Group relationship on the assigned Header", async ({
   await homepageOption.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Add selected", exact: true }).click();
 
-  const homepageRow = page.locator("li[data-menu-item-id]").filter({
+  const homepageRow = page.locator("li[data-sortable-id]").filter({
     has: page.getByRole("heading", {
-      name: "Published Homepage fixture",
+      name: homepageTitle,
       exact: true,
     }),
   });
-  await expect(homepageRow).toContainText("Published Homepage fixture");
+  await expect(homepageRow).toContainText(homepageTitle);
 
   const addGroup = page.getByRole("button", { name: "Group", exact: true });
   await addGroup.click();
@@ -134,7 +136,7 @@ test("persists a nested Group relationship on the assigned Header", async ({
     }),
   });
 
-  const parentId = await parentRows.last().getAttribute("data-menu-item-id");
+  const parentId = await parentRows.last().getAttribute("data-sortable-id");
 
   if (!parentId) {
     throw new Error("Expected the parent group to have a menu item ID");
@@ -174,13 +176,15 @@ test("saves Header reordering, visibility, removal and replacement", async ({
     page.getByRole("heading", { name: "Menus", exact: true }),
   ).toBeVisible();
 
-  const header = page.locator("li[data-menu-item-id]");
+  const header = page.locator("li[data-sortable-id]");
   await expect(header).not.toHaveCount(0);
   const originalOrder = await header.evaluateAll((rows) =>
-    rows.map((row) => row.getAttribute("data-menu-item-id")),
+    rows.map((row) => row.getAttribute("data-sortable-id")),
   );
-  await header.first().locator("summary").click();
-  await header.first().getByRole("button", { name: "Move down" }).click();
+  await header
+    .first()
+    .getByRole("button", { name: "Drag menu item to reorder" })
+    .press("ArrowDown");
   const save = page.getByRole("button", { name: "Save", exact: true });
   const reorderResponse = page.waitForResponse(
     (response) =>
@@ -192,7 +196,7 @@ test("saves Header reordering, visibility, removal and replacement", async ({
   await expect(page.getByText("Menu saved.")).toBeVisible();
   await page.reload();
   const reorderedIds = await header.evaluateAll((rows) =>
-    rows.map((row) => row.getAttribute("data-menu-item-id")),
+    rows.map((row) => row.getAttribute("data-sortable-id")),
   );
   expect(reorderedIds).not.toEqual(originalOrder);
 
@@ -207,7 +211,7 @@ test("saves Header reordering, visibility, removal and replacement", async ({
     .getByRole("checkbox")
     .check();
   await page.getByRole("button", { name: "Add selected", exact: true }).click();
-  const contactRow = page.locator("li[data-menu-item-id]").filter({
+  const contactRow = page.locator("li[data-sortable-id]").filter({
     has: page.getByRole("heading", { name: "Contact", exact: true }),
   });
   const contactDisclosure = contactRow.locator("details");
@@ -218,7 +222,7 @@ test("saves Header reordering, visibility, removal and replacement", async ({
   await expect(
     page.getByRole("heading", { name: "Contact", exact: true }),
   ).toBeVisible();
-  const contactAfterReload = page.locator("li[data-menu-item-id]").filter({
+  const contactAfterReload = page.locator("li[data-sortable-id]").filter({
     has: page.getByRole("heading", { name: "Contact", exact: true }),
   });
   await expect(
@@ -267,7 +271,7 @@ test("saves Header reordering, visibility, removal and replacement", async ({
     contactAfterReload.getByRole("button", { name: "Show menu item" }),
   ).toBeVisible();
 
-  const removeContact = page.locator("li[data-menu-item-id]").filter({
+  const removeContact = page.locator("li[data-sortable-id]").filter({
     has: page.getByRole("heading", { name: "Contact", exact: true }),
   });
   await removeContact.locator("summary").click();
@@ -279,7 +283,7 @@ test("saves Header reordering, visibility, removal and replacement", async ({
     page.getByRole("heading", { name: "Contact", exact: true }),
   ).toHaveCount(0);
 
-  const removeExisting = page.locator("li[data-menu-item-id]").filter({
+  const removeExisting = page.locator("li[data-sortable-id]").filter({
     has: page.getByRole("heading", { name: "About NextPress", exact: true }),
   });
   await removeExisting.locator("summary").click();
@@ -292,9 +296,7 @@ test("saves Header reordering, visibility, removal and replacement", async ({
     .check();
   await page.getByRole("button", { name: "Add selected", exact: true }).click();
 
-  await expect(page.locator("li[data-menu-item-id]")).toHaveCount(
-    originalCount,
-  );
+  await expect(page.locator("li[data-sortable-id]")).toHaveCount(originalCount);
   await save.click();
   await expect(page.getByText("Menu saved.")).toBeVisible();
   await expect(

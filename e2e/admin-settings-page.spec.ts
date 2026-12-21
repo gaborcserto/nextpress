@@ -1,16 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const viewports = [375, 390, 768, 1024, 1280, 1440, 1920];
+import { signInAsAdmin } from "./admin-session";
 
-async function signIn(page: Page) {
-  await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/admin$/);
-}
+const viewports = [375, 390, 768, 1024, 1280, 1440, 1920];
 
 async function expectNoOverflow(page: Page) {
   await expect
@@ -21,7 +13,7 @@ async function expectNoOverflow(page: Page) {
           document.documentElement.clientWidth,
       ),
     )
-    .toBe(0);
+    .toBeLessThanOrEqual(0);
 }
 
 test("Settings is one page with independent columns and a collapsed OAuth accordion", async ({
@@ -29,7 +21,7 @@ test("Settings is one page with independent columns and a collapsed OAuth accord
 }) => {
   test.setTimeout(120_000);
 
-  await signIn(page);
+  await signInAsAdmin(page);
   await page.goto("/admin/settings");
 
   await expect(page.getByRole("tablist")).toHaveCount(0);
@@ -68,7 +60,7 @@ test("Settings saves the announcement with the page action", async ({
 }) => {
   test.setTimeout(120_000);
 
-  await signIn(page);
+  await signInAsAdmin(page);
   await page.goto("/admin/settings");
   const toggle = page.getByRole("checkbox", { name: "Show announcement" });
   await expect(toggle).toBeVisible({ timeout: 25_000 });

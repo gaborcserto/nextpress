@@ -5,6 +5,8 @@
 } from "@nextpress/shared/api-contracts";
 import { expect, test, type Page } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const headers = {
   origin: "http://localhost:49201",
   "content-type": "application/json",
@@ -12,10 +14,8 @@ const headers = {
 
 async function signIn(page: Page) {
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/, { timeout: 30_000 });
 }
@@ -32,7 +32,7 @@ async function enterWallTime(page: Page, date: string, time: string) {
 
 test.use({ locale: "en-US", timezoneId: "America/New_York" });
 
-test("renders and schedules in the configured site timezone", async ({
+test("@critical renders and schedules in the configured site timezone", async ({
   page,
   browser,
 }) => {
@@ -153,17 +153,21 @@ test("renders and schedules in the configured site timezone", async ({
       try {
         const mobilePage = await mobile.newPage();
         await mobilePage.goto(`/admin/posts/${id}`);
-        await mobilePage.getByRole("button", { name: /^Theme:/ }).click();
         await mobilePage
-          .getByRole("menuitemradio", { name: "Dark", exact: true })
+          .getByRole("button", { name: /^Téma:/ })
+          .click({ timeout: 15_000 });
+        await mobilePage
+          .getByRole("menuitemradio", { name: "Sötét", exact: true })
           .click();
         await expect(mobilePage.locator("html")).toHaveAttribute(
           "data-theme",
           "dark",
         );
         await expect(
-          mobilePage.getByLabel("Közzététel időpontja", { exact: true }),
-        ).toHaveValue("14:30");
+          mobilePage.getByLabel("Közzététel dátuma és időpontja", {
+            exact: true,
+          }),
+        ).toHaveValue(/14:30$/);
         await mobilePage
           .getByRole("button", { name: "Naptár megnyitása" })
           .click();

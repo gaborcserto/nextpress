@@ -213,11 +213,14 @@
 /* Mobile: full-screen, centred navigation below the bar. */
 @media (max-width: 1000px) {
   .bar {
+    --target-touch: 44px;
+
     width: calc(100% - 40px);
     min-block-size: 60px;
   }
 
   .brand {
+    flex: 1 1 0;
     font-size: 25px;
     overflow: hidden;
   }
@@ -225,7 +228,13 @@
   /* One row as in the reference: wordmark, then tools and the navigation toggle at the trailing edge. */
   .tools {
     order: 2;
+    flex-shrink: 0;
     margin-inline-start: auto;
+  }
+
+  .tools > :last-child > button {
+    inline-size: 44px;
+    block-size: 44px;
   }
 
   .bar [data-site-navigation-toggle] {

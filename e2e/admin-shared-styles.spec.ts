@@ -1,11 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 async function signIn(page: Page) {
   const response = await page.request.post("/api/auth/sign-in/email", {
     headers: { origin: "http://localhost:49201" },
     data: {
-      email: "admin@example.invalid",
-      password: "Disposable browser passphrase 2026",
+      email: currentAdminEmail(),
+      password: adminPassword,
     },
   });
 

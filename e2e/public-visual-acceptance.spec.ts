@@ -1,9 +1,16 @@
+import {
+  ContentRecordSchema,
+  EditorialPageSchema,
+  HomepageSelectionSchema,
+} from "@nextpress/shared/api-contracts";
+import { DEFAULT_HOMEPAGE_SETTINGS } from "@nextpress/shared/homepage-settings";
 import { OAUTH_PROVIDERS } from "@nextpress/shared/oauth-providers";
 import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
 import {
   acceptanceGalleryImages,
   acceptanceGalleryIntro,
@@ -24,7 +31,7 @@ import {
 
 const origin = "http://localhost:49201";
 const web = "http://localhost:49200";
-const password = "Disposable browser passphrase 2026";
+const password = adminPassword;
 const headers = { origin, "content-type": "application/json" };
 const outputDirectory = path.resolve(
   ".notes",
@@ -35,12 +42,10 @@ const outputDirectory = path.resolve(
 const widths = [360, 390, 768, 1024, 1280, 1440];
 
 const templateSettings = {
-  minimal: { accent: "burnt-orange", showCarousel: true, showSidebar: true },
+  minimal: { accent: "burnt-orange", showSidebar: true },
   magazine: {
     accent: "blue",
-    showCarousel: true,
     showSidebar: true,
-    featuredLayout: "lead",
   },
 } as const;
 
@@ -64,13 +69,53 @@ async function signIn(page: Page) {
   // Firefox and WebKit can fill and submit before the dev-server form is hydrated, and hydration
   // then clears the fields. Fill and submit inside the retry so each attempt starts from a hydrated form.
   await expect(async () => {
-    await page
-      .getByLabel("Email", { exact: true })
-      .fill("admin@example.invalid");
+    await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL(/\/admin$/, { timeout: 5_000 });
   }).toPass({ timeout: 60_000 });
+}
+
+async function setFeaturedLayout(page: Page, layout: "balanced" | "briefs") {
+  const selectionResponse = await page.request.get(
+    "/api/pages?select=homepage",
+  );
+  expect(selectionResponse.status()).toBe(200);
+  let id = HomepageSelectionSchema.parse(await selectionResponse.json()).id;
+
+  if (!id) {
+    const created = await page.request.post("/api/pages", {
+      headers,
+      data: {
+        type: "PAGE",
+        status: "DRAFT",
+        layout: "HOME",
+        slug: "acceptance-home",
+        title: "Home",
+        tagIds: [],
+      },
+    });
+    expect(created.status()).toBe(201);
+    id = ContentRecordSchema.parse(await created.json()).id;
+  }
+
+  const detail = await page.request.get(`/api/pages/${id}`);
+  expect(detail.status()).toBe(200);
+  const current = EditorialPageSchema.parse((await detail.json()).item);
+  const composition = current.homepageComposition ?? DEFAULT_HOMEPAGE_SETTINGS;
+
+  const saved = await page.request.put(`/api/pages/${id}`, {
+    headers,
+    data: {
+      expectedVersion: current.workingVersion,
+      status: "PUBLISHED",
+      homepageComposition: {
+        ...composition,
+        featured: { ...composition.featured, layout },
+      },
+    },
+  });
+  expect(saved.status(), `set featured layout ${layout}`).toBe(200);
 }
 
 function richDocument(blocks: unknown[]) {
@@ -123,7 +168,7 @@ function postContent(
   return richDocument(blocks);
 }
 
-test.describe.serial("public visual acceptance", () => {
+test.describe.serial("@visual public visual acceptance", () => {
   test("seeds representative publication content", async ({ page }) => {
     test.setTimeout(240_000);
     await signIn(page);
@@ -394,6 +439,7 @@ test.describe.serial("public visual acceptance", () => {
     const outputs: string[] = [];
 
     for (const layout of ["balanced", "briefs"] as const) {
+      await setFeaturedLayout(page, layout);
       const response = await page.request.put(
         "/api/admin/settings/appearance",
         {
@@ -401,13 +447,7 @@ test.describe.serial("public visual acceptance", () => {
           data: {
             websiteTemplate: "magazine",
             colorMode: "system",
-            templateSettings: {
-              ...templateSettings,
-              magazine: {
-                ...templateSettings.magazine,
-                featuredLayout: layout,
-              },
-            },
+            templateSettings,
           },
         },
       );

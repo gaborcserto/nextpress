@@ -5,11 +5,13 @@ import { RevisionRecordSchema } from "@nextpress/shared/revisions";
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const headers = {
   origin: "http://localhost:49201",
   "content-type": "application/json",
 };
-const password = "Disposable browser passphrase 2026";
+const password = adminPassword;
 test.beforeAll(() => {
   const url = new URL(process.env.DATABASE_URL ?? "");
 
@@ -22,7 +24,7 @@ test.beforeAll(() => {
   }
 });
 
-test("author ownership, publishing rights and direct revision authorization", async ({
+test("@critical author ownership, publishing rights and direct revision authorization", async ({
   playwright,
 }) => {
   const admin = await playwright.request.newContext({
@@ -38,7 +40,7 @@ test("author ownership, publishing rights and direct revision authorization", as
       (
         await admin.post("/api/auth/sign-in/email", {
           headers,
-          data: { email: "admin@example.invalid", password },
+          data: { email: currentAdminEmail(), password },
         })
       ).status(),
     ).toBe(200);
@@ -277,17 +279,21 @@ test("author ownership, publishing rights and direct revision authorization", as
   }
 });
 
-test("expired database session cannot authenticate an admin browser", async ({
+test("@critical expired database session cannot authenticate an admin browser", async ({
   page,
 }) => {
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/sign-in/);
   execFileSync(
     process.execPath,
-    ["node_modules/tsx/dist/cli.mjs", "e2e/expire-session.ts"],
+    [
+      "node_modules/tsx/dist/cli.mjs",
+      "e2e/expire-session.ts",
+      currentAdminEmail(),
+    ],
     { stdio: "inherit", timeout: 30_000 },
   );
   await page.goto("/admin");

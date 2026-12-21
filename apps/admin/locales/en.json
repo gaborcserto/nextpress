@@ -180,6 +180,7 @@
   "documents.search": "Search documents",
   "documents.details": "Document details",
   "documents.caption": "Display title",
+  "documents.metadataCaption": "Caption",
   "documents.id": "Document ID",
   "documents.url": "Document reference",
   "documents.imageType": "Document type",

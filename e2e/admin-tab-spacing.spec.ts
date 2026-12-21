@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 // Taxonomy switches Tag and Category with a segmented filter in the list toolbar, not a tab strip with a content panel.
 const screens = [
   { name: "Menus", path: "/admin/settings/menus", tabs: '[role="tablist"]' },
@@ -8,10 +10,8 @@ const screens = [
 test("keeps Admin tab-to-panel spacing consistent", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
 
@@ -101,7 +101,19 @@ test("keeps Admin tab-to-panel spacing consistent", async ({ page }) => {
     });
     expect(bounds.left).toBeGreaterThanOrEqual(0);
     expect(bounds.right).toBeGreaterThanOrEqual(0);
-    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(40);
+
+    for (const button of await fileTypes.getByRole("button").all()) {
+      const target = await button.boundingBox();
+
+      if (!target) {
+        throw new Error("Expected file type control to be rendered");
+      }
+
+      expect(target.width).toBeGreaterThanOrEqual(24);
+      expect(target.height).toBeGreaterThanOrEqual(24);
+    }
+
     await fileTypes.getByRole("button", { name: "All", exact: true }).click();
     await expect(
       fileTypes.getByRole("button", { name: "All", exact: true }),

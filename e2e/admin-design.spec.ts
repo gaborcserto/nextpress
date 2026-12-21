@@ -7,6 +7,8 @@ import {
   type TestInfo,
 } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const screenshotDirectory = ".notes/admin-redesign/screenshots-post-ds-01j1";
 const widths = [320, 390, 768, 1023, 1024, 1280, 1440, 1920];
 const screens = [
@@ -39,10 +41,8 @@ async function signIn(page: Page) {
   await page.keyboard.press("Escape");
   await expect(themeTrigger).toHaveAttribute("aria-expanded", "false");
 
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/, { timeout: 30_000 });
   await expect(
@@ -1060,11 +1060,11 @@ test("mobile overlays and native confirmation support keyboard dismissal and res
     await revisionsLink.click();
     await expect(page).toHaveURL(/\/revisions$/);
     await expect(
-      page.getByText("No saved revisions yet", { exact: true }),
-    ).toBeVisible();
+      page.getByRole("radio", { name: `Select revision 0: ${fixtureTitle}` }),
+    ).toBeChecked();
     await selectTheme(page, "Light");
     await page.setViewportSize({ width: 1280, height: 900 });
-    await screenshot(page, "revisions-empty-light-1280");
+    await screenshot(page, "revisions-initial-light-1280");
     await expect(
       page.getByText(fixtureTitle, { exact: true }).first(),
     ).toBeVisible();

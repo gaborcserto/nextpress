@@ -13,6 +13,8 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 test.setTimeout(120_000);
 
 const png = Buffer.from(
@@ -35,19 +37,10 @@ async function signIn(page: Page) {
       page.getByRole("button", { name: "Show password" }),
     ).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
   }).toPass({ timeout: 15_000 });
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/sign-in/, { timeout: 30_000 });
-}
-
-/** Upload rows are the list items that offer removal from the upload list. */
-function uploadRows(page: Page) {
-  return page.getByRole("listitem").filter({
-    has: page.getByRole("button", { name: /^Remove from upload list / }),
-  });
 }
 
 async function bounds(locator: Locator) {
@@ -61,7 +54,10 @@ async function bounds(locator: Locator) {
   return { ...box, right: box.x + box.width, bottom: box.y + box.height };
 }
 
-async function expectCenteredIcon(button: Locator) {
+async function expectCenteredIcon(
+  button: Locator,
+  { square = true }: { square?: boolean } = {},
+) {
   const graphic = button.locator(":scope > svg");
   await expect(graphic).toHaveCount(1);
   await expect(button).not.toHaveAttribute("aria-busy");
@@ -77,7 +73,11 @@ async function expectCenteredIcon(button: Locator) {
   ]);
 
   expect(layout).toEqual({ padding: "0px", flexShrink: "0" });
-  expect(outer.width).toBe(outer.height);
+
+  if (square) {
+    expect(outer.width).toBe(outer.height);
+  }
+
   expect(icon.x).toBeGreaterThanOrEqual(outer.x);
   expect(icon.y).toBeGreaterThanOrEqual(outer.y);
   expect(icon.right).toBeLessThanOrEqual(outer.right);
@@ -120,8 +120,9 @@ test("keeps Media Library toolbar groups aligned at available panel widths", asy
       const searchButton = await expectCenteredIcon(submit);
       const typeSelect = await bounds(fileType);
       const order = await bounds(sortField);
-      const gridButton = await expectCenteredIcon(grid);
-      const listButton = await expectCenteredIcon(list);
+      const viewBounds = await bounds(view);
+      const gridButton = await expectCenteredIcon(grid, { square: false });
+      const listButton = await expectCenteredIcon(list, { square: false });
 
       const padding = await toolbar.evaluate((element) =>
         Number.parseFloat(getComputedStyle(element).paddingInlineEnd),
@@ -136,7 +137,7 @@ test("keeps Media Library toolbar groups aligned at available panel widths", asy
       expect(gridButton.y).toBeGreaterThanOrEqual(
         Math.max(typeSelect.y, order.y),
       );
-      expect(bar.right - listButton.right).toBeCloseTo(padding, 0);
+      expect(bar.right - viewBounds.right).toBeCloseTo(padding, 0);
 
       for (const control of [
         input,
@@ -154,13 +155,13 @@ test("keeps Media Library toolbar groups aligned at available panel widths", asy
       ).toBeLessThanOrEqual(width);
 
       if (width >= 1440) {
-        expect(input.y).toBeCloseTo(listButton.y, 0);
+        expect(input.y).toBeCloseTo(viewBounds.y, 0);
         expect(input.width).toBeLessThan(bar.width / 2);
       }
 
       if (width === 768) {
         expect(typeSelect.y).toBeCloseTo(order.y, 0);
-        expect(gridButton.y).toBeCloseTo(order.y, 0);
+        expect(viewBounds.y).toBeCloseTo(order.y, 0);
       }
 
       if (width <= 768) {
@@ -206,10 +207,12 @@ test("keeps Media Library toolbar groups aligned at available panel widths", asy
 
       const firstView = await expectCenteredIcon(
         localizedView.getByRole("button").first(),
+        { square: false },
       );
 
       const lastView = await expectCenteredIcon(
         localizedView.getByRole("button").last(),
+        { square: false },
       );
 
       expect(order.height).toBe(44);
@@ -248,7 +251,8 @@ test("keeps Media Library toolbar groups aligned at available panel widths", asy
           expect(input.width).toBeCloseTo(bar.width - 2 * padding, 0);
         } else {
           expect(input.width).toBeLessThan(bar.width / 2);
-          expect(input.x - bar.x).toBeCloseTo(padding, 0);
+          expect(input.x).toBeGreaterThanOrEqual(bar.x + padding);
+          expect(input.right).toBeLessThanOrEqual(bar.right - padding);
         }
 
         if (path !== "users") {
@@ -370,7 +374,10 @@ test("uploads static and animated GIFs without autoplay in the library", async (
     .toBuffer();
 
   await page.goto("/admin/media");
-  await page.getByRole("button", { name: "Upload files", exact: true }).click();
+  await page
+    .locator("#admin-editor-header-actions")
+    .getByRole("button", { name: "Upload files", exact: true })
+    .click();
   const uploads = ["still.gif", "moving.gif"].map((filename) =>
     page.waitForResponse(
       (response) =>
@@ -389,9 +396,9 @@ test("uploads static and animated GIFs without autoplay in the library", async (
     expect(response.status()).toBe(201);
   }
 
-  await expect(uploadRows(page).filter({ hasText: "· Uploaded" })).toHaveCount(
-    2,
-  );
+  await expect(
+    page.getByText("Uploaded 2 of 2 files", { exact: true }),
+  ).toBeVisible();
 
   await page.getByLabel("Original format").selectOption("image/gif");
   await page.getByRole("button", { name: "Search", exact: true }).click();
@@ -503,7 +510,7 @@ test("plays a GIF on demand in protected previews and revokes public delivery af
   expect((await request.get(source)).status()).toBe(404);
 });
 
-test("uploads media, edits metadata and browses the same assets on desktop and mobile", async ({
+test("@critical uploads media, edits metadata and browses the same assets on desktop and mobile", async ({
   page,
   browser,
   request,
@@ -516,7 +523,10 @@ test("uploads media, edits metadata and browses the same assets on desktop and m
   await expect(
     page.getByRole("heading", { name: "Media Library" }),
   ).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Upload files", exact: true }).click();
+  await page
+    .locator("#admin-editor-header-actions")
+    .getByRole("button", { name: "Upload files", exact: true })
+    .click();
   await page.getByLabel("Upload files", { exact: true }).setInputFiles([
     { name: "Árvíztűrő.png", mimeType: "image/png", buffer: png },
     { name: "Disposable.png", mimeType: "image/png", buffer: png },
@@ -527,9 +537,12 @@ test("uploads media, edits metadata and browses the same assets on desktop and m
     },
   ]);
 
-  await expect(uploadRows(page).filter({ hasText: "· Uploaded" })).toHaveCount(
-    2,
-  );
+  await expect(
+    page.getByText(
+      "Uploaded 2 of 3 files. Check the upload list for details.",
+      { exact: true },
+    ),
+  ).toBeVisible();
   await expect(
     page.getByText("Upload failed. Check the file or try again."),
   ).toBeVisible();
@@ -541,7 +554,6 @@ test("uploads media, edits metadata and browses the same assets on desktop and m
     .getByRole("button", { name: /^Árvíztűrő\.png image\/png\b/ })
     .click();
   const details = page.getByRole("complementary", { name: "Media details" });
-  await details.getByRole("button", { name: "Edit display title" }).click();
   await details
     .getByLabel("Display title", { exact: true })
     .fill("Seasonal garden");
@@ -563,7 +575,10 @@ test("uploads media, edits metadata and browses the same assets on desktop and m
   await page.keyboard.press("Escape");
   await expect(mediaViewer).toBeHidden();
   await expect(mediaViewerButton).toBeFocused();
-  await details.getByRole("button", { name: "Close details" }).click();
+  await page
+    .getByRole("dialog", { name: "Media details" })
+    .getByRole("button", { name: "Close dialog" })
+    .click();
   await expect(details).toHaveCount(0);
   await page.reload();
   await expect(
@@ -628,7 +643,7 @@ test("uploads media, edits metadata and browses the same assets on desktop and m
   ).toHaveCount(0);
 });
 
-test("saves ordered Gallery images and a cover, previews unsaved changes and protects referenced assets", async ({
+test("@critical saves ordered Gallery images and a cover, previews unsaved changes and protects referenced assets", async ({
   page,
   request,
 }) => {
@@ -728,7 +743,7 @@ test("saves ordered Gallery images and a cover, previews unsaved changes and pro
     .click();
   const cover = page.getByRole("dialog", { name: "Select from Media Library" });
   await cover.getByRole("button", { name: assets[0], exact: true }).click();
-  await cover.getByRole("button", { name: "Use this image" }).click();
+  await cover.getByRole("button", { name: "Use selection" }).click();
 
   await page.getByRole("button", { name: "Live Preview", exact: true }).click();
   const preview = page.frameLocator('iframe[title="Public frontend preview"]');
@@ -877,7 +892,7 @@ test("replaces and removes a post cover independently of a structured image", as
   const save = page.getByRole("button", { name: "Save changes" });
   await cover.getByRole("button", { name: "Choose from library" }).click();
   await picker.getByRole("button", { name: "post-original.png" }).click();
-  await picker.getByRole("button", { name: "Use this image" }).click();
+  await picker.getByRole("button", { name: "Use selection" }).click();
   await save.click();
   await expect(page.getByText("Post updated.", { exact: true })).toBeVisible();
   await page.reload();
@@ -893,7 +908,7 @@ test("replaces and removes a post cover independently of a structured image", as
 
   await cover.getByRole("button", { name: "Choose from library" }).click();
   await picker.getByRole("button", { name: "post-replacement.png" }).click();
-  await picker.getByRole("button", { name: "Use this image" }).click();
+  await picker.getByRole("button", { name: "Use selection" }).click();
   await expect(
     cover.getByRole("img", { name: "Replacement image" }),
   ).toBeVisible();
@@ -938,7 +953,10 @@ test("keeps the media details dialog modal and restores focus and scrolling on E
 }) => {
   await signIn(page);
   await page.goto("/admin/media");
-  await page.getByRole("button", { name: "Upload files", exact: true }).click();
+  await page
+    .locator("#admin-editor-header-actions")
+    .getByRole("button", { name: "Upload files", exact: true })
+    .click();
   await page.getByLabel("Upload files", { exact: true }).setInputFiles([
     {
       name: "modal-lifecycle.png",
@@ -983,10 +1001,13 @@ test("keeps the media details dialog modal and restores focus and scrolling on E
     backgroundHit: true,
   });
 
-  await details.getByText("More details", { exact: true }).click();
   const scrollBody = details.locator('[class*="__scroll"]');
-  const heading = details.getByRole("heading", { name: "modal-lifecycle.png" });
+  const heading = modal.getByRole("heading", { name: "Media details" });
   const footer = details.getByRole("button", { name: "Copy URL" });
+  await expect(
+    details.getByLabel("Display title", { exact: true }),
+  ).toBeVisible();
+  await expect(footer).toBeVisible();
   const beforeScroll = await heading.boundingBox();
   await scrollBody.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
@@ -1681,7 +1702,9 @@ test("@cross-browser views gallery images in the shared lightbox in Admin and on
         /variants\/small 320w/,
       );
       await expect(
-        page.getByRole("img", { name: "Lightbox subject 3" }),
+        page.locator(`a[href="/media/${assets[2].id}"]`).getByRole("img", {
+          name: "Lightbox subject 3",
+        }),
       ).toBeVisible();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),

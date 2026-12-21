@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
 import { developmentPages } from "../packages/db/prisma/development-content";
 
 const headers = { origin: "http://localhost:49201" };
@@ -16,7 +17,7 @@ test.beforeAll(() => {
   }
 });
 
-test("upgraded legacy pages and posts open and save without composition or revisions", async ({
+test("@critical upgraded legacy pages and posts retain content and record attributed saves", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -25,8 +26,8 @@ test("upgraded legacy pages and posts open and save without composition or revis
       await page.request.post("/api/auth/sign-in/email", {
         headers,
         data: {
-          email: "admin@example.invalid",
-          password: "Disposable browser passphrase 2026",
+          email: currentAdminEmail(),
+          password: adminPassword,
         },
       })
     ).status(),
@@ -115,7 +116,13 @@ test("upgraded legacy pages and posts open and save without composition or revis
     );
     expect(await unchangedRevisions.json()).toMatchObject({
       version: 1,
-      revisions: [],
+      revisions: [
+        expect.objectContaining({
+          title,
+          note: "UPDATE",
+          authorId: expect.any(String),
+        }),
+      ],
       current: { pageDocument: null },
     });
   }

@@ -17,7 +17,7 @@ let create: typeof import("./pageRepo").createPageWithTags;
 let update: typeof import("./pageRepo").updatePageWithTags;
 const suffix = randomUUID();
 const slug = `transaction-${suffix}`;
-const actor = { id: "unused", role: "ADMIN" as const };
+const actor = { id: `content-actor-${suffix}`, role: "ADMIN" as const };
 describe.skipIf(!testUrl)("isolated content aggregate transactions", () => {
   beforeAll(async () => {
     const expectedName = disposableDatabaseName(
@@ -28,6 +28,9 @@ describe.skipIf(!testUrl)("isolated content aggregate transactions", () => {
     const candidate = (await import("@nextpress/db/src/client")).prisma;
     await verifyDisposableDatabase(expectedName, candidate);
     db = candidate;
+    await db.user.create({
+      data: { id: actor.id, name: "Content test actor" },
+    });
     ({ createPageWithTags: create, updatePageWithTags: update } =
       await import("./pageRepo"));
   });
@@ -45,6 +48,7 @@ describe.skipIf(!testUrl)("isolated content aggregate transactions", () => {
     await db.page.deleteMany({ where: { slug: { startsWith: slug } } });
     await db.media.deleteMany({ where: { id: { startsWith: slug } } });
     await db.taxonomy.deleteMany({ where: { slug: { startsWith: slug } } });
+    await db.user.deleteMany({ where: { id: actor.id } });
     await db.$disconnect();
   });
 
@@ -822,6 +826,9 @@ describe.skipIf(!testUrl)("isolated content aggregate transactions", () => {
         workingVersion: 1,
         title: "Edited",
       });
+      expect(
+        await db.pageRevision.findMany({ where: { pageId: historical.id } }),
+      ).toMatchObject([{ authorId: actor.id, title: "Edited" }]);
 
       const { GET: detail } =
         type === "PAGE"
@@ -1029,6 +1036,15 @@ describe.skipIf(!testUrl)("isolated content aggregate transactions", () => {
         expect(
           await db.pageOnTaxonomy.findMany({ where: { pageId: page.id } }),
         ).toEqual([{ pageId: page.id, taxonomyId: category.id }]);
+        expect(
+          await db.pageRevision.findMany({
+            where: { pageId: page.id },
+            orderBy: { workingVersion: "asc" },
+          }),
+        ).toMatchObject([
+          { authorId: user.id, title: "Before" },
+          { authorId: actor.id, title: "Committed" },
+        ]);
         await expect(create(input, [tag.id], actor)).rejects.toThrow(
           "Slug already exists",
         );

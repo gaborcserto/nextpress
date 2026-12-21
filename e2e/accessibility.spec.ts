@@ -3,6 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const adminOrigin = "http://localhost:49201";
 const publicOrigin = "http://localhost:49200";
 const headers = { origin: adminOrigin };
@@ -32,10 +34,8 @@ async function signIn(page: Page) {
   });
   await expect(signInButton).toBeVisible();
   await expect(signInButton).toBeEnabled();
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await signInButton.click();
   await expect(page).toHaveURL(/\/admin$/, { timeout: 30_000 });
   await expect(
@@ -74,7 +74,7 @@ async function expectNoAxeViolations(page: Page, name: string) {
   expect(violations, `${name}: ${JSON.stringify(violations)}`).toEqual([]);
 }
 
-test("representative Admin dashboard and create-user dialog pass axe", async ({
+test("@critical representative Admin dashboard and create-user dialog pass axe", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -120,7 +120,7 @@ test("representative Admin dashboard and create-user dialog pass axe", async ({
     ),
   ).toBe(true);
   await expect(email).toBeFocused();
-  await email.fill("admin@example.invalid");
+  await email.fill(currentAdminEmail());
   await dialog
     .getByRole("button", { name: "Create user", exact: true })
     .click();
@@ -132,7 +132,7 @@ test("representative Admin dashboard and create-user dialog pass axe", async ({
   await expect(page.getByRole("button", { name: "Add user" })).toBeFocused();
 });
 
-test("Public template home pages pass axe after hydration", async ({
+test("@critical Public template home pages pass axe after hydration", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -160,7 +160,12 @@ test("Public template home pages pass axe after hydration", async ({
         await page.evaluate(() => document.fonts.ready);
         await expect(page.getByRole("main")).toBeVisible();
         await expect(
-          page.getByRole("heading", { name: "Latest from the publication" }),
+          page.getByRole("heading", {
+            name:
+              template === "minimal"
+                ? "Latest from the publication"
+                : "Featured stories",
+          }),
         ).toBeVisible();
         await capture(page, `public-${template}-${colorMode}-home-${width}`);
         await expectNoAxeViolations(

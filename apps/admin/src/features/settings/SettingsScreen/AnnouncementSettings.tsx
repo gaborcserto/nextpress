@@ -30,7 +30,6 @@ export function AnnouncementSettings({
             label={translate("announcement.enabled")}
             checked={draft.enabled}
             disabled={pending}
-            className="min-w-56"
             onChangeAction={(checked) => patch({ enabled: checked })}
           />
         ) : null
