@@ -2,6 +2,8 @@ import { ContentRecordSchema } from "@nextpress/shared/api-contracts";
 import { OAUTH_PROVIDERS } from "@nextpress/shared/oauth-providers";
 import { expect, test, type Request } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const headers = {
   origin: "http://localhost:49201",
   "content-type": "application/json",
@@ -9,10 +11,8 @@ const headers = {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL("/admin");
 });
@@ -49,7 +49,7 @@ test("system appearance, explicit theme and settings/taxonomy navigation", async
   ).toBeVisible();
 });
 
-test("existing page and post forms create and edit content with Slate preserved", async ({
+test("@critical existing page and post forms create and edit content with Slate preserved", async ({
   page,
 }) => {
   for (const kind of ["pages", "posts"]) {
@@ -299,7 +299,7 @@ test("Page publication can be withdrawn and restored without exposing drafts", a
     .toBe(200);
 });
 
-test("Post publication can be withdrawn and restored in public discovery", async ({
+test("@critical Post publication can be withdrawn and restored in public discovery", async ({
   page,
   request,
 }) => {
@@ -464,7 +464,7 @@ test("published posts, pagination and load more use real HTTP settings", async (
   ).toBe(200);
 });
 
-test("direct mutation requests reject hostile origins even with an authenticated cookie", async ({
+test("@critical direct mutation requests reject hostile origins even with an authenticated cookie", async ({
   page,
 }) => {
   const response = await page.request.post("http://localhost:49202/api/pages", {

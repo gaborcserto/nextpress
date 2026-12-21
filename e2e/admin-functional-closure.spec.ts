@@ -1,15 +1,15 @@
 import { ContentRecordSchema } from "@nextpress/shared/api-contracts";
 import { expect, test } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const publicOrigin = "http://localhost:49200";
 const headers = { origin: "http://localhost:49201" };
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/sign-in/);
 });

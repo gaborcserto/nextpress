@@ -1,17 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 
-const screenshotDirectory = ".notes/admin-redesign/final/picker";
+import { signInAsAdmin } from "./admin-session";
 
-async function signIn(page: Page) {
-  await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/admin$/);
-}
+const screenshotDirectory = ".notes/admin-redesign/final/picker";
 
 async function setTheme(page: Page, option: "Light" | "Dark") {
   const trigger = page.getByRole("button", { name: /^Theme:/ });
@@ -43,7 +35,7 @@ test("publish date picker keeps default, hover and focus states inside the viewp
   test.setTimeout(300_000);
   await mkdir(screenshotDirectory, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await signIn(page);
+  await signInAsAdmin(page);
 
   for (const theme of ["Light", "Dark"] as const) {
     for (const width of [1440, 390]) {

@@ -1,6 +1,8 @@
 import { ContentRecordSchema } from "@nextpress/shared/api-contracts";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const title =
   "Typography and structured content: a public style guide for layout testing (listing fixture)";
 const slug = "typography-and-structured-content-" + "unbroken".repeat(10);
@@ -174,10 +176,8 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
 

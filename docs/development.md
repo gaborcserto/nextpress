@@ -68,7 +68,36 @@ npm run agents:validate
 
 Use workspace lint and tests for focused changes, for example `npm --workspace admin run lint` and `npm --workspace admin test`. `npm test` does not provision PostgreSQL. API database integration tests are opt-in and must use guarded disposable runners, never a shared or production database.
 
-For database and browser integration suites, use the commands in the owning workspace README and `npm run test:e2e`. Guarded runners create run-owned resources and clean up only resources whose ownership they verify. `npm run test:e2e` runs each spec file in its own Playwright process, so the per-user mutation budgets (for example 30 content creations per 10 minutes) reset between files; `e2e/media-library.spec.ts` runs one process per test. Pass spec paths to run a subset, for example `npm run test:e2e -- e2e/public-layout.spec.ts`. Playwright output for each file is kept under the ignored `.notes/e2e-results/`. Keep their documented ports free; do not clean up by name prefix or prune Docker resources.
+For database and browser integration suites, use the commands in the owning workspace README and the E2E commands below. Guarded runners create run-owned resources and clean up only resources whose ownership they verify. Keep the documented ports free; do not clean up by name prefix or prune Docker resources.
+
+### End-to-end tests
+
+Playwright specs live in `e2e/`. Each run provisions a disposable PostgreSQL database (`nextpress_e2e`), applies migrations, verifies the legacy-data upgrade, and seeds one disposable administrator per spec file (`apps/api/scripts/e2e-identities.ts`). Specs share one API, Admin and Web server session per run, so the three servers start once for the shared session instead of once per spec file. Each spec file signs in as its own administrator (`e2e/admin-session.ts`), so per-user mutation budgets, which live in the API process, are not shared across files. `e2e/media-library.spec.ts` still starts a fresh session per test, as before, because all of its tests share one identity and its uploads draw on the 30-per-10-minutes creation budget.
+
+| Command                          | Projects                  | Selection                        | PostgreSQL families |
+| -------------------------------- | ------------------------- | -------------------------------- | ------------------- |
+| `npm run test:e2e`               | Chromium                  | `@smoke` and `@critical`         | no                  |
+| `npm run test:e2e:smoke`         | Chromium                  | `@smoke`                         | no                  |
+| `npm run test:e2e:critical`      | Chromium                  | `@critical`                      | no                  |
+| `npm run test:e2e:functional`    | Chromium                  | every spec                       | no                  |
+| `npm run test:e2e:responsive`    | Chromium                  | responsive and layout spec files | no                  |
+| `npm run test:e2e:visual`        | Chromium                  | `@visual` screenshot acceptance  | no                  |
+| `npm run test:e2e:cross-browser` | Chromium, Firefox, WebKit | `@cross-browser`                 | no                  |
+| `npm run test:e2e:full`          | every configured project  | every spec                       | content, security   |
+
+Group membership is a title prefix (for example `test("@critical ...")`); the group table is in `scripts/e2e.mjs`. Tag a test to add it to a group. The default group does not run the browser, theme, language, viewport or screenshot matrix. The PostgreSQL families run only in `full`, and `--browser-only` skips them there; the CI validate job already runs the same families for every change.
+
+Targeted runs pass spec paths or Playwright flags after `--`. A spec path keeps the group's tag selection, so `npm run test:e2e -- e2e/cms.spec.ts` runs only that file's tagged tests. `--grep=<pattern>` replaces the group's tag selection, and `--project=<name>` replaces its projects. `node scripts/e2e.mjs --group=<name> --plan` prints the selected files, invocation count and server starts without starting Docker. Playwright output for each run is kept under the ignored `.notes/e2e-results/<run>/`.
+
+#### CI and E2E
+
+- `ci.yml` runs `npm run test:e2e` on pull requests and `npm run test:e2e:functional` on pushes to `master`; the functional regression includes the smoke and critical tests, so they are not run twice. The `e2e` result is required by `quality-gates`.
+- `e2e-extended.yml` runs the `full` group weekly and on demand for `full`, `cross-browser`, `responsive`, `visual` or `functional`.
+- Failure diagnostics (traces, error context and screenshots) are uploaded from `.notes/e2e-results`.
+
+#### Safe continuation
+
+Each run creates its own disposable database and network, and cleans up only what it verified as owned. Rerun the same command after an interruption; a new run never reuses a previous database. If the runner reports `E2E cleanup failed`, it prints the container and network it could not remove. Remove only those, after confirming the `nextpress.disposable` label on each.
 
 ## Troubleshooting
 

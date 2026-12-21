@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
 import {
   acceptanceGalleryImages,
   acceptanceGalleryIntro,
@@ -30,7 +31,7 @@ import {
 
 const origin = "http://localhost:49201";
 const web = "http://localhost:49200";
-const password = "Disposable browser passphrase 2026";
+const password = adminPassword;
 const headers = { origin, "content-type": "application/json" };
 const outputDirectory = path.resolve(
   ".notes",
@@ -68,9 +69,7 @@ async function signIn(page: Page) {
   // Firefox and WebKit can fill and submit before the dev-server form is hydrated, and hydration
   // then clears the fields. Fill and submit inside the retry so each attempt starts from a hydrated form.
   await expect(async () => {
-    await page
-      .getByLabel("Email", { exact: true })
-      .fill("admin@example.invalid");
+    await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL(/\/admin$/, { timeout: 5_000 });
@@ -169,7 +168,7 @@ function postContent(
   return richDocument(blocks);
 }
 
-test.describe.serial("public visual acceptance", () => {
+test.describe.serial("@visual public visual acceptance", () => {
   test("seeds representative publication content", async ({ page }) => {
     test.setTimeout(240_000);
     await signIn(page);

@@ -3,18 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 
+import { signInAsAdmin } from "./admin-session";
+
 const screenshotDirectory = ".notes/admin-redesign/final/acceptance";
 const widths = [1440, 768, 390];
-
-async function signIn(page: Page) {
-  await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/admin$/);
-}
 
 async function waitForHydration(page: Page) {
   const trigger = page.getByRole("button", { name: /^(Theme:|Téma:)/ });
@@ -97,12 +89,12 @@ async function postsSystemPagePath(page: Page) {
   return `/admin/pages/${id}`;
 }
 
-test("redesigned Admin screens render at desktop, tablet and phone widths in both themes", async ({
+test("@visual redesigned Admin screens render at desktop, tablet and phone widths in both themes", async ({
   page,
 }) => {
   test.setTimeout(900_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await signIn(page);
+  await signInAsAdmin(page);
   const postsPage = await postsSystemPagePath(page);
 
   const screens = [
@@ -149,12 +141,12 @@ test("redesigned Admin screens render at desktop, tablet and phone widths in bot
   }
 });
 
-test("Hungarian Admin renders the Dashboard and Posts list with the same layout rules", async ({
+test("@visual Hungarian Admin renders the Dashboard and Posts list with the same layout rules", async ({
   page,
 }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await signIn(page);
+  await signInAsAdmin(page);
   await waitForHydration(page);
   await setLocale(page, "hu");
 
@@ -175,11 +167,11 @@ test("Hungarian Admin renders the Dashboard and Posts list with the same layout 
   await setLocale(page, "en");
 });
 
-test("the editor media picker opens from the cover field and fits the viewport", async ({
+test("@visual the editor media picker opens from the cover field and fits the viewport", async ({
   page,
 }) => {
   test.setTimeout(180_000);
-  await signIn(page);
+  await signInAsAdmin(page);
 
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });

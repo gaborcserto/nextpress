@@ -1,12 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const origin = "http://localhost:49201";
-const password = "Disposable browser passphrase 2026";
+const password = adminPassword;
 
 async function signIn(page: Page) {
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
@@ -54,9 +56,15 @@ async function confirmInDialog(page: Page, name: string) {
     .getByRole("dialog")
     .getByRole("button", { name, exact: true })
     .click();
+  // Bulk actions clear the selection when the server response is applied, which can
+  // happen after the notice and database state are visible. Wait for that client update
+  // so the next selection is not dropped by it.
+  await expect(
+    page.getByRole("group", { name: "Selected items" }),
+  ).toBeHidden();
 }
 
-test("bulk publish, move to draft and add tag update every selected Post", async ({
+test("@critical bulk publish, move to draft and add tag update every selected Post", async ({
   page,
 }) => {
   test.setTimeout(180_000);

@@ -6,6 +6,8 @@ import {
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 const web = "http://localhost:49200";
 const headers = {
   origin: "http://localhost:49201",
@@ -25,10 +27,8 @@ test("publishes nested Page links through the managed header", async ({
   });
 
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/sign-in/, { timeout: 30_000 });
 

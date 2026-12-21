@@ -1,0 +1,80 @@
+name: E2E extended
+
+# Extended browser, responsive, visual and full regression coverage. Pull requests and
+# default-branch pushes run the Chromium groups in ci.yml; this workflow runs the rest.
+
+on:
+  schedule:
+    # Weekly full regression, every project (Chromium, Firefox, WebKit).
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+    inputs:
+      group:
+        description: E2E group to run
+        type: choice
+        required: true
+        default: full
+        options:
+          - full
+          - cross-browser
+          - responsive
+          - visual
+          - functional
+
+concurrency:
+  group: e2e-extended-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: E2E ${{ github.event_name == 'schedule' && 'full' || inputs.group }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      # Scheduled runs use the full group; manual runs use the chosen input. The value is passed
+      # through the environment, so workflow inputs are never expanded directly in the script.
+      E2E_GROUP: ${{ github.event_name == 'schedule' && 'full' || inputs.group }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Set up npm
+        run: npm install --global npm@12.2.2
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install PDF tooling used by upload fixtures
+        run: sudo apt-get update && sudo apt-get install --yes qpdf
+
+      - name: Prepare generated Prisma client
+        run: npm run prisma:generate
+
+      # Every group may use any project (full, cross-browser), so install all three engines with their system libraries.
+      - name: Install Playwright browsers with system dependencies
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Run selected E2E group
+        run: npm run "test:e2e:$E2E_GROUP"
+
+      - name: Upload E2E diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-extended-${{ env.E2E_GROUP }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .notes/e2e-results
+          if-no-files-found: ignore
+          retention-days: 14

@@ -13,6 +13,8 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 test.setTimeout(120_000);
 
 const png = Buffer.from(
@@ -35,10 +37,8 @@ async function signIn(page: Page) {
       page.getByRole("button", { name: "Show password" }),
     ).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
   }).toPass({ timeout: 15_000 });
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/sign-in/, { timeout: 30_000 });
 }
@@ -510,7 +510,7 @@ test("plays a GIF on demand in protected previews and revokes public delivery af
   expect((await request.get(source)).status()).toBe(404);
 });
 
-test("uploads media, edits metadata and browses the same assets on desktop and mobile", async ({
+test("@critical uploads media, edits metadata and browses the same assets on desktop and mobile", async ({
   page,
   browser,
   request,
@@ -643,7 +643,7 @@ test("uploads media, edits metadata and browses the same assets on desktop and m
   ).toHaveCount(0);
 });
 
-test("saves ordered Gallery images and a cover, previews unsaved changes and protects referenced assets", async ({
+test("@critical saves ordered Gallery images and a cover, previews unsaved changes and protects referenced assets", async ({
   page,
   request,
 }) => {

@@ -5,15 +5,15 @@ import { PageDocumentSchema } from "@nextpress/shared/page-document";
 import { RevisionListSchema } from "@nextpress/shared/revisions";
 import { expect, test } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 test("post Live Preview keeps unsaved edits through language and fullscreen changes", async ({
   page,
 }) => {
   test.setTimeout(90_000);
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/sign-in/, { timeout: 30_000 });
 
@@ -38,16 +38,14 @@ test("post Live Preview keeps unsaved edits through language and fullscreen chan
   await expect(title).toHaveValue("Unsaved post preview");
 });
 
-test("disposable editorial publication, public rendering and session lifecycle", async ({
+test("@critical disposable editorial publication, public rendering and session lifecycle", async ({
   page,
   request,
 }) => {
   test.setTimeout(180_000);
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
+  await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/sign-in/, { timeout: 30_000 });
   await page.goto("/admin/posts");

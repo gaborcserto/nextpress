@@ -1,17 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { signInAsAdmin } from "./admin-session";
+
 const widths = [390, 768, 1440];
 const screenshotDirectory = ".notes/admin-redesign/screenshots-admin0342";
-
-async function signIn(page: Page) {
-  await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/admin$/);
-}
 
 async function expectNoOverflow(page: Page) {
   const overflow = await page.evaluate(
@@ -37,7 +29,7 @@ test("Posts and Pages share aligned responsive layouts and keyboard navigation",
 }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await signIn(page);
+  await signInAsAdmin(page);
 
   const measuredWidths: Record<
     string,

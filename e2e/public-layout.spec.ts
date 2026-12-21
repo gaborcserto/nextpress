@@ -5,6 +5,8 @@ import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 import type { Page } from "@playwright/test";
 
 const origin = "http://localhost:49200";
@@ -44,8 +46,8 @@ test.beforeAll(async ({ request }) => {
     {
       headers,
       data: {
-        email: "admin@example.invalid",
-        password: "Disposable browser passphrase 2026",
+        email: currentAdminEmail(),
+        password: adminPassword,
       },
     },
   );
@@ -110,12 +112,8 @@ for (const template of ["minimal", "magazine"] as const) {
     page.on("pageerror", (error) => pageErrors.push(error.message));
 
     await page.goto("http://localhost:49201/auth/sign-in");
-    await page
-      .getByLabel("Email", { exact: true })
-      .fill("admin@example.invalid");
-    await page
-      .getByLabel("Password", { exact: true })
-      .fill("Disposable browser passphrase 2026");
+    await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
+    await page.getByLabel("Password", { exact: true }).fill(adminPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page).not.toHaveURL(/sign-in/, { timeout: 30_000 });
 

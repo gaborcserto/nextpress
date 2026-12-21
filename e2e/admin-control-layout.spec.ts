@@ -6,17 +6,9 @@ import {
 import { DEFAULT_HOMEPAGE_SETTINGS } from "@nextpress/shared/homepage-settings";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-const desktop = { width: 1440, height: 1000 };
+import { signInAsAdmin } from "./admin-session";
 
-async function signIn(page: Page) {
-  await page.goto("/auth/sign-in");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.invalid");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Disposable browser passphrase 2026");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/admin$/);
-}
+const desktop = { width: 1440, height: 1000 };
 
 async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();
@@ -42,7 +34,7 @@ test("Taxonomy places the section switch before search, all at the same control 
   page,
 }) => {
   await page.setViewportSize(desktop);
-  await signIn(page);
+  await signInAsAdmin(page);
   await page.goto("/admin/taxonomy");
 
   const toolbar = page.locator("form.admin-filter-toolbar");
@@ -61,7 +53,7 @@ test("Media toolbar keeps controls contained with matching heights and uniform t
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await signIn(page);
+  await signInAsAdmin(page);
   const uploaded = await page.request.post("/api/media", {
     headers: { origin: "http://localhost:49201" },
     data: {
@@ -113,7 +105,7 @@ test("Home page featured panels keep identical widths, stack vertically, and do 
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await signIn(page);
+  await signInAsAdmin(page);
   const headers = {
     origin: "http://localhost:49201",
     "content-type": "application/json",
@@ -207,7 +199,7 @@ test("Settings General uses two independent columns and Authentication an asymme
   page,
 }) => {
   await page.setViewportSize(desktop);
-  await signIn(page);
+  await signInAsAdmin(page);
   await page.goto("/admin/settings");
 
   const columns = page.locator(".admin-settings-column");
@@ -229,7 +221,7 @@ test("Admin editors and settings do not overflow on phone-width screens", async 
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await signIn(page);
+  await signInAsAdmin(page);
 
   for (const path of [
     "/admin/settings",

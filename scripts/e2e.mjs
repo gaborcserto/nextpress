@@ -10,6 +10,57 @@ import {
 import path from "node:path";
 import { tsImport } from "tsx/esm/api";
 
+// Test groups select Playwright tags, projects and spec files. Group membership lives in
+// the spec titles (@smoke, @critical, @visual, @cross-browser) so each run is explicit.
+// Keep this table and the README tag documentation in agreement (docs/development.md).
+const responsiveSpecs = [
+  "admin-adaptive-listings.spec.ts",
+  "admin-async-button.spec.ts",
+  "admin-control-layout.spec.ts",
+  "admin-cover-width.spec.ts",
+  "admin-input-search.spec.ts",
+  "admin-settings-page.spec.ts",
+  "admin-tab-spacing.spec.ts",
+  "admin-tablet-toolbar.spec.ts",
+  "menus-style-check.spec.ts",
+  "public-layout.spec.ts",
+];
+
+const groups = {
+  default: {
+    grep: "@smoke|@critical",
+    projects: ["chromium"],
+    families: false,
+  },
+  smoke: { grep: "@smoke", projects: ["chromium"], families: false },
+  critical: { grep: "@critical", projects: ["chromium"], families: false },
+  functional: { projects: ["chromium"], families: false },
+  responsive: {
+    specs: responsiveSpecs,
+    projects: ["chromium"],
+    families: false,
+  },
+  visual: { grep: "@visual", projects: ["chromium"], families: false },
+  "cross-browser": { grep: "@cross-browser", families: false },
+  full: { families: true },
+};
+
+const argumentsList = process.argv.slice(2);
+const parsed = parseArguments(argumentsList);
+const group = groups[parsed.group];
+
+if (!group) {
+  throw new Error(
+    `Unknown E2E group ${parsed.group}; expected one of ${Object.keys(groups).join(", ")}`,
+  );
+}
+
+const selectedGrep = parsed.grep ?? group.grep;
+const selectedProjects = parsed.projects.length
+  ? parsed.projects
+  : (group.projects ?? []);
+const runFamilies = group.families && !parsed.browserOnly;
+
 const {
   disposableDockerContext,
   removeDisposableNetwork,
@@ -20,6 +71,25 @@ const {
   "../apps/api/src/lib/testing/docker-database.ts",
   import.meta.url,
 );
+
+const specFiles = selectSpecFiles(parsed.specArguments, group.specs);
+const perTestSpecFiles = new Set(["e2e/media-library.spec.ts"]);
+const mainSpecs = specFiles.filter(
+  (specFile) => !perTestSpecFiles.has(specFile),
+);
+const perTestSpecs = specFiles.filter((specFile) =>
+  perTestSpecFiles.has(specFile),
+);
+const perTestInvocations = perTestSpecs.flatMap((specFile) =>
+  selectedTitles(specFile).map((title) => ({ specFile, title })),
+);
+const invocationCount = (mainSpecs.length ? 1 : 0) + perTestInvocations.length;
+
+if (parsed.plan) {
+  printPlan();
+  process.exit(0);
+}
+
 verifyLocalDocker();
 const dockerContext = disposableDockerContext().name;
 
@@ -37,7 +107,95 @@ const environment = {
   ADMIN_EMAIL: "admin@example.invalid",
   ADMIN_PASSWORD: "Disposable browser passphrase 2026",
   MEDIA_STORAGE_ROOT: path.resolve(".notes", "e2e-media", name),
+  NEXTPRESS_E2E_IDENTITIES: "1",
 };
+
+function parseArguments(argv) {
+  const result = {
+    group: "default",
+    grep: undefined,
+    projects: [],
+    plan: false,
+    browserOnly: false,
+    specArguments: [],
+    passthrough: [],
+  };
+
+  for (let index = 0; index < argv.length; index++) {
+    const argument = argv[index];
+    const [flag, inlineValue] = argument.startsWith("--")
+      ? splitFlag(argument)
+      : [argument, undefined];
+
+    const takeValue = () => inlineValue ?? argv[++index];
+
+    if (flag === "--group") {
+      result.group = takeValue();
+    } else if (flag === "--grep") {
+      result.grep = takeValue();
+    } else if (flag === "--project") {
+      result.projects.push(takeValue());
+    } else if (flag === "--plan") {
+      result.plan = true;
+    } else if (flag === "--browser-only") {
+      result.browserOnly = true;
+    } else if (argument.endsWith(".spec.ts")) {
+      result.specArguments.push(argument);
+    } else {
+      result.passthrough.push(argument);
+    }
+  }
+
+  return result;
+}
+
+function splitFlag(argument) {
+  const separator = argument.indexOf("=");
+
+  return separator < 0
+    ? [argument, undefined]
+    : [argument.slice(0, separator), argument.slice(separator + 1)];
+}
+
+function selectSpecFiles(specArguments, groupSpecs) {
+  if (specArguments.length) {
+    // Playwright reads test arguments as regular expressions, so use forward slashes on every platform.
+    return specArguments.map(
+      (specArgument) => `e2e/${path.basename(specArgument)}`,
+    );
+  }
+
+  const allSpecs = readdirSync("e2e")
+    .filter((name) => name.endsWith(".spec.ts"))
+    .sort();
+  const selected = groupSpecs
+    ? allSpecs.filter((name) => groupSpecs.includes(name))
+    : allSpecs;
+
+  return selected.map((name) => `e2e/${name}`);
+}
+
+function selectedTitles(specFile) {
+  const titles = testTitles(specFile);
+
+  return selectedGrep
+    ? titles.filter((title) => new RegExp(selectedGrep).test(title))
+    : titles;
+}
+
+function printPlan() {
+  console.log(`Group: ${parsed.group}`);
+  console.log(`Projects: ${selectedProjects.join(", ") || "all configured"}`);
+  console.log(`Grep: ${selectedGrep ?? "none"}`);
+  console.log(
+    `Database families: ${runFamilies ? "content, security" : "skipped"}`,
+  );
+  console.log(
+    `Spec files: ${specFiles.length} (${mainSpecs.length} shared-server, ${perTestSpecs.length} per-test)`,
+  );
+  console.log(`Playwright invocations: ${invocationCount}`);
+  console.log(`Server startups per invocation: 3 (API, Admin, Web)`);
+}
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -73,13 +231,28 @@ function run(command, args, options = {}) {
   }
 }
 
-// Install every browser used by the configured Playwright projects.
+// PDF upload fixtures are validated by qpdf. Without it every upload fails after a 60-second
+// wait, so fail here with the cause instead. Git Bash PATH exports do not always reach child
+// processes on Windows; set the PATH in the shell that starts this runner.
+const qpdfCheck = spawnSync("qpdf", ["--version"], {
+  env: process.env,
+  stdio: "ignore",
+});
+
+if (qpdfCheck.error || qpdfCheck.status !== 0) {
+  throw new Error(
+    "qpdf is required by the E2E PDF fixtures; install it or add its bin directory to PATH",
+  );
+}
+
+// Install only the browsers the selected projects use; an unfiltered run uses every project.
+const browsersToInstall = selectedProjects.length
+  ? selectedProjects
+  : ["chromium", "firefox", "webkit"];
 run(process.execPath, [
   "node_modules/@playwright/test/cli.js",
   "install",
-  "chromium",
-  "firefox",
-  "webkit",
+  ...browsersToInstall,
 ]);
 
 let container;
@@ -224,9 +397,7 @@ export default defineConfig({schema: ${JSON.stringify(path.resolve("packages/db/
   ]);
 
   // Guarded families own their independent clusters, roles, identity and cleanup.
-  const browserArguments = process.argv.slice(2);
-  const browserOnly = browserArguments.includes("--browser-only");
-  const families = browserOnly ? [] : ["content", "security"];
+  const families = runFamilies ? ["content", "security"] : [];
 
   for (const family of families) {
     await runTestStep(
@@ -245,6 +416,17 @@ export default defineConfig({schema: ${JSON.stringify(path.resolve("packages/db/
     "apps/api/scripts/bootstrap-admin.ts",
   ]);
 
+  // One disposable administrator per spec file, so per-user mutation budgets are not shared.
+  const identitySlugs = readdirSync("e2e")
+    .filter((name) => name.endsWith(".spec.ts"))
+    .map((name) => name.replace(/\.spec\.ts$/, ""))
+    .sort();
+  await runTestStep(process.execPath, [
+    "node_modules/tsx/dist/cli.mjs",
+    "apps/api/scripts/e2e-identities.ts",
+    ...identitySlugs,
+  ]);
+
   if (process.env.NEXTPRESS_E2E_WEB_PRODUCTION === "1") {
     const artifact = path.resolve(".notes", "e2e-builds", name);
     await runTestStep(process.execPath, [
@@ -259,66 +441,68 @@ export default defineConfig({schema: ${JSON.stringify(path.resolve("packages/db/
     environment.NEXTPRESS_E2E_WEB_ARTIFACT = artifact;
   }
 
-  // Each spec file starts its own API, Admin and Web processes. Per-user mutation
-  // limits are in-process windows, so a long shared run would otherwise exhaust them
-  // for later files. Files share the disposable database, as before.
-  const playwrightArguments = browserArguments.filter(
-    (argument) => argument !== "--browser-only",
-  );
-  const specArguments = playwrightArguments.filter((argument) =>
-    argument.endsWith(".spec.ts"),
-  );
-  const flagArguments = playwrightArguments.filter(
-    (argument) => !argument.endsWith(".spec.ts"),
-  );
-  const specFiles = specArguments.length
-    ? specArguments
-    : readdirSync("e2e")
-        .filter((name) => name.endsWith(".spec.ts"))
-        .sort()
-        // Playwright reads test arguments as regular expressions, so use forward slashes on every platform.
-        .map((name) => `e2e/${name}`);
+  const projectArguments = selectedProjects.flatMap((project) => [
+    "--project",
+    project,
+  ]);
+  const grepArguments = selectedGrep ? ["--grep", selectedGrep] : [];
   const failedFiles = [];
+
+  // Specs that share a process reuse one API, Admin and Web session. Each file signs in as
+  // its own administrator (see e2e/admin-session.ts), so mutation budgets stay per file.
+  if (mainSpecs.length) {
+    try {
+      await runTestStep(
+        process.execPath,
+        [
+          "node_modules/@playwright/test/cli.js",
+          "test",
+          ...mainSpecs,
+          "--output",
+          path.resolve(".notes", "e2e-results", name, "shared"),
+          ...grepArguments,
+          ...projectArguments,
+          ...parsed.passthrough,
+        ],
+        { timeout: 3_600_000 },
+      );
+    } catch {
+      await interruption.checkpoint();
+      failedFiles.push(`shared session (${mainSpecs.length} files)`);
+    }
+  }
 
   // A file that uploads more assets than the per-user creation budget (30 per 10 minutes) gets a fresh
   // API process for each of its tests, so one test cannot exhaust the budget for the next.
-  const perTestSpecFiles = new Set(["e2e/media-library.spec.ts"]);
-
-  for (const specFile of specFiles) {
-    const invocations = perTestSpecFiles.has(specFile)
-      ? testTitles(specFile).map((title) => ["--grep", escapeRegExp(title)])
-      : [[]];
-
-    for (const [index, selection] of invocations.entries()) {
-      try {
-        await runTestStep(
-          process.execPath,
-          [
-            "node_modules/@playwright/test/cli.js",
-            "test",
-            specFile,
-            // Keep each run's traces and error context: the next run clears the default output folder.
-            "--output",
-            path.resolve(
-              ".notes",
-              "e2e-results",
-              name,
-              path.basename(specFile, ".spec.ts"),
-              // Per-test invocations get their own folder; otherwise each test would replace the previous evidence.
-              String(index).padStart(3, "0"),
-            ),
-            ...selection,
-            ...flagArguments,
-          ],
-          { timeout: 3_600_000 },
-        );
-      } catch {
-        // An interrupt aborts the checkpoint and stops the run; any other failure is recorded per file.
-        await interruption.checkpoint();
-        failedFiles.push(
-          selection.length ? `${specFile} (${selection[1]})` : specFile,
-        );
-      }
+  for (const [index, { specFile, title }] of perTestInvocations.entries()) {
+    try {
+      await runTestStep(
+        process.execPath,
+        [
+          "node_modules/@playwright/test/cli.js",
+          "test",
+          specFile,
+          // Keep each run's traces and error context: the next run clears the default output folder.
+          "--output",
+          path.resolve(
+            ".notes",
+            "e2e-results",
+            name,
+            path.basename(specFile, ".spec.ts"),
+            // Per-test invocations get their own folder; otherwise each test would replace the previous evidence.
+            String(index).padStart(3, "0"),
+          ),
+          "--grep",
+          escapeRegExp(title),
+          ...projectArguments,
+          ...parsed.passthrough,
+        ],
+        { timeout: 3_600_000 },
+      );
+    } catch {
+      // An interrupt aborts the checkpoint and stops the run; any other failure is recorded per test.
+      await interruption.checkpoint();
+      failedFiles.push(`${specFile} (${title})`);
     }
   }
 

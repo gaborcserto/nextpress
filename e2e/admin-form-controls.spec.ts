@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { adminPassword, currentAdminEmail } from "./admin-session";
+
 async function capture(page: Page, name: string) {
   await page.screenshot({
     path: `.notes/admin-redesign/screenshots-admin0344-run-20261118/${name}.png`,
@@ -36,8 +38,8 @@ test("Admin form controls use the browser picker and reflow at large text sizes"
   await expect(email).toHaveCSS("outline-style", "solid");
   await page.emulateMedia({ forcedColors: "none" });
   await capture(page, "sign-in-light");
-  await email.fill("admin@example.invalid");
-  await password.fill("Disposable browser passphrase 2026");
+  await email.fill(currentAdminEmail());
+  await password.fill(adminPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/, { timeout: 45_000 });
 
