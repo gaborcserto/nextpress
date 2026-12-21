@@ -1,12 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import {
-  cpSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { tsImport } from "tsx/esm/api";
 
@@ -175,12 +169,44 @@ function selectSpecFiles(specArguments, groupSpecs) {
   return selected.map((name) => `e2e/${name}`);
 }
 
+// Playwright compiles --grep itself, so ask it which tests match instead of compiling the
+// expression here. Matching then follows Playwright's rules for every expression, including
+// the internal group patterns and custom --grep values.
 function selectedTitles(specFile) {
-  const titles = testTitles(specFile);
+  const grepArguments = selectedGrep ? ["--grep", selectedGrep] : [];
+  // Playwright exits non-zero both when nothing matches and for an invalid expression; the JSON
+  // report separates the two, so read it before deciding whether to fail.
+  const listing = spawnSync(
+    process.execPath,
+    [
+      "node_modules/@playwright/test/cli.js",
+      "test",
+      specFile,
+      "--list",
+      "--reporter=json",
+      ...grepArguments,
+    ],
+    { encoding: "utf8" },
+  );
+  const report = JSON.parse(listing.stdout);
+  const failures = report.errors.filter(
+    (error) => !error.message.startsWith("Error: No tests found."),
+  );
 
-  return selectedGrep
-    ? titles.filter((title) => new RegExp(selectedGrep).test(title))
-    : titles;
+  if (failures.length) {
+    throw new Error(
+      `Playwright could not list ${specFile}: ${failures[0].message}`,
+    );
+  }
+
+  return [...new Set(listedTitles(report.suites))];
+}
+
+function listedTitles(suites) {
+  return suites.flatMap((suite) => [
+    ...(suite.specs ?? []).map((spec) => spec.title),
+    ...listedTitles(suite.suites ?? []),
+  ]);
 }
 
 function printPlan() {
@@ -199,12 +225,6 @@ function printPlan() {
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function testTitles(specFile) {
-  const source = readFileSync(specFile, "utf8");
-
-  return [...source.matchAll(/^test\("([^"]+)"/gm)].map((match) => match[1]);
 }
 
 function docker(...args) {

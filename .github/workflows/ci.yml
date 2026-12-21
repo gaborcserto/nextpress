@@ -234,7 +234,10 @@ jobs:
       - name: Install PDF tooling used by upload fixtures
         run: sudo apt-get update && sudo apt-get install --yes qpdf
 
+      # Generation only needs a syntactically valid URL; the runner supplies its own disposable database.
       - name: Prepare generated Prisma client
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:1/cms?schema=public
         run: npm run prisma:generate
 
       # The runner installs browsers without system libraries; --with-deps provides Chromium's runtime packages.
