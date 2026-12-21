@@ -42,6 +42,11 @@ async function selectRows(page: Page, titles: string[]) {
       .getByRole("checkbox", { name: `Select ${title}`, exact: true })
       .check();
   }
+
+  // Wait for the selection state to reach the bulk toolbar before the next bulk action uses it.
+  await expect(
+    page.getByRole("group", { name: "Selected items" }).getByRole("status"),
+  ).toHaveText(`${titles.length} selected`);
 }
 
 async function confirmInDialog(page: Page, name: string) {
@@ -111,6 +116,9 @@ test("bulk publish, move to draft and add tag update every selected Post", async
     .getByRole("dialog")
     .getByRole("combobox", { name: "Tag" });
   await tagChoice.selectOption({ label: tag.name });
+  await expect(page.getByRole("dialog")).toContainText(
+    "2 selected posts will receive this tag.",
+  );
   await confirmInDialog(page, "Add tag");
   await expect(page.getByText("2 updated.", { exact: true })).toBeVisible();
   await expect

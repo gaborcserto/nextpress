@@ -298,6 +298,11 @@ describe.skipIf(!url)("Private aggregate scheduled release execution", () => {
     await new Promise((done) => setTimeout(done, 1100));
     const { executeDuePrivateReleases } =
       await import("../services/private-release-executor.server");
+
+    const revisionsBefore = await db.pageRevision.findMany({
+      where: { pageId: source.id },
+      orderBy: { id: "asc" },
+    });
     await db.$executeRaw`CREATE FUNCTION np_fail_publication() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected publication failure'; END $$`;
     await db.$executeRaw`CREATE TRIGGER np_fail_publication BEFORE INSERT ON "NPWorkingRevision" FOR EACH ROW EXECUTE FUNCTION np_fail_publication()`;
 
@@ -311,8 +316,11 @@ describe.skipIf(!url)("Private aggregate scheduled release execution", () => {
         await db.page.findUniqueOrThrow({ where: { id: source.id } }),
       ).toEqual(source);
       expect(
-        await db.pageRevision.count({ where: { pageId: source.id } }),
-      ).toBe(0);
+        await db.pageRevision.findMany({
+          where: { pageId: source.id },
+          orderBy: { id: "asc" },
+        }),
+      ).toEqual(revisionsBefore);
       expect(
         (await loadDisposableWorkingAggregate(db, source.id, publicationActor))
           .aggregate.release?.state,

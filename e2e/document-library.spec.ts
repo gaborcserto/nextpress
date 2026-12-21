@@ -90,15 +90,22 @@ test("document uploads authorize attachments and revoke them after unpublishing"
   ]);
   const asset = MediaAssetSchema.parse(await (await uploaded).json());
 
-  await expect(page.getByText(/KiB · Uploaded$/)).toHaveCount(1);
+  await expect(
+    page.getByText("Uploaded 1 of 3 files. Check the upload list for details."),
+  ).toBeVisible();
   await expect(
     page.getByText("Upload failed. Check the file or try again."),
   ).toHaveCount(2);
   await page.getByRole("button", { name: /^Árvíztűrő Árvíztűrő\.pdf/ }).click();
-  await page.getByRole("button", { name: "Edit display title" }).click();
-  await page.getByLabel("Display title", { exact: true }).fill("Annual report");
-  await page.getByRole("button", { name: "Save metadata" }).click();
-  await expect(page.getByText("Metadata saved.")).toBeVisible();
+  const details = page.getByRole("complementary", { name: "Media details" });
+  await details
+    .getByLabel("Display title", { exact: true })
+    .fill("Annual report");
+  await expect(
+    details.getByRole("textbox", { name: "Caption", exact: true }),
+  ).toBeVisible();
+  await details.getByRole("button", { name: "Save metadata" }).click();
+  await expect(details.getByText("Metadata saved.")).toBeVisible();
 
   const path = `/media/${asset.id}`;
   const attachment = await page.request.get(`/api${path}`);
@@ -138,7 +145,7 @@ test("document uploads authorize attachments and revoke them after unpublishing"
 
   await addPdf.click();
   await report.click();
-  await picker.getByRole("button", { name: "Use this file" }).click();
+  await picker.getByRole("button", { name: "Use selection" }).click();
   await page
     .getByLabel("Display title", { exact: true })
     .fill("Annual report download");
@@ -206,7 +213,7 @@ test("document uploads authorize attachments and revoke them after unpublishing"
   await page.goto(`${origin}/admin/posts/${post.id}`);
   await addPdf.click();
   await report.click();
-  await picker.getByRole("button", { name: "Use this file" }).click();
+  await picker.getByRole("button", { name: "Use selection" }).click();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: /^Saved$/ }),

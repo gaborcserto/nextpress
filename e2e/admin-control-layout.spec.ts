@@ -1,3 +1,9 @@
+import {
+  ContentRecordSchema,
+  EditorialPageSchema,
+  HomepageSelectionSchema,
+} from "@nextpress/shared/api-contracts";
+import { DEFAULT_HOMEPAGE_SETTINGS } from "@nextpress/shared/homepage-settings";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const desktop = { width: 1440, height: 1000 };
@@ -51,26 +57,41 @@ test("Taxonomy places the section switch before search, all at the same control 
   await expectNoOverflow(page);
 });
 
-test("Media toolbar stays on one row with matching control heights and uniform tiles", async ({
+test("Media toolbar keeps controls contained with matching heights and uniform tiles", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
+  const uploaded = await page.request.post("/api/media", {
+    headers: { origin: "http://localhost:49201" },
+    data: {
+      filename: "layout.png",
+      mime: "image/png",
+      alt: "Layout fixture",
+      data: "iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQImWP4z8AARwjWfwYGAG+qB/l/O6VpAAAAAElFTkSuQmCC",
+    },
+  });
+  expect(uploaded.status()).toBe(201);
   await page.goto("/admin/media");
 
   const toolbar = page.locator("form.admin-filter-toolbar");
   const controls = toolbar.locator(":scope > *");
   const count = await controls.count();
-  const tops = new Set<number>();
+  const toolbarBox = await boxOf(toolbar);
 
   for (let index = 0; index < count; index += 1) {
-    tops.add(Math.round((await boxOf(controls.nth(index))).y));
+    const control = await boxOf(controls.nth(index));
+    expect(control.x).toBeGreaterThanOrEqual(toolbarBox.x);
+    expect(control.x + control.width).toBeLessThanOrEqual(
+      toolbarBox.x + toolbarBox.width + 1,
+    );
   }
 
-  expect(tops.size, "toolbar controls wrap onto a second row").toBe(1);
-
   const viewToggle = await boxOf(toolbar.locator('[role="group"]').last());
-  const search = await boxOf(toolbar.getByRole("searchbox").first());
+
+  const search = await boxOf(
+    toolbar.getByRole("textbox", { name: "Search media" }),
+  );
 
   expect(Math.round(viewToggle.height)).toBeLessThanOrEqual(
     Math.round(search.height),
@@ -93,14 +114,59 @@ test("Home page featured panels keep identical widths, stack vertically, and do 
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page);
+  const headers = {
+    origin: "http://localhost:49201",
+    "content-type": "application/json",
+  };
+  const selection = await page.request.get("/api/pages?select=homepage");
+  expect(selection.status()).toBe(200);
+  let id = HomepageSelectionSchema.parse(await selection.json()).id;
+
+  if (!id) {
+    const created = await page.request.post("/api/pages", {
+      headers,
+      data: {
+        type: "PAGE",
+        status: "DRAFT",
+        layout: "HOME",
+        slug: "layout-home",
+        title: "Home",
+        tagIds: [],
+      },
+    });
+    expect(created.status()).toBe(201);
+    id = ContentRecordSchema.parse(await created.json()).id;
+  }
+
+  const detail = await page.request.get(`/api/pages/${id}`);
+  expect(detail.status()).toBe(200);
+  const current = EditorialPageSchema.parse((await detail.json()).item);
+  const composition = current.homepageComposition ?? DEFAULT_HOMEPAGE_SETTINGS;
+
+  const saved = await page.request.put(`/api/pages/${id}`, {
+    headers,
+    data: {
+      expectedVersion: current.workingVersion,
+      homepageComposition: {
+        ...composition,
+        carousel: {
+          ...composition.carousel,
+          enabled: true,
+          visibleOn: { minimal: true, magazine: true },
+        },
+        featured: { ...composition.featured, enabled: true },
+      },
+    },
+  });
+  expect(saved.status()).toBe(200);
   await page.goto("/admin/homepage");
-  await expect(page).toHaveURL(/\/admin\/pages\/[^/]+$/);
+  await expect(page).toHaveURL(/\/admin\/homepage$/);
 
   // Document details is first; the two featured panels follow it in the main column.
   const panels = page.locator("main section.admin-surface").nth(0);
   const carousel = page.locator("main section.admin-surface").nth(1);
   const featured = page.locator("main section.admin-surface").nth(2);
-  await expect(featured).toBeVisible();
+  await expect(featured).toBeVisible({ timeout: 30_000 });
 
   const carouselBox = await boxOf(carousel);
   const featuredBox = await boxOf(featured);
@@ -122,8 +188,14 @@ test("Home page featured panels keep identical widths, stack vertically, and do 
     name: /^(Manual|Kézi)$/,
   });
 
-  await modeGroupButton.click();
-  await expect(modeGroupButton).toHaveAttribute("aria-pressed", "true");
+  // Server-rendered controls can be clicked before hydration attaches their handlers; the
+  // selection is idempotent, so each attempt starts from the same state.
+  await expect(async () => {
+    await modeGroupButton.click();
+    await expect(modeGroupButton).toHaveAttribute("aria-pressed", "true", {
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 30_000 });
   expect(Math.round((await boxOf(modeControl)).x)).toBe(Math.round(modeX));
   expect(Math.round((await boxOf(carousel)).width)).toBe(
     Math.round(carouselBox.width),

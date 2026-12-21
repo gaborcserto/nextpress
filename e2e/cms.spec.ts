@@ -233,7 +233,17 @@ test("disposable editorial publication, public rendering and session lifecycle",
   const working = RevisionListSchema.parse(
     await (await page.request.get(`/api/pages/${record.id}/revisions`)).json(),
   );
-  expect(working.revisions).toHaveLength(1);
+  expect(working.revisions).toHaveLength(3);
+  const savedRevision = working.revisions.find(
+    (revision) => revision.title === "Working revision title",
+  );
+  expect(savedRevision).toMatchObject({
+    authorName: expect.any(String),
+    workingVersion: 2,
+  });
+  expect(working.revisions.map((revision) => revision.title)).toEqual(
+    expect.arrayContaining(["Browser fixture", "Working revision title"]),
+  );
   expect(
     (
       await (
@@ -248,18 +258,23 @@ test("disposable editorial publication, public rendering and session lifecycle",
     data: {
       action: "publish",
       expectedVersion: 0,
-      revisionId: working.revisions[0]?.id,
+      revisionId: savedRevision?.id,
     },
   });
   expect(stale.status()).toBe(409);
   expect(
     (
       await request.get(
-        `http://localhost:49202/api/pages/${record.id}/revisions?revisionId=${working.revisions[0]?.id}`,
+        `http://localhost:49202/api/pages/${record.id}/revisions?revisionId=${savedRevision?.id}`,
       )
     ).status(),
   ).toBe(401);
-  await page.getByRole("button", { name: /^Preview revision \d+$/ }).click();
+  const savedRevisionCard = page
+    .locator("article.admin-revision-entry")
+    .filter({ hasText: "Working revision title" });
+  await savedRevisionCard
+    .getByRole("button", { name: "Preview revision 2", exact: true })
+    .click();
   await expect(
     page
       .frameLocator('iframe[title="Public frontend preview"]')
@@ -271,7 +286,9 @@ test("disposable editorial publication, public rendering and session lifecycle",
   await expect(page.getByRole("status").first()).toHaveText(
     "Revision published.",
   );
-  await page.getByRole("button", { name: /^Restore revision \d+$/ }).click();
+  await savedRevisionCard
+    .getByRole("button", { name: "Restore revision 2", exact: true })
+    .click();
   await expect(page.getByRole("status").first()).toHaveText(
     "Revision restored as a new draft.",
   );

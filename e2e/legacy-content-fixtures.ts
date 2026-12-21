@@ -62,7 +62,7 @@ async function prepareLegacyContent() {
       { count: number; fingerprint: string }[]
     >`
       SELECT count(*)::integer AS count,
-        md5(string_agg((to_jsonb(p)-'pageDocument'-'workingVersion'-'siblingOrder')::text,'' ORDER BY id)) AS fingerprint
+        md5(string_agg((to_jsonb(p)-'pageDocument'-'workingVersion'-'siblingOrder'-'readingMinutes'-'editorialLabel'-'homepageComposition')::text,'' ORDER BY id)) AS fingerprint
       FROM "Page" p`;
 
     if (mode === "before") {
@@ -81,7 +81,10 @@ async function prepareLegacyContent() {
           (page) =>
             page.workingVersion === 0 &&
             page.pageDocument === null &&
-            page.siblingOrder === 0,
+            page.siblingOrder === 0 &&
+            page.readingMinutes === null &&
+            page.editorialLabel === null &&
+            page.homepageComposition === null,
         ),
       );
       assert.equal(await prisma.pageRevision.count(), 0);

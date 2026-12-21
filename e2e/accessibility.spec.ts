@@ -160,7 +160,12 @@ test("Public template home pages pass axe after hydration", async ({
         await page.evaluate(() => document.fonts.ready);
         await expect(page.getByRole("main")).toBeVisible();
         await expect(
-          page.getByRole("heading", { name: "Latest from the publication" }),
+          page.getByRole("heading", {
+            name:
+              template === "minimal"
+                ? "Latest from the publication"
+                : "Featured stories",
+          }),
         ).toBeVisible();
         await capture(page, `public-${template}-${colorMode}-home-${width}`);
         await expectNoAxeViolations(

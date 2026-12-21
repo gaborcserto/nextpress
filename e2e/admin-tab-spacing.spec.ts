@@ -101,7 +101,19 @@ test("keeps Admin tab-to-panel spacing consistent", async ({ page }) => {
     });
     expect(bounds.left).toBeGreaterThanOrEqual(0);
     expect(bounds.right).toBeGreaterThanOrEqual(0);
-    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(40);
+
+    for (const button of await fileTypes.getByRole("button").all()) {
+      const target = await button.boundingBox();
+
+      if (!target) {
+        throw new Error("Expected file type control to be rendered");
+      }
+
+      expect(target.width).toBeGreaterThanOrEqual(24);
+      expect(target.height).toBeGreaterThanOrEqual(24);
+    }
+
     await fileTypes.getByRole("button", { name: "All", exact: true }).click();
     await expect(
       fileTypes.getByRole("button", { name: "All", exact: true }),

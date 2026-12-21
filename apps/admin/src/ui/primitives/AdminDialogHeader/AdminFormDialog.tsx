@@ -32,6 +32,10 @@ export function AdminFormDialog({
       className={className ? `admin-dialog ${className}` : "admin-dialog"}
       aria-labelledby={titleId}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) {
+          return;
+        }
+
         event.preventDefault();
 
         if (!pending) {

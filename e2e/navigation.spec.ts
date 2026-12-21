@@ -114,7 +114,7 @@ test("publishes nested Page links through the managed header", async ({
   await page.goto("/admin/settings/menus");
   await page.getByRole("checkbox", { name: new RegExp(child.title) }).check();
   await page.getByRole("button", { name: "Add selected" }).click();
-  const pageItem = page.locator("li[data-menu-item-id]").filter({
+  const pageItem = page.locator("li[data-sortable-id]").filter({
     has: page.getByRole("heading", { name: child.title, exact: true }),
   });
   await pageItem.locator("summary").click();
@@ -126,12 +126,14 @@ test("publishes nested Page links through the managed header", async ({
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Custom link" }).click();
-  const customItem = page.locator("li[data-menu-item-id]").last();
+  const customItem = page.locator("li[data-sortable-id]").last();
   await customItem.locator("summary").click();
   await customItem.getByLabel("Item label").fill("Navigation example");
   await customItem.getByLabel("Link URL").fill("https://example.com");
   await customItem.getByLabel("Open in new tab").check();
-  await page.getByRole("button", { name: "Move up" }).last().click();
+  await customItem
+    .getByRole("button", { name: "Drag menu item to reorder" })
+    .press("ArrowUp");
   await expect(
     page.getByRole("status").filter({
       hasText: "Moved Navigation example up",
@@ -145,8 +147,9 @@ test("publishes nested Page links through the managed header", async ({
       ),
     })
     .last();
-  await externalItem.getByRole("button", { name: "Move down" }).focus();
-  await page.keyboard.press("Enter");
+  await externalItem
+    .getByRole("button", { name: "Drag menu item to reorder" })
+    .press("ArrowDown");
   await expect(
     page.getByRole("status").filter({
       hasText: "Moved Navigation example down",

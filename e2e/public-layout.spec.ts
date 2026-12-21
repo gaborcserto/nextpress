@@ -244,9 +244,20 @@ for (const template of ["minimal", "magazine"] as const) {
         if (width < 896) {
           const toggle = page.getByRole("button", { name: /navigation/i });
 
+          if (width === 320) {
+            await page.evaluate(() => window.scrollTo(0, 100));
+          }
+
           await toggle.click();
           await expect(toggle).toHaveAttribute("aria-expanded", "true");
           await page.waitForTimeout(250);
+
+          if (width === 320) {
+            await toggle.click();
+            await expect(toggle).toHaveAttribute("aria-expanded", "false");
+            await toggle.click();
+            await expect(toggle).toHaveAttribute("aria-expanded", "true");
+          }
 
           if (width === 390) {
             await page.screenshot({

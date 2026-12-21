@@ -12,6 +12,8 @@ Use the environment templates in each app as the source for required variables. 
 
 Use the supported Prisma migration history. Verify a clean install and supported upgrade before release; back up and restore the database and media as a pair. Run migrations as a controlled release step with the migration identity, never the restricted runtime identity. Preserve custom PostgreSQL objects and retained editorial data. The database baseline work may propose a cutover but does not authorize destructive schema changes; see the [Roadmap](roadmap.md#remaining-work).
 
+Provision runtime permissions for the operations used by the API. In particular, a role restricted to column-level `Page` updates must be allowed to update `readingMinutes`, `editorialLabel` and `homepageComposition` along with the other editable publication fields. Verify these grants on the deployment target before enabling writes; the disposable test role is not a production provisioning mechanism. Do not grant the runtime role schema ownership or access to `_prisma_migrations`.
+
 ### Post-migration data steps
 
 Migrations that add derived data need an explicit step after `prisma migrate deploy` in the same release. Run it with the API runtime configuration and stop the release if it fails.

@@ -70,7 +70,7 @@ test("renders menu toggle colors, alignment, and rounded page option hover", asy
   expect(focusStyle.borderRadius).toBe("4px");
   await page.getByRole("button", { name: "Custom link", exact: true }).click();
 
-  const item = page.locator("[data-menu-item-id]").last();
+  const item = page.locator("[data-sortable-id]").last();
   await item.locator("details > summary").click();
 
   const toggle = item.getByRole("checkbox", {

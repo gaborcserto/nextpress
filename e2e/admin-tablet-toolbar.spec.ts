@@ -182,6 +182,9 @@ async function expectTaxonomySearch(search: Locator, desktopWidth?: number) {
     const bounds = input.getBoundingClientRect();
     const form = toolbar.getBoundingClientRect();
     const button = icon.getBoundingClientRect();
+    const navigation = toolbar
+      .querySelector("nav[aria-label]")
+      ?.getBoundingClientRect();
     const styles = getComputedStyle(toolbar);
 
     return {
@@ -199,12 +202,18 @@ async function expectTaxonomySearch(search: Locator, desktopWidth?: number) {
         (bounds.top + bounds.bottom - button.top - button.bottom) / 2,
       ),
       overflow: toolbar.scrollWidth - toolbar.clientWidth,
+      navigationBeforeSearch: Boolean(
+        navigation &&
+        (navigation.bottom <= bounds.top + 1 ||
+          navigation.right <= bounds.left),
+      ),
     };
   });
 
-  expect(geometry.leftGap).toBeLessThanOrEqual(1);
+  expect(geometry.navigationBeforeSearch).toBe(true);
 
   if (desktopWidth === undefined) {
+    expect(geometry.leftGap).toBeLessThanOrEqual(1);
     expect(geometry.rightGap).toBeLessThanOrEqual(1);
   } else {
     expect(geometry.width).toBeCloseTo(desktopWidth, 0);

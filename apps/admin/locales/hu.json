@@ -180,6 +180,7 @@
   "documents.search": "Keresés a dokumentumtárban",
   "documents.details": "Dokumentum részletei",
   "documents.caption": "Megjelenített cím",
+  "documents.metadataCaption": "Felirat",
   "documents.id": "Dokumentumazonosító",
   "documents.url": "Dokumentumhivatkozás",
   "documents.imageType": "Dokumentumtípus",

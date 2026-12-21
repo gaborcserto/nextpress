@@ -52,6 +52,11 @@ export function useWorkingAggregateDatabase() {
     );
     db = (await import("@nextpress/db/src/client")).prisma;
     await verifyDisposableDatabase(name, db);
+    await db.user.upsert({
+      where: { id: actor.id },
+      create: { id: actor.id, name: "Working aggregate test actor" },
+      update: {},
+    });
     ({ loadDisposableWorkingAggregate, saveDisposableWorkingAggregate } =
       await import("./working-aggregate-persistence"));
   });

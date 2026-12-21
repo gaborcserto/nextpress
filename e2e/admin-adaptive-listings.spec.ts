@@ -115,6 +115,15 @@ async function verifyPageHeader(page: Page, createLabel?: string) {
         actions.children.length === 1 && actions.firstElementChild === primary,
       primaryWidth: primaryBounds?.width ?? 0,
       primaryRight: primaryBounds?.right ?? 0,
+      primaryLeft: primaryBounds?.left ?? 0,
+      mediaMobile: matchMedia("(width < 40rem)").matches,
+      direction: getComputedStyle(actions).justifyContent,
+      display: getComputedStyle(actions).display,
+      flexDirection: getComputedStyle(actions).flexDirection,
+      children: Array.from(actions.children).map((child) => ({
+        text: child.textContent?.trim().slice(0, 60),
+        rect: child.getBoundingClientRect().toJSON(),
+      })),
       primaryHeight: primaryBounds?.height ?? 0,
       primaryDescription: primary
         ? `${primary.tagName.toLowerCase()}.${primary.className} min-block-size=${getComputedStyle(primary).minBlockSize}`
@@ -145,7 +154,10 @@ async function verifyPageHeader(page: Page, createLabel?: string) {
 
   // Tablet and desktop: natural width, right-aligned.
   expect(geometry.primaryWidth).toBeLessThan(geometry.headerWidth * 0.55);
-  expect(geometry.primaryRight).toBeCloseTo(geometry.actionsRight, 0);
+  expect(
+    geometry.primaryRight,
+    JSON.stringify({ viewportWidth, ...geometry }),
+  ).toBeCloseTo(geometry.actionsRight, 0);
 }
 
 async function saveEvidence(page: Page, name: string) {

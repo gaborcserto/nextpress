@@ -1060,11 +1060,11 @@ test("mobile overlays and native confirmation support keyboard dismissal and res
     await revisionsLink.click();
     await expect(page).toHaveURL(/\/revisions$/);
     await expect(
-      page.getByText("No saved revisions yet", { exact: true }),
-    ).toBeVisible();
+      page.getByRole("radio", { name: `Select revision 0: ${fixtureTitle}` }),
+    ).toBeChecked();
     await selectTheme(page, "Light");
     await page.setViewportSize({ width: 1280, height: 900 });
-    await screenshot(page, "revisions-empty-light-1280");
+    await screenshot(page, "revisions-initial-light-1280");
     await expect(
       page.getByText(fixtureTitle, { exact: true }).first(),
     ).toBeVisible();

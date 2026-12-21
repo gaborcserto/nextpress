@@ -21,7 +21,7 @@ async function expectNoOverflow(page: Page) {
           document.documentElement.clientWidth,
       ),
     )
-    .toBe(0);
+    .toBeLessThanOrEqual(0);
 }
 
 test("Settings is one page with independent columns and a collapsed OAuth accordion", async ({

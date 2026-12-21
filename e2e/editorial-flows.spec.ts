@@ -44,7 +44,6 @@ test("system appearance, explicit theme and settings/taxonomy navigation", async
     page.getByText("Disposable browser tag", { exact: true }),
   ).toBeVisible();
   await page.goto("/admin/settings");
-  await page.getByRole("tab", { name: "Publishing" }).click();
   await expect(
     page.getByRole("combobox", { name: "Listing mode" }),
   ).toBeVisible();

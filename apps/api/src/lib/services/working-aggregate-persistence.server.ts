@@ -778,6 +778,10 @@ export async function saveWorkingAggregate(
               command.operation === "RESTORE" ||
               command.operation === "RESTORE_LEGACY",
           });
+          const fence = await tx.nPContentFence.findUniqueOrThrow({
+            where: { pageId: source.id },
+          });
+          acceptedSourceVersion = fence.version;
         }
 
         const version = current.version + 1;

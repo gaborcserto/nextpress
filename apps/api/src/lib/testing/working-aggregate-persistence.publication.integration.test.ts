@@ -312,6 +312,11 @@ describe.skipIf(!url)(
       const before = await db.nPWorkingRevision.count({
         where: { pageId: source.id },
       });
+
+      const revisionsBefore = await db.pageRevision.findMany({
+        where: { pageId: source.id },
+        orderBy: { id: "asc" },
+      });
       await expect(
         saveDisposableWorkingAggregate(db, publish, publicationActor),
       ).rejects.toThrow();
@@ -319,8 +324,11 @@ describe.skipIf(!url)(
         await db.page.findUniqueOrThrow({ where: { id: source.id } }),
       ).toEqual(source);
       expect(
-        await db.pageRevision.count({ where: { pageId: source.id } }),
-      ).toBe(0);
+        await db.pageRevision.findMany({
+          where: { pageId: source.id },
+          orderBy: { id: "asc" },
+        }),
+      ).toEqual(revisionsBefore);
       expect(
         await db.nPWorkingRevision.count({ where: { pageId: source.id } }),
       ).toBe(before);
