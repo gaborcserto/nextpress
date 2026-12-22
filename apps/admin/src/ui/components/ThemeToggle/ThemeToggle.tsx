@@ -11,6 +11,8 @@ import {
   DropdownTrigger,
 } from "@/ui/primitives/Dropdown";
 
+import { useInitialThemePreference } from "./ThemePreferenceContext";
+
 import type { ThemeToggleProps } from "./ThemeToggle.types";
 
 const modes = [
@@ -47,11 +49,12 @@ function changePreference(value: (typeof modes)[number]["value"]) {
 
 export default function ThemeToggle({ className = "" }: ThemeToggleProps) {
   const translate = useTranslations();
+  const initialPreference = useInitialThemePreference();
 
   const preference = useSyncExternalStore(
     subscribeToTheme,
     themePreference,
-    () => "system",
+    () => initialPreference,
   );
   const mode = modes.find(({ value }) => value === preference) ?? modes[2];
   const Icon = mode.icon;

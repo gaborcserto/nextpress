@@ -23,10 +23,20 @@ beforeEach(() => {
 });
 
 function clickSignOut() {
-  render(<UserMenu name="User" />);
-  fireEvent.click(screen.getByRole("button", { name: "Open user menu" }));
+  render(<UserMenu name="Ada Lovelace" />);
+  fireEvent.click(screen.getByRole("button", { name: "AL, Open user menu" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
 }
+
+describe("account trigger name", () => {
+  it("contains the visible initials so the label matches what sighted users see", () => {
+    render(<UserMenu name="Ada Lovelace" />);
+
+    expect(
+      screen.getByRole("button", { name: "AL, Open user menu" }),
+    ).toHaveTextContent("AL");
+  });
+});
 
 describe("logout feedback", () => {
   it("redirects after successful server logout", async () => {

@@ -6,6 +6,7 @@ import { AdminLocaleProvider } from "@/lib/i18n/admin-locale";
 import { getAdminLocale } from "@/lib/i18n/server";
 import { adminSkinId } from "@/lib/skin";
 import { normalizeThemeCookie } from "@/lib/theme";
+import { ThemePreferenceProvider } from "@/ui/components/ThemeToggle";
 import { ToastHost } from "@/ui/primitives/ToastHost";
 
 import { Providers } from "./providers";
@@ -29,7 +30,9 @@ export default async function RootLayout({
     <html lang={locale} data-skin={skin.id} data-theme={theme}>
       <body suppressHydrationWarning>
         <AdminLocaleProvider locale={locale}>
-          <Providers>{children}</Providers>
+          <ThemePreferenceProvider initialPreference={theme ?? "system"}>
+            <Providers>{children}</Providers>
+          </ThemePreferenceProvider>
           <ToastHost />
         </AdminLocaleProvider>
       </body>

@@ -1,3 +1,17 @@
+/** Initials shown when an avatar has no loaded image; they are part of the visible label. */
+export function avatarInitials(name?: string | null) {
+  const parts = name?.trim().split(/\s+/).filter(Boolean) ?? [];
+  const first = parts[0];
+  const last = parts.length > 1 ? parts.at(-1) : undefined;
+
+  return first
+    ? [first, last]
+        .map((part) => Array.from(part ?? "")[0] ?? "")
+        .join("")
+        .toUpperCase()
+    : "?";
+}
+
 export const AVATAR_HOSTS = {
   GOOGLE: "googleusercontent.com",
   GITHUB: "avatars.githubusercontent.com",

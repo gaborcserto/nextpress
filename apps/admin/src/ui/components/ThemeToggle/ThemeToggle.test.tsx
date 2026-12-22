@@ -1,6 +1,10 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { ThemePreferenceProvider } from "./ThemePreferenceContext";
 import ThemeToggle from "./ThemeToggle";
 
 afterEach(() => {
@@ -51,5 +55,43 @@ describe("Theme preference", () => {
     expect(
       await screen.findByRole("button", { name: "Theme: System" }),
     ).toHaveFocus();
+  });
+});
+
+describe("Theme control server render", () => {
+  beforeAll(() => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  });
+
+  it("shows the stored preference in server markup and keeps it through hydration", async () => {
+    const recoverableError = vi.fn();
+    const element = (
+      <ThemePreferenceProvider initialPreference="dark">
+        <ThemeToggle />
+      </ThemePreferenceProvider>
+    );
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(element);
+    document.body.append(container);
+
+    expect(container.querySelector("button")).toHaveAttribute(
+      "aria-label",
+      "Theme: Dark",
+    );
+
+    document.documentElement.setAttribute("data-theme", "dark");
+    await act(async () => {
+      hydrateRoot(container, element, { onRecoverableError: recoverableError });
+    });
+
+    expect(screen.getByRole("button", { name: "Theme: Dark" })).toBeEnabled();
+    expect(recoverableError).not.toHaveBeenCalled();
+    container.remove();
+  });
+
+  it("falls back to system when no preference cookie is present", () => {
+    const markup = renderToString(<ThemeToggle />);
+
+    expect(markup).toContain("Theme: System");
   });
 });

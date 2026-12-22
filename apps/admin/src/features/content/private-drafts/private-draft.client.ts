@@ -20,6 +20,25 @@ export class PrivateDraftRequestError extends Error {
   }
 }
 
+const inFlightAdmissions = new Map<string, Promise<WorkingAggregateEnvelope>>();
+
+/**
+ * React Strict Mode runs mount effects twice in development. Sharing the in-flight admission
+ * request for a record sends one check per editor mount; each new mount still checks again.
+ */
+export function requestPrivateDraftAdmission(id: string) {
+  let request = inFlightAdmissions.get(id);
+
+  if (!request) {
+    request = requestPrivateDraft(id).finally(() => {
+      inFlightAdmissions.delete(id);
+    });
+    inFlightAdmissions.set(id, request);
+  }
+
+  return request;
+}
+
 export async function requestPrivateDraft(
   id: string,
   command?: WorkingAggregateSave,

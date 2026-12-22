@@ -144,6 +144,20 @@ describe("private editor values", () => {
 });
 
 describe("private editor admission", () => {
+  it("checks admission once per editor mount, including the Strict Mode second effect", async () => {
+    mockDraftRequests({
+      get: () =>
+        Response.json({ code: "PRIVATE_DRAFT_DISABLED" }, { status: 503 }),
+    });
+
+    renderDraftBoundary("PAGE", StrictMode);
+
+    expect(
+      await screen.findByRole("button", { name: "Legacy Save" }),
+    ).toBeVisible();
+    expect(draftRequests("GET")).toHaveLength(1);
+  });
+
   it("shows legacy Save only after the server explicitly disables private drafts", async () => {
     mockDraftRequests({
       get: () =>

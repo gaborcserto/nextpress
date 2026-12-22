@@ -24,14 +24,6 @@
       "value": 99,
       "approval": null
     },
-    "apps/admin/src/components/shell/Topbar/Topbar.tsx|max-lines-per-function|Function 'Topbar' has too many lines (N). Maximum allowed is N.|0": {
-      "value": 111,
-      "approval": null
-    },
-    "apps/admin/src/components/shell/UserMenu/UserMenu.tsx|max-lines-per-function|Function 'UserMenu' has too many lines (N). Maximum allowed is N.|0": {
-      "value": 58,
-      "approval": null
-    },
     "apps/admin/src/features/auth/ForgotPasswordForm/ForgotPasswordForm.tsx|max-lines-per-function|Function 'ForgotPasswordForm' has too many lines (N). Maximum allowed is N.|0": {
       "value": 88,
       "approval": null
@@ -110,10 +102,6 @@
     },
     "apps/admin/src/features/content/private-drafts/private-draft-controller.ts|max-lines-per-function|Async method 'send' has too many lines (N). Maximum allowed is N.|0": {
       "value": 90,
-      "approval": null
-    },
-    "apps/admin/src/features/content/private-drafts/PrivateDraftBoundary.tsx|max-lines-per-function|Function 'PrivateDraftBoundary' has too many lines (N). Maximum allowed is N.|0": {
-      "value": 98,
       "approval": null
     },
     "apps/admin/src/features/content/private-drafts/PrivateDraftStatus.tsx|max-lines-per-function|Function 'PrivateDraftRecovery' has too many lines (N). Maximum allowed is N.|0": {
@@ -538,14 +526,6 @@
     },
     "apps/admin/src/ui/primitives/ConfirmDialog/useConfirmDialog.ts|max-lines-per-function|Function 'useConfirmDialog' has too many lines (N). Maximum allowed is N.|0": {
       "value": 58,
-      "approval": null
-    },
-    "apps/admin/src/ui/primitives/Dropdown/Dropdown.tsx|max-lines-per-function|Function 'Dropdown' has too many lines (N). Maximum allowed is N.|0": {
-      "value": 62,
-      "approval": null
-    },
-    "apps/admin/src/ui/primitives/Dropdown/Dropdown.tsx|max-lines-per-function|Function 'DropdownMenu' has too many lines (N). Maximum allowed is N.|0": {
-      "value": 63,
       "approval": null
     },
     "apps/admin/src/ui/primitives/Input/Input.tsx|max-lines-per-function|Function 'Input' has too many lines (N). Maximum allowed is N.|0": {
@@ -1464,24 +1444,8 @@
       "value": 101,
       "approval": null
     },
-    "e2e/admin-content-layout.spec.ts|nextpress-structure/test-case-lines|Test case 'Posts and Pages share aligned responsive layouts and keyboard navigation' has too many lines (N). Maximum allowed is N.|0": {
-      "value": 148,
-      "approval": null
-    },
     "e2e/admin-dashboard.spec.ts|nextpress-structure/test-case-lines|Test case 'aggregates both content types and opens scheduled and recent editors in Chromium' has too many lines (N). Maximum allowed is N.|0": {
       "value": 104,
-      "approval": null
-    },
-    "e2e/admin-design.spec.ts|nextpress-structure/test-case-lines|Test case 'admin typography, themes and representative layouts reflow in Chromium' has too many lines (N). Maximum allowed is N.|0": {
-      "value": 388,
-      "approval": null
-    },
-    "e2e/admin-design.spec.ts|nextpress-structure/test-case-lines|Test case 'mobile overlays and native confirmation support keyboard dismissal and restore focus' has too many lines (N). Maximum allowed is N.|0": {
-      "value": 282,
-      "approval": null
-    },
-    "e2e/admin-design.spec.ts|max-lines|File has too many lines (N). Maximum allowed is N.|0": {
-      "value": 1050,
       "approval": null
     },
     "e2e/admin-form-controls.spec.ts|nextpress-structure/test-case-lines|Test case 'Admin form controls use the browser picker and reflow at large text sizes' has too many lines (N). Maximum allowed is N.|0": {

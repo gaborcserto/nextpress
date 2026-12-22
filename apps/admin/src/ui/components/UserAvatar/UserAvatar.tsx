@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { safeImageUrl } from "@/lib/security/image-url";
 
-import { normalizeAvatarUrl } from "./UserAvatar.utils";
+import { avatarInitials, normalizeAvatarUrl } from "./UserAvatar.utils";
 
 import type { UserAvatarProps } from "./UserAvatar.types";
 
@@ -14,19 +14,6 @@ const avatarSizes = {
   md: { pixels: 64, className: "size-16 text-xl" },
   lg: { pixels: 96, className: "size-24 text-3xl" },
 };
-
-function initials(name?: string | null) {
-  const parts = name?.trim().split(/\s+/).filter(Boolean) ?? [];
-  const first = parts[0];
-  const last = parts.length > 1 ? parts.at(-1) : undefined;
-
-  return first
-    ? [first, last]
-        .map((part) => Array.from(part ?? "")[0] ?? "")
-        .join("")
-        .toUpperCase()
-    : "?";
-}
 
 export function UserAvatar({
   name,
@@ -62,7 +49,7 @@ export function UserAvatar({
           onError={() => setFailedSrc(src)}
         />
       ) : (
-        <span aria-hidden="true">{initials(name)}</span>
+        <span aria-hidden="true">{avatarInitials(name)}</span>
       )}
     </span>
   );
