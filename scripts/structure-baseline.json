@@ -1388,26 +1388,6 @@
       "value": 99,
       "approval": null
     },
-    "scripts/quality-files.test.mjs|nextpress-structure/test-case-lines|Test case 'staged runner uses owning configs across React, server, shared and root files' has too many lines (N). Maximum allowed is N.|0": {
-      "value": 119,
-      "approval": null
-    },
-    "scripts/quality-files.test.mjs|nextpress-structure/test-case-lines|Test case 'CI selection runs on a clean checkout without installed dependencies' has too many lines (N). Maximum allowed is N.|0": {
-      "value": 110,
-      "approval": null
-    },
-    "scripts/quality-files.test.mjs|nextpress-structure/test-case-lines|Test case 'lint-staged preserves partial unstaged edits and handles paths with spaces' has too many lines (N). Maximum allowed is N.|0": {
-      "value": 366,
-      "approval": null
-    },
-    "scripts/quality-files.test.mjs|max-lines|File has too many lines (N). Maximum allowed is N.|0": {
-      "value": 1521,
-      "approval": null
-    },
-    "scripts/quality-files.test.mjs|nextpress-structure/test-case-lines|Test case 'pre-commit selects affected Vitest files and blocks a broken staged snapshot' has too many lines (N). Maximum allowed is N.|0": {
-      "value": 163,
-      "approval": null
-    },
     "scripts/readability-core.mjs|max-lines-per-function|Function 'boundaries' has too many lines (N). Maximum allowed is N.|0": {
       "value": 222,
       "approval": null
