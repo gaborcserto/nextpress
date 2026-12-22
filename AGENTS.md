@@ -122,6 +122,8 @@ Changed-file commands inspect working-tree content at the union of staged, unsta
 
 Generated code must look intentionally written and maintained by experienced developers. Prefer simple solutions, descriptive names, native framework/library behavior, and focused files. Avoid generic boilerplate, wrapper layers, fragmented helpers, speculative abstractions, factories/managers/providers without a concrete need, `utils` dumping grounds, duplicate validation or types, needless `try/catch`, dead code, placeholder code, and inconsistent naming. Avoid decorative emoji in production code, configuration, and logs unless it is intentionally part of the product. Comments should explain why a non-obvious decision exists, not narrate obvious code. Do not split code solely to satisfy a size signal or move complexity into poorly named helpers.
 
+The [engineering-quality policy](docs/engineering-quality.md) is the single owner of the structural thresholds, their blocking classification, the exception rules and the reduction plan. Numeric structure limits are blocking: `npm run structure:check` (run by `npm run lint:root`, and therefore by CI) fails on any new violation, any growth of a recorded violation, and any stale baseline entry for the thresholds read from that policy. `npm run structure:changed` (run by `npm run check:changed`) also fails when a touched file keeps an unapproved violation. Recorded debt in `scripts/structure-baseline.json` is not an exemption: reduce it when the file is touched, or obtain explicit user approval first. Only `npm run structure:baseline` may lower or remove entries without approval; adding or raising an entry requires the user's explicit approval, passed with `--user-approval` quoting that approval. A justification is not an approval, and an agent must never approve its own exception. A production, tooling or test file above the physical-line threshold is a mandatory structural review trigger, not a blocking limit: a touched file needs a recorded review in `scripts/structure-reviews.json`, and retaining it above the threshold needs the user's explicit approval. Responsibility separation, cohesion and test granularity have no numeric gate and remain required review under the [change](.agents/workflows/change.md) and [review](.agents/workflows/review.md) workflows. Passing lint, typecheck or tests does not establish maintainability compliance. Do not complete a task while an applicable requirement remains violated without explicit user approval; report the violation and ask.
+
 ## Testing and dependencies
 
 - Add or update focused tests when behavior changes. Bug fixes should normally include a regression test that fails for the original defect. Do not weaken or delete a meaningful test to make a change pass.
@@ -143,6 +145,7 @@ Run commands from the repository root unless a workspace is intentionally target
 - `npm run build`: build all workspaces through Turbo.
 - `npm run lint`: lint root tooling and all configured workspaces through Turbo.
 - `npm run lint:fix`: apply the configured ESLint fixes.
+- `npm run structure:check`: blocking repository-wide structure ratchet over the thresholds in [engineering-quality](docs/engineering-quality.md); `npm run structure:changed` adds the touched-file rule; `npm run structure:baseline` lowers recorded debt; `npm run structure:release` fails while any unapproved debt or unapproved physical-line review remains (see Code quality).
 - `npm test`: run the Vitest suites in all test-bearing workspaces.
 - `npm run coverage`: run those suites with V8 coverage.
 - `npm run format:changed`: format changed source/config/style files; never falls back to full writes.
@@ -172,6 +175,7 @@ Before completing work:
 - Verify every documented command, path, environment template, and package boundary against the repository.
 - Check for duplicated or contradictory agent instructions.
 - Confirm no secrets, generated artifacts, unrelated application behavior, schema changes, migrations, tests, CI, Husky, or dependency upgrades were added unless explicitly requested.
+- Run `npm run structure:changed` for changed source and tests; no touched file may keep an unapproved structure violation, and no new violation or growth may remain.
 - Run `git diff --check`. Never bypass a failing check or hook. Do not use `--no-verify` to make a commit succeed.
 - Do not commit automatically. Task-specific explicit user authorization permits local commits after all applicable verification succeeds; stage only task-related files and allow Husky hooks to run normally. Pushes, merges, and pull requests always require separate authorization.
 - Summarize changed files, verification performed, and any remaining observation or follow-up.

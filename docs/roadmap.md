@@ -38,6 +38,7 @@ MEDIA-02D and MEDIA-02E acceptance is complete. Authenticated development-runtim
 ## Open decisions
 
 - Whether to accept or defer the standards review recommendations and remaining maintainability criteria.
+- Disposition of retained structural debt before the release candidate: `npm run structure:release` must pass, so each remaining entry in `scripts/structure-baseline.json` needs a reduction or a user-approved reason, and each physical-line review trigger in `scripts/structure-reviews.json` needs a user-approved review. See [engineering quality](engineering-quality.md#recorded-debt-and-reduction-plan).
 - Approval and configuration details for environment-only OAuth credentials.
 - Supported deployment targets and the reference self-hosted topology, including durable media storage.
 - Whether private drafts, autosave and scheduled release should be enabled in production.

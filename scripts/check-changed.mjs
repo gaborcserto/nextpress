@@ -112,8 +112,8 @@ export function ciOutputs(selection) {
   };
 }
 
-function main() {
-  const args = process.argv.slice(2);
+function parseOptions(argv) {
+  const args = [...argv];
   let base;
   const baseIndex = args.indexOf("--base");
 
@@ -144,20 +144,25 @@ function main() {
     );
   }
 
+  return { args, base, explicitFiles };
+}
+
+function validateOptions({ args, base, explicitFiles }) {
   const ci = args.includes("--ci");
   const formatOnly =
     args.includes("--format") || args.includes("--format-check");
   const write = args.includes("--format");
+  const full = args.includes("--full");
 
   if (write && args.includes("--format-check")) {
     throw new Error("Choose one formatting mode");
   }
 
-  if (ci && (base || args.includes("--full"))) {
+  if (ci && (base || full)) {
     throw new Error("--ci cannot be combined with local verification options");
   }
 
-  if (write && (ci || args.includes("--full"))) {
+  if (write && (ci || full)) {
     throw new Error("Formatting writes cannot use --ci or --full");
   }
 
@@ -167,27 +172,28 @@ function main() {
     );
   }
 
-  let files;
-  let selection;
+  return { ci, formatOnly, write, full };
+}
 
-  if (ci) {
-    files = ciChanges(git, process.env);
-
-    if (formatOnly && files === null) {
-      throw new Error("Cannot check formatting without a comparison revision");
-    }
-
-    selection = selectCiChanges(files ?? [], { full: files === null });
-  } else {
-    files =
-      explicitFiles ??
-      (args.includes("--full")
+function selectScope({ ci, formatOnly, full }, base, explicitFiles) {
+  const files = ci
+    ? ciChanges(git, process.env)
+    : (explicitFiles ??
+      (full
         ? paths(
             git("ls-files", "--cached", "--others", "--exclude-standard", "-z"),
           )
-        : localChanges(git, base));
-    selection = selectChanges(files, { full: args.includes("--full") });
+        : localChanges(git, base)));
+
+  if (ci && formatOnly && files === null) {
+    throw new Error("Cannot check formatting without a comparison revision");
   }
+
+  const select = ci
+    ? (changed, options) => selectCiChanges(changed ?? [], options)
+    : selectChanges;
+
+  let selection = select(files, { full: ci ? files === null : full });
 
   if (
     selection.mode === "affected" &&
@@ -196,22 +202,18 @@ function main() {
         !existsSync(new URL(`../${directory}/package.json`, import.meta.url)),
     )
   ) {
-    selection = (ci ? selectCiChanges : selectChanges)([], { full: true });
+    selection = select([], { full: true });
   }
 
-  console.log(`[check:changed] ${selection.mode}: ${selection.reason}`);
+  return { files, selection };
+}
 
-  if (ci && !formatOnly) {
-    const outputs = Object.entries(ciOutputs(selection))
-      .map(([name, value]) => `${name}=${value}\n`)
-      .join("");
-    appendFileSync(process.env.GITHUB_OUTPUT, outputs);
-
-    return;
-  }
-
+// Returns false after reporting a formatter failure; other errors still throw.
+function formatScope(files, write) {
   try {
     formatFiles(files, { cwd: root, write });
+
+    return true;
   } catch (error) {
     if (!(error instanceof FormatterFailure)) {
       throw error;
@@ -221,13 +223,11 @@ function main() {
     console.error(error.message);
     process.exitCode = 1;
 
-    return;
+    return false;
   }
+}
 
-  if (formatOnly || selection.mode === "none") {
-    return;
-  }
-
+function runRootChecks(base) {
   const npmCli = process.env.npm_execpath;
 
   if (!npmCli) {
@@ -236,15 +236,22 @@ function main() {
 
   for (const script of [
     "lint:root",
+    "structure:changed",
     "typecheck:e2e",
     "check:changed:test",
     "agents:validate",
     "agents:test",
   ]) {
-    const check = spawnSync(process.execPath, [npmCli, "run", script], {
-      cwd: root,
-      stdio: "inherit",
-    });
+    const scriptArguments =
+      script === "structure:changed" && base ? ["--", "--base", base] : [];
+    const check = spawnSync(
+      process.execPath,
+      [npmCli, "run", script, ...scriptArguments],
+      {
+        cwd: root,
+        stdio: "inherit",
+      },
+    );
 
     if (check.error) {
       throw check.error;
@@ -253,10 +260,14 @@ function main() {
     if (check.status !== 0) {
       process.exitCode = check.status ?? 1;
 
-      return;
+      return false;
     }
   }
 
+  return true;
+}
+
+function runTurboChecks(selection) {
   const filters = turboFilters(selection);
   console.log(
     `[check:changed] turbo run lint typecheck test ${filters.join(" ") || "(all workspaces)"}`,
@@ -281,6 +292,35 @@ function main() {
   }
 
   process.exitCode = result.status ?? 1;
+}
+
+function main() {
+  const { args, base, explicitFiles } = parseOptions(process.argv.slice(2));
+  const options = validateOptions({ args, base, explicitFiles });
+  const { files, selection } = selectScope(options, base, explicitFiles);
+
+  console.log(`[check:changed] ${selection.mode}: ${selection.reason}`);
+
+  if (options.ci && !options.formatOnly) {
+    const outputs = Object.entries(ciOutputs(selection))
+      .map(([name, value]) => `${name}=${value}\n`)
+      .join("");
+    appendFileSync(process.env.GITHUB_OUTPUT, outputs);
+
+    return;
+  }
+
+  if (!formatScope(files, options.write)) {
+    return;
+  }
+
+  if (options.formatOnly || selection.mode === "none") {
+    return;
+  }
+
+  if (runRootChecks(base)) {
+    runTurboChecks(selection);
+  }
 }
 
 if (
