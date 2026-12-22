@@ -6,6 +6,7 @@ For a human overview of repository automation and agent-assisted changes, see [A
 
 - [Architecture](architecture.md): application boundaries, data flow and security constraints.
 - [Development](development.md): local setup, database workflow and verification commands.
+- [Engineering quality](engineering-quality.md): structural thresholds, blocking rules, exception approval and the debt reduction plan.
 - [Deployment](deployment.md): production configuration and operational readiness.
 - [Features](features.md): implemented CMS behavior and user-visible limitations.
 - [Design system](design-system.md): Admin controls, tokens, shared media UI and public presets.

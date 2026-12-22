@@ -81,21 +81,23 @@ ordinary development unless the requested change calls for it.
 
 ### Review signals
 
-Size and complexity signals prompt a contextual responsibility review of new
-or materially changed code; they are not limits or design targets. Review a
-production or tooling module above about 500 counted lines (excluding blank and
-comment-only lines), a function or component body above about 50 lines, control
-flow nested deeper than 3 levels, or more than 4 positional parameters. Tests
-use the [testing skill's size ranges](../../nextpress-testing/SKILL.md#design-and-review-standard).
-Small code can still have structural defects.
+The numeric structure thresholds, their blocking classification and the reduction
+plan are owned by the [engineering-quality policy](../../../../docs/engineering-quality.md),
+which is the only place those numbers are stated. `npm run structure:check`
+enforces them, and this reference does not restate them. The gate records
+existing violations as debt. Debt may not grow, and a touched file may not keep
+it without explicit user approval (see [AGENTS.md](../../../../AGENTS.md#code-quality)).
+Physical-line size is a mandatory review trigger under the same policy, not a
+blocking debt entry; a touched file over it needs a recorded, user-approved review.
 
-When a signal applies, identify the construct, its responsibilities,
-dependencies and control flow. Correct confirmed in-scope problems, or record
-why the construct stays cohesive. Do not split solely to satisfy a signal, move
-complexity into poorly named helpers, add forwarding layers or barrels, or
-compress readable code. None of these signals is an automated gate; the
-measured baseline and any future enforcement are tracked in the
-[roadmap](../../../../docs/roadmap.md).
+Passing the gate is not a maintainability review. When a signal applies,
+identify the construct, its responsibilities, dependencies and control flow,
+then correct a confirmed structural problem within scope. Do not split solely to
+satisfy a number, move complexity into poorly named helpers, add forwarding
+layers or barrels, or compress readable code. A cohesion conclusion must explain
+the construct's responsibilities and why restructuring would reduce clarity or
+violate a boundary. It is a finding for the change and review workflows and is
+never an exception its author may approve.
 
 - Imports: external and workspace packages first, app aliases second, relatives last, with one blank line between groups. Follow ESLint ordering/type-import policy. Preserve directives, side-effect import order and CSS cascade; do not blindly sort or delete potentially effectful imports.
 - State/hooks: group related state and refs, derived setup, effects, handlers and render where dependencies allow. Preserve hook execution order. Separate independent effects and meaningful stages without spacing every declaration.

@@ -58,6 +58,7 @@ Copy `packages/db/.env.example` to `packages/db/.env`, set `ALLOW_DEVELOPMENT_CO
 npm run format:changed -- --files path/to/file.md
 npm run format:check:changed -- --files path/to/file.md
 npm run lint
+npm run structure:changed
 npm run typecheck
 npm test
 npm run build

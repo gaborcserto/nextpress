@@ -142,7 +142,7 @@ test("root lint and CI retain the readability gate and hooks expose actual repor
   );
   assert.match(
     manifest.scripts["lint:root"],
-    /npm run lint:readability && eslint/,
+    /npm run lint:readability && npm run structure:check && eslint/,
   );
   assert.match(manifest.scripts.lint, /npm run lint:root && turbo run lint/);
   assert.match(

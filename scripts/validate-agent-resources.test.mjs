@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -110,4 +110,44 @@ test("validates workflow contents, nested references and Claude imports", async 
       error.startsWith("CLAUDE.md:"),
     ),
   );
+});
+
+test("accepts same-file and cross-file anchors that match target headings", async (t) => {
+  const root = await fixture(t);
+
+  await mkdir(path.join(root, ".agents/skills/example/references"));
+  await writeFile(
+    path.join(root, ".agents/skills/example/references/detail.md"),
+    "## Review: signals\n\n```md\n# Not a heading\n```\n",
+  );
+  await writeFile(
+    path.join(root, ".agents/skills/example/SKILL.md"),
+    "---\nname: example\ndescription: Example skill.\n---\n## Local section\n[detail](references/detail.md#review-signals) [self](#local-section) [same](#local-section)",
+  );
+
+  assert.deepEqual(await validateAgentResources(root), []);
+});
+
+test("reports anchors that match no target heading, including headings inside code fences", async (t) => {
+  const root = await fixture(t);
+
+  await mkdir(path.join(root, ".agents/skills/example/references"));
+  await writeFile(
+    path.join(root, ".agents/skills/example/references/detail.md"),
+    "## Review signals\n\n```md\n# Not a heading\n```\n",
+  );
+  await writeFile(
+    path.join(root, ".agents/skills/example/SKILL.md"),
+    "---\nname: example\ndescription: Example skill.\n---\n[stale](references/detail.md#renamed-section) [fenced](references/detail.md#not-a-heading) [self](#absent-section)",
+  );
+
+  const errors = (await validateAgentResources(root)).map((error) =>
+    error.replaceAll("\\", "/"),
+  );
+
+  assert.deepEqual(errors, [
+    ".agents/skills/example/SKILL.md: missing anchor references/detail.md#renamed-section",
+    ".agents/skills/example/SKILL.md: missing anchor references/detail.md#not-a-heading",
+    ".agents/skills/example/SKILL.md: missing anchor #absent-section",
+  ]);
 });

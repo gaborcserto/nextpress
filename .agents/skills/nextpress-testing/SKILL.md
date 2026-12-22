@@ -36,18 +36,21 @@ security, persistence, lifecycle, or integration boundaries. Prefer named
 parameterized cases to nested loops when each case can execute independently.
 Keep complete journeys when later actions are needed to prove the same behavior.
 
-Use size to prioritize review of new or expanded suites and callbacks:
+Use size to prioritize review of new or expanded suites and callbacks. The size
+thresholds and review bands are owned by the
+[engineering-quality policy](../../../docs/engineering-quality.md); this skill
+does not restate them. Test-case callback and test-file limits are blocking
+through `npm run structure:check`, and the remaining bands are review prompts
+that the change and review workflows assess. A `describe` suite is sized by the
+file thresholds, not by the test-case callback limit.
 
-- Around 100 lines per callback, review cohesion, setup noise, nesting, fixture isolation, and failure diagnostics.
-- Around 300 to 500 lines per file, evaluate cohesion and growth.
-- Around 500 to 800 lines, explicitly review responsibility boundaries.
-- Around 800 to 1,000 lines, prioritize decomposition review.
-- Above roughly 1,000 lines, document why the suite remains cohesive and isolated or decompose it by responsibility.
-
-These ranges guide review without imposing size limits. Small tests still need
-cohesive responsibilities. Split where unrelated behavior can fail independently. Keep actions and meaningful assertions visible,
-and extract support code only for a clear responsibility. Use the existing
-[roadmap](../../../docs/roadmap.md) for planned lightweight review signals.
+Small tests still need cohesive responsibilities. Split where unrelated behavior
+can fail independently. Keep actions and meaningful assertions visible, and
+extract support code only for a clear responsibility. Recorded debt above a
+blocking threshold may not grow, and it may not survive a touch without explicit
+user approval. Add an independently diagnosable scenario to a focused file when it
+does not belong to the existing suite's responsibility; a suite split does not
+itself satisfy the review.
 
 Name tests for the observable behavior and relevant condition. A reader should
 be able to identify the failed scenario from the test name and assertion. Keep
