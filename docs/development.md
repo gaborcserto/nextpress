@@ -92,8 +92,8 @@ Targeted runs pass spec paths or Playwright flags after `--`. A spec path keeps 
 
 #### CI and E2E
 
-- `ci.yml` runs `npm run test:e2e` on pull requests and `npm run test:e2e:functional` on pushes to `master`; the functional regression includes the smoke and critical tests, so they are not run twice. The `e2e` result is required by `quality-gates`.
-- `e2e-extended.yml` runs the `full` group weekly and on demand for `full`, `cross-browser`, `responsive`, `visual` or `functional`.
+- `ci.yml` selects browser coverage from the complete changed-file set. Documentation and agent-resource-only changes, and isolated unit-test changes, skip browser E2E. Relevant application changes run Chromium smoke and critical tests. Pull requests with UI, API, auth, database, shared runtime, dependency, runner or uncertain changes run functional coverage; this group contains all Chromium specs, so responsive and visual assertions run once without a separate overlapping invocation. Master pushes use smoke and critical for those changes while preserving all static, structural, unit, integration and security gates. Version-tag pushes run the full configured regression, including cross-browser and PostgreSQL families. This repository has no release publication workflow, so tag-triggered CI verifies a release after tag creation but cannot block an external publication process. `quality-gates` requires E2E only when the selector or release event requires it; an unexpected skip or failure still fails the aggregate gate.
+- `e2e-extended.yml` runs the functional Chromium regression daily at 02:00 UTC, except Monday when the weekly full regression runs at 02:17 UTC. Nightly runs compare against the latest successful scheduled functional or full run and skip only when no browser-relevant changes have landed. Failed, cancelled, missing or uncertain prior state runs again. Weekly coverage includes Chromium, Firefox, WebKit and PostgreSQL. Manual dispatch preserves the `full`, `cross-browser`, `responsive`, `visual` and `functional` choices.
 - Failure diagnostics (traces, error context and screenshots) are uploaded from `.notes/e2e-results`.
 
 #### Safe continuation

@@ -190,7 +190,11 @@ function selectScope({ ci, formatOnly, full }, base, explicitFiles) {
   }
 
   const select = ci
-    ? (changed, options) => selectCiChanges(changed ?? [], options)
+    ? (changed, options) =>
+        selectCiChanges(changed ?? [], {
+          emptyIsFull: process.env.NIGHTLY_E2E !== "1",
+          ...options,
+        })
     : selectChanges;
 
   let selection = select(files, { full: ci ? files === null : full });
@@ -302,7 +306,13 @@ function main() {
   console.log(`[check:changed] ${selection.mode}: ${selection.reason}`);
 
   if (options.ci && !options.formatOnly) {
-    const outputs = Object.entries(ciOutputs(selection))
+    const outputValues = ciOutputs(selection);
+
+    if (process.env.GITHUB_EVENT_NAME) {
+      outputValues.e2e_groups = selection.e2eGroups.join(",");
+    }
+
+    const outputs = Object.entries(outputValues)
       .map(([name, value]) => `${name}=${value}\n`)
       .join("");
     appendFileSync(process.env.GITHUB_OUTPUT, outputs);

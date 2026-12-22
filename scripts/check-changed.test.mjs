@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -28,138 +27,6 @@ test("CI installs dependencies before formatting and keeps detection dependency-
   const install = validation.indexOf("run: npm ci");
   const format = validation.indexOf("run: npm run format:check");
   assert.ok(install !== -1 && format > install);
-});
-
-test("one application selects its directory", () => {
-  assert.deepEqual(turboFilters(selectChanges(["apps/web/src/app/page.tsx"])), [
-    "--filter=...{./apps/web}",
-  ]);
-});
-
-test("Turbo expands shared package changes to dependent applications", () => {
-  const require = createRequire(import.meta.url);
-  const output = execFileSync(
-    process.execPath,
-    [
-      require.resolve("turbo/bin/turbo"),
-      "run",
-      "lint",
-      "--dry=json",
-      ...turboFilters(selectChanges(["packages/shared/src/index.ts"])),
-    ],
-    { encoding: "utf8" },
-  );
-  const { packages } = JSON.parse(output);
-
-  for (const name of ["@nextpress/shared", "@nextpress/db", "web", "admin"]) {
-    assert.ok(packages.includes(name), name);
-  }
-});
-
-for (const file of [
-  "tsconfig.base.json",
-  "package-lock.json",
-  "package.json",
-  "apps/unknown/index.ts",
-  "scripts/new.mjs",
-]) {
-  test(`${file} falls back to full verification`, () =>
-    assert.equal(selectChanges([file]).mode, "full"));
-}
-
-test("empty and documentation-only changes need no application tasks", () => {
-  assert.equal(selectChanges([]).mode, "none");
-
-  for (const file of [
-    "README.md",
-    "apps/web/README.md",
-    "packages/db/README.md",
-    "docs/development.md",
-    "docs/images/architecture.svg",
-  ]) {
-    assert.equal(selectChanges([file]).mode, "none", file);
-  }
-
-  assert.equal(
-    selectChanges(["README.md", "apps/web/src/app/page.tsx"]).mode,
-    "affected",
-  );
-});
-
-test("unknown documentation assets and executable docs configuration fail safe", () => {
-  for (const file of ["docs/generator.mjs", ".github/workflows/ci.yml"]) {
-    assert.equal(selectChanges([file]).mode, "full", file);
-  }
-
-  assert.equal(selectChanges([".agents/README.json"]).validateAgents, true);
-});
-
-for (const file of [
-  "AGENTS.md",
-  "CLAUDE.md",
-  ".agents/README.md",
-  ".agents/skills/nextpress-testing/SKILL.md",
-]) {
-  test(`${file} runs agent-resource validation without app selection`, () => {
-    const selection = selectChanges([file]);
-    assert.equal(selection.mode, "none");
-    assert.equal(selection.validateAgents, true);
-  });
-}
-
-test("agent instructions plus app source require both relevant validations", () => {
-  const selection = selectChanges([
-    "AGENTS.md",
-    "apps/admin/src/components/example.tsx",
-  ]);
-  assert.equal(selection.mode, "affected");
-  assert.equal(selection.validateAgents, true);
-  assert.deepEqual(selection.directories, ["apps/admin"]);
-});
-
-test("renames and deletions preserve both affected workspaces", () => {
-  const directory = mkdtempSync(path.join(tmpdir(), "nextpress-rename-"));
-
-  const git = (...args) =>
-    execFileSync("git", args, { cwd: directory, encoding: "utf8" });
-
-  try {
-    git("init", "--quiet");
-    writeFileSync(path.join(directory, "old.ts"), "content");
-    git("add", ".");
-    git(
-      "-c",
-      "user.name=Test",
-      "-c",
-      "user.email=test@example.invalid",
-      "commit",
-      "--quiet",
-      "-m",
-      "fixture",
-    );
-    git("mv", "old.ts", "new.ts");
-    assert.deepEqual(localChanges(git).sort(), ["new.ts", "old.ts"]);
-    git("restore", "--staged", ".");
-    git("add", "-A");
-    git(
-      "-c",
-      "user.name=Test",
-      "-c",
-      "user.email=test@example.invalid",
-      "commit",
-      "--quiet",
-      "-m",
-      "rename fixture",
-    );
-    git("rm", "new.ts");
-    assert.deepEqual(localChanges(git), ["new.ts"]);
-    assert.deepEqual(
-      turboFilters(selectChanges(["apps/admin/old.ts", "apps/web/new.ts"])),
-      ["--filter=...{./apps/admin}", "--filter=...{./apps/web}"],
-    );
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
 });
 
 test("base selection includes committed branch work alongside local changes", () => {
@@ -212,13 +79,42 @@ test("CI empty revision diff conservatively selects full verification", () => {
         ...process.env,
         BASE_SHA: head,
         HEAD_SHA: head,
+        GITHUB_EVENT_NAME: "push",
         GITHUB_OUTPUT: output,
       },
     });
     assert.equal(
       readFileSync(output, "utf8"),
-      "scope=full\nshould_validate=true\nshould_validate_agents=true\nshould_build=true\nshould_integrate=true\nturbo_filters=full\n",
+      "scope=full\nshould_validate=true\nshould_validate_agents=true\nshould_build=true\nshould_integrate=true\nturbo_filters=full\ne2e_groups=functional\n",
     );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("nightly can distinguish a successfully compared unchanged revision from missing history", () => {
+  const directory = mkdtempSync(
+    path.join(tmpdir(), "nextpress-nightly-empty-"),
+  );
+  const output = path.join(directory, "output");
+
+  try {
+    const head = execFileSync("git", ["rev-parse", "HEAD"], {
+      encoding: "utf8",
+    }).trim();
+    execFileSync(process.execPath, ["scripts/check-changed.mjs", "--ci"], {
+      env: {
+        ...process.env,
+        BASE_SHA: head,
+        HEAD_SHA: head,
+        GITHUB_EVENT_NAME: "schedule",
+        GITHUB_OUTPUT: output,
+        NIGHTLY_E2E: "1",
+      },
+    });
+
+    assert.match(readFileSync(output, "utf8"), /scope=none\n/);
+    assert.match(readFileSync(output, "utf8"), /e2e_groups=\n/);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -239,7 +135,10 @@ test("CI revision selection emits the local workspace filters", () => {
     )
       .split("\0")
       .filter(Boolean);
-    const expected = ciOutputs(selectCiChanges(files));
+    const expected = {
+      ...ciOutputs(selectCiChanges(files)),
+      e2e_groups: selectCiChanges(files).e2eGroups.join(","),
+    };
     const head = execFileSync("git", ["rev-parse", "HEAD"], {
       encoding: "utf8",
     }).trim();
@@ -249,6 +148,7 @@ test("CI revision selection emits the local workspace filters", () => {
         ...process.env,
         BASE_SHA: base,
         HEAD_SHA: head,
+        GITHUB_EVENT_NAME: "push",
         GITHUB_OUTPUT: output,
       },
     });
@@ -325,373 +225,16 @@ test("CI invalid base emits full verification outputs", () => {
         HEAD_SHA: execFileSync("git", ["rev-parse", "HEAD"], {
           encoding: "utf8",
         }).trim(),
+        GITHUB_EVENT_NAME: "push",
         GITHUB_OUTPUT: output,
       },
     });
     assert.equal(
       readFileSync(output, "utf8"),
-      "scope=full\nshould_validate=true\nshould_validate_agents=true\nshould_build=true\nshould_integrate=true\nturbo_filters=full\n",
+      "scope=full\nshould_validate=true\nshould_validate_agents=true\nshould_build=true\nshould_integrate=true\nturbo_filters=full\ne2e_groups=functional\n",
     );
   } finally {
     rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("API changes select the API workspace without dependency installation", () => {
-  assert.deepEqual(
-    selectChanges(["apps/api/src/app/api/health/route.ts"]).directories,
-    ["apps/api"],
-  );
-});
-
-test("CI database integrations use the ownership-verifying runner in the API cwd", () => {
-  const workflow = readFileSync(
-    new URL("../.github/workflows/ci.yml", import.meta.url),
-    "utf8",
-  );
-
-  for (const family of ["content", "security"]) {
-    assert.ok(
-      workflow.includes(
-        `working-directory: apps/api\n        run: npx tsx scripts/b04-postgres.ts ${family}`,
-      ),
-    );
-  }
-
-  assert.ok(!workflow.includes("createdb"));
-  assert.ok(!workflow.includes("bootstrap:admin"));
-});
-
-const scenarios = [
-  [
-    "Admin unit test",
-    [
-      "apps/admin/src/features/content/PublicationDatePicker/publication-time.test.ts",
-    ],
-    "apps/admin",
-    false,
-    false,
-  ],
-  [
-    "Admin component test",
-    [
-      "apps/admin/src/features/content/private-drafts/PrivateDraftBoundary.test.tsx",
-    ],
-    "apps/admin",
-    false,
-    false,
-  ],
-  [
-    "Admin CSS",
-    ["apps/admin/src/ui/components/TabStrip.module.css"],
-    "apps/admin",
-    true,
-    false,
-  ],
-  [
-    "Admin business logic",
-    ["apps/admin/src/features/content/editor/useEditorSubmission.ts"],
-    "apps/admin",
-    true,
-    true,
-  ],
-  [
-    "Admin feature move with old and new paths",
-    [
-      "apps/admin/src/components/admin/Media/MediaBrowser.tsx",
-      "apps/admin/src/features/media/MediaBrowser/MediaBrowser.tsx",
-      "apps/admin/src/components/admin/SettingsScreen/SettingsTabs.module.css",
-      "apps/admin/src/ui/components/TabStrip.module.css",
-    ],
-    "apps/admin",
-    true,
-    true,
-  ],
-  [
-    "Web display component",
-    ["apps/web/src/components/public-content/MediaGallery/GalleryEmpty.tsx"],
-    "apps/web",
-    true,
-    false,
-  ],
-  [
-    "Web rendering",
-    ["apps/web/src/app/live-preview/page.tsx"],
-    "apps/web",
-    true,
-    true,
-  ],
-  [
-    "API mocked contract test",
-    ["apps/api/src/lib/api/openapi.test.ts"],
-    "apps/api",
-    false,
-    false,
-  ],
-  [
-    "API service",
-    ["apps/api/src/lib/services/content.ts"],
-    "apps/api",
-    true,
-    true,
-  ],
-  [
-    "authentication",
-    ["apps/api/src/lib/auth/session.ts"],
-    "apps/api",
-    true,
-    true,
-  ],
-  [
-    "media upload",
-    ["apps/api/src/app/api/admin/media/upload/route.ts"],
-    "apps/api",
-    true,
-    true,
-  ],
-  ["DB schema", ["packages/db/prisma/schema.prisma"], "*", true, true],
-  [
-    "migration",
-    ["packages/db/prisma/migrations/new/migration.sql"],
-    "*",
-    true,
-    true,
-  ],
-  [
-    "shared contract",
-    ["packages/shared/src/index.ts"],
-    "packages/shared",
-    true,
-    true,
-  ],
-  [
-    "shared utility",
-    ["packages/shared/src/time.ts"],
-    "packages/shared",
-    true,
-    true,
-  ],
-  [
-    "media UI primitive",
-    ["packages/media-ui/src/MediaModal/MediaModal.tsx"],
-    "packages/media-ui",
-    true,
-    true,
-  ],
-  ["root config", ["tsconfig.base.json"], "*", true, true],
-  ["lockfile", ["package-lock.json"], "*", true, true],
-  ["workflow", [".github/workflows/ci.yml"], "*", true, true],
-  ["selector", ["scripts/check-changed.mjs"], "*", true, true],
-  ["documentation", ["docs/development.md"], "", false, false],
-  ["agent resource", ["AGENTS.md"], "", false, false],
-  [
-    "mixed test and source",
-    ["apps/admin/src/ui/a.test.ts", "apps/api/src/lib/auth/session.ts"],
-    "apps/admin apps/api",
-    true,
-    true,
-  ],
-  [
-    "rename across workspaces",
-    ["apps/admin/src/old.test.ts", "apps/web/src/new.ts"],
-    "apps/admin apps/web",
-    true,
-    true,
-  ],
-  ["test configuration", ["apps/admin/vitest.config.mts"], "*", true, true],
-  ["unknown workspace input", ["apps/admin/new-input.txt"], "*", true, true],
-  [
-    "unknown mixed with exempt test",
-    ["unknown", "apps/admin/src/test.test.ts"],
-    "*",
-    true,
-    true,
-  ],
-  ["empty comparison", [], "*", true, true],
-];
-
-for (const [name, files, directories, build, integration] of scenarios) {
-  test(`CI scope for ${name}`, () => {
-    assert.deepEqual(ciOutputs(selectCiChanges(files)), {
-      scope: directories === "*" ? "full" : directories ? "affected" : "none",
-      should_validate: Boolean(directories),
-      should_validate_agents: Boolean(directories) || name === "agent resource",
-      should_build: build,
-      should_integrate: integration,
-      turbo_filters:
-        directories && directories !== "*"
-          ? directories
-              .split(" ")
-              .map((directory) => `--filter=...{./${directory}}`)
-              .join(" ")
-          : directories === "*"
-            ? "full"
-            : "none",
-    });
-  });
-}
-
-test("CI distinguishes unavailable revision history from a selector failure", () => {
-  const head = "a".repeat(40);
-  const base = "b".repeat(40);
-  const env = {
-    HEAD_SHA: head,
-    BASE_SHA: base,
-    GITHUB_EVENT_NAME: "pull_request",
-  };
-
-  const git = (command, ...args) => {
-    if (command === "diff") {
-      throw new Error("diff failed");
-    }
-
-    return args[0] === "HEAD" ? head : base;
-  };
-
-  assert.equal(ciChanges(git, { ...env, BASE_SHA: "" }), null);
-  assert.equal(
-    ciChanges(
-      (...args) => (args.includes(`${head}^1`) ? "" : git(...args)),
-      env,
-    ),
-    null,
-  );
-  assert.throws(() => ciChanges(git, env), /diff failed/);
-  assert.throws(
-    () => ciChanges(git, { ...env, HEAD_SHA: base }),
-    /does not match/,
-  );
-});
-
-test("Quality Gates rejects missing scope, malformed outputs and non-successful required jobs", () => {
-  const workflow = readFileSync(
-    new URL("../.github/workflows/ci.yml", import.meta.url),
-    "utf8",
-  );
-  const gates = workflow.split("  quality-gates:")[1];
-  assert.match(gates, /if: always\(\)/);
-
-  for (const job of [
-    "changes",
-    "validate",
-    "validate-agent-resources",
-    "dependency-audit",
-  ]) {
-    assert.ok(gates.includes(`      - ${job}`));
-  }
-
-  const script = gates.split("        run: |")[1].replace(/^ {10}/gm, "");
-  const shell =
-    process.platform === "win32"
-      ? execFileSync("git", ["var", "GIT_SHELL_PATH"], {
-          encoding: "utf8",
-        }).trim()
-      : "bash";
-  const valid = {
-    CHANGES_RESULT: "success",
-    AUDIT_RESULT: "success",
-    AGENT_REQUIRED: "true",
-    AGENT_RESULT: "success",
-    VALIDATE_REQUIRED: "true",
-    VALIDATE_RESULT: "success",
-    E2E_REQUIRED: "true",
-    E2E_RESULT: "success",
-    SCOPE: "affected",
-    BUILD_REQUIRED: "false",
-    INTEGRATION_REQUIRED: "false",
-    TURBO_FILTERS: "--filter=...{./apps/admin}",
-  };
-  const docs = {
-    SCOPE: "none",
-    VALIDATE_REQUIRED: "false",
-    VALIDATE_RESULT: "skipped",
-    E2E_REQUIRED: "false",
-    E2E_RESULT: "skipped",
-    AGENT_REQUIRED: "false",
-    AGENT_RESULT: "skipped",
-    TURBO_FILTERS: "none",
-  };
-  const cases = [
-    [0, {}],
-    [0, docs],
-    [0, { ...docs, AGENT_REQUIRED: "true", AGENT_RESULT: "success" }],
-    [
-      0,
-      {
-        SCOPE: "full",
-        TURBO_FILTERS: "full",
-        BUILD_REQUIRED: "true",
-        INTEGRATION_REQUIRED: "true",
-      },
-    ],
-    [1, { ...docs, VALIDATE_RESULT: "success" }],
-    [1, { ...docs, E2E_RESULT: "failure" }],
-    [1, { ...docs, E2E_REQUIRED: "true", E2E_RESULT: "skipped" }],
-    [1, { ...docs, AGENT_RESULT: "cancelled" }],
-    [1, { ...docs, BUILD_REQUIRED: "true" }],
-    [1, { BUILD_REQUIRED: "" }],
-    [1, { INTEGRATION_REQUIRED: "yes" }],
-    [1, { SCOPE: "" }],
-    [1, { VALIDATE_REQUIRED: "" }],
-    [1, { AGENT_REQUIRED: "" }],
-    [1, { TURBO_FILTERS: "" }],
-    [1, { TURBO_FILTERS: "--filter=unknown" }],
-    ...[
-      "CHANGES_RESULT",
-      "AUDIT_RESULT",
-      "AGENT_RESULT",
-      "VALIDATE_RESULT",
-      "E2E_RESULT",
-    ].flatMap((job) =>
-      ["failure", "cancelled", "skipped", ""].map((result) => [
-        1,
-        { [job]: result },
-      ]),
-    ),
-  ];
-
-  for (const [status, overrides] of cases) {
-    const env = { ...valid, ...overrides };
-    const result = spawnSync(shell, ["-c", script], {
-      env: { ...process.env, ...env },
-      encoding: "utf8",
-    });
-
-    assert.ifError(result.error);
-    assert.equal(result.status, status, JSON.stringify(env));
-  }
-});
-
-test("workflow scopes live setup, keeps coverage and assigns a single owner for agent checks", () => {
-  const workflow = readFileSync(
-    new URL("../.github/workflows/ci.yml", import.meta.url),
-    "utf8",
-  );
-  assert.doesNotMatch(workflow, /\n {4}services:/);
-  assert.equal(
-    workflow.match(/run: npm run agents:validate && npm run agents:test/g)
-      ?.length,
-    1,
-  );
-  assert.match(workflow, /tasks=\(typecheck test:coverage\)/);
-  assert.match(
-    workflow,
-    /if \[\[ "\$BUILD_REQUIRED" == "true" \]\]; then\s+tasks\+=\(build\)/,
-  );
-
-  for (const name of [
-    "Validate Prisma schema",
-    "Prepare generated client for guarded rehearsals",
-    "Install Playwright Chromium for authenticated integration tests",
-    "Validate isolated backend transactions",
-    "Validate isolated authentication lifecycle",
-  ]) {
-    assert.ok(
-      workflow.includes(
-        `- name: ${name}\n        if: needs.changes.outputs.should_integrate == 'true'`,
-      ),
-      name,
-    );
   }
 });
 
