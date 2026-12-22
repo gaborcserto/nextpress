@@ -29,7 +29,7 @@
     "typecheck": "npm run typecheck:e2e && turbo run typecheck",
     "typecheck:e2e": "tsc -p e2e/tsconfig.json --noEmit",
     "check:changed": "node scripts/check-changed.mjs",
-    "check:changed:test": "node --test scripts/check-changed.test.mjs scripts/quality-files.test.mjs scripts/readability.test.mjs scripts/readability-report.test.mjs scripts/scan-artifacts.test.mjs scripts/package-app.test.mjs scripts/wait-for-postgres.test.mjs scripts/database-environment.test.mjs scripts/eslint-config.test.mjs scripts/structure-gate.test.mjs scripts/structure-rules.test.mjs",
+    "check:changed:test": "node --test scripts/check-changed.test.mjs scripts/affected-workspaces.test.mjs scripts/ci-e2e-gates.test.mjs scripts/nightly-e2e-selection.test.mjs scripts/quality-files.test.mjs scripts/readability.test.mjs scripts/readability-report.test.mjs scripts/scan-artifacts.test.mjs scripts/package-app.test.mjs scripts/wait-for-postgres.test.mjs scripts/database-environment.test.mjs scripts/eslint-config.test.mjs scripts/structure-gate.test.mjs scripts/structure-rules.test.mjs",
     "check:all": "npm run format:check && npm run lint && npm run typecheck && npm run coverage && npm run openapi:validate && npm run build",
     "check:full": "npm run check:all && npm run test:e2e:full",
     "openapi:validate": "npm --workspace api run openapi:validate",

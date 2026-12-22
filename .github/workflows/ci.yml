@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - master
+    tags:
+      - "v*"
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -47,6 +49,7 @@ jobs:
       should_validate_agents: ${{ steps.filter.outputs.should_validate_agents }}
       should_build: ${{ steps.filter.outputs.should_build }}
       should_integrate: ${{ steps.filter.outputs.should_integrate }}
+      e2e_groups: ${{ steps.filter.outputs.e2e_groups }}
       turbo_filters: ${{ steps.filter.outputs.turbo_filters }}
 
     steps:
@@ -204,7 +207,7 @@ jobs:
   e2e:
     name: End-to-end
     needs: changes
-    if: needs.changes.outputs.should_validate == 'true'
+    if: needs.changes.outputs.e2e_groups != '' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Overlapping runs share fixed loopback ports and one disposable database name; cancel superseded pull request runs.
@@ -244,15 +247,27 @@ jobs:
       - name: Install Playwright Chromium with system dependencies
         run: npx playwright install --with-deps chromium
 
+      - name: Install all Playwright browsers for release regression
+        if: startsWith(github.ref, 'refs/tags/')
+        run: npx playwright install --with-deps chromium firefox webkit
+
       # Pull requests run the smoke and critical tests. Pushes to the default branch run the
       # functional regression, which includes them, so the same tests are not run twice.
       - name: Run Chromium smoke and critical E2E tests
-        if: github.event_name == 'pull_request'
+        if: contains(needs.changes.outputs.e2e_groups, 'smoke') && !contains(needs.changes.outputs.e2e_groups, 'functional') && !startsWith(github.ref, 'refs/tags/')
         run: npm run test:e2e
 
       - name: Run Chromium functional E2E regression
-        if: github.event_name == 'push'
+        if: github.event_name == 'pull_request' && contains(needs.changes.outputs.e2e_groups, 'functional') && !startsWith(github.ref, 'refs/tags/')
         run: npm run test:e2e:functional
+
+      - name: Run Chromium smoke coverage for high-risk pushes
+        if: github.event_name == 'push' && contains(needs.changes.outputs.e2e_groups, 'functional') && !startsWith(github.ref, 'refs/tags/')
+        run: npm run test:e2e
+
+      - name: Run complete release regression
+        if: startsWith(github.ref, 'refs/tags/')
+        run: npm run test:e2e:full
 
       - name: Upload E2E diagnostics
         if: failure()
@@ -283,7 +298,8 @@ jobs:
           AGENT_REQUIRED: ${{ needs.changes.outputs.should_validate_agents }}
           AUDIT_RESULT: ${{ needs.dependency-audit.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
-          E2E_REQUIRED: ${{ needs.changes.outputs.should_validate }}
+          E2E_REQUIRED: ${{ needs.changes.outputs.e2e_groups != '' || startsWith(github.ref, 'refs/tags/') }}
+          E2E_GROUPS: ${{ needs.changes.outputs.e2e_groups }}
           SCOPE: ${{ needs.changes.outputs.scope }}
           BUILD_REQUIRED: ${{ needs.changes.outputs.should_build }}
           INTEGRATION_REQUIRED: ${{ needs.changes.outputs.should_integrate }}
@@ -299,6 +315,11 @@ jobs:
           require_job "$AGENT_REQUIRED" "$AGENT_RESULT" agents || exit 1
           require_job "$VALIDATE_REQUIRED" "$VALIDATE_RESULT" validation || exit 1
           require_job "$E2E_REQUIRED" "$E2E_RESULT" end-to-end || exit 1
+
+          case "$E2E_GROUPS" in
+            ''|smoke|functional) ;;
+            *) echo "Invalid E2E groups: $E2E_GROUPS"; exit 1 ;;
+          esac
 
           case "$SCOPE:$VALIDATE_REQUIRED:$BUILD_REQUIRED:$INTEGRATION_REQUIRED:$AGENT_REQUIRED" in
             none:false:false:false:true|none:false:false:false:false|full:true:true:true:true)
