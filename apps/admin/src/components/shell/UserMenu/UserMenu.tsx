@@ -1,13 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback } from "react";
 import { FaCircleUser, FaRightFromBracket } from "react-icons/fa6";
 
-import { signOut } from "@/lib/auth/auth-client";
 import { isRole, roleMessageKeys } from "@/lib/auth/roles";
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { UserAvatar } from "@/ui/components/UserAvatar";
+import { avatarInitials, UserAvatar } from "@/ui/components/UserAvatar";
 import {
   Dropdown,
   DropdownTrigger,
@@ -16,36 +14,23 @@ import {
   DropdownDivider,
   DropdownLabel,
 } from "@/ui/primitives/Dropdown";
-import { showToast } from "@/ui/utils";
+
+import { useSignOut } from "./UserMenu.hooks";
 
 import type { UserMenuProps } from "./UserMenu.types";
 
 export default function UserMenu({ name, image, role }: UserMenuProps) {
   const translate = useTranslations();
-
   const router = useRouter();
+  const handleSignOut = useSignOut();
 
-  const handleSignOut = useCallback(async () => {
-    try {
-      const { error } = await signOut();
-
-      if (error) {
-        showToast(translate("auth.signOutFailed"), "error");
-
-        return;
-      }
-
-      router.replace("/auth/sign-in");
-    } catch {
-      showToast(translate("auth.signOutFailed"), "error");
-      console.error("Sign out failed");
-    }
-  }, [router, translate]);
+  // The initials are visible text, so the accessible name must contain them (WCAG 2.5.3).
+  const triggerLabel = `${avatarInitials(name)}, ${translate("general.openUserMenu")}`;
 
   return (
     <Dropdown align="end">
       <DropdownTrigger
-        ariaLabel={translate("general.openUserMenu")}
+        ariaLabel={triggerLabel}
         className="admin-account-trigger admin-button-square"
       >
         <UserAvatar name={name} image={image} size="sm" />

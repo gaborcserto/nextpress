@@ -92,6 +92,7 @@ test("@critical representative Admin dashboard and create-user dialog pass axe",
 
   await page.setViewportSize({ width: 390, height: 844 });
   await capture(page, "admin-dashboard-light-mobile");
+  await expect(theme).toBeEnabled();
   await theme.click();
   await expect(page.getByRole("menuitemradio", { name: "Dark" })).toBeVisible();
   await expectNoAxeViolations(page, "Admin theme menu");

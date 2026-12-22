@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import { PageForm } from "@/features/pages/PageForm";
 import { PostForm } from "@/features/posts/PostForm";
 import {
@@ -12,26 +10,21 @@ import {
 } from "@/features/taxonomy/tag.client";
 import { useTranslations } from "@/lib/i18n/use-translations";
 
-import {
-  privatePageValues,
-  privatePostValues,
-  PrivateDraftRequestError,
-  requestPrivateDraft,
-} from "./private-draft.client";
+import { privatePageValues, privatePostValues } from "./private-draft.client";
+import { usePrivateDraftAdmission } from "./PrivateDraftBoundary.admission";
 
-import type { WorkingAggregateEnvelope } from "@nextpress/shared/working-aggregate";
 import type { ReactNode } from "react";
 
-type Admission =
-  | { phase: "checking" }
-  | { phase: "legacy" }
-  | { phase: "error" }
-  | {
-      phase: "private";
-      draft: WorkingAggregateEnvelope;
-      generation: number;
-      acceptedVersion?: number;
-    };
+import type { Admission, DraftKind } from "./PrivateDraftBoundary.admission";
+
+type PrivateAdmission = Extract<Admission, { phase: "private" }>;
+
+const tagActions = {
+  createTagAction,
+  loadEntityTagsAction,
+  loadTagOptionsAction,
+  updateEntityTagsAction,
+};
 
 /** A rejected or uncertain private session never falls back to a legacy live-save handler. */
 export function PrivateDraftBoundary({
@@ -40,42 +33,11 @@ export function PrivateDraftBoundary({
   children,
 }: {
   id: string;
-  kind: "PAGE" | "POST";
+  kind: DraftKind;
   children: ReactNode;
 }) {
   const translate = useTranslations();
-
-  const [admission, setAdmission] = useState<Admission>({ phase: "checking" });
-
-  useEffect(() => {
-    let active = true;
-
-    requestPrivateDraft(id)
-      .then((draft) => {
-        if (active) {
-          setAdmission(
-            draft.aggregate.kind === kind
-              ? { phase: "private", draft, generation: 0 }
-              : { phase: "error" },
-          );
-        }
-      })
-      .catch((error: unknown) => {
-        if (active) {
-          setAdmission(
-            error instanceof PrivateDraftRequestError &&
-              error.status === 503 &&
-              error.code === "PRIVATE_DRAFT_DISABLED"
-              ? { phase: "legacy" }
-              : { phase: "error" },
-          );
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [id, kind]);
+  const { admission, reloadDraft } = usePrivateDraftAdmission(id, kind);
 
   if (admission.phase === "legacy") {
     return children;
@@ -91,39 +53,43 @@ export function PrivateDraftBoundary({
     );
   }
 
+  return (
+    <PrivateDraftForm
+      id={id}
+      kind={kind}
+      admission={admission}
+      reloadDraft={reloadDraft}
+    />
+  );
+}
+
+function PrivateDraftForm({
+  id,
+  kind,
+  admission,
+  reloadDraft,
+}: {
+  id: string;
+  kind: DraftKind;
+  admission: PrivateAdmission;
+  reloadDraft: PrivateEditingReload;
+}) {
+  const translate = useTranslations();
+  const { draft, generation, acceptedVersion } = admission;
   const editing = {
-    draft: admission.draft,
+    draft,
     offerRecovery:
-      admission.draft.version > 0 &&
-      admission.draft.pendingPrivateChanges === true &&
-      admission.acceptedVersion !== admission.draft.version,
-    reloadAction: async (canApply: () => boolean, acceptedVersion?: number) => {
-      const draft = await requestPrivateDraft(id);
-
-      if (draft.aggregate.kind !== kind || !canApply()) {
-        throw new Error("Reload could not safely replace the current editor");
-      }
-
-      setAdmission({
-        phase: "private",
-        draft,
-        generation: admission.generation + 1,
-        acceptedVersion,
-      });
-    },
-  };
-  const tagActions = {
-    createTagAction,
-    loadEntityTagsAction,
-    loadTagOptionsAction,
-    updateEntityTagsAction,
+      draft.version > 0 &&
+      draft.pendingPrivateChanges === true &&
+      acceptedVersion !== draft.version,
+    reloadAction: reloadDraft,
   };
 
   return kind === "PAGE" ? (
     <PageForm
       contentId={id}
-      key={admission.generation}
-      initial={privatePageValues(admission.draft)}
+      key={generation}
+      initial={privatePageValues(draft)}
       privateEditing={editing}
       onSubmitAction={() => false}
       submitLabel={translate("drafts.save")}
@@ -132,8 +98,8 @@ export function PrivateDraftBoundary({
     />
   ) : (
     <PostForm
-      key={admission.generation}
-      initial={privatePostValues(admission.draft)}
+      key={generation}
+      initial={privatePostValues(draft)}
       privateEditing={editing}
       onSubmitAction={() => false}
       submitLabel={translate("drafts.save")}
@@ -142,3 +108,8 @@ export function PrivateDraftBoundary({
     />
   );
 }
+
+type PrivateEditingReload = (
+  canApply: () => boolean,
+  acceptedVersion?: number,
+) => Promise<void>;

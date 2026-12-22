@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeAvatarUrl } from "./UserAvatar.utils";
+import { avatarInitials, normalizeAvatarUrl } from "./UserAvatar.utils";
+
+describe("avatar initials", () => {
+  it("uses the first and last name words, uppercased", () => {
+    expect(avatarInitials("ada lovelace")).toBe("AL");
+    expect(avatarInitials("  Grace  Brewster Hopper ")).toBe("GH");
+    expect(avatarInitials("Ödön")).toBe("Ö");
+  });
+
+  it("falls back to a placeholder without a name", () => {
+    expect(avatarInitials(null)).toBe("?");
+    expect(avatarInitials("   ")).toBe("?");
+  });
+});
 
 describe("avatar URL helpers", () => {
   it("adds provider-specific size parameters", () => {

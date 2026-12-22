@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { useInteractionReady } from "../../hooks/useInteractionReady";
 import { AdminButton } from "../Buttons";
 
 import type {
@@ -53,29 +54,43 @@ function useDropdownContext() {
 
 /* ---------------- Root <Dropdown> ---------------- */
 
-export function Dropdown({
-  children,
-  align = "end",
-  className,
-}: DropdownProps) {
-  const [open, setOpen] = useState(false);
-  const actionRef = useRef<DropdownAction>(undefined);
-  const menuId = useId();
-  const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLUListElement>(null);
+/** The item that keyboard navigation moves to, or undefined when the key does not move focus. */
+function nextMenuIndex(key: string, index: number, count: number) {
+  switch (key) {
+    case "ArrowDown":
+      return index < count - 1 ? index + 1 : 0;
+    case "ArrowUp":
+      return index > 0 ? index - 1 : count - 1;
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return undefined;
+  }
+}
 
+const menuItemSelector =
+  ':is([role="menuitem"], [role="menuitemradio"]):not([disabled])';
+
+function useDropdownEffects({
+  open,
+  setOpen,
+  menuRef,
+  wrapperRef,
+}: {
+  open: boolean;
+  setOpen: (value: boolean) => void;
+  menuRef: RefObject<HTMLUListElement | null>;
+  wrapperRef: RefObject<HTMLDivElement | null>;
+}) {
   useEffect(() => {
     if (!open) {
       return;
     }
 
-    menuRef.current
-      ?.querySelector<HTMLElement>(
-        ':is([role="menuitem"], [role="menuitemradio"]):not([disabled])',
-      )
-      ?.focus();
-  }, [open]);
+    menuRef.current?.querySelector<HTMLElement>(menuItemSelector)?.focus();
+  }, [open, menuRef]);
 
   useEffect(() => {
     function handleClickOutside(event: PointerEvent) {
@@ -94,7 +109,22 @@ export function Dropdown({
     return () => {
       document.removeEventListener("pointerdown", handleClickOutside);
     };
-  }, [open]);
+  }, [open, setOpen, wrapperRef]);
+}
+
+export function Dropdown({
+  children,
+  align = "end",
+  className,
+}: DropdownProps) {
+  const [open, setOpen] = useState(false);
+  const actionRef = useRef<DropdownAction>(undefined);
+  const menuId = useId();
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLUListElement>(null);
+
+  useDropdownEffects({ open, setOpen, menuRef, wrapperRef });
 
   const value: DropdownContextValue = {
     open,
@@ -132,6 +162,7 @@ export function DropdownTrigger({
   appearance = "default",
 }: DropdownTriggerProps) {
   const { open, setOpen, menuId, triggerRef } = useDropdownContext();
+  const interactionReady = useInteractionReady();
 
   const handleClick = () => {
     setOpen(!open);
@@ -141,6 +172,7 @@ export function DropdownTrigger({
     <AdminButton
       ref={triggerRef}
       type="button"
+      disabled={!interactionReady}
       color={appearance === "primary" ? "primary" : "default"}
       variant={appearance === "primary" ? "solid" : "ghost"}
       className={className}
@@ -186,28 +218,10 @@ export function DropdownMenu({
 
   const handleKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
     const items = Array.from(
-      menuRef.current?.querySelectorAll<HTMLElement>(
-        ':is([role="menuitem"], [role="menuitemradio"]):not([disabled])',
-      ) ?? [],
+      menuRef.current?.querySelectorAll<HTMLElement>(menuItemSelector) ?? [],
     );
     const index = items.indexOf(document.activeElement as HTMLElement);
-    let nextIndex: number | undefined;
-
-    if (event.key === "ArrowDown") {
-      nextIndex = index < items.length - 1 ? index + 1 : 0;
-    }
-
-    if (event.key === "ArrowUp") {
-      nextIndex = index > 0 ? index - 1 : items.length - 1;
-    }
-
-    if (event.key === "Home") {
-      nextIndex = 0;
-    }
-
-    if (event.key === "End") {
-      nextIndex = items.length - 1;
-    }
+    const nextIndex = nextMenuIndex(event.key, index, items.length);
 
     if (nextIndex !== undefined) {
       event.preventDefault();
