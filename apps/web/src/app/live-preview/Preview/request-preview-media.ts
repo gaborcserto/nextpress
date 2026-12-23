@@ -2,12 +2,16 @@ import { PreviewMediaResponseSchema } from "@nextpress/shared/revisions";
 
 import type { ImageVariantId } from "@nextpress/shared/media";
 
+type MediaRequestOptions = {
+  original?: boolean;
+  variant?: ImageVariantId;
+};
+
 export function requestPreviewMedia(
   adminOrigin: string,
   id: string,
   signal: AbortSignal,
-  original = false,
-  variant?: ImageVariantId,
+  { original = false, variant }: MediaRequestOptions = {},
 ) {
   const host =
     window.opener ?? (window.parent !== window ? window.parent : null);

@@ -32,53 +32,44 @@ const commandSchema = z.enum([
   "unseal",
 ]);
 
+async function loadServices() {
+  const execution =
+    await import("../src/lib/services/legacy-backfill/legacy-backfill-execution.server");
+  const fence =
+    await import("../src/lib/services/legacy-backfill/legacy-backfill-fence.server");
+  const writerOwnership =
+    await import("../src/lib/services/legacy-writer-ownership.server");
+
+  return { execution, fence, writerOwnership };
+}
+
 async function main() {
   if (process.env.NODE_ENV !== "development") {
     throw new Error("DEVELOPMENT_MODE_REQUIRED");
   }
 
-  const {
-    executeLegacyBatches,
-    inspectLegacyExecution,
-    LegacyExecutionSchema,
-    preflightLegacyExecution,
-  } =
-    await import("../src/lib/services/legacy-backfill/legacy-backfill-execution.server");
-  const {
-    acquireBackfillOwnership,
-    releaseBackfillOwnership,
-    renewBackfillOwnership,
-  } =
-    await import("../src/lib/services/legacy-backfill/legacy-backfill-fence.server");
-  const { transitionLegacyOwnership } =
-    await import("../src/lib/services/legacy-writer-ownership.server");
+  const services = await loadServices();
   const command = commandSchema.parse(process.argv[2]);
   const cohortPath = z.string().min(1).parse(process.argv[3]);
-  const cohort = LegacyExecutionSchema.parse(
+  const cohort = services.execution.LegacyExecutionSchema.parse(
     JSON.parse(readFileSync(cohortPath, "utf8")),
   );
 
   if (command === "dry-run") {
-    console.log(JSON.stringify(await inspectLegacyExecution(prisma, cohort)));
+    console.log(
+      JSON.stringify(
+        await services.execution.inspectLegacyExecution(prisma, cohort),
+      ),
+    );
 
     return;
   }
 
   const tokenPath = z.string().min(1).parse(process.argv[4]);
-  await preflightLegacyExecution(prisma);
+  await services.execution.preflightLegacyExecution(prisma);
 
   if (command === "acquire") {
-    // Exclusive creation prevents overwriting a still-useful recovery token.
-    const ownership = await acquireBackfillOwnership(prisma);
-    writeFileSync(
-      tokenPath,
-      JSON.stringify({
-        ...ownership,
-        generation: ownership.generation.toString(),
-      }),
-      { flag: "wx", mode: 0o600 },
-    );
-    console.log("BACKFILL_OWNERSHIP_ACQUIRED");
+    await acquireOwnershipToken(services, tokenPath);
 
     return;
   }
@@ -86,19 +77,47 @@ async function main() {
   const ownership = ownershipSchema.parse(
     JSON.parse(readFileSync(tokenPath, "utf8")),
   );
+  await applyOwnershipCommand(services, command, ownership, cohort);
+}
 
+async function acquireOwnershipToken(services: Services, tokenPath: string) {
+  const ownership = await services.fence.acquireBackfillOwnership(prisma);
+  // Exclusive creation prevents overwriting a still-useful recovery token.
+  writeFileSync(
+    tokenPath,
+    JSON.stringify({
+      ...ownership,
+      generation: ownership.generation.toString(),
+    }),
+    { flag: "wx", mode: 0o600 },
+  );
+  console.log("BACKFILL_OWNERSHIP_ACQUIRED");
+}
+
+async function applyOwnershipCommand(
+  services: Services,
+  command: z.infer<typeof commandSchema>,
+  ownership: Ownership,
+  cohort: Cohort,
+) {
   if (command === "execute") {
     console.log(
-      JSON.stringify(await executeLegacyBatches(prisma, ownership, cohort)),
+      JSON.stringify(
+        await services.execution.executeLegacyBatches(
+          prisma,
+          ownership,
+          cohort,
+        ),
+      ),
     );
   } else if (command === "renew") {
-    await renewBackfillOwnership(prisma, ownership);
+    await services.fence.renewBackfillOwnership(prisma, ownership);
   } else if (command === "release") {
-    await releaseBackfillOwnership(prisma, ownership);
+    await services.fence.releaseBackfillOwnership(prisma, ownership);
   } else {
     for (const pageId of [...new Set(cohort.pageIds)].sort()) {
-      await renewBackfillOwnership(prisma, ownership);
-      await transitionLegacyOwnership(
+      await services.fence.renewBackfillOwnership(prisma, ownership);
+      await services.writerOwnership.transitionLegacyOwnership(
         prisma,
         ownership,
         pageId,
@@ -107,6 +126,10 @@ async function main() {
     }
   }
 }
+
+type Services = Awaited<ReturnType<typeof loadServices>>;
+type Cohort = z.infer<Services["execution"]["LegacyExecutionSchema"]>;
+type Ownership = z.infer<typeof ownershipSchema>;
 
 main()
   .catch(() => {

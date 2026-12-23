@@ -10,10 +10,14 @@ import { getPublicSiteSettings } from "@/lib/settings/public-site-settings.serve
 import { contentMetadata } from "@/lib/settings/seo";
 import { resolveWebsiteAppearance } from "@/lib/website-appearance";
 
+import type { Metadata } from "next";
+
 const TAGS_PER_PAGE = 30;
 type TagsPageProps = { searchParams: Promise<{ page?: string | string[] }> };
 
-export async function generateMetadata({ searchParams }: TagsPageProps) {
+export async function generateMetadata({
+  searchParams,
+}: TagsPageProps): Promise<Metadata> {
   const page = parsePostsPage((await searchParams).page, TAGS_PER_PAGE);
 
   return contentMetadata(

@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback } from "react";
 
 import { apiErrorMessageKey } from "@/lib/i18n/errors";

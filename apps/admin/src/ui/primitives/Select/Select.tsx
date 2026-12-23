@@ -1,16 +1,13 @@
-"use client";
-
-import { useId, type ChangeEvent } from "react";
+import { useId } from "react";
 import { FiChevronDown } from "react-icons/fi";
+
+import { cx } from "@/ui/utils/class-names";
 
 import { FieldFeedback, FieldLabel, fieldDescription } from "../FieldFeedback";
 
 import type { SelectProps } from "./Select.types";
 
 /** Join classNames like in `Input` component */
-const cx = (...xs: Array<string | false | undefined>) =>
-  xs.filter(Boolean).join(" ");
-
 export default function Select({
   label,
   hint,
@@ -33,7 +30,6 @@ export default function Select({
   const generatedId = useId();
   const selectId = id || generatedId;
 
-  const widthCls = fullWidth ? "w-full" : "";
   const describedBy = fieldDescription({
     id: selectId,
     hint,
@@ -41,15 +37,11 @@ export default function Select({
     describedBy: externalDescription,
   });
 
-  const handleChange = (e: ChangeEvent<HTMLSelectElement>) => {
-    onChangeAction?.(e.target.value);
-  };
-
   return (
     <div className="form-control">
       <FieldLabel id={selectId} label={label} required={required} />
 
-      <div className={cx("admin-select-trigger", widthCls)}>
+      <div className={cx("admin-select-trigger", fullWidth && "w-full")}>
         <select
           id={selectId}
           aria-label={accessibleLabel}
@@ -65,24 +57,35 @@ export default function Select({
               : undefined
           }
           value={value}
-          onChange={handleChange}
+          onChange={(event) => onChangeAction?.(event.target.value)}
         >
-          {placeholder && (
-            <option value="" disabled>
-              {placeholder}
-            </option>
-          )}
-
-          {options.map((opt) => (
-            <option key={opt.value} value={opt.value} disabled={opt.disabled}>
-              {opt.label}
-            </option>
-          ))}
+          <SelectOptions placeholder={placeholder} options={options} />
         </select>
         <FiChevronDown className="admin-select-chevron" aria-hidden="true" />
       </div>
 
       <FieldFeedback id={selectId} hint={hint} error={error} />
     </div>
+  );
+}
+
+function SelectOptions({
+  placeholder,
+  options,
+}: Pick<SelectProps, "placeholder" | "options">) {
+  return (
+    <>
+      {placeholder && (
+        <option value="" disabled>
+          {placeholder}
+        </option>
+      )}
+
+      {options.map((opt) => (
+        <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+          {opt.label}
+        </option>
+      ))}
+    </>
   );
 }

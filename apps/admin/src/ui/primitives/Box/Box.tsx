@@ -1,5 +1,3 @@
-"use client";
-
 import type { BoxProps } from "./Box.types";
 
 /**

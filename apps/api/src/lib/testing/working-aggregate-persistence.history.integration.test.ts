@@ -97,57 +97,8 @@ describe.skipIf(!url)("Private aggregate restore and reset history", () => {
           actor,
         ),
       ).rejects.toThrow("RESTORE_COMMAND_CONFLICT");
-      const foreign = await seed(type);
-      const foreignInput = await command(foreign.id);
-      await expect(
-        saveDisposableWorkingAggregate(
-          db,
-          {
-            ...foreignInput,
-            operation: "RESTORE_LEGACY",
-            legacyRevisionId: historical.id,
-            edit: { ...foreignInput.edit, patch: {} },
-          },
-          actor,
-        ),
-      ).rejects.toThrow();
-      const { loadWorkingAggregate } =
-        await import("../services/working-aggregate-persistence.server");
-
-      const restored = await db.pageRevision.findFirstOrThrow({
-        where: { pageId: page.id, note: "RESTORE_LEGACY" },
-      });
-      expect(restored).toMatchObject({
-        authorId: actor.id,
-        title: historical.title,
-      });
-      expect(
-        (
-          await loadWorkingAggregate(db, page.id, actor, {
-            includeSourceMetadata: true,
-          })
-        ).legacyHistory,
-      ).toEqual([
-        {
-          id: restored.id,
-          title: restored.title,
-          createdAt: restored.createdAt.toISOString(),
-        },
-        {
-          id: historical.id,
-          title: historical.title,
-          createdAt: historical.createdAt.toISOString(),
-        },
-      ]);
-      expect(
-        await db.pageRevision.findUnique({ where: { id: historical.id } }),
-      ).toEqual(historical);
-      expect(await db.page.findUnique({ where: { id: page.id } })).toEqual(
-        page,
-      );
-      expect(
-        await db.nPWorkingRevision.count({ where: { pageId: page.id } }),
-      ).toBe(1);
+      await expectForeignRestoreRejected(type, historical);
+      await expectLegacyHistory(page, historical);
       await db.page.update({
         where: { id: page.id },
         data: { title: "Source changed" },
@@ -416,3 +367,67 @@ describe.skipIf(!url)("Private aggregate restore and reset history", () => {
     ).toBe("Ada Editor");
   });
 });
+
+type LegacyRevision = Awaited<ReturnType<typeof db.pageRevision.create>>;
+type SeededPage = Awaited<ReturnType<typeof seed>>;
+
+async function expectForeignRestoreRejected(
+  type: "PAGE" | "POST",
+  historical: LegacyRevision,
+) {
+  const foreign = await seed(type);
+  const foreignInput = await command(foreign.id);
+  await expect(
+    saveDisposableWorkingAggregate(
+      db,
+      {
+        ...foreignInput,
+        operation: "RESTORE_LEGACY",
+        legacyRevisionId: historical.id,
+        edit: { ...foreignInput.edit, patch: {} },
+      },
+      actor,
+    ),
+  ).rejects.toThrow();
+}
+
+async function expectLegacyHistory(
+  page: SeededPage,
+  historical: LegacyRevision,
+) {
+  const { loadWorkingAggregate } =
+    await import("../services/working-aggregate-persistence.server");
+
+  const restored = await db.pageRevision.findFirstOrThrow({
+    where: { pageId: page.id, note: "RESTORE_LEGACY" },
+  });
+  expect(restored).toMatchObject({
+    authorId: actor.id,
+    title: historical.title,
+  });
+  expect(
+    (
+      await loadWorkingAggregate(db, page.id, actor, {
+        includeSourceMetadata: true,
+      })
+    ).legacyHistory,
+  ).toEqual([
+    {
+      id: restored.id,
+      title: restored.title,
+      createdAt: restored.createdAt.toISOString(),
+    },
+    {
+      id: historical.id,
+      title: historical.title,
+      createdAt: historical.createdAt.toISOString(),
+    },
+  ]);
+  expect(
+    await db.pageRevision.findUnique({ where: { id: historical.id } }),
+  ).toEqual(historical);
+  expect(await db.page.findUnique({ where: { id: page.id } })).toEqual(page);
+  expect(await db.nPWorkingRevision.count({ where: { pageId: page.id } })).toBe(
+    1,
+  );
+}

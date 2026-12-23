@@ -4,7 +4,7 @@ import {
   ContentForbiddenError,
   ContentNotFoundError,
 } from "@/lib/auth/content-access";
-import { MediaSelectionError } from "@/lib/repos/pageRepo";
+import { MediaSelectionError } from "@/lib/repos/page-media-references";
 import { TaxonomyScopeError } from "@/lib/repos/tagRepo";
 import {
   PageConflictError,

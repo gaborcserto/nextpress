@@ -1,7 +1,7 @@
 import type { ReactNode, RefObject } from "react";
 
 /** A modal dialog needs exactly one accessible name source. */
-export type MediaModalAccessibleName =
+type MediaModalAccessibleName =
   | { "aria-label": string; "aria-labelledby"?: never }
   | { "aria-labelledby": string; "aria-label"?: never };
 

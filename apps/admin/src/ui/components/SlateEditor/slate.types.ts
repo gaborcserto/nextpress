@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
 import type { Descendant } from "slate";
 
-export type SlateValue = Descendant[];
-
 /** Toolbar controls an editor instance can show; the summary limits its set. */
 export type SlateToolName =
   | "blockType"

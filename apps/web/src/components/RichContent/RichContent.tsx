@@ -61,6 +61,23 @@ function renderLeaves(leaves: RichText[], mediaOrigin?: string): ReactNode {
   ));
 }
 
+function renderList(
+  block: Extract<RichBlock, { type: "bulleted-list" | "numbered-list" }>,
+  mediaOrigin?: string,
+): ReactNode {
+  const items = block.children.map((item, index) => (
+    <li key={index} data-align={item.align}>
+      {renderLeaves(item.children, mediaOrigin)}
+    </li>
+  ));
+
+  return block.type === "bulleted-list" ? (
+    <ul data-align={block.align}>{items}</ul>
+  ) : (
+    <ol data-align={block.align}>{items}</ol>
+  );
+}
+
 function renderBlock(
   block: RichBlock,
   mediaOrigin?: string,
@@ -81,17 +98,7 @@ function renderBlock(
   }
 
   if (block.type === "bulleted-list" || block.type === "numbered-list") {
-    const items = block.children.map((item, index) => (
-      <li key={index} data-align={item.align}>
-        {renderLeaves(item.children, mediaOrigin)}
-      </li>
-    ));
-
-    return block.type === "bulleted-list" ? (
-      <ul data-align={block.align}>{items}</ul>
-    ) : (
-      <ol data-align={block.align}>{items}</ol>
-    );
+    return renderList(block, mediaOrigin);
   }
 
   const text = renderLeaves(block.children, mediaOrigin);

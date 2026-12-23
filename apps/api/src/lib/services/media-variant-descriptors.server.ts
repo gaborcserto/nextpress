@@ -5,8 +5,6 @@ import { imageVariantConfig } from "@nextpress/shared/media";
 
 import { projectVariantDescriptors } from "./media-variant-projection";
 
-export { projectVariantDescriptors };
-
 export async function attachVariantDescriptors<
   T extends { id: string; key: string | null },
 >(items: T[]) {

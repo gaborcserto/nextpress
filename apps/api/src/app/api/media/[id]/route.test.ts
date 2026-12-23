@@ -27,7 +27,6 @@ vi.mock("@/lib/auth/auth-server", () => ({
 
 vi.mock("@/lib/services/media.server", () => ({
   deleteMedia: removeMedia,
-  serveMedia: vi.fn(),
   MediaReferencedError: class extends Error {},
 }));
 

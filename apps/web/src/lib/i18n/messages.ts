@@ -4,7 +4,7 @@ import english from "../../../locales/en.json";
 import hungarian from "../../../locales/hu.json";
 
 export type Locale = "en" | "hu";
-export const defaultLocale = "en";
+const defaultLocale = "en";
 export type MessageCatalog = typeof english;
 export type MessageKey = keyof MessageCatalog;
 export type MessageNamespace = MessageKey extends `${infer Namespace}.${string}`

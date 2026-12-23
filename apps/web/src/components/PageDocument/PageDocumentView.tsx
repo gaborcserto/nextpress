@@ -3,9 +3,9 @@ import {
   type PageDocument as Document,
 } from "@nextpress/shared/page-document";
 
-import { ContentMediaImage } from "@/components/public-content/ContentMediaImage";
 import { LocaleLink as Link } from "@/lib/i18n/client";
 
+import { DocumentFileBlock, HeroBlock, ImageBlock } from "./DocumentBlocks";
 import styles from "./PageDocument.module.css";
 import { RichContent } from "../RichContent";
 
@@ -37,6 +37,42 @@ export function DocumentListingItems({
   );
 }
 
+function ColumnsBlock({
+  block,
+  Listing,
+  gifMediaIds,
+  documentOrigin,
+}: {
+  block: Extract<PageBlock, { type: "columns" }>;
+  Listing: ListingComponent;
+  gifMediaIds?: readonly string[];
+  documentOrigin?: string;
+}) {
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 15rem), 1fr))",
+        gap: "1rem",
+      }}
+    >
+      {block.regions.map((region, index) => (
+        <section key={index}>
+          {region.map((child) => (
+            <Block
+              key={child.id}
+              block={child}
+              Listing={Listing}
+              gifMediaIds={gifMediaIds}
+              documentOrigin={documentOrigin}
+            />
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 function Block({
   block,
   Listing,
@@ -53,46 +89,23 @@ function Block({
       return <RichContent content={block.props.document} />;
     case "hero":
       return (
-        <section className={styles.hero}>
-          <h2>{block.props.title}</h2>
-          <p>{block.props.description}</p>
-          {block.props.mediaId && (
-            <ContentMediaImage
-              src={`/media/${block.props.mediaId}`}
-              gif={gifMediaIds?.includes(block.props.mediaId)}
-              alt=""
-              width={1200}
-              height={800}
-              sizes="(max-width: 48rem) 100vw, 768px"
-              style={{ width: "100%", height: "auto" }}
-            />
-          )}
-        </section>
+        <HeroBlock
+          props={block.props}
+          gif={gifMediaIds?.includes(block.props.mediaId ?? "")}
+        />
       );
     case "document":
       return (
-        <div className={styles.download}>
-          <a
-            href={`${documentOrigin ?? ""}${documentOrigin ? "/api" : ""}/media/${block.props.documentId}`}
-            target={documentOrigin ? "_blank" : undefined}
-            rel={documentOrigin ? "noopener" : undefined}
-          >
-            {block.props.label || "PDF"} <small>(PDF)</small>
-          </a>
-          {block.props.description && <p>{block.props.description}</p>}
-        </div>
+        <DocumentFileBlock
+          props={block.props}
+          documentOrigin={documentOrigin}
+        />
       );
     case "image":
       return (
-        <ContentMediaImage
-          src={`/media/${block.props.mediaId}`}
+        <ImageBlock
+          props={block.props}
           gif={gifMediaIds?.includes(block.props.mediaId)}
-          alt={block.props.alt}
-          viewer
-          width={1200}
-          height={800}
-          sizes="(max-width: 48rem) 100vw, 768px"
-          style={{ width: "100%", height: "auto" }}
         />
       );
     case "call-to-action":
@@ -103,28 +116,12 @@ function Block({
       );
     case "columns":
       return (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns:
-              "repeat(auto-fit, minmax(min(100%, 15rem), 1fr))",
-            gap: "1rem",
-          }}
-        >
-          {block.regions.map((region, index) => (
-            <section key={index}>
-              {region.map((child) => (
-                <Block
-                  key={child.id}
-                  block={child}
-                  Listing={Listing}
-                  gifMediaIds={gifMediaIds}
-                  documentOrigin={documentOrigin}
-                />
-              ))}
-            </section>
-          ))}
-        </div>
+        <ColumnsBlock
+          block={block}
+          Listing={Listing}
+          gifMediaIds={gifMediaIds}
+          documentOrigin={documentOrigin}
+        />
       );
     case "content-listing":
       return <Listing {...block.props} />;

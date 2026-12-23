@@ -1,14 +1,35 @@
 import { chromium, expect } from "@playwright/test";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
 import { cpSync, existsSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 
 import {
-  disposableDockerContext,
+  adminPort,
+  adminOrigin,
+  apiOrigin,
+  apiPort,
+  authenticationOrigin,
+  containerName,
+  databaseName,
+  databasePassword,
+  databaseUrl,
+  dockerContext,
+  image,
+  port,
+  repositoryRoot,
+  runLabel,
+  volumeName,
+  webOrigin,
+  webPort,
+} from "./postgres-outage.config";
+import {
+  docker,
+  inspectOwnedContainer,
+  inspectOwnedVolume,
+} from "./postgres-outage.docker";
+import {
   verifyLocalDocker,
   watchDisposableInterrupt,
 } from "../src/lib/testing/docker-database";
@@ -16,41 +37,11 @@ import {
 import type { Browser } from "@playwright/test";
 import type { ChildProcess } from "node:child_process";
 
-const dockerContext = disposableDockerContext().name;
 const require = createRequire(import.meta.url);
-const repositoryRoot = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../..",
-);
-const runId = randomBytes(6).toString("hex");
-const containerName = `nextpress-outage-${runId}`;
-const volumeName = `nextpress-outage-data-${runId}`;
-const databaseName = `nextpress_outage_${runId}`;
-const databasePassword = randomBytes(24).toString("hex");
-const runLabel = `nextpress.outage.run=${runId}`;
-const image =
-  "postgres@sha256:073e7c8b84e2197f94c8083634640ab37105effe1bc853ca4d5fbece3219b0e8";
-const port = 55436;
-const apiPort = 49452;
-const adminPort = 49451;
-const webPort = 49450;
-const apiOrigin = `http://localhost:${apiPort}`;
-const adminOrigin = `http://localhost:${adminPort}`;
-const webOrigin = `http://localhost:${webPort}`;
-const authenticationOrigin = "https://admin.nextpress.test";
-const databaseUrl = `postgresql://postgres:${databasePassword}@127.0.0.1:${port}/${databaseName}`;
 const processes: ChildProcess[] = [];
 let browser: Browser | undefined;
 let containerId: string | undefined;
 let volumeCreated = false;
-
-function docker(...args: string[]) {
-  return execFileSync("docker", ["--context", dockerContext, ...args], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    timeout: 30_000,
-  }).trim();
-}
 
 function initializeSettings() {
   execFileSync(
@@ -95,81 +86,6 @@ function run(command: string, args: string[], env = process.env) {
 
   if (result.status !== 0) {
     throw new Error(`${command} failed with exit code ${result.status}`);
-  }
-}
-
-function inspectOwnedContainer() {
-  if (!containerId) {
-    throw new Error("The outage test has not created a database container");
-  }
-
-  const [container] = JSON.parse(docker("inspect", containerId)) as Array<{
-    Id: string;
-    Image: string;
-    Config: { Labels: Record<string, string> };
-    HostConfig: {
-      Privileged: boolean;
-      Binds: string[] | null;
-      Mounts: Array<{ Type: string; Source: string; Target: string }>;
-      PortBindings: Record<string, Array<{ HostIp: string; HostPort: string }>>;
-    };
-    Mounts: Array<{ Type: string; Name: string; Destination: string }>;
-  }>;
-
-  if (
-    !container ||
-    container.Id !== containerId ||
-    container.Image !==
-      docker("image", "inspect", image, "--format", "{{.Id}}") ||
-    container.Config.Labels[runLabel.split("=")[0] ?? ""] !== runId ||
-    container.Config.Labels["nextpress.outage.database"] !== databaseName ||
-    container.HostConfig.Privileged ||
-    (container.HostConfig.Binds?.length ?? 0) !== 0 ||
-    container.HostConfig.Mounts.length !== 1 ||
-    container.HostConfig.Mounts[0]?.Type !== "volume" ||
-    container.HostConfig.Mounts[0]?.Source !== volumeName ||
-    container.HostConfig.Mounts[0]?.Target !== "/var/lib/postgresql" ||
-    container.Mounts.length !== 1 ||
-    container.Mounts.some(
-      (mount) =>
-        mount.Type !== "volume" ||
-        mount.Name !== volumeName ||
-        mount.Destination !== "/var/lib/postgresql",
-    ) ||
-    container.HostConfig.PortBindings["5432/tcp"]?.[0]?.HostIp !==
-      "127.0.0.1" ||
-    container.HostConfig.PortBindings["5432/tcp"]?.[0]?.HostPort !==
-      String(port)
-  ) {
-    throw new Error(
-      "Refusing to control a database container without matching ownership evidence",
-    );
-  }
-
-  return container;
-}
-
-function inspectOwnedVolume() {
-  if (!volumeCreated) {
-    throw new Error("The outage test has not created a database volume");
-  }
-
-  const [volume] = JSON.parse(docker("volume", "inspect", volumeName)) as {
-    Name: string;
-    Driver: string;
-    Labels: Record<string, string>;
-  }[];
-
-  if (
-    !volume ||
-    volume.Name !== volumeName ||
-    volume.Driver !== "local" ||
-    volume.Labels[runLabel.split("=")[0] ?? ""] !== runId ||
-    volume.Labels["nextpress.outage.database"] !== databaseName
-  ) {
-    throw new Error(
-      "Refusing to control a database volume without matching ownership evidence",
-    );
   }
 }
 
@@ -347,9 +263,9 @@ async function verifyNormalOperation() {
 }
 
 async function verifyOutage() {
-  inspectOwnedContainer();
+  inspectOwnedContainer(containerId);
   docker("stop", containerId ?? "");
-  const stopped = inspectOwnedContainer();
+  const stopped = inspectOwnedContainer(containerId);
   expect(
     JSON.parse(
       docker("inspect", "--format", "{{.State.Running}}", containerId ?? ""),
@@ -369,6 +285,10 @@ async function verifyOutage() {
   );
   expect(await sessionResponse.json()).toEqual({ error: "Unexpected error" });
 
+  await verifyFallbackPages();
+}
+
+async function verifyFallbackPages() {
   browser = await chromium.launch();
   const page = await browser.newPage();
   page.on("pageerror", (error) =>
@@ -419,10 +339,10 @@ async function verifyOutage() {
 }
 
 async function verifyRecovery() {
-  inspectOwnedContainer();
+  inspectOwnedContainer(containerId);
   docker("start", containerId ?? "");
   await waitForDatabase();
-  inspectOwnedContainer();
+  inspectOwnedContainer(containerId);
 
   const settings = await fetch(`${apiOrigin}/api/public/settings`);
   expect(settings.status).toBe(200);
@@ -451,16 +371,86 @@ function removeDatabaseResources() {
   verifyLocalDocker();
 
   if (containerId) {
-    inspectOwnedContainer();
+    inspectOwnedContainer(containerId);
     docker("rm", "--force", containerId);
   }
 
   if (volumeCreated) {
-    inspectOwnedVolume();
+    inspectOwnedVolume(volumeCreated);
     docker("volume", "rm", volumeName);
   }
 
   console.log("PASS disposable PostgreSQL container and volume cleanup");
+}
+
+async function createOutageDatabase(
+  interruption: ReturnType<typeof watchDisposableInterrupt>,
+) {
+  docker(
+    "volume",
+    "create",
+    "--label",
+    runLabel,
+    "--label",
+    `nextpress.outage.database=${databaseName}`,
+    volumeName,
+  );
+  volumeCreated = true;
+  inspectOwnedVolume(volumeCreated);
+  containerId = docker(
+    "create",
+    "--name",
+    containerName,
+    "--label",
+    runLabel,
+    "--label",
+    `nextpress.outage.database=${databaseName}`,
+    "--publish",
+    `127.0.0.1:${port}:5432`,
+    "--mount",
+    `type=volume,src=${volumeName},dst=/var/lib/postgresql,volume-nocopy`,
+    "--env",
+    `POSTGRES_PASSWORD=${databasePassword}`,
+    "--env",
+    `POSTGRES_DB=${databaseName}`,
+    image,
+  );
+  await interruption.checkpoint();
+  docker("start", containerId);
+  inspectOwnedContainer(containerId);
+  await waitForDatabase();
+  await interruption.checkpoint();
+  const environment = { ...process.env, DATABASE_URL: databaseUrl };
+  run(
+    "npm",
+    ["--workspace", "@nextpress/db", "run", "prisma:deploy"],
+    environment,
+  );
+  await interruption.checkpoint();
+  initializeSettings();
+}
+
+async function buildAndStartApplications(
+  interruption: ReturnType<typeof watchDisposableInterrupt>,
+) {
+  const appEnvironment = { ...process.env, DATABASE_URL: databaseUrl };
+
+  run(
+    process.execPath,
+    [require.resolve("turbo/bin/turbo"), "run", "build", "--concurrency=2"],
+    appEnvironment,
+  );
+
+  await interruption.checkpoint();
+  prepareStandaloneAssets("api");
+  prepareStandaloneAssets("admin");
+  prepareStandaloneAssets("web");
+  startApplication("api", apiPort);
+  startApplication("admin", adminPort);
+  startApplication("web", webPort);
+  await waitForHttp(`${apiOrigin}/api/health`, 200);
+  await waitForResponse(`${adminOrigin}/auth/sign-in`);
+  await waitForHttp(`${webOrigin}/en/posts`, 200);
 }
 
 async function main() {
@@ -478,67 +468,8 @@ async function main() {
   const interruption = watchDisposableInterrupt();
 
   try {
-    docker(
-      "volume",
-      "create",
-      "--label",
-      runLabel,
-      "--label",
-      `nextpress.outage.database=${databaseName}`,
-      volumeName,
-    );
-    volumeCreated = true;
-    inspectOwnedVolume();
-    containerId = docker(
-      "create",
-      "--name",
-      containerName,
-      "--label",
-      runLabel,
-      "--label",
-      `nextpress.outage.database=${databaseName}`,
-      "--publish",
-      `127.0.0.1:${port}:5432`,
-      "--mount",
-      `type=volume,src=${volumeName},dst=/var/lib/postgresql,volume-nocopy`,
-      "--env",
-      `POSTGRES_PASSWORD=${databasePassword}`,
-      "--env",
-      `POSTGRES_DB=${databaseName}`,
-      image,
-    );
-    await interruption.checkpoint();
-    docker("start", containerId);
-    inspectOwnedContainer();
-    await waitForDatabase();
-    await interruption.checkpoint();
-    const environment = { ...process.env, DATABASE_URL: databaseUrl };
-    run(
-      "npm",
-      ["--workspace", "@nextpress/db", "run", "prisma:deploy"],
-      environment,
-    );
-    await interruption.checkpoint();
-    initializeSettings();
-
-    const appEnvironment = { ...process.env, DATABASE_URL: databaseUrl };
-
-    run(
-      process.execPath,
-      [require.resolve("turbo/bin/turbo"), "run", "build", "--concurrency=2"],
-      appEnvironment,
-    );
-
-    await interruption.checkpoint();
-    prepareStandaloneAssets("api");
-    prepareStandaloneAssets("admin");
-    prepareStandaloneAssets("web");
-    startApplication("api", apiPort);
-    startApplication("admin", adminPort);
-    startApplication("web", webPort);
-    await waitForHttp(`${apiOrigin}/api/health`, 200);
-    await waitForResponse(`${adminOrigin}/auth/sign-in`);
-    await waitForHttp(`${webOrigin}/en/posts`, 200);
+    await createOutageDatabase(interruption);
+    await buildAndStartApplications(interruption);
     await interruption.checkpoint();
     await verifyNormalOperation();
     await interruption.checkpoint();

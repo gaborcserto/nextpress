@@ -78,8 +78,30 @@ export async function readHomepageReferenceLabels(
 ): Promise<AdminHomepageSettings["references"]> {
   const { contentIds, postIds, categoryIds } = homepageReferenceIds(settings);
   const referencedIds = [...new Set([...contentIds, ...postIds])];
+  const [posts, categories] = await loadReferenceRecords(
+    referencedIds,
+    categoryIds,
+  );
 
-  const [posts, categories] = await Promise.all([
+  const byId = new Map(posts.map((post) => [post.id, post]));
+  const categoryById = new Map(categories.map((item) => [item.id, item]));
+
+  return {
+    posts: referencedIds.flatMap((id) => {
+      const post = byId.get(id);
+
+      return post ? [toPostReference(id, post, now)] : [];
+    }),
+    categories: categoryIds.flatMap((id) => {
+      const category = categoryById.get(id);
+
+      return category ? [category] : [];
+    }),
+  };
+}
+
+function loadReferenceRecords(referencedIds: string[], categoryIds: string[]) {
+  return Promise.all([
     referencedIds.length
       ? prisma.page.findMany({
           where: {
@@ -113,43 +135,30 @@ export async function readHomepageReferenceLabels(
         })
       : [],
   ]);
+}
 
-  const byId = new Map(posts.map((post) => [post.id, post]));
-  const categoryById = new Map(categories.map((item) => [item.id, item]));
+/** A reference is available only when its page is published and its publication date has arrived. */
+function toPostReference(
+  id: string,
+  post: Awaited<ReturnType<typeof loadReferenceRecords>>[0][number],
+  now: Date,
+) {
+  const available =
+    post.status === "PUBLISHED" &&
+    post.publishedAt !== null &&
+    post.publishedAt <= now;
 
   return {
-    posts: referencedIds.flatMap((id) => {
-      const post = byId.get(id);
-
-      if (!post) {
-        return [];
-      }
-
-      const available =
-        post.status === "PUBLISHED" &&
-        post.publishedAt !== null &&
-        post.publishedAt <= now;
-
-      return [
-        {
-          id,
-          title: post.title,
-          slug: post.slug,
-          available,
-          contentType:
-            post.type === "POST"
-              ? ("POST" as const)
-              : post.layout === pageLayouts.gallery
-                ? ("GALLERY" as const)
-                : ("STANDARD" as const),
-          cover: post.cover,
-        },
-      ];
-    }),
-    categories: categoryIds.flatMap((id) => {
-      const category = categoryById.get(id);
-
-      return category ? [category] : [];
-    }),
+    id,
+    title: post.title,
+    slug: post.slug,
+    available,
+    contentType:
+      post.type === "POST"
+        ? ("POST" as const)
+        : post.layout === pageLayouts.gallery
+          ? ("GALLERY" as const)
+          : ("STANDARD" as const),
+    cover: post.cover,
   };
 }

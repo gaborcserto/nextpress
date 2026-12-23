@@ -111,6 +111,15 @@ export async function isMediaReferenced(
   id: string,
   db: Prisma.TransactionClient,
 ) {
+  return (
+    (await hasDirectReference(id, db)) ||
+    (await hasLegacyRichReference(id, db)) ||
+    (await hasRetainedDocumentSnapshot(id, db))
+  );
+}
+
+/** Pages that point at the media directly, and retained revisions or working copies that keep it. */
+async function hasDirectReference(id: string, db: Prisma.TransactionClient) {
   const pages = await db.page.count({
     where: {
       OR: [{ coverId: id }, { gallery: { some: { mediaId: id } } }],
@@ -127,10 +136,13 @@ export async function isMediaReferenced(
     },
   });
 
-  if (pages || retainedMedia) {
-    return true;
-  }
+  return pages > 0 || retainedMedia > 0;
+}
 
+async function hasLegacyRichReference(
+  id: string,
+  db: Prisma.TransactionClient,
+) {
   const query = {
     where: { OR: richMediaCandidates(id, "retention") },
     select: { content: true, excerpt: true, pageDocument: true },
@@ -138,18 +150,19 @@ export async function isMediaReferenced(
   const current = await db.page.findMany(query);
   const historical = await db.pageRevision.findMany(query);
 
-  const legacyReference = [...current, ...historical].some(
+  return [...current, ...historical].some(
     ({ content, excerpt, pageDocument }) =>
       hasPageDocumentReference(pageDocument, id, "retention") ||
       hasRichMediaReference(content, id, "retention") ||
       hasRichMediaReference(excerpt, id, "retention"),
   );
+}
 
-  if (legacyReference) {
-    return true;
-  }
-
-  // Older immutable snapshots did not index references inside rich-text blocks.
+// Older immutable snapshots did not index references inside rich-text blocks.
+async function hasRetainedDocumentSnapshot(
+  id: string,
+  db: Prisma.TransactionClient,
+) {
   const retainedDocuments = await db.$queryRaw<{ document: string }[]>`
     SELECT document
     FROM (
@@ -332,41 +345,56 @@ async function currentMediaReferences(id: string) {
   });
 
   const items = candidates.slice(0, 100).flatMap((page) => {
-    const uses = new Set<"cover" | "gallery" | "content" | "structured">();
+    const uses = referenceUses(page, id);
 
-    if (page.coverId === id) {
-      uses.add("cover");
-    }
-
-    if (page.gallery.length) {
-      uses.add("gallery");
-    }
-
-    if (
-      hasRichMediaReference(page.content, id, "retention") ||
-      hasRichMediaReference(page.excerpt, id, "retention")
-    ) {
-      uses.add("content");
-    }
-
-    if (hasPageDocumentReference(page.pageDocument, id, "retention")) {
-      uses.add("structured");
-    }
-
-    return uses.size
+    return uses.length
       ? [
           {
             id: page.id,
             title: page.title,
             type: page.type,
             status: page.status,
-            uses: [...uses],
+            uses,
           },
         ]
       : [];
   });
 
   return { items, mayBeIncomplete: candidates.length > 100 };
+}
+
+function referenceUses(
+  page: {
+    coverId: string | null;
+    gallery: unknown[];
+    content: string;
+    excerpt: string | null;
+    pageDocument: string | null;
+  },
+  id: string,
+) {
+  const uses = new Set<"cover" | "gallery" | "content" | "structured">();
+
+  if (page.coverId === id) {
+    uses.add("cover");
+  }
+
+  if (page.gallery.length) {
+    uses.add("gallery");
+  }
+
+  if (
+    hasRichMediaReference(page.content, id, "retention") ||
+    hasRichMediaReference(page.excerpt, id, "retention")
+  ) {
+    uses.add("content");
+  }
+
+  if (hasPageDocumentReference(page.pageDocument, id, "retention")) {
+    uses.add("structured");
+  }
+
+  return [...uses];
 }
 
 export async function editMedia(

@@ -1,5 +1,3 @@
-"use client";
-
 import { FaBars } from "react-icons/fa";
 
 import { useTranslations } from "@/lib/i18n/use-translations";

@@ -16,12 +16,12 @@ import {
 import {
   findPublishedPageSlides,
   findPublishedPostSummaries,
-} from "./content.server";
+} from "./public-listings.server";
 
 import type { PublicHomepageSchema } from "@nextpress/shared/api-contracts";
 import type { z } from "zod";
 
-import type { PublicPostSummary } from "./content.server";
+import type { PublicPostSummary } from "./public-content-projection.server";
 
 export type PublicHomepage = z.infer<typeof PublicHomepageSchema>;
 export type HomepageTemplate = "minimal" | "magazine";
@@ -236,6 +236,46 @@ async function resolveHomepage(
   now: Date,
 ): Promise<PublicHomepage> {
   const magazine = template === "magazine";
+
+  const { carousel, featured, latest, shownInMain } = await selectStorySections(
+    settings,
+    template,
+    now,
+  );
+
+  const categories =
+    magazine && settings.categories.enabled
+      ? await selectCategorySections(
+          settings.categories.categoryIds,
+          shownInMain,
+          now,
+        )
+      : [];
+  const ticker =
+    magazine && settings.ticker.enabled
+      ? await selectTicker(settings.ticker.postIds, now)
+      : [];
+
+  return {
+    carousel: carousel.map(({ slide }) => slide),
+    featured: featured.map(({ summary }) => summary),
+    featuredLayout: settings.featured.layout,
+    latest: latest.map(({ summary }) => summary),
+    categories,
+    ticker,
+    announcement: publicAnnouncementOf(announcement),
+  };
+}
+
+/**
+ * Carousel, featured and latest stories, with automatic sections kept free of repeats. Returns the
+ * ids shown in the main sections so magazine sections can avoid them too.
+ */
+async function selectStorySections(
+  settings: HomepageSettings,
+  template: HomepageTemplate,
+  now: Date,
+) {
   const carouselShown =
     settings.carousel.enabled && settings.carousel.visibleOn[template];
 
@@ -281,33 +321,18 @@ async function resolveHomepage(
     : [];
   const shownInMain = new Set([...displayed, ...latest.map(({ id }) => id)]);
 
-  const categories =
-    magazine && settings.categories.enabled
-      ? await selectCategorySections(
-          settings.categories.categoryIds,
-          shownInMain,
-          now,
-        )
-      : [];
+  return { carousel, featured, latest, shownInMain };
+}
 
-  const ticker =
-    magazine && settings.ticker.enabled
-      ? (
-          await findPublishedPostSummaries({
-            ids: settings.ticker.postIds,
-            take: settings.ticker.postIds.length,
-            now,
-          })
-        ).map(({ summary }) => ({ slug: summary.slug, title: summary.title }))
-      : [];
+async function selectTicker(postIds: string[], now: Date) {
+  const summaries = await findPublishedPostSummaries({
+    ids: postIds,
+    take: postIds.length,
+    now,
+  });
 
-  return {
-    carousel: carousel.map(({ slide }) => slide),
-    featured: featured.map(({ summary }) => summary),
-    featuredLayout: settings.featured.layout,
-    latest: latest.map(({ summary }) => summary),
-    categories,
-    ticker,
-    announcement: publicAnnouncementOf(announcement),
-  };
+  return summaries.map(({ summary }) => ({
+    slug: summary.slug,
+    title: summary.title,
+  }));
 }

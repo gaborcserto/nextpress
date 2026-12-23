@@ -5,10 +5,41 @@ import { AdminButton } from "@/ui/primitives/Buttons";
 
 import type { ContentPagination } from "@/hooks/useContentList";
 
+type GeneralText = ReturnType<typeof useTranslations<"general">>;
+
 type DataListPaginationProps = {
   heading: string;
   pagination: ContentPagination;
 };
+
+// The status line: the page number while loading, otherwise the result range and total.
+function paginationSummary(
+  { page, metadata }: ContentPagination,
+  translate: GeneralText,
+  number: (value: number) => string,
+) {
+  if (!metadata) {
+    return translate("pagination.page", { page: number(page) });
+  }
+
+  if (metadata.pages === 0) {
+    return translate("pagination.empty");
+  }
+
+  const first = Math.min(
+    (metadata.page - 1) * metadata.limit + 1,
+    metadata.total,
+  );
+  const last = Math.min(metadata.page * metadata.limit, metadata.total);
+
+  return translate("pagination.summary", {
+    page: number(metadata.page),
+    pages: number(metadata.pages),
+    first: number(first),
+    last: number(last),
+    total: number(metadata.total),
+  });
+}
 
 export default function DataListPagination({
   heading,
@@ -18,26 +49,7 @@ export default function DataListPagination({
   const { number } = useFormatter();
 
   const { page, metadata, busy, hasNextPage, onPageAction } = pagination;
-  let summary = translate("pagination.page", { page: number(page) });
-
-  if (metadata) {
-    if (metadata.pages === 0) {
-      summary = translate("pagination.empty");
-    } else {
-      const first = Math.min(
-        (metadata.page - 1) * metadata.limit + 1,
-        metadata.total,
-      );
-      const last = Math.min(metadata.page * metadata.limit, metadata.total);
-      summary = translate("pagination.summary", {
-        page: number(metadata.page),
-        pages: number(metadata.pages),
-        first: number(first),
-        last: number(last),
-        total: number(metadata.total),
-      });
-    }
-  }
+  const summary = paginationSummary(pagination, translate, number);
 
   return (
     <nav

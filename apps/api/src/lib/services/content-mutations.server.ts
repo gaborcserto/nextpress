@@ -7,7 +7,10 @@ import {
   requireContentWrite,
   type ContentActor,
 } from "@/lib/auth/content-access";
-import { createPageWithTags, updatePageWithTags } from "@/lib/repos/pageRepo";
+import {
+  createPageWithTags,
+  updatePageWithTags,
+} from "@/lib/repos/page-aggregate";
 import { validateTagIds } from "@/lib/repos/tagRepo";
 
 import {
@@ -136,7 +139,7 @@ export async function updateContentService(
   const { tagIds, ...pageData } = parsed;
 
   const updated = await runWithContentConflictHandling(() =>
-    updatePageWithTags(id, pageData, kind, actor, tagIds),
+    updatePageWithTags({ id, type: kind, actor }, pageData, tagIds),
   );
 
   return updated;

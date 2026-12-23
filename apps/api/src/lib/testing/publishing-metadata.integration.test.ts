@@ -35,8 +35,9 @@ describe.skipIf(!url)(
       await db.user.create({ data: { id: publisher.id, roleId: "b04-admin" } });
       const source = await seed("POST");
       const slug = `${prefix}-metadata-${randomUUID()}`;
-      const { findPublishedPostSummaries, getPublishedPost } =
-        await import("@/lib/public/content.server");
+      const { findPublishedPostSummaries } =
+        await import("@/lib/public/public-listings.server");
+      const { getPublishedPost } = await import("@/lib/public/content.server");
 
       // Draft the story with a long body and the Live label, then publish the saved draft.
       const draft = await command(source.id);

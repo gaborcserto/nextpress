@@ -1,15 +1,21 @@
 ﻿import { countPagesByState, listPages } from "@/lib/repos";
 
 import type { ContentActor, ContentType } from "@/lib/auth/content-access";
-import type { ContentListFilters } from "@/lib/repos/pageRepo";
+import type { ContentListFilters } from "@/lib/repos/page-queries";
 
-export async function listAdministrativeContent(
-  type: ContentType,
-  page: number,
-  limit: number,
-  actor?: ContentActor | null,
-  filters?: ContentListFilters,
-) {
+export async function listAdministrativeContent({
+  type,
+  page,
+  limit,
+  actor,
+  filters,
+}: {
+  type: ContentType;
+  page: number;
+  limit: number;
+  actor?: ContentActor | null;
+  filters?: ContentListFilters;
+}) {
   const safePage = Math.max(1, page);
   const safeLimit = Math.min(100, Math.max(1, limit));
   const skip = (safePage - 1) * safeLimit;

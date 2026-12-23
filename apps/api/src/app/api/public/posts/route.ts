@@ -5,7 +5,7 @@ import {
 
 import { ok, bad, internalError } from "@/lib/api/http";
 import { withRequestLogging } from "@/lib/api/request-logging.server";
-import { getPublishedPosts } from "@/lib/public/content.server";
+import { getPublishedPosts } from "@/lib/public/public-listings.server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 

@@ -1,5 +1,3 @@
-"use client";
-
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { Field, FormGrid12, Input, Select } from "@/ui/primitives";
 

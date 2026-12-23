@@ -1,18 +1,12 @@
 import { NextPressWordmark } from "@nextpress/shared/brand";
-import { FiCheck, FiGlobe } from "react-icons/fi";
 
-import { useLanguage } from "@/lib/i18n/admin-locale";
-import { useTranslations } from "@/lib/i18n/use-translations";
 import { ThemeToggle } from "@/ui/components/ThemeToggle";
-import {
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownTrigger,
-} from "@/ui/primitives/Dropdown";
+
+import { AuthLanguageMenu } from "./AuthLanguageMenu";
 
 import type { AuthShellProps } from "./AuthShell.types";
 
+// The layout for sign-in, registration and password pages: controls on top, the card below.
 export function AuthShell({
   title,
   description,
@@ -21,8 +15,6 @@ export function AuthShell({
   asForm = false,
   onSubmitAction,
 }: AuthShellProps) {
-  const translate = useTranslations();
-  const { locale, setLocale } = useLanguage();
   const inner = (
     <>
       <header>
@@ -42,36 +34,7 @@ export function AuthShell({
     <div className="admin-auth">
       <header className="admin-auth-header">
         <div className="admin-auth-controls">
-          <Dropdown>
-            <DropdownTrigger
-              ariaLabel={translate("general.language.current", {
-                language: locale === "hu" ? "Magyar" : "English",
-              })}
-              className="admin-button-square"
-            >
-              <FiGlobe size={19} aria-hidden="true" />
-            </DropdownTrigger>
-            <DropdownMenu aria-label={translate("general.language.admin")}>
-              <DropdownItem
-                itemKey="en"
-                role="menuitemradio"
-                aria-checked={locale === "en"}
-                endIcon={locale === "en" ? <FiCheck /> : undefined}
-                onClick={() => setLocale("en")}
-              >
-                English
-              </DropdownItem>
-              <DropdownItem
-                itemKey="hu"
-                role="menuitemradio"
-                aria-checked={locale === "hu"}
-                endIcon={locale === "hu" ? <FiCheck /> : undefined}
-                onClick={() => setLocale("hu")}
-              >
-                Magyar
-              </DropdownItem>
-            </DropdownMenu>
-          </Dropdown>
+          <AuthLanguageMenu />
           <ThemeToggle />
         </div>
       </header>

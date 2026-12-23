@@ -36,28 +36,25 @@ export function usePreviewSnapshot(adminOrigin: string) {
     const expiresAt = Date.now() + PREVIEW_SESSION_DURATION_MS;
 
     function receivePreview(event: MessageEvent) {
-      if (
-        event.origin !== adminOrigin ||
-        event.source !== host ||
-        Date.now() > expiresAt
-      ) {
-        return;
-      }
+      const message = previewMessage(event, {
+        adminOrigin,
+        host,
+        session,
+        expiresAt,
+      });
 
-      const parsed = LivePreviewMessageSchema.safeParse(event.data);
-
-      if (!parsed.success || parsed.data.session !== session) {
+      if (!message) {
         return;
       }
 
       window.clearInterval(readyInterval);
-      setSnapshot(parsed.data.snapshot);
-      setKind(parsed.data.kind);
+      setSnapshot(message.snapshot);
+      setKind(message.kind);
       setDraftHomepage(
-        parsed.data.homepage && parsed.data.homepageTemplate
+        message.homepage && message.homepageTemplate
           ? {
-              template: parsed.data.homepageTemplate,
-              homepage: parsed.data.homepage,
+              template: message.homepageTemplate,
+              homepage: message.homepage,
             }
           : null,
       );
@@ -86,4 +83,31 @@ export function usePreviewSnapshot(adminOrigin: string) {
   }, [adminOrigin]);
 
   return { kind, snapshot, draftHomepage };
+}
+
+// Accepts only the admin origin, the host window that opened this preview, the current session and an unexpired window.
+function previewMessage(
+  event: MessageEvent,
+  expected: {
+    adminOrigin: string;
+    host: Window | MessagePort | ServiceWorker;
+    session: string;
+    expiresAt: number;
+  },
+) {
+  if (
+    event.origin !== expected.adminOrigin ||
+    event.source !== expected.host ||
+    Date.now() > expected.expiresAt
+  ) {
+    return null;
+  }
+
+  const parsed = LivePreviewMessageSchema.safeParse(event.data);
+
+  if (!parsed.success || parsed.data.session !== expected.session) {
+    return null;
+  }
+
+  return parsed.data;
 }

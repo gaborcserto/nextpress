@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { IoChevronBack, IoChevronForward } from "react-icons/io5";
 
 import { useMessages } from "@/lib/i18n/client";
 
-import styles from "./FeaturedCarousel.module.css";
+import { CarouselControls, defaultCarouselArrows } from "./CarouselControls";
+import { CarouselTrack } from "./CarouselTrack";
 
-import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 /**
  * Shared carousel mechanics. Templates own the presentation: the wrapper receives a class,
@@ -16,10 +16,7 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 export function FeaturedCarousel({
   slides,
   className,
-  arrows = {
-    previous: <IoChevronBack aria-hidden="true" focusable="false" />,
-    next: <IoChevronForward aria-hidden="true" focusable="false" />,
-  },
+  arrows = defaultCarouselArrows,
 }: {
   slides: ReactNode[];
   className?: string;
@@ -38,6 +35,7 @@ export function FeaturedCarousel({
     setCurrent(((index % count) + count) % count);
   }
 
+  // The arrow keys move between slides from anywhere inside the carousel.
   function handleKey(event: KeyboardEvent<HTMLElement>) {
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
@@ -53,73 +51,14 @@ export function FeaturedCarousel({
       onKeyDown={handleKey}
       data-carousel
     >
-      <div className={styles.viewport} data-carousel-viewport>
-        <div
-          className={styles.track}
-          data-carousel-track
-          style={{ transform: `translateX(${-current * 100}%)` }}
-        >
-          {slides.map((slide, index) => (
-            <div
-              key={index}
-              role="group"
-              aria-roledescription="slide"
-              aria-label={text["carousel.slide"].replace(
-                "{number}",
-                String(index + 1),
-              )}
-              aria-hidden={index !== current}
-              inert={index !== current}
-              className={styles.slide}
-              data-carousel-slide
-            >
-              {slide}
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className={styles.controls} data-carousel-controls>
-        <button
-          type="button"
-          data-carousel-direction="previous"
-          aria-label={text["carousel.previous"]}
-          onClick={() => show(current - 1)}
-        >
-          {arrows.previous}
-        </button>
-        <div
-          className={styles.dots}
-          style={{ "--active-slide": current } as CSSProperties}
-          data-carousel-dots
-          role="group"
-          aria-label={text["carousel.label"]}
-        >
-          {slides.map((_, index) => (
-            <button
-              key={index}
-              type="button"
-              aria-label={text["carousel.slide"].replace(
-                "{number}",
-                String(index + 1),
-              )}
-              aria-pressed={index === current}
-              data-carousel-dot
-              onClick={() => show(index)}
-            />
-          ))}
-        </div>
-        <p data-carousel-status aria-live="polite">
-          {current + 1} / {count}
-        </p>
-        <button
-          type="button"
-          data-carousel-direction="next"
-          aria-label={text["carousel.next"]}
-          onClick={() => show(current + 1)}
-        >
-          {arrows.next}
-        </button>
-      </div>
+      <CarouselTrack slides={slides} current={current} text={text} />
+      <CarouselControls
+        count={count}
+        current={current}
+        show={show}
+        arrows={arrows}
+        text={text}
+      />
     </section>
   );
 }

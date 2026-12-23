@@ -5,7 +5,7 @@ import { crc32, deflateSync } from "node:zlib";
  * it is seeded only into the guarded E2E database and removed with that container.
  */
 
-export const acceptanceCategories = [
+const acceptanceCategories = [
   { slug: "acceptance-design", name: "Design" },
   { slug: "acceptance-engineering", name: "Engineering" },
   { slug: "acceptance-notes", name: "Field notes" },

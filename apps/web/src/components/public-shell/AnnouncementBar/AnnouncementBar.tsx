@@ -31,7 +31,7 @@ function subscribeToDismissal(onChange: () => void) {
  * Stable identity for one announcement. Dismissal is remembered per visitor; editing the text or
  * the link produces a new identity, so a changed announcement is shown again.
  */
-export function announcementIdentity({
+function announcementIdentity({
   text,
   linkUrl,
   linkLabel,

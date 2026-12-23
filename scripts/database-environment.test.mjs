@@ -200,6 +200,8 @@ test("Turbo forwards the database override to the API and uncached Prisma tasks"
     {
       cwd: root,
       encoding: "utf8",
+      // The dry-run task graph is about 1 MiB and grows with the workspace; the default buffer kills the child.
+      maxBuffer: 16 * 1024 * 1024,
       env: { ...process.env, DATABASE_URL: isolated },
     },
   );

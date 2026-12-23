@@ -149,10 +149,7 @@ export function toggleHeading(editor: Editor, level: 2 | 3 | 4 | 5 | 6): void {
   });
 }
 
-export function isHeadingActive(
-  editor: Editor,
-  level: 2 | 3 | 4 | 5 | 6,
-): boolean {
+function isHeadingActive(editor: Editor, level: 2 | 3 | 4 | 5 | 6): boolean {
   const [match] = Editor.nodes(editor, {
     match: (n) =>
       SlateElement.isElement(n) && n.type === "heading" && n.level === level,
@@ -161,7 +158,7 @@ export function isHeadingActive(
   return Boolean(match);
 }
 
-export const BLOCK_TYPE_CHOICES = [
+const BLOCK_TYPE_CHOICES = [
   "paragraph",
   "heading-2",
   "heading-3",

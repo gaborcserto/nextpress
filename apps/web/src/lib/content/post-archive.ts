@@ -4,7 +4,7 @@ import {
   normalizePostsPerPage,
 } from "@nextpress/shared";
 
-export const POSTS_PER_PAGE = DEFAULT_POSTS_PER_PAGE;
+const POSTS_PER_PAGE = DEFAULT_POSTS_PER_PAGE;
 
 export function getMaxPostsPage(postsPerPage = POSTS_PER_PAGE): number {
   return Math.floor(MAX_POSTS_OFFSET / normalizePostsPerPage(postsPerPage)) + 1;

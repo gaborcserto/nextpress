@@ -132,7 +132,7 @@ npm run test:e2e
 npm run openapi:validate
 ```
 
-Database-backed suites require their documented setup. See [Development: Checks](docs/development.md#checks) and [Agent engineering](docs/agent-engineering.md).
+Database-backed suites require their documented setup. See [Development: Checks](docs/development.md#checks).
 
 ## Documentation
 
@@ -144,6 +144,6 @@ Database-backed suites require their documented setup. See [Development: Checks]
 - [Design system](docs/design-system.md): visual ownership, presets, and accessibility.
 - [Roadmap](docs/roadmap.md): v1.0 scope and release requirements.
 - [Changelog](docs/changelog.md): completed product and platform work.
-- [Agent engineering](docs/agent-engineering.md): repository guidance and automation.
+- [Agent guide](AGENTS.md): repository guidance for coding agents.
 
 Workspace guides: [API](apps/api/README.md), [Admin](apps/admin/README.md), and [Public Web](apps/web/README.md).

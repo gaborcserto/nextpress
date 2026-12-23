@@ -25,10 +25,7 @@ export type { WebsiteTemplateId };
 
 export type TemplateSettings = MinimalSettings | MagazineSettings;
 
-export type PublicMenus = Record<
-  "header" | "footer" | "sidebar",
-  PublicMenuItem[]
->;
+type PublicMenus = Record<"header" | "footer" | "sidebar", PublicMenuItem[]>;
 
 export type ShellProps = {
   children: ReactNode;
@@ -81,7 +78,7 @@ export type TagIndexProps = PublicTagBatch & {
 
 export type DetailProps = { content: PublicContent; children?: ReactNode };
 /** The stories immediately before (newer) and after (older) a post in list order. */
-export type PostNeighbours = {
+type PostNeighbours = {
   newer: { slug: string; title: string } | null;
   older: { slug: string; title: string } | null;
 };

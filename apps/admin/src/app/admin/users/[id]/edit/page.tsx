@@ -5,7 +5,9 @@ import { getSessionWithRole } from "@/lib/auth/session.server";
 
 export default async function UserEditPage({
   params,
-}: PageProps<"/admin/users/[id]/edit">) {
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const session = await getSessionWithRole();
   const { id } = await params;
 

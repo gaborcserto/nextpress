@@ -15,7 +15,7 @@ import {
 
 import type { ImageVariantId } from "@nextpress/shared/media";
 
-type VariantResult =
+export type VariantResult =
   | {
       id: ImageVariantId;
       status: "skipped";
@@ -56,36 +56,7 @@ export async function processImageVariants(
   }
 
   try {
-    const parsed = MediaInputMimeSchema.safeParse(mime);
-
-    if (
-      !parsed.success ||
-      bytes.length === 0 ||
-      bytes.length > maxStoredMediaBytes
-    ) {
-      throw new ImageVariantError("invalid_source");
-    }
-
-    let width: number;
-    let height: number;
-
-    try {
-      const { image, metadata, frameHeight } = await inspectMediaImage(
-        bytes,
-        parsed.data,
-      );
-
-      const rotated =
-        metadata.orientation !== undefined &&
-        metadata.orientation >= 5 &&
-        metadata.orientation <= 8;
-      width = rotated ? frameHeight : metadata.width;
-      height = rotated ? metadata.width : frameHeight;
-      // Decode the entire input, including GIF frames, even if all presets skip.
-      await image.clone().timeout({ seconds: 10 }).raw().toBuffer();
-    } catch {
-      throw new ImageVariantError("invalid_source");
-    }
+    const source = await inspectSource(bytes, mime);
 
     for (const [id, dimension] of Object.entries(
       imageVariantConfig.presets,
@@ -94,66 +65,113 @@ export async function processImageVariants(
         continue;
       }
 
-      if (Math.max(width, height) <= dimension && parsed.data !== "image/gif") {
-        await consume({ id, status: "skipped", reason: "canonical" });
+      const reason = skipReason(id, dimension, source);
+
+      if (reason) {
+        await consume({ id, status: "skipped", reason });
         continue;
       }
 
-      // GIF stills need one output even when the canonical has the same dimensions.
-      if (
-        parsed.data === "image/gif" &&
-        Math.max(width, height) <= dimension &&
-        id !== "thumbnail"
-      ) {
-        await consume({
-          id,
-          status: "skipped",
-          reason:
-            Math.max(width, height) <= imageVariantConfig.presets.thumbnail
-              ? "static_thumbnail"
-              : "canonical",
-        });
-        continue;
-      }
-
-      let result: VariantResult;
-
-      try {
-        const { data, info } = await sharp(bytes, {
-          limitInputPixels: maxImagePixels,
-          failOn: "warning",
-          pages: 1,
-        })
-          .autoOrient()
-          .resize(dimension, dimension, {
-            fit: imageVariantConfig.fit,
-            withoutEnlargement: imageVariantConfig.withoutEnlargement,
-          })
-          .webp({ quality: 80, effort: 2 })
-          .timeout({ seconds: 10 })
-          .toBuffer({ resolveWithObject: true });
-
-        result =
-          data.length > maxStoredMediaBytes
-            ? { id, status: "failed", reason: "output_limit" }
-            : {
-                id,
-                status: "generated",
-                version: imageVariantConfig.version,
-                data,
-                width: info.width,
-                height: info.height,
-                format: "webp",
-                mime: "image/webp",
-                size: data.length,
-              };
-      } catch {
-        result = { id, status: "failed", reason: "processing" };
-      }
-
-      await consume(result);
+      await consume(await renderVariant(bytes, id, dimension));
     }
   } finally {
     releaseImageProcessingSlot();
+  }
+}
+
+async function inspectSource(bytes: Buffer, mime: string) {
+  const parsed = MediaInputMimeSchema.safeParse(mime);
+
+  if (
+    !parsed.success ||
+    bytes.length === 0 ||
+    bytes.length > maxStoredMediaBytes
+  ) {
+    throw new ImageVariantError("invalid_source");
+  }
+
+  try {
+    const { image, metadata, frameHeight } = await inspectMediaImage(
+      bytes,
+      parsed.data,
+    );
+
+    const rotated =
+      metadata.orientation !== undefined &&
+      metadata.orientation >= 5 &&
+      metadata.orientation <= 8;
+    // Decode the entire input, including GIF frames, even if all presets skip.
+    await image.clone().timeout({ seconds: 10 }).raw().toBuffer();
+
+    return {
+      mime: parsed.data,
+      width: rotated ? frameHeight : metadata.width,
+      height: rotated ? metadata.width : frameHeight,
+    };
+  } catch {
+    throw new ImageVariantError("invalid_source");
+  }
+}
+
+/** A preset is skipped when the canonical source already fits it; animated GIFs keep one still per preset. */
+function skipReason(
+  id: ImageVariantId,
+  dimension: number,
+  source: { mime: string; width: number; height: number },
+): "canonical" | "static_thumbnail" | undefined {
+  const longestEdge = Math.max(source.width, source.height);
+
+  if (longestEdge <= dimension && source.mime !== "image/gif") {
+    return "canonical";
+  }
+
+  if (
+    source.mime === "image/gif" &&
+    longestEdge <= dimension &&
+    id !== "thumbnail"
+  ) {
+    return longestEdge <= imageVariantConfig.presets.thumbnail
+      ? "static_thumbnail"
+      : "canonical";
+  }
+
+  return undefined;
+}
+
+async function renderVariant(
+  bytes: Buffer,
+  id: ImageVariantId,
+  dimension: number,
+): Promise<VariantResult> {
+  try {
+    const { data, info } = await sharp(bytes, {
+      limitInputPixels: maxImagePixels,
+      failOn: "warning",
+      pages: 1,
+    })
+      .autoOrient()
+      .resize(dimension, dimension, {
+        fit: imageVariantConfig.fit,
+        withoutEnlargement: imageVariantConfig.withoutEnlargement,
+      })
+      .webp({ quality: 80, effort: 2 })
+      .timeout({ seconds: 10 })
+      .toBuffer({ resolveWithObject: true });
+
+    return data.length > maxStoredMediaBytes
+      ? { id, status: "failed", reason: "output_limit" }
+      : {
+          id,
+          status: "generated",
+          version: imageVariantConfig.version,
+          data,
+          width: info.width,
+          height: info.height,
+          format: "webp",
+          mime: "image/webp",
+          size: data.length,
+        };
+  } catch {
+    return { id, status: "failed", reason: "processing" };
   }
 }

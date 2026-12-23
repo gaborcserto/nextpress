@@ -1,92 +1,10 @@
-"use client";
-
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { ConfirmDialog } from "@/ui/primitives/ConfirmDialog";
 
-/** Cache immutable subtrees so typing a title does not serialize the document again. */
-function stableValue(value: unknown, cache: WeakMap<object, string>): string {
-  if (value === null || typeof value !== "object") {
-    return JSON.stringify(value) ?? "null";
-  }
-
-  const previous = cache.get(value);
-
-  if (previous !== undefined) {
-    return previous;
-  }
-
-  let result: string;
-
-  if (Array.isArray(value)) {
-    const nodes: unknown[] = [];
-
-    for (const item of value) {
-      const last = nodes[nodes.length - 1];
-
-      if (
-        item &&
-        typeof item === "object" &&
-        "text" in item &&
-        typeof item.text === "string" &&
-        last &&
-        typeof last === "object" &&
-        "text" in last &&
-        typeof last.text === "string" &&
-        stableValue({ ...item, text: "" }, cache) ===
-          stableValue({ ...last, text: "" }, cache)
-      ) {
-        nodes[nodes.length - 1] = { ...last, text: last.text + item.text };
-      } else {
-        nodes.push(item);
-      }
-    }
-
-    result = `[${nodes.map((item) => stableValue(item, cache)).join(",")}]`;
-  } else {
-    result = `{${Object.entries(value)
-      .filter(
-        ([key, field]) =>
-          field !== undefined &&
-          field !== null &&
-          !(
-            field === false &&
-            ["bold", "italic", "underline", "strikethrough", "code"].includes(
-              key,
-            )
-          ) &&
-          !(key === "align" && field === "left") &&
-          !(key === "level" && "type" in value && value.type !== "heading"),
-      )
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, field]) => {
-        const date =
-          typeof field === "string" &&
-          ["publishedAt", "eventStart", "eventEnd"].includes(key)
-            ? new Date(field)
-            : null;
-        const normalized =
-          date && !Number.isNaN(date.getTime()) ? date.toISOString() : field;
-
-        return `${JSON.stringify(key)}:${stableValue(normalized, cache)}`;
-      })
-      .join(",")}}`;
-  }
-
-  cache.set(value, result);
-
-  return result;
-}
-
-function editorSnapshot(
-  { tags, ...fields }: { tags: unknown },
-  persistedTags: boolean,
-  cache: WeakMap<object, string>,
-): string {
-  return stableValue(persistedTags ? fields : { ...fields, tags }, cache);
-}
+import { editorSnapshot } from "./editor-snapshot";
 
 /** Mount only after authoritative initial data is ready; reset only on accepted writes. */
 export function useUnsavedChanges<T extends { tags: unknown }>(
@@ -94,8 +12,6 @@ export function useUnsavedChanges<T extends { tags: unknown }>(
   persistedTags: boolean,
   dirtyOverride?: boolean,
 ) {
-  const translate = useTranslations();
-
   const router = useRouter();
   const [cache] = useState(() => new WeakMap<object, string>());
   const snapshot = useMemo(
@@ -104,6 +20,39 @@ export function useUnsavedChanges<T extends { tags: unknown }>(
   );
   const [baseline, setBaseline] = useState(snapshot);
   const dirty = dirtyOverride ?? snapshot !== baseline;
+  const navigation = usePendingNavigation(dirty, snapshot);
+
+  useLeaveGuard({
+    dirty,
+    leaving: navigation.leaving,
+    router,
+    requestNavigation: navigation.requestNavigation,
+  });
+
+  return {
+    dirty,
+    markSaved: (saved?: T) =>
+      setBaseline(
+        saved ? editorSnapshot(saved, persistedTags, cache) : snapshot,
+      ),
+    requestNavigation: navigation.requestNavigation,
+    dialog: (
+      <UnsavedChangesDialog
+        open={navigation.open}
+        onStay={navigation.stay}
+        onLeave={navigation.leave}
+        persistedTags={persistedTags}
+        privateSaveOutstanding={dirtyOverride !== undefined}
+      />
+    ),
+  };
+}
+
+/**
+ * Holds the in-app navigation that waits for the discard decision. A snapshot change means the
+ * editor saved or loaded new values, so a previous decision no longer applies.
+ */
+function usePendingNavigation(dirty: boolean, snapshot: string) {
   const [open, setOpen] = useState(false);
   const leaving = useRef(false);
   const destination = useRef<(() => void) | null>(null);
@@ -112,21 +61,52 @@ export function useUnsavedChanges<T extends { tags: unknown }>(
     leaving.current = false;
   }, [snapshot]);
 
-  const requestNavigation = (action: () => void) => {
-    if (!dirty) {
-      action();
+  const requestNavigation = useCallback(
+    (action: () => void) => {
+      if (!dirty) {
+        action();
 
-      return;
-    }
+        return;
+      }
 
-    if (destination.current) {
-      return;
-    }
+      if (destination.current) {
+        return;
+      }
 
-    destination.current = action;
-    setOpen(true);
+      destination.current = action;
+      setOpen(true);
+    },
+    [dirty],
+  );
+
+  const stay = () => {
+    destination.current = null;
+    setOpen(false);
   };
 
+  const leave = () => {
+    const action = destination.current;
+    destination.current = null;
+    setOpen(false);
+    leaving.current = true;
+    action?.();
+  };
+
+  return { open, leaving, requestNavigation, stay, leave };
+}
+
+/** Warns on tab close and asks before an in-app link leaves the editor while there are unsaved changes. */
+function useLeaveGuard({
+  dirty,
+  leaving,
+  router,
+  requestNavigation,
+}: {
+  dirty: boolean;
+  leaving: { current: boolean };
+  router: ReturnType<typeof useRouter>;
+  requestNavigation: (action: () => void) => void;
+}) {
   useEffect(() => {
     if (!dirty) {
       return;
@@ -142,50 +122,19 @@ export function useUnsavedChanges<T extends { tags: unknown }>(
     };
 
     const intercept = (event: MouseEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.button !== 0 ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.shiftKey ||
-        event.altKey
-      ) {
-        return;
-      }
+      const url = internalLinkTarget(event);
 
-      const anchor =
-        event.target instanceof Element
-          ? event.target.closest("a[href]")
-          : null;
-
-      if (
-        !(anchor instanceof HTMLAnchorElement) ||
-        anchor.download ||
-        (anchor.target && anchor.target !== "_self")
-      ) {
-        return;
-      }
-
-      const url = new URL(anchor.href);
-
-      if (
-        url.origin !== location.origin ||
-        (url.pathname === location.pathname && url.search === location.search)
-      ) {
+      if (!url) {
         return;
       }
 
       event.preventDefault();
       event.stopPropagation();
-
-      if (destination.current) {
-        return;
-      }
-
-      destination.current = () =>
-        router.push(url.pathname + url.search + url.hash);
-      setOpen(true);
+      requestNavigation(() =>
+        router.push(url.pathname + url.search + url.hash),
+      );
     };
+
     window.addEventListener("beforeunload", warn);
     document.addEventListener("click", intercept, true);
 
@@ -193,43 +142,74 @@ export function useUnsavedChanges<T extends { tags: unknown }>(
       window.removeEventListener("beforeunload", warn);
       document.removeEventListener("click", intercept, true);
     };
-  }, [dirty, router]);
+  }, [dirty, leaving, router, requestNavigation]);
+}
 
-  const stay = () => {
-    destination.current = null;
-    setOpen(false);
-  };
+/** The same-origin, same-tab link a plain click would follow, or null when the browser should handle it. */
+function internalLinkTarget(event: MouseEvent): URL | null {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
+    return null;
+  }
 
-  const leave = () => {
-    const action = destination.current;
-    destination.current = null;
-    setOpen(false);
-    leaving.current = true;
-    action?.();
-  };
+  const anchor =
+    event.target instanceof Element ? event.target.closest("a[href]") : null;
 
-  return {
-    dirty,
-    markSaved: (saved?: T) =>
-      setBaseline(
-        saved ? editorSnapshot(saved, persistedTags, cache) : snapshot,
-      ),
-    requestNavigation,
-    dialog: (
-      <ConfirmDialog
-        open={open}
-        title={translate("content.discardChangesTitle")}
-        cancelLabel={translate("content.stayAndEdit")}
-        confirmLabel={translate("content.discardAndLeave")}
-        confirmColor="error"
-        onCancelAction={stay}
-        onConfirmAction={leave}
-      >
-        {translate("content.unsavedChangesLost")}
-        {dirtyOverride !== undefined &&
-          " An outstanding private save may still finish; reloading recovers the last persisted state."}
-        {persistedTags && " Tags already saved are not undone."}
-      </ConfirmDialog>
-    ),
-  };
+  if (
+    !(anchor instanceof HTMLAnchorElement) ||
+    anchor.download ||
+    (anchor.target && anchor.target !== "_self")
+  ) {
+    return null;
+  }
+
+  const url = new URL(anchor.href);
+
+  if (
+    url.origin !== location.origin ||
+    (url.pathname === location.pathname && url.search === location.search)
+  ) {
+    return null;
+  }
+
+  return url;
+}
+
+function UnsavedChangesDialog({
+  open,
+  onStay,
+  onLeave,
+  persistedTags,
+  privateSaveOutstanding,
+}: {
+  open: boolean;
+  onStay: () => void;
+  onLeave: () => void;
+  persistedTags: boolean;
+  privateSaveOutstanding: boolean;
+}) {
+  const translate = useTranslations();
+
+  return (
+    <ConfirmDialog
+      open={open}
+      title={translate("content.discardChangesTitle")}
+      cancelLabel={translate("content.stayAndEdit")}
+      confirmLabel={translate("content.discardAndLeave")}
+      confirmColor="error"
+      onCancelAction={onStay}
+      onConfirmAction={onLeave}
+    >
+      {translate("content.unsavedChangesLost")}
+      {privateSaveOutstanding &&
+        " An outstanding private save may still finish; reloading recovers the last persisted state."}
+      {persistedTags && " Tags already saved are not undone."}
+    </ConfirmDialog>
+  );
 }

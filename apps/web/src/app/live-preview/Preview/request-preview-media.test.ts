@@ -57,7 +57,7 @@ it("asks the host for the original only when GIF playback needs it", () => {
     "https://admin.example.invalid",
     "loop",
     abort.signal,
-    true,
+    { original: true },
   );
   abort.abort();
 
@@ -76,8 +76,7 @@ it("sends an explicitly selected derivative through the preview channel", () => 
     "https://admin.example.invalid",
     "lake",
     abort.signal,
-    false,
-    "medium",
+    { variant: "medium" },
   );
   abort.abort();
 

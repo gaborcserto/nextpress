@@ -16,7 +16,7 @@ import type { SettingsApiPayload } from "@nextpress/shared/settings-contracts";
 import type { OAuthProviderName } from "@/lib/auth/oauth-providers";
 import type { RoleName } from "@/lib/auth/roles";
 
-export type OAuthProviderSettings = {
+type OAuthProviderSettings = {
   provider: OAuthProviderName;
   enabled: boolean;
   clientId: string;
@@ -41,7 +41,7 @@ export type ProviderCredentialUpdates = Partial<
   Record<OAuthProviderName, { clientSecret?: string }>
 >;
 
-export type SettingsApiResponse = Omit<SettingsFormValues, "postsPerPage"> & {
+type SettingsApiResponse = Omit<SettingsFormValues, "postsPerPage"> & {
   postsPerPage: number;
 };
 type SettingsApiData = Partial<

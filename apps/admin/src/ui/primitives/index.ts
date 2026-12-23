@@ -1,7 +1,6 @@
 export * from "./Alert";
 export * from "./Box";
 export * from "./Buttons";
-export * from "./Checkbox";
 export * from "./ConfirmDialog";
 export * from "./Dropdown";
 export * from "./ExpandablePanel";
@@ -11,8 +10,6 @@ export * from "./Input";
 export * from "./SegmentedControl";
 export * from "./Section";
 export * from "./Select";
-export * from "./SkeletonBox";
-export * from "./StickyWrapper";
 export * from "./ToastHost";
 export * from "./Toggle";
 export * from "./Tooltip/Tooltip";

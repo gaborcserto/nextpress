@@ -1,5 +1,3 @@
-"use client";
-
 import { AdminButton, Alert } from "@/ui/primitives";
 
 import type { BulkContentResult } from "@nextpress/shared/api-contracts";

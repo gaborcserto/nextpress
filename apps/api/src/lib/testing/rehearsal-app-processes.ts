@@ -243,53 +243,64 @@ export async function startRehearsalApp(
     ready: Promise.resolve(),
   };
   ownedApps.set(key, app);
-  app.ready = (async () => {
-    try {
-      await assertPortAvailable(port);
-
-      if (app.stopping) {
-        throw new Error(`Application ${key} startup was cancelled`);
-      }
-
-      app.child = launchOwnedApp(app, workspace, port, environment);
-      startedApps.add(app);
-      await waitForRehearsalApp(
-        app.child,
-        `http://localhost:${port}/${appReadinessPath(workspace)}`,
-        app.cancellation.signal,
-      );
-    } catch (error) {
-      app.stopping = true;
-      let stopped = !app.child || !isRunning(app.child);
-
-      try {
-        if (app.child) {
-          await terminateOwnedApp(app.child, app.port);
-          stopped = true;
-        }
-      } catch (cleanupError) {
-        throw new AggregateError(
-          [error, cleanupError],
-          `Application ${key} failed to start and could not be stopped`,
-        );
-      } finally {
-        if (stopped) {
-          startedApps.delete(app);
-          unexpectedExits.delete(key);
-
-          if (ownedApps.get(key) === app) {
-            ownedApps.delete(key);
-          }
-        }
-      }
-
-      throw new Error(
-        `${error instanceof Error ? error.message : String(error)}\n--- ${port} recent output ---\n${app.diagnostics.trim() || "No output captured"}`,
-      );
-    }
-  })();
+  app.ready = launchAndWaitForApp(app, workspace, environment);
 
   await app.ready;
+}
+
+async function launchAndWaitForApp(
+  app: RunningApp,
+  workspace: RehearsalWorkspace,
+  environment: NodeJS.ProcessEnv,
+) {
+  try {
+    await assertPortAvailable(app.port);
+
+    if (app.stopping) {
+      throw new Error(`Application ${app.key} startup was cancelled`);
+    }
+
+    app.child = launchOwnedApp(app, workspace, app.port, environment);
+    startedApps.add(app);
+    await waitForRehearsalApp(
+      app.child,
+      `http://localhost:${app.port}/${appReadinessPath(workspace)}`,
+      app.cancellation.signal,
+    );
+  } catch (error) {
+    throw await abandonFailedStartup(app, error);
+  }
+}
+
+// Stops whatever this startup launched and returns the error to report.
+async function abandonFailedStartup(app: RunningApp, error: unknown) {
+  app.stopping = true;
+  let stopped = !app.child || !isRunning(app.child);
+
+  try {
+    if (app.child) {
+      await terminateOwnedApp(app.child, app.port);
+      stopped = true;
+    }
+  } catch (cleanupError) {
+    return new AggregateError(
+      [error, cleanupError],
+      `Application ${app.key} failed to start and could not be stopped`,
+    );
+  } finally {
+    if (stopped) {
+      startedApps.delete(app);
+      unexpectedExits.delete(app.key);
+
+      if (ownedApps.get(app.key) === app) {
+        ownedApps.delete(app.key);
+      }
+    }
+  }
+
+  return new Error(
+    `${error instanceof Error ? error.message : String(error)}\n--- ${app.port} recent output ---\n${app.diagnostics.trim() || "No output captured"}`,
+  );
 }
 
 export function rehearsalAppDiagnostics(

@@ -1,5 +1,3 @@
-"use client";
-
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { Field, FormGrid12, Input } from "@/ui/primitives";
 
@@ -17,17 +15,22 @@ export default function EventFields({
   values,
   onChangeAction,
 }: EventFieldsProps) {
-  const translate = useTranslations();
-
-  const handleChange =
-    (key: "eventStart" | "eventEnd" | "eventLocation" | "registrationUrl") =>
-    (e: ChangeEvent<HTMLInputElement>) => {
-      const raw = e.target.value;
-      onChangeAction(key, raw ? raw : null);
-    };
-
   return (
     <FormGrid12>
+      <EventScheduleFields values={values} onChangeAction={onChangeAction} />
+      <EventDetailFields values={values} onChangeAction={onChangeAction} />
+    </FormGrid12>
+  );
+}
+
+function EventScheduleFields({
+  values,
+  onChangeAction,
+}: Pick<EventFieldsProps, "values" | "onChangeAction">) {
+  const translate = useTranslations();
+
+  return (
+    <>
       <Field
         label={translate("pages.eventStart")}
         htmlFor="event-start"
@@ -38,7 +41,7 @@ export default function EventFields({
           type="datetime-local"
           fullWidth
           value={values.eventStart ?? ""}
-          onChange={handleChange("eventStart")}
+          onChange={eventChangeHandler("eventStart", onChangeAction)}
         />
       </Field>
 
@@ -48,10 +51,21 @@ export default function EventFields({
           type="datetime-local"
           fullWidth
           value={values.eventEnd ?? ""}
-          onChange={handleChange("eventEnd")}
+          onChange={eventChangeHandler("eventEnd", onChangeAction)}
         />
       </Field>
+    </>
+  );
+}
 
+function EventDetailFields({
+  values,
+  onChangeAction,
+}: Pick<EventFieldsProps, "values" | "onChangeAction">) {
+  const translate = useTranslations();
+
+  return (
+    <>
       <Field
         label={translate("pages.location")}
         htmlFor="event-location"
@@ -62,7 +76,7 @@ export default function EventFields({
           fullWidth
           placeholder={translate("pages.venue")}
           value={values.eventLocation ?? ""}
-          onChange={handleChange("eventLocation")}
+          onChange={eventChangeHandler("eventLocation", onChangeAction)}
           clearable
         />
       </Field>
@@ -78,10 +92,21 @@ export default function EventFields({
           fullWidth
           placeholder="https://example.com/register"
           value={values.registrationUrl ?? ""}
-          onChange={handleChange("registrationUrl")}
+          onChange={eventChangeHandler("registrationUrl", onChangeAction)}
           clearable
         />
       </Field>
-    </FormGrid12>
+    </>
   );
+}
+
+// An empty input clears the stored value instead of saving an empty string.
+function eventChangeHandler(
+  key: "eventStart" | "eventEnd" | "eventLocation" | "registrationUrl",
+  onChangeAction: EventFieldsProps["onChangeAction"],
+) {
+  return (event: ChangeEvent<HTMLInputElement>) => {
+    const raw = event.target.value;
+    onChangeAction(key, raw ? raw : null);
+  };
 }

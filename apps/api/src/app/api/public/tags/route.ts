@@ -2,8 +2,8 @@ import { PublicTagBatchSchema } from "@nextpress/shared/api-contracts";
 
 import { bad, ok, internalError } from "@/lib/api/http";
 import { withRequestLogging } from "@/lib/api/request-logging.server";
-import { getPublishedTags } from "@/lib/public/content.server";
 import { parseStrictPublicPagination } from "@/lib/public/public-pagination";
+import { getPublishedTags } from "@/lib/public/public-taxonomies.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

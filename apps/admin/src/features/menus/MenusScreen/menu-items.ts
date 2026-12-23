@@ -54,13 +54,21 @@ export type MenuDropProjection = {
 
 export const menuIndentSize = 16;
 
-export function projectMenuItemDrop(
-  items: NavigationItemInput[],
-  id: string,
-  slotIndex: number,
-  requestedDepth: number,
-  insideTargetId?: string,
-): MenuDropProjection | null {
+type MenuDropRequest = {
+  items: NavigationItemInput[];
+  id: string;
+  slotIndex: number;
+  requestedDepth: number;
+  insideTargetId?: string;
+};
+
+export function projectMenuItemDrop({
+  items,
+  id,
+  slotIndex,
+  requestedDepth,
+  insideTargetId,
+}: MenuDropRequest): MenuDropProjection | null {
   const movingItem = items.find((item) => item.id === id);
 
   if (!movingItem) {
@@ -272,4 +280,56 @@ export function moveMenuItemRelative(
       : target;
 
   return moveMenuItem(items, id, parentId, nextSibling?.id);
+}
+
+// Swaps an item with its neighbouring sibling for keyboard reordering; null at either end.
+export function swapSiblingItems(
+  items: NavigationItemInput[],
+  item: NavigationItemInput,
+  direction: number,
+) {
+  const siblings = items.filter(({ parentId }) => parentId === item.parentId);
+  const destination =
+    siblings.findIndex(({ id }) => id === item.id) + direction;
+  const other = siblings[destination];
+
+  if (!other) {
+    return null;
+  }
+
+  return items.map((entry) => {
+    if (entry.id === item.id) {
+      return other;
+    }
+
+    return entry.id === other.id ? item : entry;
+  });
+}
+
+// Creates top-level items for the picked destinations or custom entries.
+export function createMenuItems(
+  kind: NavigationItemInput["kind"],
+  entries: Pick<NavigationItemInput, "label" | "value">[],
+): NavigationItemInput[] {
+  return entries.map(({ label, value }) => ({
+    id: crypto.randomUUID(),
+    parentId: null,
+    kind,
+    label: kind === "content" ? "" : label,
+    value,
+    newTab: false,
+    visible: true,
+  }));
+}
+
+// Removes an item together with its whole subtree.
+export function removeMenuItemTree(items: NavigationItemInput[], id: string) {
+  const removed = new Set([
+    id,
+    ...items
+      .filter((entry) => ancestors(entry, items).includes(id))
+      .map((entry) => entry.id),
+  ]);
+
+  return items.filter((entry) => !removed.has(entry.id));
 }

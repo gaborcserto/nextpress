@@ -13,7 +13,7 @@ import {
 } from "./content-mutations.server";
 import { PageConflictError } from "./content.shared";
 
-import type { ContentListFilters } from "@/lib/repos/pageRepo";
+import type { ContentListFilters } from "@/lib/repos/page-queries";
 
 export function createPageService(rawBody: unknown, actor: ContentActor) {
   return createContentService("PAGE", rawBody, actor);
@@ -55,5 +55,11 @@ export function listPagesService(
   actor?: ContentActor | null,
   filters?: ContentListFilters,
 ) {
-  return listAdministrativeContent("PAGE", page, limit, actor, filters);
+  return listAdministrativeContent({
+    type: "PAGE",
+    page,
+    limit,
+    actor,
+    filters,
+  });
 }

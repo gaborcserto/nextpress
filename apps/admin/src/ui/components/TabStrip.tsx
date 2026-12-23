@@ -1,8 +1,40 @@
-"use client";
-
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 
 import styles from "./TabStrip.module.css";
+
+/** Arrow keys wrap around the strip; Home and End jump to its ends. Other keys are not navigation. */
+function nextTabIndex({
+  key,
+  index,
+  count,
+  rtl,
+}: {
+  key: string;
+  index: number;
+  count: number;
+  rtl: boolean;
+}): number | null {
+  const step = rtl ? -1 : 1;
+
+  switch (key) {
+    case "ArrowLeft":
+      return (index - step + count) % count;
+    case "ArrowRight":
+      return (index + step + count) % count;
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
+  }
+}
+
+function stripTabs(tab: HTMLElement) {
+  return tab.parentElement?.querySelectorAll<HTMLButtonElement>(
+    ':scope > [role="tab"]',
+  );
+}
 
 export function TabStrip<T extends string>({
   label,
@@ -18,33 +50,19 @@ export function TabStrip<T extends string>({
   const [focused, setFocused] = useState<T | null>(null);
 
   function moveFocus(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const buttons =
-      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
-        ':scope > [role="tab"]',
-      );
-    const direction =
-      getComputedStyle(event.currentTarget).direction === "rtl" ? -1 : 1;
-    let target: number;
+    const target = nextTabIndex({
+      key: event.key,
+      index,
+      count: tabs.length,
+      rtl: getComputedStyle(event.currentTarget).direction === "rtl",
+    });
 
-    switch (event.key) {
-      case "ArrowLeft":
-        target = (index - direction + tabs.length) % tabs.length;
-        break;
-      case "ArrowRight":
-        target = (index + direction + tabs.length) % tabs.length;
-        break;
-      case "Home":
-        target = 0;
-        break;
-      case "End":
-        target = tabs.length - 1;
-        break;
-      default:
-        return;
+    if (target === null) {
+      return;
     }
 
     event.preventDefault();
-    buttons?.[target]?.focus();
+    stripTabs(event.currentTarget)?.[target]?.focus();
   }
 
   return (

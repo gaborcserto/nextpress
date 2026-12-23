@@ -47,120 +47,214 @@ export function mapLegacyRevisionHistory(
   const seen = new Set<string>();
 
   return ordered.map((source, index) => {
-    if (source.pageId !== pageId || seen.has(source.id)) {
-      throw new BackfillConflictError("INVALID_HISTORY_IDENTITY");
-    }
+    assertHistoryIdentity(source, pageId, seen);
 
-    seen.add(source.id);
-    const rawSource = canonicalEditorialJson({
-      ...source,
-      createdAt: source.createdAt.toISOString(),
-      publishedAt: source.publishedAt?.toISOString() ?? null,
+    return mapHistoryEntry({
+      source,
+      index,
+      pageId,
+      targets,
+      existing,
     });
-    const sourceHash = digestLegacySource(rawSource);
-    const revisionId = `legacy-history-${digestLegacySource(`${pageId}:${source.id}`).slice(0, 48)}`;
-    const issues: string[] = [];
-    let document: EditorialSnapshot["fields"]["pageDocument"] = null;
+  });
+}
 
-    if (source.pageDocument !== null) {
-      try {
-        const parsed = readPageDocument(source.pageDocument);
+function assertHistoryIdentity(
+  source: PageRevision,
+  pageId: string,
+  seen: Set<string>,
+) {
+  if (source.pageId !== pageId || seen.has(source.id)) {
+    throw new BackfillConflictError("INVALID_HISTORY_IDENTITY");
+  }
 
-        if (parsed.supported) {
-          document = parsed.document;
-        } else {
-          issues.push("UNSUPPORTED_PAGE_DOCUMENT");
-        }
-      } catch {
+  seen.add(source.id);
+}
+
+function mapHistoryEntry(input: {
+  source: PageRevision;
+  index: number;
+  pageId: string;
+  targets: ReferenceTargets;
+  existing: readonly ContentLegacyRevisionImport[];
+}) {
+  const { source, index, pageId, targets, existing } = input;
+  const { rawSource, sourceHash, revisionId } = historyIdentity(pageId, source);
+  const { document, issues } = readHistoryDocument(source);
+  const coverage = historyCoverage(source.id, issues);
+  const references = historyReferences(revisionId, source, document, targets);
+  issues.push(...references.issues);
+
+  if (source.authorId && !targets.userIds.has(source.authorId)) {
+    issues.push("MISSING_AUTHOR");
+  }
+
+  const imported = existing.find((item) => item.legacyRevisionId === source.id);
+
+  if (
+    imported &&
+    importConflicts(imported, { pageId, sourceHash, revisionId })
+  ) {
+    issues.push("HISTORY_IMPORT_CONFLICT");
+  }
+
+  const revision = historyRevisionRecord({
+    source,
+    index,
+    pageId,
+    revisionId,
+    rawSource,
+    sourceHash,
+    coverage,
+    targets,
+  });
+
+  return {
+    revision,
+    importRecord: {
+      legacyRevisionId: source.id,
+      pageId,
+      revisionId,
+      sourceHash,
+      adapterVersion: ADAPTER_VERSION,
+    },
+    edges: references.edges,
+    issues,
+    state: historyState(issues, imported),
+  };
+}
+
+/** A stored document that cannot be read is kept as an issue, not silently dropped. */
+function readHistoryDocument(source: PageRevision) {
+  const issues: string[] = [];
+  let document: EditorialSnapshot["fields"]["pageDocument"] = null;
+
+  if (source.pageDocument !== null) {
+    try {
+      const parsed = readPageDocument(source.pageDocument);
+
+      if (parsed.supported) {
+        document = parsed.document;
+      } else {
         issues.push("UNSUPPORTED_PAGE_DOCUMENT");
       }
+    } catch {
+      issues.push("UNSUPPORTED_PAGE_DOCUMENT");
     }
+  }
 
-    const coverage = RevisionCoverageSchema.parse({
-      kind: "legacy-partial",
-      legacyRevisionId: source.id,
-      covered: [
-        "title",
-        "slug",
-        "excerpt",
-        "content",
-        "layout",
-        ...(issues.length ? [] : ["pageDocument"]),
-      ],
-      unsupported: issues,
-    });
-    // Only the stored document has historical references. Absent historical fields stay absent in rawSource.
-    const references = mapEditorialReferenceEdges(
-      revisionId,
-      {
-        fields: {
-          pageDocument: document,
-          parentId: null,
-          listingTaxonomyId: null,
-          content: source.content,
-          excerpt: source.excerpt,
-        },
-        relationships: {
-          coverId: null,
-          gallery: [],
-          tagIds: [],
-          categoryIds: [],
-        },
-      },
-      targets,
-    );
-    issues.push(...references.issues);
+  return { document, issues };
+}
 
-    if (source.authorId && !targets.userIds.has(source.authorId)) {
-      issues.push("MISSING_AUTHOR");
-    }
-
-    const imported = existing.find(
-      (item) => item.legacyRevisionId === source.id,
-    );
-
-    if (
-      imported &&
-      (imported.pageId !== pageId ||
-        imported.sourceHash !== sourceHash ||
-        imported.revisionId !== revisionId ||
-        imported.adapterVersion !== ADAPTER_VERSION)
-    ) {
-      issues.push("HISTORY_IMPORT_CONFLICT");
-    }
-
-    const revision = {
-      id: revisionId,
-      pageId,
-      number: index + 1,
-      schemaVersion: 1,
-      rawSource,
-      coverage,
-      aggregateHash: sourceHash,
-      actorId:
-        source.authorId && targets.userIds.has(source.authorId)
-          ? source.authorId
-          : null,
-      createdAt: source.createdAt,
-      reason: "LEGACY_IMPORT",
-    } satisfies Prisma.ContentRevisionCreateManyInput;
-
-    return {
-      revision,
-      importRecord: {
-        legacyRevisionId: source.id,
-        pageId,
-        revisionId,
-        sourceHash,
-        adapterVersion: ADAPTER_VERSION,
-      },
-      edges: references.edges,
-      issues,
-      state: issues.length
-        ? ("held" as const)
-        : imported
-          ? ("existing" as const)
-          : ("pending" as const),
-    };
+/** Coverage records what the legacy revision preserves; an unreadable document is listed as unsupported. */
+function historyCoverage(legacyRevisionId: string, issues: string[]) {
+  return RevisionCoverageSchema.parse({
+    kind: "legacy-partial",
+    legacyRevisionId,
+    covered: [
+      "title",
+      "slug",
+      "excerpt",
+      "content",
+      "layout",
+      ...(issues.length ? [] : ["pageDocument"]),
+    ],
+    unsupported: issues,
   });
+}
+
+/** Source bytes and the revision identity derived from them; identical bytes always map to the same identity. */
+function historyIdentity(pageId: string, source: PageRevision) {
+  const rawSource = canonicalEditorialJson({
+    ...source,
+    createdAt: source.createdAt.toISOString(),
+    publishedAt: source.publishedAt?.toISOString() ?? null,
+  });
+
+  return {
+    rawSource,
+    sourceHash: digestLegacySource(rawSource),
+    revisionId: `legacy-history-${digestLegacySource(`${pageId}:${source.id}`).slice(0, 48)}`,
+  };
+}
+
+function historyState(
+  issues: readonly string[],
+  imported: ContentLegacyRevisionImport | undefined,
+) {
+  if (issues.length) {
+    return "held" as const;
+  }
+
+  return imported ? ("existing" as const) : ("pending" as const);
+}
+
+/** A previous import is trusted only if it still names this page, source bytes, revision and adapter. */
+function importConflicts(
+  imported: ContentLegacyRevisionImport,
+  expected: { pageId: string; sourceHash: string; revisionId: string },
+) {
+  return (
+    imported.pageId !== expected.pageId ||
+    imported.sourceHash !== expected.sourceHash ||
+    imported.revisionId !== expected.revisionId ||
+    imported.adapterVersion !== ADAPTER_VERSION
+  );
+}
+
+function historyRevisionRecord(input: {
+  source: PageRevision;
+  index: number;
+  pageId: string;
+  revisionId: string;
+  rawSource: string;
+  sourceHash: string;
+  coverage: ReturnType<typeof historyCoverage>;
+  targets: ReferenceTargets;
+}) {
+  const { source, targets } = input;
+
+  return {
+    id: input.revisionId,
+    pageId: input.pageId,
+    number: input.index + 1,
+    schemaVersion: 1,
+    rawSource: input.rawSource,
+    coverage: input.coverage,
+    aggregateHash: input.sourceHash,
+    actorId:
+      source.authorId && targets.userIds.has(source.authorId)
+        ? source.authorId
+        : null,
+    createdAt: source.createdAt,
+    reason: "LEGACY_IMPORT",
+  } satisfies Prisma.ContentRevisionCreateManyInput;
+}
+
+/** Only the stored document has historical references. Absent historical fields stay absent in rawSource. */
+function historyReferences(
+  revisionId: string,
+  source: PageRevision,
+  document: EditorialSnapshot["fields"]["pageDocument"],
+  targets: ReferenceTargets,
+) {
+  return mapEditorialReferenceEdges(
+    revisionId,
+    {
+      fields: {
+        pageDocument: document,
+        parentId: null,
+        listingTaxonomyId: null,
+        content: source.content,
+        excerpt: source.excerpt,
+      },
+      relationships: {
+        coverId: null,
+        gallery: [],
+        tagIds: [],
+        categoryIds: [],
+      },
+    },
+    targets,
+  );
 }

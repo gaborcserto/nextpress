@@ -1,13 +1,10 @@
-"use client";
-
 import { useId } from "react";
+
+import { cx } from "@/ui/utils/class-names";
 
 import { FieldFeedback, FieldLabel, fieldDescription } from "../FieldFeedback";
 
 import type { ToggleProps } from "./Toggle.types";
-
-const cx = (...xs: Array<string | false | undefined>) =>
-  xs.filter(Boolean).join(" ");
 
 function sizeClass(variant: "toggle" | "checkbox", size?: ToggleProps["size"]) {
   if (variant === "checkbox") {
@@ -40,6 +37,26 @@ function colorClass(
   return variant === "checkbox" ? `checkbox-${color}` : `toggle-${color}`;
 }
 
+function toggleClass({
+  variant,
+  size = "md",
+  color,
+  className,
+}: {
+  variant: "toggle" | "checkbox";
+  size: ToggleProps["size"];
+  color: ToggleProps["color"];
+  className: string | undefined;
+}) {
+  return cx(
+    variant === "checkbox" ? "checkbox" : "toggle",
+    sizeClass(variant, size),
+    colorClass(variant, color),
+    variant === "toggle" && "admin-toggle",
+    className,
+  );
+}
+
 export default function Toggle(props: ToggleProps) {
   const {
     label,
@@ -48,7 +65,7 @@ export default function Toggle(props: ToggleProps) {
     error,
     variant = "toggle",
     color = "primary",
-    size = "md",
+    size,
     className,
     checked,
     defaultChecked,
@@ -66,25 +83,14 @@ export default function Toggle(props: ToggleProps) {
     describedBy: inputProps["aria-describedby"],
   });
 
-  const baseCls = variant === "checkbox" ? "checkbox" : "toggle";
-
-  const inputCls = cx(
-    baseCls,
-    sizeClass(variant, size),
-    colorClass(variant, color),
-    variant === "toggle" && "admin-toggle",
-    className,
-  );
+  const inputCls = toggleClass({ variant, size, color, className });
 
   return (
     <div className="form-control">
       <FieldLabel id={inputId} label={label} required={inputProps.required} />
 
       <label
-        className={cx(
-          "label admin-choice-label cursor-pointer justify-start gap-3",
-          disabled && "opacity-60",
-        )}
+        className={`label admin-choice-label cursor-pointer justify-start gap-3${disabled ? " opacity-60" : ""}`}
       >
         <input
           {...inputProps}

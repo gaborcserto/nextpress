@@ -1,5 +1,3 @@
-"use client";
-
 import { HOMEPAGE_LIMITS } from "@nextpress/shared/homepage-settings";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
@@ -47,47 +45,67 @@ export function AnnouncementSettings({
         <p role="status">{translate("general.loading")}</p>
       ) : null}
       {draft?.enabled ? (
-        <fieldset disabled={pending} className="grid min-w-0 gap-4">
-          <Input
-            id="announcement-text"
-            label={translate("announcement.text")}
-            hint={translate("announcement.textHint", {
-              max: HOMEPAGE_LIMITS.announcementText,
-            })}
-            value={draft.text}
-            maxLength={HOMEPAGE_LIMITS.announcementText}
-            fullWidth
-            onChange={(event) => patch({ text: event.target.value })}
-          />
-          <div className="admin-settings-info-grid">
-            <Input
-              id="announcement-link-label"
-              label={translate("announcement.linkLabel")}
-              value={draft.linkLabel}
-              maxLength={HOMEPAGE_LIMITS.announcementLinkLabel}
-              fullWidth
-              onChange={(event) => patch({ linkLabel: event.target.value })}
-            />
-            <Input
-              id="announcement-link-url"
-              label={translate("announcement.linkUrl")}
-              hint={translate("announcement.linkUrlHint")}
-              type="url"
-              inputMode="url"
-              value={draft.linkUrl}
-              maxLength={HOMEPAGE_LIMITS.announcementUrl}
-              fullWidth
-              onChange={(event) => patch({ linkUrl: event.target.value })}
-            />
-          </div>
-          <ToggleRow
-            id="announcement-dismissible"
-            label={translate("announcement.dismissible")}
-            checked={draft.dismissible}
-            onChangeAction={(checked) => patch({ dismissible: checked })}
-          />
-        </fieldset>
+        <AnnouncementFields
+          draft={draft}
+          pending={pending}
+          onPatchAction={patch}
+        />
       ) : null}
     </Section>
+  );
+}
+
+function AnnouncementFields({
+  draft,
+  pending,
+  onPatchAction,
+}: {
+  draft: NonNullable<AnnouncementState["draft"]>;
+  pending: boolean;
+  onPatchAction: AnnouncementState["patch"];
+}) {
+  const translate = useTranslations();
+
+  return (
+    <fieldset disabled={pending} className="grid min-w-0 gap-4">
+      <Input
+        id="announcement-text"
+        label={translate("announcement.text")}
+        hint={translate("announcement.textHint", {
+          max: HOMEPAGE_LIMITS.announcementText,
+        })}
+        value={draft.text}
+        maxLength={HOMEPAGE_LIMITS.announcementText}
+        fullWidth
+        onChange={(event) => onPatchAction({ text: event.target.value })}
+      />
+      <div className="admin-settings-info-grid">
+        <Input
+          id="announcement-link-label"
+          label={translate("announcement.linkLabel")}
+          value={draft.linkLabel}
+          maxLength={HOMEPAGE_LIMITS.announcementLinkLabel}
+          fullWidth
+          onChange={(event) => onPatchAction({ linkLabel: event.target.value })}
+        />
+        <Input
+          id="announcement-link-url"
+          label={translate("announcement.linkUrl")}
+          hint={translate("announcement.linkUrlHint")}
+          type="url"
+          inputMode="url"
+          value={draft.linkUrl}
+          maxLength={HOMEPAGE_LIMITS.announcementUrl}
+          fullWidth
+          onChange={(event) => onPatchAction({ linkUrl: event.target.value })}
+        />
+      </div>
+      <ToggleRow
+        id="announcement-dismissible"
+        label={translate("announcement.dismissible")}
+        checked={draft.dismissible}
+        onChangeAction={(checked) => onPatchAction({ dismissible: checked })}
+      />
+    </fieldset>
   );
 }

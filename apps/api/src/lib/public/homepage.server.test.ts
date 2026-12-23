@@ -36,7 +36,7 @@ vi.mock("@/lib/settings/homepage-settings.server", () => ({
   readPublishedHomepageComposition: readHomepage,
   readStoredAnnouncementSettings: readAnnouncement,
 }));
-vi.mock("./content.server", () => ({
+vi.mock("./public-listings.server", () => ({
   findPublishedPageSlides,
   findPublishedPostSummaries,
 }));

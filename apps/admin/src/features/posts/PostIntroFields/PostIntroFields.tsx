@@ -1,5 +1,3 @@
-"use client";
-
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { SlateEditor, EMPTY_SLATE_VALUE } from "@/ui/components/SlateEditor";
 

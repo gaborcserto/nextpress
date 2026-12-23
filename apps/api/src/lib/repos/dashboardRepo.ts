@@ -9,6 +9,7 @@ import {
   editorialPublicationWhere,
 } from "@/lib/publication";
 
+import type { Prisma } from "@nextpress/db/generated/prisma/client";
 import type { DashboardSummary } from "@nextpress/shared/api-contracts";
 
 const contentSelect = { id: true, type: true, title: true } as const;
@@ -49,14 +50,53 @@ export async function getDashboardSummary(
   now = new Date(),
 ): Promise<DashboardSummary> {
   const scope = contentWriteWhere(actor);
-  const published = {
-    ...scope,
-    ...editorialPublicationWhere("PUBLISHED", now),
+  const [
+    totals,
+    live,
+    scheduledCount,
+    recent,
+    drafts,
+    queue,
+    postsWithoutCover,
+    imagesWithoutAlt,
+  ] = await readDashboardSnapshot(scope, now);
+  const { posts, pages, draftCount } = countCollections(totals, live);
+
+  return {
+    posts,
+    pages,
+    drafts: draftCount,
+    scheduled: scheduledCount,
+    missingPublicationDate:
+      posts.total +
+      pages.total -
+      draftCount -
+      scheduledCount -
+      posts.published -
+      pages.published,
+    recentContent: recent.map((row) => toRecentContent(row, now)),
+    recentDrafts: drafts.map((row) => toRecentContent(row, now)),
+    scheduledContent: queue.flatMap(({ publishedAt, ...item }) =>
+      publishedAt ? [{ ...item, publishedAt: publishedAt.toISOString() }] : [],
+    ),
+    contentHealth: { postsWithoutCover, imagesWithoutAlt },
   };
-  const scheduled = {
-    ...scope,
-    ...editorialPublicationWhere("SCHEDULED", now),
+}
+
+/** Published and scheduled windows share the actor scope and differ only by publication state. */
+function dashboardWindows(
+  scope: Prisma.PageWhereInput,
+  now: Date,
+): { published: Prisma.PageWhereInput; scheduled: Prisma.PageWhereInput } {
+  return {
+    published: { ...scope, ...editorialPublicationWhere("PUBLISHED", now) },
+    scheduled: { ...scope, ...editorialPublicationWhere("SCHEDULED", now) },
   };
+}
+
+/** Counts and lists describe the same editorial snapshot during concurrent saves. */
+function readDashboardSnapshot(scope: Prisma.PageWhereInput, now: Date) {
+  const { published, scheduled } = dashboardWindows(scope, now);
   const totalsQuery = prisma.page.groupBy({
     by: ["type", "status"],
     where: scope,
@@ -68,17 +108,7 @@ export async function getDashboardSummary(
     _count: { _all: true },
   });
 
-  // Counts and lists describe the same editorial snapshot during concurrent saves.
-  const [
-    totals,
-    live,
-    scheduledCount,
-    recent,
-    drafts,
-    queue,
-    postsWithoutCover,
-    imagesWithoutAlt,
-  ] = await prisma.$transaction(
+  return prisma.$transaction(
     [
       totalsQuery,
       publishedQuery,
@@ -113,7 +143,12 @@ export async function getDashboardSummary(
     ],
     { isolationLevel: "RepeatableRead" },
   );
+}
 
+function countCollections(
+  totals: Awaited<ReturnType<typeof readDashboardSnapshot>>[0],
+  live: Awaited<ReturnType<typeof readDashboardSnapshot>>[1],
+) {
   const posts = { total: 0, published: 0 };
   const pages = { total: 0, published: 0 };
   let draftCount = 0;
@@ -132,23 +167,5 @@ export async function getDashboardSummary(
     collection.published = row._count._all;
   }
 
-  return {
-    posts,
-    pages,
-    drafts: draftCount,
-    scheduled: scheduledCount,
-    missingPublicationDate:
-      posts.total +
-      pages.total -
-      draftCount -
-      scheduledCount -
-      posts.published -
-      pages.published,
-    recentContent: recent.map((row) => toRecentContent(row, now)),
-    recentDrafts: drafts.map((row) => toRecentContent(row, now)),
-    scheduledContent: queue.flatMap(({ publishedAt, ...item }) =>
-      publishedAt ? [{ ...item, publishedAt: publishedAt.toISOString() }] : [],
-    ),
-    contentHealth: { postsWithoutCover, imagesWithoutAlt },
-  };
+  return { posts, pages, draftCount };
 }

@@ -131,6 +131,15 @@ async function runBulkItem(
     return "updated";
   }
 
+  return addTagToBulkItem(kind, item, command, actor);
+}
+
+async function addTagToBulkItem(
+  kind: "PAGE" | "POST",
+  item: BulkItem,
+  command: Extract<BulkContentCommand, { action: "addTag" }>,
+  actor: ContentActor,
+): Promise<BulkOutcome> {
   const tagIds = (await getTagsForPage(item.id)).map(({ id }) => id);
 
   if (tagIds.includes(command.tagId)) {

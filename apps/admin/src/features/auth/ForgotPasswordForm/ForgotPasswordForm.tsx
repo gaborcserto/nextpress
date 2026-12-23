@@ -1,73 +1,18 @@
-"use client";
-
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
 import { FaUserAlt } from "react-icons/fa";
 
-import { requestPasswordReset } from "@/lib/auth/auth-client";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { EmailField } from "@/ui/components";
 import { Alert } from "@/ui/primitives";
 import { AuthShell } from "@/ui/shell";
 
 import { AuthSubmitButton } from "../AuthSubmitButton";
-import { forgotPasswordSchema } from "./ForgotPasswordForm.validation";
-import {
-  fieldErrorsFromIssues,
-  type AuthFieldIssue,
-} from "../utils/fieldErrors";
-
-import type { AdminMessageKey } from "@/lib/i18n/messages";
+import { useForgotPassword } from "./use-forgot-password";
 
 export function ForgotPasswordForm() {
   const translate = useTranslations();
-
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [fieldError, setFieldError] = useState<AuthFieldIssue | undefined>();
-  const [formError, setFormError] = useState<AdminMessageKey | null>(null);
-  const submissionLock = useRef(false);
-
-  const onSubmitAction = async (e?: FormEvent<HTMLFormElement>) => {
-    e?.preventDefault();
-
-    if (submissionLock.current || sent) {
-      return;
-    }
-
-    const parsed = forgotPasswordSchema.safeParse({ email });
-
-    if (!parsed.success) {
-      setFieldError(fieldErrorsFromIssues(parsed.error.issues).email);
-
-      return;
-    }
-
-    submissionLock.current = true;
-    setLoading(true);
-    setFormError(null);
-
-    try {
-      const { error } = await requestPasswordReset({
-        email: parsed.data.email,
-        redirectTo: `${window.location.origin}/auth/reset-password`,
-      });
-
-      if (error) {
-        setFormError("auth.recoveryFailed");
-
-        return;
-      }
-
-      setSent(true);
-    } catch {
-      setFormError("auth.recoveryFailed");
-    } finally {
-      submissionLock.current = false;
-      setLoading(false);
-    }
-  };
+  const { email, changeEmail, loading, sent, fieldError, formError, submit } =
+    useForgotPassword();
 
   return (
     <AuthShell
@@ -75,7 +20,7 @@ export function ForgotPasswordForm() {
       description={translate("auth.recoveryUnavailable")}
       icon={<FaUserAlt size={20} />}
       asForm
-      onSubmitAction={onSubmitAction}
+      onSubmitAction={submit}
     >
       <Alert status="error" message={formError ? translate(formError) : null} />
       <div className="space-y-4">
@@ -85,10 +30,7 @@ export function ForgotPasswordForm() {
             name="email"
             label={translate("general.fields.email")}
             value={email}
-            onChangeAction={(value) => {
-              setEmail(value);
-              setFieldError(undefined);
-            }}
+            onChangeAction={changeEmail}
             fullWidth
             rounded="lg"
             color="neutral"

@@ -14,8 +14,17 @@ import {
   mediaStorage,
 } from "./media-storage.server";
 import {
+  committedAsExpected,
+  errorCode,
+  retirePreviousVariant,
+  saveGeneratedVariant,
+  type GeneratedVariant,
+  type PreviousVariant,
+  type VariantLease,
+  type VariantSource,
+} from "./media-variant-commit.server";
+import {
   acquireVariantLease,
-  lockVariantLease,
   registerVariantAttemptFile,
   releaseVariantLease,
 } from "./media-variant-ownership.server";
@@ -23,6 +32,7 @@ import { validateStoredVariant } from "./media-variant-validation.server";
 import {
   ImageVariantError,
   processImageVariants,
+  type VariantResult,
 } from "./media-variants.server";
 
 import type { ImageVariantId } from "@nextpress/shared/media";
@@ -45,11 +55,19 @@ type LifecycleResult = {
   items: LifecycleItem[];
 };
 
-function errorCode(error: unknown) {
-  return typeof error === "object" && error !== null && "code" in error
-    ? error.code
-    : undefined;
-}
+type SourceLoad =
+  | { status: "ready"; source: VariantSource }
+  | { status: Exclude<LifecycleResult["status"], "complete" | "partial"> };
+
+/** Mutable state for one generation run; every step appends to the same item list in order. */
+type VariantRun = {
+  lease: VariantLease;
+  source: VariantSource;
+  items: LifecycleItem[];
+  requested: Set<ImageVariantId>;
+  replacements: Map<ImageVariantId, PreviousVariant>;
+  sourceChanged: boolean;
+};
 
 export async function generateMediaVariants(
   mediaId: string,
@@ -69,7 +87,7 @@ export async function generateMediaVariants(
   let result: LifecycleResult;
 
   try {
-    result = await generateOwnedVariants(mediaId, lease.token);
+    result = await generateOwnedVariants({ mediaId, token: lease.token });
   } finally {
     try {
       await releaseVariantLease(mediaId, lease.token);
@@ -82,337 +100,45 @@ export async function generateMediaVariants(
 }
 
 async function generateOwnedVariants(
-  mediaId: string,
-  token: string,
+  lease: VariantLease,
 ): Promise<LifecycleResult> {
   const items: LifecycleItem[] = [];
-  let media: { key: string | null; mime: string; size: number | null } | null;
+  const loaded = await loadVariantSource(lease.mediaId);
 
-  try {
-    media = await prisma.media.findUnique({
-      where: { id: mediaId },
-      select: { key: true, mime: true, size: true },
-    });
-  } catch {
+  if (loaded.status !== "ready") {
+    return { status: loaded.status, items };
+  }
+
+  const existing = await findCurrentVariants(lease.mediaId);
+
+  if (!existing) {
     return { status: "database_error", items };
   }
 
-  if (!media) {
-    return { status: "missing_media", items };
+  const run: VariantRun = {
+    lease,
+    source: loaded.source,
+    items,
+    requested: new Set<ImageVariantId>(ImageVariantIdSchema.options),
+    replacements: new Map(),
+    sourceChanged: false,
+  };
+  const blocked = await reuseValidVariants(run, existing);
+
+  if (blocked) {
+    return { status: blocked, items };
   }
 
-  if (!media.key || !MediaInputMimeSchema.safeParse(media.mime).success) {
-    return { status: "invalid_source", items };
-  }
-
-  const sourceKey = media.key;
-  let source: Buffer;
-
-  try {
-    const storedSource = await mediaStorage.readBounded(
-      sourceKey,
-      maxStoredMediaBytes,
-    );
-
-    if (
-      !storedSource ||
-      (media.size !== null && storedSource.byteLength !== media.size)
-    ) {
-      return { status: "invalid_source", items };
-    }
-
-    source = storedSource;
-  } catch (error) {
-    return {
-      status:
-        errorCode(error) === "ENOENT" ? "invalid_source" : "storage_error",
-      items,
-    };
-  }
-
-  let existing: Awaited<ReturnType<typeof prisma.mediaVariant.findMany>>;
-
-  try {
-    existing = await prisma.mediaVariant.findMany({
-      where: { mediaId, version: imageVariantConfig.version },
-    });
-  } catch {
-    return { status: "database_error", items };
-  }
-
-  const requested = new Set<ImageVariantId>(ImageVariantIdSchema.options);
-  const replacements = new Map<
-    ImageVariantId,
-    { key: string; sourceKey: string }
-  >();
-
-  for (const variant of existing) {
-    const id = ImageVariantIdSchema.safeParse(variant.variant);
-
-    if (!id.success) {
-      continue;
-    }
-
-    if (variant.sourceKey !== sourceKey) {
-      replacements.set(id.data, {
-        key: variant.key,
-        sourceKey: variant.sourceKey,
-      });
-
-      continue;
-    }
-
-    try {
-      const validation = await validateStoredVariant({
-        ...variant,
-        variant: id.data,
-      });
-
-      if (validation === "busy") {
-        return { status: "busy", items };
-      }
-
-      if (validation === "storage_error") {
-        return { status: "storage_error", items };
-      }
-
-      if (validation === "valid") {
-        requested.delete(id.data);
-        items.push({ id: id.data, status: "reused" });
-      } else {
-        replacements.set(id.data, {
-          key: variant.key,
-          sourceKey: variant.sourceKey,
-        });
-      }
-    } catch {
-      return { status: "storage_error", items };
-    }
-  }
-
-  if (!requested.size) {
+  if (!run.requested.size) {
     return { status: "complete", items };
   }
 
-  let sourceChanged = false;
-
   try {
     await processImageVariants(
-      source,
-      media.mime,
-      async (result) => {
-        if (result.status !== "generated") {
-          const previous = replacements.get(result.id);
-
-          if (previous) {
-            try {
-              const retired = await prisma.$transaction(async (tx) => {
-                const rows = await tx.$queryRaw<
-                  { key: string | null; mime: string }[]
-                >`SELECT key, mime FROM "Media" WHERE id = ${mediaId} FOR UPDATE`;
-
-                if (
-                  rows[0]?.key !== sourceKey ||
-                  rows[0]?.mime !== media.mime ||
-                  !(await lockVariantLease(tx, mediaId, token))
-                ) {
-                  return false;
-                }
-
-                const deleted = await tx.mediaVariant.deleteMany({
-                  where: {
-                    mediaId,
-                    variant: result.id,
-                    version: imageVariantConfig.version,
-                    sourceKey: previous.sourceKey,
-                    key: previous.key,
-                  },
-                });
-
-                return deleted.count === 1;
-              });
-
-              if (!retired) {
-                sourceChanged = true;
-                items.push({
-                  id: result.id,
-                  status: "failed",
-                  reason: "source_changed",
-                });
-
-                return;
-              }
-            } catch {
-              items.push({
-                id: result.id,
-                status: "failed",
-                reason: "database_error",
-              });
-
-              return;
-            }
-          }
-
-          items.push({
-            id: result.id,
-            status: result.status,
-            reason: result.reason,
-          });
-
-          return;
-        }
-
-        const key = createDerivativeKey(
-          mediaId,
-          sourceKey,
-          result.id,
-          result.version,
-        );
-
-        try {
-          if (
-            !(await registerVariantAttemptFile(
-              mediaId,
-              sourceKey,
-              media.mime,
-              token,
-              key,
-            ))
-          ) {
-            sourceChanged = true;
-            items.push({
-              id: result.id,
-              status: "failed",
-              reason: "ownership_lost",
-            });
-
-            return;
-          }
-        } catch {
-          items.push({
-            id: result.id,
-            status: "failed",
-            reason: "ownership_unknown",
-          });
-
-          return;
-        }
-
-        try {
-          await derivativeStorage.put(key, result.data);
-        } catch {
-          // A destination collision or ambiguous publication needs reconciliation.
-
-          items.push({
-            id: result.id,
-            status: "failed",
-            reason: "storage_error",
-          });
-
-          return;
-        }
-
-        try {
-          const saved = await prisma.$transaction(async (tx) => {
-            const rows = await tx.$queryRaw<
-              { key: string | null; mime: string }[]
-            >`SELECT key, mime FROM "Media" WHERE id = ${mediaId} FOR UPDATE`;
-
-            if (
-              rows[0]?.key !== sourceKey ||
-              rows[0]?.mime !== media.mime ||
-              !(await lockVariantLease(tx, mediaId, token))
-            ) {
-              return false;
-            }
-
-            const data = {
-              mediaId,
-              variant: result.id,
-              version: result.version,
-              sourceKey,
-              key,
-              width: result.width,
-              height: result.height,
-              format: result.format,
-              mime: result.mime,
-              size: result.size,
-            };
-            const previous = replacements.get(result.id);
-
-            if (previous) {
-              const updated = await tx.mediaVariant.updateMany({
-                where: {
-                  mediaId,
-                  variant: result.id,
-                  version: result.version,
-                  sourceKey: previous.sourceKey,
-                  key: previous.key,
-                },
-                data,
-              });
-
-              if (updated.count !== 1) {
-                return false;
-              }
-            } else {
-              await tx.mediaVariant.create({ data });
-            }
-
-            return true;
-          });
-
-          if (!saved) {
-            sourceChanged = true;
-            await derivativeStorage.remove(key);
-            items.push({
-              id: result.id,
-              status: "failed",
-              reason: "source_changed",
-            });
-
-            return;
-          }
-
-          items.push({ id: result.id, status: "generated" });
-        } catch (error) {
-          // A uniqueness rejection is definitive; all other commit errors may be ambiguous.
-          if (errorCode(error) === "P2002") {
-            // Another row may already refer to this key; reconciliation must check it.
-            items.push({
-              id: result.id,
-              status: "failed",
-              reason: "duplicate",
-            });
-          } else {
-            try {
-              const committed = await prisma.mediaVariant.findUnique({
-                where: { key },
-              });
-
-              if (
-                committed?.mediaId === mediaId &&
-                committed.variant === result.id &&
-                committed.version === result.version &&
-                committed.sourceKey === sourceKey
-              ) {
-                items.push({ id: result.id, status: "generated" });
-
-                return;
-              }
-            } catch {
-              // Preserve the file when the database cannot establish the outcome.
-            }
-
-            items.push({
-              id: result.id,
-              status: "failed",
-              reason: "persistence_unknown",
-            });
-          }
-        }
-      },
-      requested,
+      run.source.bytes,
+      run.source.mime,
+      (result) => handleVariantResult(run, result),
+      run.requested,
     );
   } catch (error) {
     if (error instanceof ImageVariantError) {
@@ -425,12 +151,285 @@ async function generateOwnedVariants(
     return { status: "database_error", items };
   }
 
-  return {
-    status: sourceChanged
-      ? "source_changed"
-      : items.some((item) => item.status === "failed")
-        ? "partial"
-        : "complete",
-    items,
-  };
+  return { status: finalRunStatus(run), items };
+}
+
+function finalRunStatus(run: VariantRun): LifecycleResult["status"] {
+  if (run.sourceChanged) {
+    return "source_changed";
+  }
+
+  return run.items.some((item) => item.status === "failed")
+    ? "partial"
+    : "complete";
+}
+
+/** The source must still match the database row and its recorded size before any derivative is trusted. */
+async function loadVariantSource(mediaId: string): Promise<SourceLoad> {
+  let media: { key: string | null; mime: string; size: number | null } | null;
+
+  try {
+    media = await prisma.media.findUnique({
+      where: { id: mediaId },
+      select: { key: true, mime: true, size: true },
+    });
+  } catch {
+    return { status: "database_error" };
+  }
+
+  if (!media) {
+    return { status: "missing_media" };
+  }
+
+  if (!media.key || !MediaInputMimeSchema.safeParse(media.mime).success) {
+    return { status: "invalid_source" };
+  }
+
+  const sourceKey = media.key;
+
+  try {
+    const bytes = await mediaStorage.readBounded(
+      sourceKey,
+      maxStoredMediaBytes,
+    );
+
+    if (!bytes || (media.size !== null && bytes.byteLength !== media.size)) {
+      return { status: "invalid_source" };
+    }
+
+    return {
+      status: "ready",
+      source: { mime: media.mime, sourceKey, bytes },
+    };
+  } catch (error) {
+    return {
+      status:
+        errorCode(error) === "ENOENT" ? "invalid_source" : "storage_error",
+    };
+  }
+}
+
+async function findCurrentVariants(mediaId: string) {
+  try {
+    return await prisma.mediaVariant.findMany({
+      where: { mediaId, version: imageVariantConfig.version },
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keep stored derivatives whose bytes still validate; everything else is
+ * requested again, and rows built from an older source are scheduled for replacement.
+ */
+async function reuseValidVariants(
+  run: VariantRun,
+  existing: NonNullable<Awaited<ReturnType<typeof findCurrentVariants>>>,
+): Promise<"busy" | "storage_error" | null> {
+  for (const variant of existing) {
+    const id = ImageVariantIdSchema.safeParse(variant.variant);
+
+    if (!id.success) {
+      continue;
+    }
+
+    if (variant.sourceKey !== run.source.sourceKey) {
+      run.replacements.set(id.data, {
+        key: variant.key,
+        sourceKey: variant.sourceKey,
+      });
+
+      continue;
+    }
+
+    const validation = await validateStoredVariantSafely({
+      ...variant,
+      variant: id.data,
+    });
+
+    if (validation === "storage_error" || validation === "busy") {
+      return validation;
+    }
+
+    if (validation === "valid") {
+      run.requested.delete(id.data);
+      run.items.push({ id: id.data, status: "reused" });
+    } else {
+      run.replacements.set(id.data, {
+        key: variant.key,
+        sourceKey: variant.sourceKey,
+      });
+    }
+  }
+
+  return null;
+}
+
+async function validateStoredVariantSafely(
+  variant: Parameters<typeof validateStoredVariant>[0],
+) {
+  try {
+    return await validateStoredVariant(variant);
+  } catch {
+    return "storage_error" as const;
+  }
+}
+
+async function handleVariantResult(run: VariantRun, result: VariantResult) {
+  if (result.status === "generated") {
+    await persistGeneratedResult(run, result);
+
+    return;
+  }
+
+  const previous = run.replacements.get(result.id);
+
+  if (previous) {
+    try {
+      const retired = await retirePreviousVariant(
+        run.lease,
+        run.source,
+        result.id,
+        previous,
+      );
+
+      if (!retired) {
+        run.sourceChanged = true;
+        run.items.push({
+          id: result.id,
+          status: "failed",
+          reason: "source_changed",
+        });
+
+        return;
+      }
+    } catch {
+      run.items.push({
+        id: result.id,
+        status: "failed",
+        reason: "database_error",
+      });
+
+      return;
+    }
+  }
+
+  run.items.push({
+    id: result.id,
+    status: result.status,
+    reason: result.reason,
+  });
+}
+
+async function persistGeneratedResult(
+  run: VariantRun,
+  result: GeneratedVariant,
+) {
+  const key = createDerivativeKey(
+    run.lease.mediaId,
+    run.source.sourceKey,
+    result.id,
+    result.version,
+  );
+
+  if (!(await claimAndStoreDerivative(run, result, key))) {
+    return;
+  }
+
+  try {
+    const saved = await saveGeneratedVariant({
+      lease: run.lease,
+      source: run.source,
+      result,
+      key,
+      previous: run.replacements.get(result.id),
+    });
+
+    if (!saved) {
+      run.sourceChanged = true;
+      await derivativeStorage.remove(key);
+      run.items.push({
+        id: result.id,
+        status: "failed",
+        reason: "source_changed",
+      });
+
+      return;
+    }
+
+    run.items.push({ id: result.id, status: "generated" });
+  } catch (error) {
+    // A uniqueness rejection is definitive; other commit errors may be ambiguous.
+    if (errorCode(error) === "P2002") {
+      // Another row may already refer to this key; reconciliation must check it.
+      run.items.push({ id: result.id, status: "failed", reason: "duplicate" });
+
+      return;
+    }
+
+    const committed = await committedAsExpected(
+      run.lease,
+      run.source,
+      result,
+      key,
+    );
+
+    run.items.push(
+      committed
+        ? { id: result.id, status: "generated" }
+        : { id: result.id, status: "failed", reason: "persistence_unknown" },
+    );
+  }
+}
+
+/** Register this run's ownership of the derivative key, then publish its bytes. */
+async function claimAndStoreDerivative(
+  run: VariantRun,
+  result: GeneratedVariant,
+  key: string,
+): Promise<boolean> {
+  try {
+    if (
+      !(await registerVariantAttemptFile({
+        mediaId: run.lease.mediaId,
+        sourceKey: run.source.sourceKey,
+        mime: run.source.mime,
+        token: run.lease.token,
+        key,
+      }))
+    ) {
+      run.sourceChanged = true;
+      run.items.push({
+        id: result.id,
+        status: "failed",
+        reason: "ownership_lost",
+      });
+
+      return false;
+    }
+  } catch {
+    run.items.push({
+      id: result.id,
+      status: "failed",
+      reason: "ownership_unknown",
+    });
+
+    return false;
+  }
+
+  try {
+    await derivativeStorage.put(key, result.data);
+  } catch {
+    // A destination collision or ambiguous publication needs reconciliation.
+    run.items.push({
+      id: result.id,
+      status: "failed",
+      reason: "storage_error",
+    });
+
+    return false;
+  }
+
+  return true;
 }

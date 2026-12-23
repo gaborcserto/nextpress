@@ -1,5 +1,3 @@
-"use client";
-
 import Toggle from "./Toggle";
 
 import type { ReactNode } from "react";

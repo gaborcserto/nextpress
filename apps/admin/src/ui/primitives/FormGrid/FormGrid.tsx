@@ -1,5 +1,3 @@
-"use client";
-
 import type { FormGrid12Props, FieldProps, Span } from "./FormGrid.types";
 
 export function FormGrid12({ children }: FormGrid12Props) {

@@ -14,7 +14,9 @@ import { getPublicSiteSettings } from "@/lib/settings/public-site-settings.serve
 import { contentMetadata } from "@/lib/settings/seo";
 import { resolveWebsiteAppearance } from "@/lib/website-appearance";
 
-export async function generateMetadata() {
+import type { Metadata } from "next";
+
+export async function generateMetadata(): Promise<Metadata> {
   const home = await getPublishedHome();
 
   if (home) {

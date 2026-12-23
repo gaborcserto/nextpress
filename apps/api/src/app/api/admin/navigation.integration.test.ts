@@ -43,6 +43,109 @@ function sessionCookie(response: Response) {
   return value.split(";", 1)[0];
 }
 
+type HeaderItem = {
+  id: string;
+  parentId: string | null;
+  kind: string;
+  label: string;
+  value: string;
+  newTab: boolean;
+  visible: boolean;
+};
+
+async function signInNavigationAdmin() {
+  const auth = await getAuth();
+
+  const signup = await auth.handler(
+    authRequest("/sign-up/email", {
+      name: "Navigation integration admin",
+      email,
+      password,
+    }),
+  );
+  expect(signup.status).toBe(200);
+  await prisma.user.update({
+    where: { email },
+    data: { role: { connect: { name: "ADMIN" } } },
+  });
+
+  const signIn = await auth.handler(
+    authRequest("/sign-in/email", { email, password }),
+  );
+  expect(signIn.status).toBe(200);
+
+  return sessionCookie(signIn);
+}
+
+// Reverses the seeded items, hides the last one and adds a nested group.
+function reorderHeaderItems(
+  originalItems: HeaderItem[],
+  groupId: string,
+  nestedId: string,
+): HeaderItem[] {
+  return [
+    ...originalItems
+      .slice(1)
+      .reverse()
+      .map((item, index) => ({
+        ...item,
+        visible: index !== 0,
+      })),
+    {
+      id: groupId,
+      parentId: null,
+      kind: "group",
+      label: "Integration group",
+      value: "",
+      newTab: false,
+      visible: true,
+    },
+    {
+      id: nestedId,
+      parentId: groupId,
+      kind: "external",
+      label: "Nested link",
+      value: "https://example.test/nested",
+      newTab: true,
+      visible: true,
+    },
+  ];
+}
+
+function replacementHeaderItems(
+  reorderedItems: HeaderItem[],
+  replacedId: string,
+  replacementId: string,
+): HeaderItem[] {
+  return [
+    ...reorderedItems
+      .filter(({ id }) => id !== replacedId)
+      .map((item) => ({ ...item })),
+    {
+      id: replacementId,
+      parentId: null,
+      kind: "external",
+      label: "Replacement link",
+      value: "https://example.test/replacement",
+      newTab: false,
+      visible: true,
+    },
+  ];
+}
+
+async function expectPublicNavigation() {
+  const { GET: publicMenus } = await import("../public/menus/route");
+
+  const publicResponse = await publicMenus(
+    new Request("http://localhost/api/public/menus"),
+  );
+  expect(publicResponse.status).toBe(200);
+  const publicNavigation = await publicResponse.json();
+  expect(JSON.stringify(publicNavigation)).toContain(
+    "https://example.test/replacement",
+  );
+}
+
 describe.skipIf(!databaseUrl)("navigation API persistence integration", () => {
   beforeAll(async () => {
     if (!databaseUrl) {
@@ -83,29 +186,8 @@ describe.skipIf(!databaseUrl)("navigation API persistence integration", () => {
   });
 
   it("updates the assigned Header through authenticated API and preserves version conflicts", async () => {
-    const auth = await getAuth();
-
-    const signup = await auth.handler(
-      authRequest("/sign-up/email", {
-        name: "Navigation integration admin",
-        email,
-        password,
-      }),
-    );
-    expect(signup.status).toBe(200);
-    await prisma.user.update({
-      where: { email },
-      data: { role: { connect: { name: "ADMIN" } } },
-    });
-
-    const signIn = await auth.handler(
-      authRequest("/sign-in/email", { email, password }),
-    );
-    expect(signIn.status).toBe(200);
-    const cookie = sessionCookie(signIn);
+    const cookie = await signInNavigationAdmin();
     requestHeaders.mockResolvedValue(new Headers({ cookie }));
-
-    const { GET: publicMenus } = await import("../public/menus/route");
 
     const header = await prisma.navigationMenu.findUniqueOrThrow({
       where: { id: "initial-header" },
@@ -131,33 +213,7 @@ describe.skipIf(!databaseUrl)("navigation API persistence integration", () => {
     );
     const groupId = `group-${runId}`;
     const nestedId = `nested-${runId}`;
-    const reorderedItems = [
-      ...originalItems
-        .slice(1)
-        .reverse()
-        .map((item, index) => ({
-          ...item,
-          visible: index !== 0,
-        })),
-      {
-        id: groupId,
-        parentId: null,
-        kind: "group" as const,
-        label: "Integration group",
-        value: "",
-        newTab: false,
-        visible: true,
-      },
-      {
-        id: nestedId,
-        parentId: groupId,
-        kind: "external" as const,
-        label: "Nested link",
-        value: "https://example.test/nested",
-        newTab: true,
-        visible: true,
-      },
-    ];
+    const reorderedItems = reorderHeaderItems(originalItems, groupId, nestedId);
     const menu = {
       name: header.name,
       locations: header.assignments.map(({ location }) => location),
@@ -211,20 +267,12 @@ describe.skipIf(!databaseUrl)("navigation API persistence integration", () => {
       }
 
       const replacementId = `replacement-${runId}`;
-      const replacementItems = [
-        ...reorderedItems
-          .filter(({ id }) => id !== firstToReplace.id)
-          .map((item) => ({ ...item })),
-        {
-          id: replacementId,
-          parentId: null,
-          kind: "external" as const,
-          label: "Replacement link",
-          value: "https://example.test/replacement",
-          newTab: false,
-          visible: true,
-        },
-      ];
+      const replacementItems = replacementHeaderItems(
+        reorderedItems,
+        firstToReplace.id,
+        replacementId,
+      );
+
       const replaced = await postNavigation(
         updateRequest(persisted.version, replacementItems),
         { params: Promise.resolve({}) },
@@ -252,14 +300,7 @@ describe.skipIf(!databaseUrl)("navigation API persistence integration", () => {
         }),
       ).toEqual({ version: persisted.version + 1 });
 
-      const publicResponse = await publicMenus(
-        new Request("http://localhost/api/public/menus"),
-      );
-      expect(publicResponse.status).toBe(200);
-      const publicNavigation = await publicResponse.json();
-      expect(JSON.stringify(publicNavigation)).toContain(
-        "https://example.test/replacement",
-      );
+      await expectPublicNavigation();
     } finally {
       requestHeaders.mockReset();
     }

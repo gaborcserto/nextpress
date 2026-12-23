@@ -9,18 +9,25 @@ const errorCopy = {
   ],
 };
 
+/** Only top-level HTML navigations get a page; API clients keep the JSON error contract. */
+function isBrowserNavigation(request: Request) {
+  return (
+    request.method === "GET" &&
+    request.headers.get("sec-fetch-mode") === "navigate" &&
+    Boolean(
+      request.headers
+        .get("accept")
+        ?.split(",")
+        .some((range) => range.trim().toLowerCase() === "text/html"),
+    )
+  );
+}
+
 export function presentBrowserError(
   request: Request,
   response: Response,
 ): Response {
-  if (
-    request.method !== "GET" ||
-    request.headers.get("sec-fetch-mode") !== "navigate" ||
-    !request.headers
-      .get("accept")
-      ?.split(",")
-      .some((range) => range.trim().toLowerCase() === "text/html")
-  ) {
+  if (!isBrowserNavigation(request)) {
     return response;
   }
 
@@ -37,8 +44,14 @@ export function presentBrowserError(
   headers.set("Cache-Control", "no-store");
   headers.append("Vary", "Accept, Sec-Fetch-Mode");
 
-  return new Response(
-    `<!doctype html>
+  return new Response(errorDocument(status, title, description), {
+    status,
+    headers,
+  });
+}
+
+function errorDocument(status: number, title: string, description: string) {
+  return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -64,7 +77,5 @@ export function presentBrowserError(
     <p>${description}</p>
   </main>
 </body>
-</html>`,
-    { status, headers },
-  );
+</html>`;
 }

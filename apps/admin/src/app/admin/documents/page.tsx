@@ -2,7 +2,9 @@ import { redirect } from "next/navigation";
 
 export default async function AdminDocumentsRoute({
   searchParams,
-}: PageProps<"/admin/documents">) {
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const query = new URLSearchParams();
 
   for (const [key, value] of Object.entries(await searchParams)) {

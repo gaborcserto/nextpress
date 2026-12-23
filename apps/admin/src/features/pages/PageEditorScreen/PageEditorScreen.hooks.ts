@@ -1,5 +1,3 @@
-"use client";
-
 import { EMPTY_SLATE_VALUE } from "@/features/content/editor/editor";
 import { useLegacyEditor } from "@/features/content/editor/useLegacyEditor";
 

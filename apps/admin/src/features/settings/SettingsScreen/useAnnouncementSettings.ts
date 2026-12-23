@@ -1,5 +1,3 @@
-"use client";
-
 import {
   AnnouncementSettingsSchema,
   type AnnouncementSettings as AnnouncementValue,
@@ -40,15 +38,8 @@ export function useAnnouncementSettings(): AnnouncementState {
   useEffect(() => {
     const controller = new AbortController();
 
-    jsonFetcher<unknown>(endpoint, {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then((body) => {
-        const { settings } = z
-          .object({ settings: AnnouncementSettingsSchema })
-          .parse(body);
-
+    fetchAnnouncement(controller.signal)
+      .then((settings) => {
         setSaved(settings);
         setDraft(settings);
       })
@@ -86,15 +77,7 @@ export function useAnnouncementSettings(): AnnouncementState {
     setPending(true);
 
     try {
-      const body = await jsonFetcher<unknown>(endpoint, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(draft),
-      });
-
-      const { settings } = z
-        .object({ settings: AnnouncementSettingsSchema })
-        .parse(body);
+      const settings = await storeAnnouncement(draft);
 
       setSaved(settings);
       setDraft(settings);
@@ -113,4 +96,31 @@ export function useAnnouncementSettings(): AnnouncementState {
   }, [draft, translate]);
 
   return { draft, dirty, pending, loadFailed, patch, retry, save };
+}
+
+async function fetchAnnouncement(signal: AbortSignal) {
+  const body = await jsonFetcher<unknown>(endpoint, {
+    cache: "no-store",
+    signal,
+  });
+
+  return parseAnnouncement(body);
+}
+
+async function storeAnnouncement(draft: AnnouncementValue) {
+  const body = await jsonFetcher<unknown>(endpoint, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(draft),
+  });
+
+  return parseAnnouncement(body);
+}
+
+function parseAnnouncement(body: unknown): AnnouncementValue {
+  const { settings } = z
+    .object({ settings: AnnouncementSettingsSchema })
+    .parse(body);
+
+  return settings;
 }

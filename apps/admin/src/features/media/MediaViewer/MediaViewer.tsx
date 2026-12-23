@@ -1,5 +1,3 @@
-"use client";
-
 import { MediaLightbox } from "@nextpress/media-ui/media-lightbox";
 import { imageViewerSources, type EditorImage } from "@nextpress/shared/media";
 

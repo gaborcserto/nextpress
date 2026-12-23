@@ -109,21 +109,13 @@ export function SortableRow({
   const expandable = Boolean(expansion);
   const header = (
     <>
-      <button
-        type="button"
-        aria-label={handleLabel}
-        aria-describedby={handleDescribedBy}
+      <SortableHandleButton
+        label={handleLabel}
+        describedBy={handleDescribedBy}
         title={handleTitle}
         disabled={handleDisabled}
-        className={styles.handle}
-        {...handleProps}
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-        }}
-      >
-        <FaGripVertical aria-hidden="true" className="size-4" />
-      </button>
+        handleProps={handleProps}
+      />
       {children}
       {expandable ? (
         <FaChevronDown aria-hidden="true" className={styles.expansionIcon} />
@@ -131,7 +123,6 @@ export function SortableRow({
       {remove}
     </>
   );
-  const headerClass = `${styles.header} ${headerClassName ?? ""}`;
 
   return (
     <li
@@ -141,19 +132,74 @@ export function SortableRow({
       style={style}
       className={`${styles.row} ${dragging ? "opacity-40" : ""} ${className ?? ""}`}
     >
-      {expandable ? (
-        <details className={`group ${disclosureClassName ?? ""}`}>
-          <summary
-            className={`cursor-pointer list-none focus-visible:outline-2 focus-visible:outline-(--focus-color) [&::-webkit-details-marker]:hidden ${headerClass}`}
-          >
-            {header}
-          </summary>
-          {expansion}
-        </details>
-      ) : (
-        <div className={headerClass}>{header}</div>
-      )}
+      <SortableRowBody
+        header={header}
+        headerClass={`${styles.header} ${headerClassName ?? ""}`}
+        disclosureClassName={disclosureClassName}
+        expansion={expansion}
+      />
     </li>
+  );
+}
+
+// A disclosure only when the row has configuration to show; otherwise a plain header.
+function SortableRowBody({
+  header,
+  headerClass,
+  disclosureClassName,
+  expansion,
+}: {
+  header: ReactNode;
+  headerClass: string;
+  disclosureClassName?: string;
+  expansion?: ReactNode;
+}) {
+  if (!expansion) {
+    return <div className={headerClass}>{header}</div>;
+  }
+
+  return (
+    <details className={`group ${disclosureClassName ?? ""}`}>
+      <summary
+        className={`cursor-pointer list-none focus-visible:outline-2 focus-visible:outline-(--focus-color) [&::-webkit-details-marker]:hidden ${headerClass}`}
+      >
+        {header}
+      </summary>
+      {expansion}
+    </details>
+  );
+}
+
+/** The drag handle: pressing starts a drag, and its click never reaches the disclosure. */
+function SortableHandleButton({
+  label,
+  describedBy,
+  title,
+  disabled,
+  handleProps,
+}: {
+  label: string;
+  describedBy?: string;
+  title?: string;
+  disabled: boolean;
+  handleProps?: SortableHandleProps;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-describedby={describedBy}
+      title={title}
+      disabled={disabled}
+      className={styles.handle}
+      {...handleProps}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
+      <FaGripVertical aria-hidden="true" className="size-4" />
+    </button>
   );
 }
 

@@ -31,7 +31,7 @@ export function Preview({ adminOrigin, appearance }: PreviewProps) {
       signal: AbortSignal,
       original?: boolean,
       variant?: ImageVariantId,
-    ) => requestPreviewMedia(adminOrigin, id, signal, original, variant),
+    ) => requestPreviewMedia(adminOrigin, id, signal, { original, variant }),
     [adminOrigin],
   );
 

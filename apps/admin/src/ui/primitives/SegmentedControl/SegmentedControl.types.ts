@@ -1,6 +1,6 @@
 import type { IconType } from "react-icons";
 
-export type SegmentedControlOption<Value extends string> = {
+type SegmentedControlOption<Value extends string> = {
   value: Value;
   label: string;
   icon?: IconType;

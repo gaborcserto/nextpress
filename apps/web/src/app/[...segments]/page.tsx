@@ -6,6 +6,8 @@ import {
   RenderPublishedPage,
 } from "@/components/public-content/RenderPublishedPage";
 
+import type { Metadata } from "next";
+
 type NestedPageProps = {
   params: Promise<{ segments: string[] }>;
   searchParams?: Promise<{ page?: string | string[] }>;
@@ -14,7 +16,7 @@ type NestedPageProps = {
 export async function generateMetadata({
   params,
   searchParams,
-}: NestedPageProps) {
+}: NestedPageProps): Promise<Metadata> {
   const segments = (await params).segments;
   const slug = segments.at(-1);
 

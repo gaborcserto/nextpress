@@ -1,8 +1,8 @@
 import type { InputHTMLAttributes, ReactNode } from "react";
 
-export type ToggleSize = "xs" | "sm" | "md" | "lg";
+type ToggleSize = "xs" | "sm" | "md" | "lg";
 
-export type ToggleColor =
+type ToggleColor =
   | "primary"
   | "secondary"
   | "accent"
@@ -13,7 +13,7 @@ export type ToggleColor =
   | "error"
   | "default";
 
-export type ToggleVariant = "toggle" | "checkbox";
+type ToggleVariant = "toggle" | "checkbox";
 
 /**
  * Shared props for Toggle / Checkbox style.

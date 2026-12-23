@@ -1,184 +1,137 @@
 # NextPress agent guide
 
-This file is the repository-level source of truth for coding agents. Read it before changing files. Explicit user instructions take precedence; then this file; then the applicable [workflows and skills](.agents/README.md), which add detail but cannot weaken a rule stated here. Identify the applicable skills in that registry before implementation and read their bodies; discovery metadata alone does not apply a skill, and reading guidance is not evidence that the work satisfies it.
-
-NextPress targets a secure, performant, accessible and maintainable CMS for blogs and simple websites. Product direction, implementation status and the phase plan are in the [documentation index](docs/README.md) and [roadmap](docs/roadmap.md). E-commerce, multisite and page-builder extensions are outside the first release.
-
-## Execution contract
-
-Every task, including long or multi-stage work, follows these rules:
-
-1. Inspect the actual repository first: `git status`, the relevant diff, target files, callers, scripts and configuration. Do not invent APIs, routes, fields, environment variables, dependencies, paths or results.
-2. Execute authorized work. A plan, comparison or progress report is not a deliverable when implementation was requested; do not stop after investigation or planning.
-3. Break large tasks into cohesive, independently verifiable stages and continue autonomously between them. Resolve routine in-scope choices without approval pauses. Follow the [execution workflow](.agents/workflows/execution.md) for checkpoints and recovery.
-4. Track every long-running command, server and container you start to an observed exit status, and collect its actual output. A responsive slow process is not a blocker.
-5. Diagnose failures instead of abandoning work: read the error, correct the cause and retry with bounded, evidence-driven attempts. After two unsuccessful targeted repairs, reassess the cause rather than repeating the command. A failed command, large file, long verification run or temporary difficulty is not by itself a reason to stop; continue independent work meanwhile.
-6. Preserve existing staged, unstaged and untracked user work. It is expected context, not a blocker: build on it; never reset, restore, stash or overwrite it.
-7. Keep changes within the requested scope. Avoid unrelated refactoring, but correct confirmed defects that the task introduces or materially worsens.
-8. Run fresh, proportionate verification after the final edit. Cached or earlier results count only while their inputs are unchanged, and must be reported as reused.
-9. Report concrete evidence: exact commands, observed results, skipped checks and their reasons.
-10. Stop only when acceptance criteria are met, the user stops the work, a genuine blocker needs user input or authorization, or a hard execution limit intervenes. Report a genuine blocker with the attempted recovery and the required action.
-11. Never claim completion while acceptance criteria remain unmet; report the work as partial and list what remains.
+Repository-level guidance for coding agents. Explicit user instructions take precedence. Product direction and phase plan are in the [documentation index](docs/README.md) and [roadmap](docs/roadmap.md). E-commerce, multisite and page-builder extensions are outside the first release.
 
 ## Repository map
 
-NextPress is an npm workspace monorepo run with Turborepo:
+NextPress is an npm workspace monorepo run with Turborepo (npm `12.2.2`, Node 24).
 
-- `apps/web`: public-facing Next.js application.
-- `apps/api`: authoritative Node.js Next.js backend, Better Auth, API routes, validation, services and repositories.
-- `apps/admin`: authenticated administration UI consuming the API through same-origin HTTP forwarding.
-- `packages/db`: Prisma schema, generated client integration, migrations, seed logic, and database package code.
-- `packages/shared`: genuinely cross-workspace TypeScript exports.
-- `packages/media-ui`: focused client media overlay primitives used by Admin and Public Web; not a general UI package.
-- `packages/eslint-config`: shared flat ESLint configuration for the Next.js applications.
+- `apps/web`: public Next.js application.
+- `apps/api`: authoritative Next.js backend: Better Auth, Route Handlers, Zod validation, services and repositories, OpenAPI.
+- `apps/admin`: authenticated administration UI. It calls the API through same-origin forwarding.
+- `packages/db`: Prisma schema, migrations, seed logic and the generated client integration.
+- `packages/shared`: TypeScript contracts and helpers used by more than one workspace.
+- `packages/media-ui`: client media overlay primitives shared by Admin and Public Web.
+- `packages/eslint-config`: shared flat ESLint configuration.
 
-All three applications are first-class. Keep code in its owning workspace, and do not assume that an admin pattern also belongs in the public application. Add to `packages/shared` only when more than one workspace needs the same abstraction.
+Keep code in its owning workspace. Add to `packages/shared` only when more than one workspace needs the same contract. An Admin pattern is not automatically a public-frontend pattern.
 
-Admin-specific: keep admin UI organized with the existing `src/components`, `src/ui`, `src/lib`, and `src/app/api` split. API validation commonly lives in `apps/api/src/lib/validation`; follow a nearby implementation before adding another location.
+## Commands
 
-Apply the responsibility-based structural conventions in [.agents/skills/nextpress-readability/references/source-conventions.md](.agents/skills/nextpress-readability/references/source-conventions.md) to new code and substantially modified modules. During dedicated structural reviews or refactors, evaluate in-scope existing code by its actual responsibilities; legacy structure is not exempt. Keep ordinary feature changes scoped to directly related structural corrections. React work also follows [.agents/skills/nextpress-react/SKILL.md](.agents/skills/nextpress-react/SKILL.md).
+Run from the repository root unless a workspace is targeted.
 
-The database package owns `packages/db/prisma/schema.prisma`, migrations, seed logic, and the Prisma client. Do not edit generated output. Do not change the schema or migrations unless the task explicitly requires a database change and includes the appropriate Prisma workflow.
+- `npm run dev`, `dev:web` (49100), `dev:admin` (49101), `dev:api` (49102): development servers.
+- `npm run build`, `npm run typecheck`, `npm run test`, `npm run coverage`: Turbo tasks across workspaces.
+- `npm run lint` (root tooling plus every workspace), `npm run lint:readability`, `npm run lint:fix`.
+- `npm run format` and `npm run format:check`: Oxfmt over the repository. Format explicit files with `npx oxfmt --write <paths>` when unrelated edits exist.
+- `npm run test:scripts`: tests for the repository scripts.
+- `npm run openapi:validate`: OpenAPI document and route coverage.
+- `npm run prisma:generate`, `prisma:validate`, `prisma:migrate` (only when a migration is required), `db:target`, `db:migration-target`.
+- `npm run test:e2e[:smoke|:critical|:functional|:responsive|:visual|:cross-browser|:full]`: Playwright groups through `scripts/e2e.mjs`.
 
-For local editorial database migrations, Prisma CLI reads the dedicated ignored `packages/db/.env.migrator` configuration; keep the API runtime URL in `apps/api/.env` on `nextpress_dev_api`. Verify runtime and migration targets separately with `npm run db:target` and `npm run db:migration-target` before deployment. Never grant the runtime role access to `_prisma_migrations` or deploy as the local provisioner. See `docs/development.md` for credential setup and recovery.
+Narrow checks: `npm --workspace <api|admin|web|db|shared|media-ui> run <lint|test|typecheck>`.
 
-## Documentation placement
+## Working rules
 
-- `docs/` records approved architecture, development, operational guidance and the roadmap. Keep it aligned with verified behavior: update feature status after implementation is completed and tested, roadmap phases when completed or reprioritized, and development/deployment guidance when commands or configuration change. Record enduring architectural constraints in the appropriate canonical documentation, especially `docs/architecture.md`, `docs/deployment.md` and `docs/design-system.md`; never invent a historical rationale or date. Future public-facing product documentation also belongs in `docs/`, clearly separated from internal engineering guidance.
-- Private audits, security findings, investigations, research, plans, checkpoints and implementation records belong under ignored `.notes/`; external supporting material belongs in ignored `.references/`. Never publish either by copying it into tracked docs.
-- `.agents/` contains maintained agent instructions, skills and workflows; `scripts/` contains executable development and repository maintenance utilities.
-- Keep documentation proportionate; trivial edits need no doc churn. Never include credentials, machine-specific private paths or environment-specific identifiers in tracked docs.
+- Inspect the repository before changing it: `git status`, the relevant diff, owning files, callers, scripts and configuration. Search for an existing component, schema, service or type before adding one. Do not invent APIs, routes, fields, environment variables or results.
+- Preserve existing staged, unstaged and untracked work. Do not reset, restore, stash, overwrite or stage it. Build on it.
+- Keep changes in scope. Fix confirmed defects the task introduces or touches. Report larger opportunities separately.
+- Do not commit or push unless the user asks.
+- Diagnose failures from their output. Do not suppress checks, weaken assertions, add retries or sleeps to hide a defect, or lower compiler and lint settings.
+- Verify with fresh, proportionate checks after the final edit. Report the exact commands, the observed results and any check that was not run, with the reason.
+- Never print, log or commit secrets. Keep real `.env` files out of Git and update only the `.env.example` templates when a variable is documented.
 
-## Native-first development
+## Engineering principles
 
-Before implementing custom functionality or adding a dependency, check the installed Next.js, React, Node.js and modern Web Platform capabilities against version-specific official documentation, and verify package/runtime facts against manifests, lockfiles and local types. Prefer stable, officially supported capabilities that meet functional, architectural, security, accessibility and performance requirements. Add dependencies only with evidence of incremental value and fit with the owning workspace. Keep custom code where domain behavior, security, portability or missing capabilities justify it. Avoid speculative abstractions and experimental APIs for convenience.
+Apply SRP, KISS, YAGNI and DRY pragmatically.
 
-Preserve API, Admin and Public Web boundaries and self-hosted operation without Vercel, a CDN or a cloud provider. Document significant deviations from native capabilities.
+- Prefer cohesive modules with local reasoning over fragments. Keep a helper, type or component separate only when it has its own responsibility, state, boundary or test. Do not create one-use wrappers, forwarding layers, `utils` dumping grounds or speculative abstractions.
+- Longer files and functions are acceptable when they remain understandable. Do not split code solely to satisfy a size.
+- Prefer the platform and existing dependencies. Add a dependency only when the task needs it and the benefit justifies its maintenance and security cost.
+- Comments explain why a non-obvious decision exists. Do not narrate obvious code. Avoid decorative emoji in code, configuration and logs.
+- Keep names descriptive and consistent with the owning workspace.
 
-API Route Handlers own authoritative validation of untrusted inputs and server-side authorization. Keep each schema with its owning boundary; share only actual cross-workspace contracts. Document behavior changes in OpenAPI and preserve stable error contracts. Validation does not replace authentication, authorization, database constraints, transactions, rate limits or body/resource limits.
+## Source readability
 
-## Grounded implementation
+The conventions are part of the codebase standard. Their full text, with examples, is in [engineering quality](docs/engineering-quality.md#source-readability-conventions). Apply them to new, merged, simplified and touched source. Do not reformat unrelated code.
 
-Before implementing, search for existing components, services, validation schemas, repository methods, route handlers and shared types. Follow an existing good pattern when it fits; if the pattern is unsafe, obsolete, incorrectly typed or inconsistent, fix the underlying issue rather than copying it. Prefer a small, direct change with readable control flow. Avoid speculative refactors and cross-package coupling. Preserve existing behavior unless the task intentionally changes it, and make that behavior change explicit in tests and the final report.
+- Separate distinct stages with blank lines. Use exactly one blank line before a `return`, around `if`, loop, `switch` and `try` statements, between independent functions, methods and function-valued declarations, and between multiline or computed initializers and the next operation. The readability checker enforces the mechanical cases.
+- Always use braces for control-flow bodies. Prefer early returns and keep `else` only where it reads better.
+- Keep import groups in order: packages, then app aliases, then relatives, with one blank line between groups.
+- Use relative imports inside a feature and explicit public entry points across boundaries. Do not add barrels just to shorten paths.
+- Keep a leading comment with the statement it describes, and a trailing comment with the statement before it.
+- Check with `npm run lint:readability` (or `node scripts/readability.mjs --files <paths>`). `node scripts/readability.mjs --write --files <paths>` inserts the missing blank lines; then run Oxfmt. Review the diff afterwards, because the checker cannot judge grouping or naming.
 
 ## TypeScript and data flow
 
-- Preserve the strict TypeScript baseline in `tsconfig.base.json`; never weaken compiler or ESLint settings to make a change compile.
-- Prefer domain types, inferred types where readable, schema-derived types, Prisma-generated types, and library-provided types.
-- Narrow `unknown` at boundaries. Avoid `any`, unsafe casts, unnecessary `as`, `@ts-ignore`, and unnecessary non-null assertions.
-- Reuse existing types and schemas instead of duplicating interfaces or validation rules.
-- Treat request bodies, query parameters, form values, URL values, uploaded content, and external responses as untrusted. Validate them at the appropriate boundary; use the existing Zod validation and error-handling patterns in API where applicable.
-- Keep client and server responsibilities clear in Next.js. Do not import server-only database, secret, or authentication code into client components.
+- Keep the strict TypeScript baseline (`tsconfig.base.json`). Avoid `any`, `@ts-ignore`, unnecessary `as` casts and non-null assertions. Narrow `unknown` at boundaries.
+- Reuse existing types and Zod schemas rather than duplicating them. Infer types from schemas and Prisma where that is clearer.
+- Treat request bodies, query parameters, path values, headers, cookies, uploads, rich content and external responses as untrusted. Validate them at the owning API boundary with the existing Zod helpers and error contract.
+- Keep client and server code separate in Next.js. Never import server-only database, secret or authentication code into a Client Component.
+- Prefer Server Components. Add `"use client"` only for state, effects, event handlers or browser APIs, and keep the boundary narrow. Derive render output from props and state rather than synchronising state through effects. Pass only serialisable, minimal props across the boundary.
+
+## API and persistence
+
+- Route Handlers own validation and authorization. Enforce authorization on the server for every protected operation, using the existing helpers (`withAuth`, role checks). Hidden UI controls and client-provided roles are not a boundary.
+- Use explicit Prisma `where` clauses and allowlisted fields. Never spread request payloads into `create` or `update`.
+- Validation does not replace authorization, database constraints, transactions, rate limits or body limits. Keep those protections and their ordering.
+- Return stable, minimal errors. Do not expose stack traces, SQL, credentials or internal state.
+- Keep OpenAPI accurate. A change to a route's behavior, request or response updates `apps/api/src/lib/api/openapi*.ts` and its tests.
+- `/api/post` and `/api/pages` are separate public contracts. Do not unify them without an explicit contract decision.
+- Preserve rich-content and URL sanitization. Never inject raw HTML.
+
+## Database
+
+- Do not edit generated Prisma output. Change the schema or migrations only when the task requires it, and then run the Prisma workflow in [development](docs/development.md).
+- The runtime role never owns migrations, DDL or `_prisma_migrations`. Verify the runtime and migrator targets separately (`npm run db:target`, `npm run db:migration-target`).
+- Never reset, drop or delete existing data without explicit approval.
+- Disposable Docker test databases use the guarded runners. Give each run its own ownership labels, loopback bindings and isolated data. Clean up only the containers, networks and volumes the run created, after verifying the Docker context. Never prune Docker or clean up by name prefix.
 
 ## Security
 
-- Authentication and authorization are different responsibilities. Enforce authorization on the server for every protected operation.
-- API-specific: preserve the existing Better Auth/session boundaries and reuse server auth helpers such as `withAuth` and role checks rather than relying on hidden UI controls or client-provided roles.
-- Never expose secrets, credentials, tokens, session secrets, OAuth secrets, database URLs, or other sensitive environment values to client code or logs. Keep real `.env` files out of Git; update only `.env.example` when documenting required variables.
-- Use safe Prisma operations with explicit `where` clauses and allowlisted fields. Never blindly spread request payloads into database create or update calls.
-- Return stable, minimal client-facing errors. Do not expose stack traces, SQL details, credentials, or unnecessary internal state.
-- Preserve existing input sanitization for rich content and URLs. Do not bypass it for convenience.
-- Do not redesign authentication or authorization as part of an unrelated task; flag broader security issues for a dedicated change. Use the [security skill](.agents/skills/nextpress-security/SKILL.md) for security-sensitive changes and reviews.
-
-In API routes, follow the existing response and error-handling helpers where they fit. Across all applications, do not swallow failures, leak internal details, or introduce a second error contract without a concrete need.
+- Authentication (Better Auth, sessions) and authorization are separate concerns. Keep the existing session cookie attributes and trusted-origin checks. Do not widen trusted origins.
+- Keep bounded body reads and resource limits on uploads, image decoding and expensive work.
+- Outgoing requests go only to configured origins. Reject redirects to other origins and private or loopback addresses unless explicitly configured, and apply timeouts and size limits.
+- Log no credentials, tokens, cookies or database URLs.
+- Do not redesign authentication or authorization inside an unrelated task. Flag broader security issues for a dedicated change.
 
 ## UI and accessibility
 
-The accessibility target for Admin and Public Web is WCAG 2.2 AA, across supported design presets, light and dark themes, locales and responsive layouts. WAVE AIM 10/10 is an additional quality target, not proof of conformance. Apply the [accessibility skill](.agents/skills/nextpress-accessibility/SKILL.md) to UI changes and reviews.
+The target for Admin and Public Web is WCAG 2.2 AA across presets, light and dark themes, English and Hungarian, and responsive layouts. Automated results (WAVE, axe, ESLint) support this target but do not establish conformance.
 
-Use semantic HTML and the existing primitives in the owning application before introducing new markup or components. Forms need associated labels, useful validation messages, keyboard-accessible controls, visible focus states, and correct loading/disabled/error semantics. Icon-only controls need an accessible name; decorative icons need to be hidden from assistive technology. Preserve meaningful headings, landmarks, live-region behavior, and keyboard interaction for dialogs, menus, comboboxes, and editors.
+- Use semantic HTML and the owning application's primitives before adding markup or components.
+- Every control has an accessible name. Icon-only controls are labelled; decorative icons are hidden from assistive technology.
+- Form fields have associated labels, help and errors, with `aria-invalid` and `aria-describedby`. Errors are announced once through the existing live region.
+- Dialogs, menus and lightboxes move focus in, contain it while modal, close on Escape and return focus. Keep visible focus. Do not convey state by colour alone. Respect reduced motion.
+- Keep translated strings in the localization catalogues and check long Hungarian labels.
+- Admin styling follows `apps/admin` conventions; Public Web rendering, caching and SEO follow `apps/web`. Do not infer one from the other.
 
-Admin-specific: prefer the existing admin UI primitives. Do not treat them as public-frontend defaults or move them into `packages/shared` without demonstrated cross-application use. For public-frontend work, derive rendering, caching, performance, and metadata/SEO decisions from its current Next.js implementation and the task requirements, not from admin conventions.
+## Testing
 
-The shared ESLint configuration includes Next.js Core Web Vitals and React accessibility checks. Treat those checks as a baseline, not as a substitute for reviewing the user flow.
+- Add or update tests when behaviour changes. A bug fix needs a regression test that fails for the original defect.
+- Test the cheapest level that proves the contract: pure logic directly, React through React Testing Library with accessible queries, route behaviour through exported handlers with mocked boundaries, and database behaviour through the guarded PostgreSQL suites.
+- Each test protects one identifiable regression and states the guarantee in its name. Assert observable outcomes (accessible text, HTTP contracts, server-confirmed state), not internal calls, unless the call is a boundary contract.
+- Await specific completion signals. Use fake timers for clock-driven behaviour. Restore mocks, timers, globals and environment in `finally` or `afterEach`.
+- Do not delete or weaken a meaningful test to make a change pass. Coverage percentages and test counts are not targets.
+- E2E tests cover critical journeys through the assembled application. Functional, visual, accessibility and cross-browser coverage is preserved, and style-only assertions belong in component tests.
 
-## Audit and investigation policy
+## Documentation placement
 
-Comprehensive or cross-project audits run only when the user requests one, auditing is the primary objective, a significant architectural, security, data-integrity or systemic quality risk requires it, or a complex cross-cutting change cannot be implemented safely without it. Define the scope and justification first.
+- `docs/` holds approved architecture, development and deployment guidance, the design system, the feature list and the roadmap. Keep it aligned with verified behaviour. Never include credentials, machine-specific paths or environment-specific identifiers.
+- `.notes/` (ignored) holds audits, investigations, plans and records. `.references/` (ignored) holds external material. Never publish either by copying it into tracked docs.
+- `scripts/` holds executable repository tooling. Keep it small and tested.
 
-For routine features, fixes, UI refinements and maintenance, inspect only the relevant implementation, dependencies, contracts and tests, then implement. Do not inventory the repository by default, re-investigate established findings, create unnecessary reports, turn implementation tasks into analysis-only tasks, or reload unrelated skills and files. Reuse applicable documentation and verified results, expand investigation only on concrete evidence, and keep debugging bounded. Targeted inspection, security checks, dependency analysis and verification needed for safe implementation remain expected.
+## Verification
 
-## Visual regression and browser verification
+Choose checks for the scope of the change.
 
-- Visual regression testing runs only when explicitly requested, for UI/UX, design-system, accessibility or visual audits, for complex UI changes or redesigns, or when shared design-system components or tokens have broad visual impact. Do not start it merely because a task or phase is ending.
-- For routine fixes, minor UI or styling changes, backend changes and regular features, prefer targeted unit, component and integration tests; run targeted functional browser tests only when affected behavior needs them. Functional E2E testing is distinct from visual regression testing. This limits execution, not test quality or coverage.
-- Verify visual changes in the hydrated, rendered application; source inspection, computed CSS assumptions, unit tests and builds do not establish visual correctness. Wait for hydration and transitions, check actual geometry, overflow, focus and interaction where they are part of the change.
-- When justified, define the affected screens, breakpoints, themes, locales and interactions first; reuse recent evidence whose inputs are unchanged; use bounded timeouts and retries; distinguish application defects from automation failures; do not modify working application code to compensate for unreliable automation.
-- Save requested visual evidence under the existing `.notes/admin-redesign/` structure and keep it local unless tracked documentation is requested.
-- Use the existing guarded browser/E2E runners for database-backed flows and the [disposable resource rules](#disposable-docker-tests).
-- Report the screens, viewports, themes, locales and interactions actually verified, with evidence paths and incomplete coverage. Never describe untested states as verified.
+- Formatting: `npm run format:check`, and `npm run format` (or `npx oxfmt --write <paths>`) for task-owned files.
+- Source or configuration: the owning workspace's `lint` and `typecheck`, plus its tests. Root `npm run lint` when root tooling or several workspaces change.
+- Builds, coverage and the full E2E suite are for release-scope changes, shared configuration with broad impact, or when explicitly requested.
+- Documentation only: formatting, reference checks and `git diff --check`.
+- Always review `git status` and `git diff` before reporting completion, and confirm that only intended files changed.
 
-## Code quality
-
-Before creating or modifying maintained JS/JSX/MJS/CJS/TS/TSX/MTS/CTS source, explicitly read and apply [.agents/skills/nextpress-readability/SKILL.md](.agents/skills/nextpress-readability/SKILL.md), alongside relevant implementation/testing skills and verification. Its [source conventions](.agents/skills/nextpress-readability/references/source-conventions.md) are the authoritative detailed coding standard. Discovery metadata alone does not apply a skill. When creating, modifying, diagnosing or reviewing tests, also read and apply [.agents/skills/nextpress-testing/SKILL.md](.agents/skills/nextpress-testing/SKILL.md); identify the regression each test protects and document equivalent coverage before consolidating or removing a test.
-
-When modifying an existing production, test, or tooling file, review its complete contents and directly related integration points, not only changed lines. Apply consistent conventions throughout the file; fix confirmed, low-risk correctness, lifecycle, error handling, state restoration, isolation, duplication, naming, and organization issues. Report larger architectural or behavioral opportunities separately rather than expanding focused work without bounds.
-
-Root `.oxfmtrc.json` owns layout across maintained JS/TS modules, CSS/SCSS, JSON/JSONC, YAML, Markdown/MDX and HTML. Shared ESLint owns quality rules, braced control flow and imports; TypeScript owns types; `scripts/readability-core.mjs` checks structural spacing around control flow and selected multiline operation initializers, and workspace lint runs it with the owning ESLint configuration. Git selection and formatter ignore patterns exclude generated/vendor/public assets, migrations and lockfiles; Prisma, SQL, shell, TOML, environment templates and binary assets are outside Oxfmt's policy. These gates do not establish cohesion or architecture; contextual review is still required, and agent discovery is a convenience, not an enforcement guarantee.
-
-Format task-owned changes with `npm run format:changed` (add `-- --files path...` when unrelated user edits exist), then run the narrowest relevant checks. Use `npm run check:changed` only when aggregate staged, unstaged and untracked scope is intended; include `-- --base <ref>` for committed branch changes. Detection failure must fail, never cause empty success or implicit full-repository formatting. Changes to verification tooling or quality policy implementation also require `npm run format:check`, `npm run lint:readability` and `npm run check:changed:test`; instruction-only edits use `npm run agents:validate` and affected configuration validation. A stopped command does not verify later steps. Never suppress a failure to finish.
-
-Changed-file commands inspect working-tree content at the union of staged, unstaged and untracked paths; `--base` adds committed branch paths. They do not certify index content. The pre-commit hook runs the readability regression tests, then lint-staged with its default stash/hide behavior to check and format the staged snapshot and restore unrelated unstaged edits, then affected unit tests. Do not run the staged helper directly as proof of index validation, disable hiding/stashing, or run hooks against a user's index merely to test them; use the isolated hook regression fixtures. No pre-push hook is installed; CI independently checks the repository. Final verification bypasses Turbo cache reads; ordinary workspace tasks retain caching with shared policy inputs.
-
-Generated code must look intentionally written and maintained by experienced developers. Prefer simple solutions, descriptive names, native framework/library behavior, and focused files. Avoid generic boilerplate, wrapper layers, fragmented helpers, speculative abstractions, factories/managers/providers without a concrete need, `utils` dumping grounds, duplicate validation or types, needless `try/catch`, dead code, placeholder code, and inconsistent naming. Avoid decorative emoji in production code, configuration, and logs unless it is intentionally part of the product. Comments should explain why a non-obvious decision exists, not narrate obvious code. Do not split code solely to satisfy a size signal or move complexity into poorly named helpers.
-
-The [engineering-quality policy](docs/engineering-quality.md) is the single owner of the structural thresholds, their blocking classification, the exception rules and the reduction plan. Numeric structure limits are blocking: `npm run structure:check` (run by `npm run lint:root`, and therefore by CI) fails on any new violation, any growth of a recorded violation, and any stale baseline entry for the thresholds read from that policy. `npm run structure:changed` (run by `npm run check:changed`) also fails when a touched file keeps an unapproved violation. Recorded debt in `scripts/structure-baseline.json` is not an exemption: reduce it when the file is touched, or obtain explicit user approval first. Only `npm run structure:baseline` may lower or remove entries without approval; adding or raising an entry requires the user's explicit approval, passed with `--user-approval` quoting that approval. A justification is not an approval, and an agent must never approve its own exception. A production, tooling or test file above the physical-line threshold is a mandatory structural review trigger, not a blocking limit: a touched file needs a recorded review in `scripts/structure-reviews.json`, and retaining it above the threshold needs the user's explicit approval. Responsibility separation, cohesion and test granularity have no numeric gate and remain required review under the [change](.agents/workflows/change.md) and [review](.agents/workflows/review.md) workflows. Passing lint, typecheck or tests does not establish maintainability compliance. Do not complete a task while an applicable requirement remains violated without explicit user approval; report the violation and ask.
-
-## Testing and dependencies
-
-- Add or update focused tests when behavior changes. Bug fixes should normally include a regression test that fails for the original defect. Do not weaken or delete a meaningful test to make a change pass.
-- Prefer the platform and existing dependencies. Add or upgrade a dependency only when the task requires it and the benefit justifies the maintenance and security cost; follow the [dependency workflow](.agents/workflows/dependency-update.md).
-- Change dependencies in the owning workspace and let npm update `package-lock.json`; do not hand-edit the lockfile.
-
-## Disposable Docker tests
-
-Use the guarded test runners for Docker-backed PostgreSQL. Give each run unique ownership labels and track the exact IDs returned during provisioning. Use isolated data and loopback bindings. On success, failure, or a handled interrupt, verify the local Docker context and resource ownership before removing the run's database container, dedicated network, and any explicitly owned volume. Preserve resources if verification fails and report the remaining IDs or names. Never prune Docker or clean by name prefix.
-
-## Commands and environment
-
-Run commands from the repository root unless a workspace is intentionally targeted. The package manager is npm `12.2.2`.
-
-- `npm run dev`: run workspace development servers through Turbo.
-- `npm run dev:web`: run `apps/web` at `http://localhost:49100`.
-- `npm run dev:api`: run `apps/api` at `http://localhost:49102`.
-- `npm run dev:admin`: run `apps/admin` at `http://localhost:49101`.
-- `npm run build`: build all workspaces through Turbo.
-- `npm run lint`: lint root tooling and all configured workspaces through Turbo.
-- `npm run lint:fix`: apply the configured ESLint fixes.
-- `npm run structure:check`: blocking repository-wide structure ratchet over the thresholds in [engineering-quality](docs/engineering-quality.md); `npm run structure:changed` adds the touched-file rule; `npm run structure:baseline` lowers recorded debt; `npm run structure:release` fails while any unapproved debt or unapproved physical-line review remains (see Code quality).
-- `npm test`: run the Vitest suites in all test-bearing workspaces.
-- `npm run coverage`: run those suites with V8 coverage.
-- `npm run format:changed`: format changed source/config/style files; never falls back to full writes.
-- `npm run format:check:changed`: check those files without writing.
-- `npm run check:changed`: repository-level verification over the union of staged, unstaged and untracked paths; it may select full workspace checks when any path is unrecognized. Use for an intentional aggregate working-tree/release check, not automatically for each development task.
-- `npm run check:changed -- --format --files path...` and `npm run check:changed -- --format-check --files path...`: format or check only explicit task-owned paths when unrelated changes exist.
-- `npm run typecheck`: run TypeScript checks for supported workspaces through Turbo.
-- `npm run agents:validate` and `npm run agents:test`: validate agent resources and run the validator's tests.
-- `npm run prisma:generate`: generate Prisma artifacts through Turbo.
-- `npm run prisma:migrate`: run the database migration workflow through Turbo; use only when a migration is required.
-- `npm run db:up`: start local services from `docker-compose.yml`.
-- `npm run bootstrap`: start local database services, then all development servers.
-
-Useful narrow checks include `npm --workspace api run lint`, `npm --workspace api test`, `npm --workspace admin run lint`, `npm --workspace admin test`, `npm --workspace web run lint`, `npm --workspace web test`, `npm --workspace @nextpress/db run lint`, `npm --workspace @nextpress/db test`, `npm --workspace @nextpress/db run validate`, `npm --workspace @nextpress/shared test`, and `npm --workspace @nextpress/media-ui test`. Use the relevant checks for the files changed.
-
-Keep verification task-scoped: format explicit task-owned paths, then run the owning workspace lint and the focused tests and typecheck the change requires. For CSS-only or minor UI changes, the formatter and owning workspace lint normally suffice. Avoid unnecessary full builds, repeated installs, database initialization and coverage runs; reuse valid results, servers and containers while their inputs are unchanged. Full workspace and release verification remains required when explicitly requested, when the release/CI workflow requires it, or when a risk or root-level change makes it applicable. Request elevated permissions only when needed and never bypass sandbox, approval or security controls. Use subagents only when they offer a clear benefit.
-
-Environment templates are `apps/api/.env.example`, `apps/web/.env.example`, `apps/admin/.env.example`, and `packages/db/.env.example`. Local database/auth-dependent flows require the corresponding environment and PostgreSQL setup. Do not assume port `3000`.
-
-## Completion checklist
-
-Before completing work:
-
-- Compare the deliverables with every acceptance criterion; anything unmet makes the result partial.
-- Review the final diff and confirm only intended files changed.
-- Run task-scoped formatting and the narrowest relevant tests, lint, typecheck, build, validation, or flow check available for the change; report anything not run and why. Do not let unrelated staged or unstaged paths expand routine development verification.
-- Verify every documented command, path, environment template, and package boundary against the repository.
-- Check for duplicated or contradictory agent instructions.
-- Confirm no secrets, generated artifacts, unrelated application behavior, schema changes, migrations, tests, CI, Husky, or dependency upgrades were added unless explicitly requested.
-- Run `npm run structure:changed` for changed source and tests; no touched file may keep an unapproved structure violation, and no new violation or growth may remain.
-- Run `git diff --check`. Never bypass a failing check or hook. Do not use `--no-verify` to make a commit succeed.
-- Do not commit automatically. Task-specific explicit user authorization permits local commits after all applicable verification succeeds; stage only task-related files and allow Husky hooks to run normally. Pushes, merges, and pull requests always require separate authorization.
-- Summarize changed files, verification performed, and any remaining observation or follow-up.
+The pre-commit hook runs lint-staged: formatting, the readability checker and ESLint on staged files. Do not bypass hooks with `--no-verify`.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

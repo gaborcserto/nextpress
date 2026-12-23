@@ -12,7 +12,7 @@ export function avatarInitials(name?: string | null) {
     : "?";
 }
 
-export const AVATAR_HOSTS = {
+const AVATAR_HOSTS = {
   GOOGLE: "googleusercontent.com",
   GITHUB: "avatars.githubusercontent.com",
   DISCORD: "cdn.discordapp.com",

@@ -1,5 +1,3 @@
-"use client";
-
 import { pageLayouts } from "@nextpress/shared/content";
 
 import { slateToString } from "@/features/content/editor/editor";

@@ -1,70 +1,39 @@
-"use client";
-
-import { PageDestinationSchema } from "@nextpress/shared/page-document";
 import { useEffect, useRef, useState } from "react";
 import {
   BsCode,
   BsCodeSlash,
   BsImage,
-  BsLink45Deg,
   BsListUl,
   BsQuote,
-  BsThreeDots,
   BsTypeBold,
   BsTypeItalic,
-  BsX,
 } from "react-icons/bs";
-import { Editor, Range, Transforms, type RangeRef } from "slate";
-import { HistoryEditor } from "slate-history";
+import { Editor, Transforms, type RangeRef } from "slate";
 import { ReactEditor, useSlate } from "slate-react";
 
-import { MediaDialog } from "@/features/media/MediaDialog";
 import { MediaPicker } from "@/features/media/MediaPicker/MediaPicker";
 import { useTranslations } from "@/lib/i18n/use-translations";
-import {
-  AdminButton,
-  AdminIconButton,
-  AdminToggleButton,
-} from "@/ui/primitives/Buttons";
-import {
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownTrigger,
-} from "@/ui/primitives/Dropdown";
+import { AdminButton } from "@/ui/primitives/Buttons";
 import { Select } from "@/ui/primitives/Select";
 
 import { insertRichAsset } from "./slate.assets";
 import { ICON_SIZE, OVERFLOW_SLATE_TOOLS } from "./slate.constants";
 import {
-  clearInlineFormatting,
-  getActiveAlign,
   getBlockTypeChoice,
   isBlockActive,
   isMarkActive,
   parseBlockTypeChoice,
-  setAlign,
   setBlockTypeChoice,
   toggleBlock,
   toggleMark,
 } from "./slate.utils";
+import { OverflowFormatMenu } from "./SlateOverflowMenu";
 import styles from "./SlateToolbar.module.css";
 
 import type { MediaAsset } from "@nextpress/shared/media";
 import type { ReactNode } from "react";
 
-import type { Align } from "./slate.d";
 import type { SlateToolName, ToolbarProps } from "./slate.types";
-
-const alignments = [
-  { value: "left", label: "alignLeft" },
-  { value: "center", label: "alignCenter" },
-  { value: "right", label: "alignRight" },
-  { value: "justify", label: "justify" },
-] as const satisfies readonly {
-  value: Align;
-  label: "alignLeft" | "alignCenter" | "alignRight" | "justify";
-}[];
 
 function SlateToolbarButton({
   active,
@@ -127,72 +96,102 @@ function BlockTypeSelect() {
   );
 }
 
-function OverflowFormatMenu({ tools }: { tools: readonly SlateToolName[] }) {
+/** Inline marks and the link slot, the first group of the toolbar. */
+function InlineTools({
+  tools,
+  children,
+}: {
+  tools: readonly SlateToolName[];
+  children: ReactNode;
+}) {
   const translate = useTranslations();
   const editor = useSlate();
-  const activeAlign = getActiveAlign(editor);
 
   const has = (tool: SlateToolName) => tools.includes(tool);
-  const menuLabel = translate("editor.moreFormatting");
 
   return (
-    <Dropdown>
-      <DropdownTrigger ariaLabel={menuLabel} className="admin-button-square">
-        <BsThreeDots size={ICON_SIZE} aria-hidden="true" />
-      </DropdownTrigger>
-      <DropdownMenu aria-label={menuLabel}>
-        {has("underline") && (
-          <DropdownItem
-            itemKey="underline"
-            role="menuitemcheckbox"
-            aria-checked={isMarkActive(editor, "underline")}
-            onClick={() => toggleMark(editor, "underline")}
-          >
-            {translate("editor.underline")}
-          </DropdownItem>
-        )}
-        {has("strikethrough") && (
-          <DropdownItem
-            itemKey="strikethrough"
-            role="menuitemcheckbox"
-            aria-checked={isMarkActive(editor, "strikethrough")}
-            onClick={() => toggleMark(editor, "strikethrough")}
-          >
-            {translate("editor.strikethrough")}
-          </DropdownItem>
-        )}
-        {has("numberedList") && (
-          <DropdownItem
-            itemKey="numbered-list"
-            role="menuitemcheckbox"
-            aria-checked={isBlockActive(editor, "numbered-list")}
-            onClick={() => toggleBlock(editor, "numbered-list")}
-          >
-            {translate("editor.numberedList")}
-          </DropdownItem>
-        )}
-        {has("align") &&
-          alignments.map(({ value, label }) => (
-            <DropdownItem
-              key={value}
-              itemKey={`align-${value}`}
-              role="menuitemradio"
-              aria-checked={activeAlign === value}
-              onClick={() => setAlign(editor, value)}
-            >
-              {translate(`editor.${label}`)}
-            </DropdownItem>
-          ))}
-        {has("clearFormatting") && (
-          <DropdownItem
-            itemKey="clear-formatting"
-            onClick={() => clearInlineFormatting(editor)}
-          >
-            {translate("editor.clearFormatting")}
-          </DropdownItem>
-        )}
-      </DropdownMenu>
-    </Dropdown>
+    <>
+      {has("bold") && (
+        <SlateToolbarButton
+          title={translate("editor.bold")}
+          active={isMarkActive(editor, "bold")}
+          onClick={() => toggleMark(editor, "bold")}
+        >
+          <BsTypeBold size={ICON_SIZE} />
+        </SlateToolbarButton>
+      )}
+
+      {has("italic") && (
+        <SlateToolbarButton
+          title={translate("editor.italic")}
+          active={isMarkActive(editor, "italic")}
+          onClick={() => toggleMark(editor, "italic")}
+        >
+          <BsTypeItalic size={ICON_SIZE} />
+        </SlateToolbarButton>
+      )}
+
+      {has("link") && children}
+
+      {has("inlineCode") && (
+        <SlateToolbarButton
+          title={translate("editor.inlineCode")}
+          active={isMarkActive(editor, "code")}
+          onClick={() => toggleMark(editor, "code")}
+        >
+          <BsCodeSlash size={ICON_SIZE} />
+        </SlateToolbarButton>
+      )}
+    </>
+  );
+}
+
+/** Block structure, assets and the overflow menu. */
+function BlockTools({
+  tools,
+  assetActions,
+}: {
+  tools: readonly SlateToolName[];
+  assetActions: ToolbarProps["assetActions"];
+}) {
+  const translate = useTranslations();
+  const editor = useSlate();
+
+  const has = (tool: SlateToolName) => tools.includes(tool);
+  const overflowTools = OVERFLOW_SLATE_TOOLS.filter(has);
+
+  return (
+    <>
+      {has("bulletedList") && (
+        <SlateToolbarButton
+          title={translate("editor.bulletedList")}
+          active={isBlockActive(editor, "bulleted-list")}
+          onClick={() => toggleBlock(editor, "bulleted-list")}
+        >
+          <BsListUl size={ICON_SIZE} />
+        </SlateToolbarButton>
+      )}
+
+      {has("quote") && (
+        <SlateToolbarButton
+          title={translate("editor.quote")}
+          active={isBlockActive(editor, "blockquote")}
+          onClick={() => toggleBlock(editor, "blockquote")}
+        >
+          <BsQuote size={ICON_SIZE} />
+        </SlateToolbarButton>
+      )}
+
+      {has("image") && <SlateInsertFileAction />}
+      {assetActions}
+
+      {overflowTools.length > 0 && (
+        <>
+          <ToolbarDivider />
+          <OverflowFormatMenu tools={overflowTools} />
+        </>
+      )}
+    </>
   );
 }
 
@@ -205,10 +204,7 @@ export default function SlateToolbar({
 }: ToolbarProps) {
   const translate = useTranslations();
 
-  const editor = useSlate();
-
   const has = (tool: SlateToolName) => tools.includes(tool);
-  const overflowTools = OVERFLOW_SLATE_TOOLS.filter(has);
   const codeViewLabel = isCodeView
     ? translate("revisions.backToEditor")
     : "JSON code view";
@@ -219,71 +215,13 @@ export default function SlateToolbar({
         {has("blockType") && <BlockTypeSelect />}
         {has("blockType") && has("bold") && <ToolbarDivider />}
 
-        {has("bold") && (
-          <SlateToolbarButton
-            title={translate("editor.bold")}
-            active={isMarkActive(editor, "bold")}
-            onClick={() => toggleMark(editor, "bold")}
-          >
-            <BsTypeBold size={ICON_SIZE} />
-          </SlateToolbarButton>
-        )}
-
-        {has("italic") && (
-          <SlateToolbarButton
-            title={translate("editor.italic")}
-            active={isMarkActive(editor, "italic")}
-            onClick={() => toggleMark(editor, "italic")}
-          >
-            <BsTypeItalic size={ICON_SIZE} />
-          </SlateToolbarButton>
-        )}
-
-        {has("link") && children}
-
-        {has("inlineCode") && (
-          <SlateToolbarButton
-            title={translate("editor.inlineCode")}
-            active={isMarkActive(editor, "code")}
-            onClick={() => toggleMark(editor, "code")}
-          >
-            <BsCodeSlash size={ICON_SIZE} />
-          </SlateToolbarButton>
-        )}
+        <InlineTools tools={tools}>{children}</InlineTools>
 
         {(has("bulletedList") || has("quote") || has("image")) && (
           <ToolbarDivider />
         )}
 
-        {has("bulletedList") && (
-          <SlateToolbarButton
-            title={translate("editor.bulletedList")}
-            active={isBlockActive(editor, "bulleted-list")}
-            onClick={() => toggleBlock(editor, "bulleted-list")}
-          >
-            <BsListUl size={ICON_SIZE} />
-          </SlateToolbarButton>
-        )}
-
-        {has("quote") && (
-          <SlateToolbarButton
-            title={translate("editor.quote")}
-            active={isBlockActive(editor, "blockquote")}
-            onClick={() => toggleBlock(editor, "blockquote")}
-          >
-            <BsQuote size={ICON_SIZE} />
-          </SlateToolbarButton>
-        )}
-
-        {has("image") && <SlateInsertFileAction />}
-        {assetActions}
-
-        {overflowTools.length > 0 && (
-          <>
-            <ToolbarDivider />
-            <OverflowFormatMenu tools={overflowTools} />
-          </>
-        )}
+        <BlockTools tools={tools} assetActions={assetActions} />
       </div>
 
       <div className={styles.end}>
@@ -307,6 +245,7 @@ export default function SlateToolbar({
   );
 }
 
+/** Opens the media picker for the current selection and inserts the chosen asset there. */
 function SlateInsertFileAction() {
   const editor = useSlate();
   const text = useTranslations("media");
@@ -372,157 +311,5 @@ function SlateInsertFileAction() {
         />
       )}
     </>
-  );
-}
-
-export function SlateLinkActions() {
-  const translate = useTranslations();
-
-  const editor = useSlate();
-  const selection = useRef<RangeRef | null>(null);
-  const [url, setUrl] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState(false);
-  const href = Editor.marks(editor)?.href;
-  const canLink = Boolean(
-    editor.selection && (href || Range.isExpanded(editor.selection)),
-  );
-  const title = href
-    ? translate("editor.editLink")
-    : translate("editor.addLink");
-
-  const removeLabel = translate("editor.removeLink");
-
-  useEffect(
-    () => () => {
-      selection.current?.unref();
-    },
-    [],
-  );
-
-  function linkRange() {
-    const range = editor.selection;
-
-    if (!range || Range.isExpanded(range) || !href) {
-      return range;
-    }
-
-    return Editor.range(editor, range.anchor.path);
-  }
-
-  function close() {
-    const range = selection.current?.unref();
-    selection.current = null;
-    setUrl(null);
-
-    if (range) {
-      if (!editor.selection || !Range.equals(editor.selection, range)) {
-        Transforms.select(editor, range);
-      }
-
-      requestAnimationFrame(() => ReactEditor.focus(editor));
-    }
-  }
-
-  function open() {
-    const range = linkRange();
-
-    if (!range) {
-      return;
-    }
-
-    selection.current = Editor.rangeRef(editor, range);
-    setInvalid(false);
-    setUrl(href ?? "");
-  }
-
-  function apply() {
-    const result = PageDestinationSchema.safeParse(url?.trim());
-
-    if (!result.success) {
-      setInvalid(true);
-
-      return;
-    }
-
-    const range = selection.current?.current;
-
-    if (range && HistoryEditor.isHistoryEditor(editor)) {
-      Transforms.select(editor, range);
-      HistoryEditor.withNewBatch(editor, () => {
-        Editor.addMark(editor, "href", result.data);
-      });
-    }
-
-    close();
-  }
-
-  function remove() {
-    const range = linkRange();
-
-    if (range && HistoryEditor.isHistoryEditor(editor)) {
-      Transforms.select(editor, range);
-      HistoryEditor.withNewBatch(editor, () => {
-        Editor.removeMark(editor, "href");
-      });
-      ReactEditor.focus(editor);
-    }
-  }
-
-  return (
-    <div className="flex gap-1">
-      <AdminToggleButton
-        type="button"
-        size="sm"
-        variant="ghost"
-        title={title}
-        aria-label={title}
-        disabled={!canLink}
-        pressed={Boolean(href)}
-        icon={BsLink45Deg}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={open}
-      />
-      <AdminIconButton
-        type="button"
-        size="sm"
-        variant="ghost"
-        title={removeLabel}
-        icon={BsX}
-        aria-label={removeLabel}
-        disabled={!href}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={remove}
-      />
-      {url !== null && (
-        <MediaDialog title={title} onClose={close}>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              apply();
-            }}
-          >
-            <label className="grid gap-1">
-              {translate("editor.linkAddress")}
-              <input
-                className="input w-full"
-                value={url}
-                onChange={(event) => setUrl(event.target.value)}
-                aria-invalid={invalid}
-                maxLength={2048}
-              />
-            </label>
-            {invalid && (
-              <p role="alert">
-                {translate("editor.enterASiteRelativePathOrAn")}
-              </p>
-            )}
-            <AdminButton type="submit" className="mt-3">
-              {translate("editor.apply")}
-            </AdminButton>
-          </form>
-        </MediaDialog>
-      )}
-    </div>
   );
 }

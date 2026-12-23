@@ -1,5 +1,3 @@
-"use client";
-
 import { FaCheck, FaFileAlt, FaTag, FaTimes, FaTrashAlt } from "react-icons/fa";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
@@ -7,7 +5,9 @@ import { AdminButton } from "@/ui/primitives/Buttons";
 
 import styles from "./ListActionBar.module.css";
 
-export type ListStatusCounts = {
+import type { IconType } from "react-icons";
+
+type ListStatusCounts = {
   published: number;
   drafts: number;
   scheduled: number;
@@ -47,10 +47,66 @@ function StatusCount({
  * Left side of a list's sticky action row: item counts, or the selection
  * controls once rows are selected. The create action sits beside it.
  */
-export function ListActionBar({
+export function ListActionBar(props: ListActionBarProps) {
+  if (props.selectedCount === 0) {
+    return <ListCounts {...props} />;
+  }
+
+  return <ListSelectionBar {...props} />;
+}
+
+function ListCounts({
   total,
   counts,
   itemLabel,
+}: Pick<ListActionBarProps, "total" | "counts" | "itemLabel">) {
+  const translate = useTranslations();
+
+  return (
+    <p className={styles.counts}>
+      <strong>
+        {translate("content.itemCount", { count: total, label: itemLabel })}
+      </strong>
+      {counts && (
+        <>
+          <StatusCount
+            tone="published"
+            label={translate("content.countPublished", {
+              count: counts.published,
+            })}
+          />
+          <StatusCount
+            tone="draft"
+            label={
+              counts.drafts === 1
+                ? translate("content.countDraftOne")
+                : translate("content.countDrafts", { count: counts.drafts })
+            }
+          />
+          <StatusCount
+            tone="scheduled"
+            label={translate("content.countScheduled", {
+              count: counts.scheduled,
+            })}
+          />
+        </>
+      )}
+    </p>
+  );
+}
+
+type SelectionBarProps = Pick<
+  ListActionBarProps,
+  | "selectedCount"
+  | "onClearAction"
+  | "onPublishAction"
+  | "onDraftAction"
+  | "onAddTagAction"
+  | "onDeleteAction"
+  | "busy"
+>;
+
+function ListSelectionBar({
   selectedCount,
   onClearAction,
   onPublishAction,
@@ -58,42 +114,8 @@ export function ListActionBar({
   onAddTagAction,
   onDeleteAction,
   busy = false,
-}: ListActionBarProps) {
+}: SelectionBarProps) {
   const translate = useTranslations();
-
-  if (selectedCount === 0) {
-    return (
-      <p className={styles.counts}>
-        <strong>
-          {translate("content.itemCount", { count: total, label: itemLabel })}
-        </strong>
-        {counts && (
-          <>
-            <StatusCount
-              tone="published"
-              label={translate("content.countPublished", {
-                count: counts.published,
-              })}
-            />
-            <StatusCount
-              tone="draft"
-              label={
-                counts.drafts === 1
-                  ? translate("content.countDraftOne")
-                  : translate("content.countDrafts", { count: counts.drafts })
-              }
-            />
-            <StatusCount
-              tone="scheduled"
-              label={translate("content.countScheduled", {
-                count: counts.scheduled,
-              })}
-            />
-          </>
-        )}
-      </p>
-    );
-  }
 
   return (
     <div
@@ -104,54 +126,104 @@ export function ListActionBar({
       <p role="status" className={styles.selectedCount}>
         {translate("content.selectedCount", { count: selectedCount })}
       </p>
-      {onPublishAction && (
-        <AdminButton
-          type="button"
-          icon={FaCheck}
-          variant="outline"
-          disabled={busy}
-          onClick={onPublishAction}
-        >
-          {translate("content.bulkPublish")}
-        </AdminButton>
-      )}
-      {onDraftAction && (
-        <AdminButton
-          type="button"
-          icon={FaFileAlt}
-          variant="outline"
-          disabled={busy}
-          onClick={onDraftAction}
-        >
-          {translate("content.bulkDraft")}
-        </AdminButton>
-      )}
-      {onAddTagAction && (
-        <AdminButton
-          type="button"
-          icon={FaTag}
-          variant="outline"
-          disabled={busy}
-          onClick={onAddTagAction}
-        >
-          {translate("content.bulkAddTag")}
-        </AdminButton>
-      )}
-      {onDeleteAction && (
-        <AdminButton
-          type="button"
-          icon={FaTrashAlt}
-          variant="outline"
-          color="error"
-          disabled={busy}
-          onClick={onDeleteAction}
-        >
-          {translate("general.actions.delete")}
-        </AdminButton>
-      )}
+      <ListBulkActions
+        busy={busy}
+        onPublishAction={onPublishAction}
+        onDraftAction={onDraftAction}
+        onAddTagAction={onAddTagAction}
+        onDeleteAction={onDeleteAction}
+      />
       <AdminButton type="button" icon={FaTimes} onClick={onClearAction}>
         {translate("content.clearSelection")}
       </AdminButton>
     </div>
+  );
+}
+
+/** The bulk commands for the selection; each appears only when its handler is provided. */
+function ListBulkActions({
+  busy = false,
+  onPublishAction,
+  onDraftAction,
+  onAddTagAction,
+  onDeleteAction,
+}: Pick<
+  ListActionBarProps,
+  | "busy"
+  | "onPublishAction"
+  | "onDraftAction"
+  | "onAddTagAction"
+  | "onDeleteAction"
+>) {
+  const translate = useTranslations();
+
+  return (
+    <>
+      {onPublishAction && (
+        <BulkActionButton
+          icon={FaCheck}
+          busy={busy}
+          onClickAction={onPublishAction}
+        >
+          {translate("content.bulkPublish")}
+        </BulkActionButton>
+      )}
+      {onDraftAction && (
+        <BulkActionButton
+          icon={FaFileAlt}
+          busy={busy}
+          onClickAction={onDraftAction}
+        >
+          {translate("content.bulkDraft")}
+        </BulkActionButton>
+      )}
+      {onAddTagAction && (
+        <BulkActionButton
+          icon={FaTag}
+          busy={busy}
+          onClickAction={onAddTagAction}
+        >
+          {translate("content.bulkAddTag")}
+        </BulkActionButton>
+      )}
+      {onDeleteAction && (
+        <BulkActionButton
+          icon={FaTrashAlt}
+          busy={busy}
+          danger
+          onClickAction={onDeleteAction}
+        >
+          {translate("general.actions.delete")}
+        </BulkActionButton>
+      )}
+    </>
+  );
+}
+
+/** An outlined bulk command; all of them are disabled while a selection request is in flight. */
+function BulkActionButton({
+  icon,
+  busy,
+  danger = false,
+  onClickAction,
+  children,
+}: {
+  icon: IconType;
+  busy: boolean;
+  danger?: boolean;
+  onClickAction: () => void;
+  children: string;
+}) {
+  return (
+    <AdminButton
+      type="button"
+      icon={icon}
+      variant="outline"
+      color={danger ? "error" : undefined}
+      disabled={busy}
+      onClick={onClickAction}
+    >
+      {children}
+    </AdminButton>
   );
 }

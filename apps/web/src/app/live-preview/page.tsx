@@ -10,7 +10,9 @@ import { resolveWebsiteAppearance } from "@/lib/website-appearance";
 
 import { Preview } from "./Preview";
 
-export const metadata = { robots: { index: false, follow: false } };
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function PreviewPage() {
   const settings = await getPublicSiteSettings();

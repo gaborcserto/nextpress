@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, type ReactNode } from "react";
 
 import { useTranslations } from "@/lib/i18n/use-translations";

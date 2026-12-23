@@ -50,24 +50,7 @@ export type MediaVariantBackfillOptions = {
 export function parseMediaVariantBackfillArgs(
   args: readonly string[],
 ): MediaVariantBackfillOptions {
-  const parsed = args.map((argument) => {
-    const match = /^--([a-z-]+)=(.+)$/.exec(argument);
-
-    if (!match) {
-      throw new TypeError("Invalid media backfill argument");
-    }
-
-    const option = optionSchema.safeParse({
-      name: match[1],
-      value: match[2],
-    });
-
-    if (!option.success) {
-      throw new TypeError("Invalid media backfill option");
-    }
-
-    return option.data;
-  });
+  const parsed = args.map(parseOptionArgument);
   const names = parsed.map(({ name }) => name);
 
   if (
@@ -75,7 +58,7 @@ export function parseMediaVariantBackfillArgs(
     !names.includes("target-database") ||
     !names.includes("target-cluster")
   ) {
-    throw new TypeError("Explicit database and cluster confirmation required");
+    throw confirmationRequired();
   }
 
   const targetDatabase = parsed.find(({ name }) => name === "target-database");
@@ -85,7 +68,7 @@ export function parseMediaVariantBackfillArgs(
     targetDatabase?.name !== "target-database" ||
     targetCluster?.name !== "target-cluster"
   ) {
-    throw new TypeError("Explicit database and cluster confirmation required");
+    throw confirmationRequired();
   }
 
   const options: MediaVariantBackfillOptions = {
@@ -109,6 +92,29 @@ export function parseMediaVariantBackfillArgs(
   }
 
   return options;
+}
+
+function parseOptionArgument(argument: string) {
+  const match = /^--([a-z-]+)=(.+)$/.exec(argument);
+
+  if (!match) {
+    throw new TypeError("Invalid media backfill argument");
+  }
+
+  const option = optionSchema.safeParse({
+    name: match[1],
+    value: match[2],
+  });
+
+  if (!option.success) {
+    throw new TypeError("Invalid media backfill option");
+  }
+
+  return option.data;
+}
+
+function confirmationRequired() {
+  return new TypeError("Explicit database and cluster confirmation required");
 }
 
 export function encodeMediaVariantBackfillCursor(cursor: string | null) {

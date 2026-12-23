@@ -1,5 +1,3 @@
-"use client";
-
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminTimestamp } from "@/lib/settings/admin-date-time";
 

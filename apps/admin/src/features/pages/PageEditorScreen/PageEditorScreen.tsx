@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  EditorStatus,
+  editorStatusOf,
+} from "@/features/content/editor/EditorStatus";
 import { PrivateDraftBoundary } from "@/features/content/private-drafts/PrivateDraftBoundary";
 import {
   createTagAction,
@@ -7,10 +11,7 @@ import {
   loadTagOptionsAction,
   updateEntityTagsAction,
 } from "@/features/taxonomy/tag.client";
-import { ApiRequestError } from "@/lib/api/client";
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { Alert } from "@/ui/primitives";
-import { AdminPageLayout } from "@/ui/shell/AdminPageLayout";
 
 import { usePageEditor } from "./PageEditorScreen.hooks";
 import { PageForm } from "../PageForm";
@@ -44,33 +45,20 @@ function LegacyPageEditorScreen({ id }: PageEditorScreenProps) {
     isEdit ? "general.actions.save" : "general.actions.create",
   );
 
-  if (error && !(error instanceof ApiRequestError && error.status === 404)) {
-    return (
-      <AdminPageLayout title={title} description={subtitle}>
-        <Alert status="error" message={translate("pages.loadError")} />
-      </AdminPageLayout>
-    );
-  }
+  const status = editorStatusOf({
+    error,
+    isEdit,
+    isLoading,
+    missing: notFound || !item,
+    messages: {
+      error: translate("pages.loadError"),
+      loading: translate("pages.loading"),
+      notFound: translate("pages.notFound"),
+    },
+  });
 
-  if (isEdit && isLoading) {
-    return (
-      <AdminPageLayout title={title} description={subtitle}>
-        <div className="flex items-center gap-2" role="status">
-          <span className="admin-spinner" aria-hidden="true" />
-          <span>{translate("pages.loading")}</span>
-        </div>
-      </AdminPageLayout>
-    );
-  }
-
-  if (isEdit && (notFound || !item)) {
-    return (
-      <AdminPageLayout title={title} description={subtitle}>
-        <div className="py-10 text-center text-(--text-muted)">
-          {translate("pages.notFound")}
-        </div>
-      </AdminPageLayout>
-    );
+  if (status) {
+    return <EditorStatus {...status} title={title} subtitle={subtitle} />;
   }
 
   if (!item) {

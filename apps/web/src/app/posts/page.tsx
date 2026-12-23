@@ -13,7 +13,11 @@ import { getPublicSiteSettings } from "@/lib/settings/public-site-settings.serve
 import { contentMetadata } from "@/lib/settings/seo";
 import { resolveWebsiteAppearance } from "@/lib/website-appearance";
 
-export async function generateMetadata({ searchParams }: PostsPageProps) {
+import type { Metadata } from "next";
+
+export async function generateMetadata({
+  searchParams,
+}: PostsPageProps): Promise<Metadata> {
   const [query, settings, locale] = await Promise.all([
     searchParams,
     getPublicSiteSettings(),

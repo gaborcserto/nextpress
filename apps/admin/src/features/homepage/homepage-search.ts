@@ -7,7 +7,7 @@ import { jsonFetcher } from "@/lib/api";
 
 import type { z } from "zod";
 
-import type { SelectorOption } from "./HomepageSelector/HomepageSelector";
+import type { SelectorOption } from "./HomepageSelector/selector-model";
 
 const TaxonomyOptionsSchema = TaxonomyListSchema.pick({ items: true });
 

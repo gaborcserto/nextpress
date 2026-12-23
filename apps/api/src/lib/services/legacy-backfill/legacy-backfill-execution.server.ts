@@ -100,6 +100,29 @@ export async function inspectLegacyExecution(db: PrismaClient, input: unknown) {
   );
 }
 
+/** A transaction the database asks to retry is attempted again, with a fresh ownership renewal, up to three attempts. */
+async function persistWithRetry(
+  db: PrismaClient,
+  ownership: BackfillOwnership,
+  pageId: string,
+): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await persistFencedLegacyPage(db, pageId, ownership);
+    } catch (error) {
+      if (
+        !(error instanceof BackfillConflictError) ||
+        error.code !== "BACKFILL_TRANSACTION_RETRY_REQUIRED" ||
+        attempt === 2
+      ) {
+        throw error;
+      }
+
+      await renewBackfillOwnership(db, ownership);
+    }
+  }
+}
+
 /** Does not release the fence: partial runs and failures must retain the global freeze. */
 export async function executeLegacyBatches(
   db: PrismaClient,
@@ -120,24 +143,7 @@ export async function executeLegacyBatches(
 
   for (const record of selected) {
     await renewBackfillOwnership(db, ownership);
-    let state: string | undefined;
-
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        state = await persistFencedLegacyPage(db, record.pageId, ownership);
-        break;
-      } catch (error) {
-        if (
-          !(error instanceof BackfillConflictError) ||
-          error.code !== "BACKFILL_TRANSACTION_RETRY_REQUIRED" ||
-          attempt === 2
-        ) {
-          throw error;
-        }
-
-        await renewBackfillOwnership(db, ownership);
-      }
-    }
+    const state = await persistWithRetry(db, ownership, record.pageId);
 
     results.push({ pageId: record.pageId, state });
   }

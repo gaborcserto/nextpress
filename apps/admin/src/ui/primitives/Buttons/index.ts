@@ -7,9 +7,4 @@ export {
   LinkIconButton,
 } from "./Buttons";
 
-export type {
-  AdminAsyncButtonProps,
-  AdminButtonProps,
-  AdminIconButtonProps,
-  AdminToggleButtonProps,
-} from "./Buttons.types";
+export type { AdminAsyncButtonProps } from "./Buttons.types";

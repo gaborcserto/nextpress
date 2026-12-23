@@ -1,9 +1,7 @@
-"use client";
-
 import { useId } from "react";
 import { FiCheck } from "react-icons/fi";
 
-export type AccentSwatchOption = {
+type AccentSwatchOption = {
   id: string;
   label: string;
   color: string;

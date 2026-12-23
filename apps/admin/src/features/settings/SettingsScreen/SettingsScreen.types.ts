@@ -1,6 +1,8 @@
 import type { SiteDateTime } from "@nextpress/shared/site-date-time";
 import type { Dispatch, SetStateAction } from "react";
 
+import type { useTranslations } from "@/lib/i18n/use-translations";
+
 import type {
   ProviderCredentialUpdates,
   SettingsFormValues,
@@ -8,8 +10,6 @@ import type {
 
 export type {
   ProviderCredentialUpdates,
-  SettingsApiPayload,
-  SettingsApiResponse,
   SettingsFormValues,
 } from "../admin-settings";
 
@@ -29,3 +29,6 @@ export type SettingsScreenState = {
     appearance?: import("@nextpress/shared").Appearance,
   ) => Promise<boolean>;
 };
+
+// The "settings" namespace translator shared by every settings section.
+export type SettingsText = ReturnType<typeof useTranslations<"settings">>;

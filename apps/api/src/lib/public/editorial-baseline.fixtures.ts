@@ -52,25 +52,55 @@ export async function publicBaseline(
 }
 
 export const baselineInstant = "2026-01-01T00:00:00.000Z";
+const editorialScenarios = [
+  "draft",
+  "past",
+  "null-date",
+  "future",
+  "unpublished",
+  "private-revision",
+] as const;
+
+type EditorialType = "POST" | "PAGE";
+type EditorialScenario = (typeof editorialScenarios)[number];
+
 export const editorialFixtures = (["POST", "PAGE"] as const).flatMap((type) =>
-  (
-    [
-      "draft",
-      "past",
-      "null-date",
-      "future",
-      "unpublished",
-      "private-revision",
-    ] as const
-  ).map((scenario) => ({
-    id: `baseline-${type.toLowerCase()}-${scenario}`,
+  editorialScenarios.map((scenario) => editorialRecord(type, scenario)),
+);
+
+function editorialRecord(type: EditorialType, scenario: EditorialScenario) {
+  return {
+    ...editorialIdentity(type, scenario),
+    ...editorialAssociations(),
+    ...editorialCounters(),
+    revisions: ["a", "b"].map((id) => ({
+      id,
+      title: "Newer private title",
+      slug: "private-slug",
+      content: "Private body",
+      excerpt: null,
+      layout: "STANDARD",
+      pageDocument: null,
+      authorId: null,
+      workingVersion: 1,
+      createdAt: "2025-12-31T23:59:59.999Z",
+    })),
+  };
+}
+
+/** Identity, publication state and menu and layout fields of one baseline story. */
+function editorialIdentity(type: EditorialType, scenario: EditorialScenario) {
+  const slug = `baseline-${type.toLowerCase()}-${scenario}`;
+
+  return {
+    id: slug,
     type,
     scenario,
     status:
       scenario === "draft" || scenario === "unpublished"
         ? "DRAFT"
         : "PUBLISHED",
-    slug: `baseline-${type.toLowerCase()}-${scenario}`,
+    slug,
     title: `Baseline ${type} ${scenario}`,
     content: "Legacy literal <script>alert('literal')</script>",
     excerpt: "Legacy excerpt",
@@ -94,6 +124,12 @@ export const editorialFixtures = (["POST", "PAGE"] as const).flatMap((type) =>
     eventLocation: "Budapest",
     registrationUrl: "https://example.invalid/register",
     redirectTo: "/preserved",
+  };
+}
+
+/** Cover, gallery and taxonomy relations, as the persistence layer loads them. */
+function editorialAssociations() {
+  return {
     cover: {
       id: "baseline-cover",
       mime: "image/png",
@@ -125,6 +161,11 @@ export const editorialFixtures = (["POST", "PAGE"] as const).flatMap((type) =>
         },
       },
     ],
+  };
+}
+
+function editorialCounters() {
+  return {
     author: null,
     authorId: null,
     coverId: "baseline-cover",
@@ -135,20 +176,8 @@ export const editorialFixtures = (["POST", "PAGE"] as const).flatMap((type) =>
     lastViewedAt: null,
     createdAt: "2025-01-01T00:00:00.000Z",
     updatedAt: "2025-12-31T00:00:00.000Z",
-    revisions: ["a", "b"].map((id) => ({
-      id,
-      title: "Newer private title",
-      slug: "private-slug",
-      content: "Private body",
-      excerpt: null,
-      layout: "STANDARD",
-      pageDocument: null,
-      authorId: null,
-      workingVersion: 1,
-      createdAt: "2025-12-31T23:59:59.999Z",
-    })),
-  })),
-);
+  };
+}
 
 export const historicalDocuments = {
   supported: {
@@ -164,10 +193,3 @@ export const historicalDocuments = {
   },
   unsupported: { version: 999, blocks: [], future: { media: "unknown" } },
 };
-
-export const budapestInstants = [
-  "2026-03-29T01:59:59+01:00",
-  "2026-03-29T03:00:00+02:00",
-  "2026-10-25T02:30:00+02:00",
-  "2026-10-25T02:30:00+01:00",
-];

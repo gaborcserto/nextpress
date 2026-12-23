@@ -1,11 +1,17 @@
-"use client";
-
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { IoCheckmarkOutline } from "react-icons/io5";
 
 import styles from "./PreferenceChoice.module.css";
 
-import type { FocusEvent, KeyboardEvent, ReactNode } from "react";
 import type { IconType } from "react-icons";
 
 type PreferenceOption = {
@@ -15,25 +21,185 @@ type PreferenceOption = {
   icon?: IconType;
 };
 
+type PreferenceChoiceProps = {
+  label: string;
+  value: string;
+  options: PreferenceOption[];
+  icon: ReactNode;
+  onChange: (value: string) => void;
+};
+
 export function PreferenceChoice({
   label,
   value,
   options,
   icon,
   onChange,
-}: {
-  label: string;
-  value: string;
-  options: PreferenceOption[];
-  icon: ReactNode;
-  onChange: (value: string) => void;
-}) {
+}: PreferenceChoiceProps) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
 
+  useDesktopMenuDismissal({ open, container, menu, trigger, setOpen });
+  const keys = useMenuKeyboard({ open, menu, trigger, setOpen });
+
+  function selectOption(nextValue: string) {
+    setOpen(false);
+    trigger.current?.focus();
+    onChange(nextValue);
+  }
+
+  return (
+    <div className={styles.desktop} ref={container} onBlur={keys.handleBlur}>
+      <button
+        ref={trigger}
+        type="button"
+        className={styles.trigger}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        onKeyDown={keys.handleTriggerKeyDown}
+      >
+        {icon}
+      </button>
+      {/* Keep the closed menu in SSR and hydration; CSS and inert handle its exit. */}
+      <div
+        ref={menu}
+        id={id}
+        role="menu"
+        aria-label={label}
+        className={styles.menu}
+        data-open={open}
+        aria-hidden={!open}
+        inert={!open}
+        onKeyDown={keys.handleMenuKeyDown}
+      >
+        <PreferenceMenuItems
+          options={options}
+          value={value}
+          onSelectAction={selectOption}
+        />
+      </div>
+    </div>
+  );
+}
+
+function PreferenceMenuItems({
+  options,
+  value,
+  onSelectAction,
+}: {
+  options: PreferenceOption[];
+  value: string;
+  onSelectAction: (value: string) => void;
+}) {
+  return options.map(
+    ({ value: optionValue, label: optionLabel, lang, icon: Icon }) => (
+      <button
+        key={optionValue}
+        type="button"
+        className={styles.menuItem}
+        role="menuitemradio"
+        aria-checked={value === optionValue}
+        tabIndex={-1}
+        lang={lang}
+        onClick={() => onSelectAction(optionValue)}
+      >
+        {Icon && <Icon aria-hidden="true" />}
+        <span>{optionLabel}</span>
+        <IoCheckmarkOutline
+          className={styles.check}
+          data-selected={value === optionValue}
+          aria-hidden="true"
+        />
+      </button>
+    ),
+  );
+}
+
+/**
+ * Keyboard handling for the trigger and the open menu: Escape closes and returns focus to the trigger;
+ * arrows open the menu or move between items, Home and End jump to the ends.
+ */
+function useMenuKeyboard({
+  open,
+  menu,
+  trigger,
+  setOpen,
+}: {
+  open: boolean;
+  menu: RefObject<HTMLDivElement | null>;
+  trigger: RefObject<HTMLButtonElement | null>;
+  setOpen: (open: boolean) => void;
+}) {
+  function closeToTrigger(event: KeyboardEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    setOpen(false);
+    trigger.current?.focus();
+  }
+
+  function handleTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === "Escape" && open) {
+      closeToTrigger(event);
+    }
+
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setOpen(true);
+    }
+  }
+
+  function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      closeToTrigger(event);
+
+      return;
+    }
+
+    const items = Array.from(
+      menu.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
+    );
+    const index = items.findIndex((item) => item === document.activeElement);
+    const next = nextMenuItemIndex(event.key, index, items.length);
+
+    if (next !== null) {
+      event.preventDefault();
+      items[next]?.focus();
+    }
+  }
+
+  // Focus leaving the control closes the menu; focus moving inside it keeps it open.
+  function handleBlur(event: FocusEvent<HTMLDivElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget)) {
+      setOpen(false);
+    }
+  }
+
+  return { handleTriggerKeyDown, handleMenuKeyDown, handleBlur };
+}
+
+/**
+ * While the menu is open, focus moves to the checked item. A pointer outside the control or a
+ * widening to the desktop breakpoint closes it; an outside pointer also returns focus to the trigger.
+ */
+function useDesktopMenuDismissal({
+  open,
+  container,
+  menu,
+  trigger,
+  setOpen,
+}: {
+  open: boolean;
+  container: RefObject<HTMLDivElement | null>;
+  menu: RefObject<HTMLDivElement | null>;
+  trigger: RefObject<HTMLButtonElement | null>;
+  setOpen: (open: boolean) => void;
+}) {
   useEffect(() => {
     if (!open) {
       return;
@@ -63,116 +229,25 @@ export function PreferenceChoice({
       document.removeEventListener("pointerdown", dismiss);
       breakpoint.removeEventListener("change", closeOnResize);
     };
-  }, [open]);
+  }, [open, container, menu, trigger, setOpen]);
+}
 
-  function selectOption(nextValue: string) {
-    setOpen(false);
-    trigger.current?.focus();
-    onChange(nextValue);
+/** Arrow keys wrap through the items; Home and End jump to the ends. */
+function nextMenuItemIndex(
+  key: string,
+  index: number,
+  count: number,
+): number | null {
+  switch (key) {
+    case "ArrowUp":
+      return (index - 1 + count) % count;
+    case "ArrowDown":
+      return (index + 1) % count;
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
   }
-
-  function handleBlur(event: FocusEvent<HTMLDivElement>) {
-    if (!event.currentTarget.contains(event.relatedTarget)) {
-      setOpen(false);
-    }
-  }
-
-  function handleTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key === "Escape" && open) {
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      trigger.current?.focus();
-    }
-
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      setOpen(true);
-    }
-  }
-
-  function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const items = Array.from(
-      menu.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
-    );
-    const index = items.findIndex((item) => item === document.activeElement);
-
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      trigger.current?.focus();
-    } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
-      event.preventDefault();
-      let next =
-        event.key === "ArrowUp"
-          ? (index - 1 + items.length) % items.length
-          : (index + 1) % items.length;
-
-      if (event.key === "Home") {
-        next = 0;
-      }
-
-      if (event.key === "End") {
-        next = items.length - 1;
-      }
-
-      items[next]?.focus();
-    }
-  }
-
-  return (
-    <>
-      <div className={styles.desktop} ref={container} onBlur={handleBlur}>
-        <button
-          ref={trigger}
-          type="button"
-          className={styles.trigger}
-          aria-label={label}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => setOpen(!open)}
-          onKeyDown={handleTriggerKeyDown}
-        >
-          {icon}
-        </button>
-        {/* Keep the closed menu in SSR and hydration; CSS and inert handle its exit. */}
-        <div
-          ref={menu}
-          id={id}
-          role="menu"
-          aria-label={label}
-          className={styles.menu}
-          data-open={open}
-          aria-hidden={!open}
-          inert={!open}
-          onKeyDown={handleMenuKeyDown}
-        >
-          {options.map(
-            ({ value: optionValue, label: optionLabel, lang, icon: Icon }) => (
-              <button
-                key={optionValue}
-                type="button"
-                className={styles.menuItem}
-                role="menuitemradio"
-                aria-checked={value === optionValue}
-                tabIndex={-1}
-                lang={lang}
-                onClick={() => selectOption(optionValue)}
-              >
-                {Icon && <Icon aria-hidden="true" />}
-                <span>{optionLabel}</span>
-                <IoCheckmarkOutline
-                  className={styles.check}
-                  data-selected={value === optionValue}
-                  aria-hidden="true"
-                />
-              </button>
-            ),
-          )}
-        </div>
-      </div>
-    </>
-  );
 }

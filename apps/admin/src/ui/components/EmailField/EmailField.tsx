@@ -1,12 +1,10 @@
-"use client";
-
 import { Input } from "@/ui/primitives";
 
 import type { ChangeEvent } from "react";
 
 import type { EmailFieldProps } from "./EmailField.types";
 
-export function EmailField({
+function EmailField({
   id,
   value,
   onChangeAction,

@@ -1,1 +1,1 @@
-export { PageDocument, PAGE_RENDERER_CAPABILITIES } from "./PageDocument";
+export { PageDocument } from "./PageDocument";

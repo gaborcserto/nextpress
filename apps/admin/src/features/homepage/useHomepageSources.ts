@@ -1,5 +1,3 @@
-"use client";
-
 import { useMemo, useState } from "react";
 
 import { useFormatter } from "@/lib/i18n/use-translations";
@@ -12,7 +10,7 @@ import {
 
 import type { AdminHomepageSettings } from "@nextpress/shared/homepage-settings";
 
-import type { SelectorOption } from "./HomepageSelector/HomepageSelector";
+import type { SelectorOption } from "./HomepageSelector/selector-model";
 
 export type HomepageReferences = AdminHomepageSettings["references"];
 
@@ -23,27 +21,13 @@ export type HomepageReferences = AdminHomepageSettings["references"];
  */
 export function useHomepageSources(references: HomepageReferences) {
   const { date } = useFormatter();
-  const [pickedStories, setPickedStories] = useState<
-    Record<string, SelectorOption>
-  >({});
+  const { pickedStories, remember } = usePickedStories();
 
-  const storyLabels = useMemo<SelectorOption[]>(() => {
-    const saved = references.posts.map((post) => ({
-      id: post.id,
-      label: post.title,
-      contentType: post.contentType,
-      cover: post.cover,
-      available: post.available,
-    }));
-    const savedIds = new Set(saved.map((option) => option.id));
-
-    return [
-      ...saved,
-      ...Object.values(pickedStories).filter(
-        (option) => !savedIds.has(option.id),
-      ),
-    ];
-  }, [references.posts, pickedStories]);
+  const storyLabels = useMemo<SelectorOption[]>(
+    () =>
+      withPickedStories(references.posts.map(savedStoryOption), pickedStories),
+    [references.posts, pickedStories],
+  );
 
   const categoryLabels = useMemo<SelectorOption[]>(
     () =>
@@ -59,18 +43,6 @@ export function useHomepageSources(references: HomepageReferences) {
     ({ contentType }) =>
       contentType !== "STANDARD" && contentType !== "GALLERY",
   );
-
-  function remember(options: SelectorOption[]) {
-    setPickedStories((current) => {
-      const next = { ...current };
-
-      for (const option of options) {
-        next[option.id] = option;
-      }
-
-      return next;
-    });
-  }
 
   async function storySearch(query: string, signal: AbortSignal) {
     const options = await searchPublishedStories(query, signal, (day) =>
@@ -102,4 +74,50 @@ export function useHomepageSources(references: HomepageReferences) {
   };
 }
 
+/** Stories picked from search, kept so their titles stay visible before the page is saved. */
+function usePickedStories() {
+  const [pickedStories, setPickedStories] = useState<
+    Record<string, SelectorOption>
+  >({});
+
+  function remember(options: SelectorOption[]) {
+    setPickedStories((current) => {
+      const next = { ...current };
+
+      for (const option of options) {
+        next[option.id] = option;
+      }
+
+      return next;
+    });
+  }
+
+  return { pickedStories, remember };
+}
+
 export type HomepageSources = ReturnType<typeof useHomepageSources>;
+
+function savedStoryOption(
+  post: HomepageReferences["posts"][number],
+): SelectorOption {
+  return {
+    id: post.id,
+    label: post.title,
+    contentType: post.contentType,
+    cover: post.cover,
+    available: post.available,
+  };
+}
+
+/** Saved stories first, then any picked from search that the saved references do not yet include. */
+function withPickedStories(
+  saved: SelectorOption[],
+  picked: Record<string, SelectorOption>,
+): SelectorOption[] {
+  const savedIds = new Set(saved.map((option) => option.id));
+
+  return [
+    ...saved,
+    ...Object.values(picked).filter((option) => !savedIds.has(option.id)),
+  ];
+}

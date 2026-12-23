@@ -1,5 +1,3 @@
-"use client";
-
 import { readPageDocument } from "@nextpress/shared/page-document";
 
 import { parsePublicRichContent } from "@/lib/content/rich-content";

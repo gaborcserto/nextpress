@@ -171,13 +171,13 @@ describe.skipIf(!url)("derivative lifecycle with disposable PostgreSQL", () => {
       await db.mediaVariantLease.findUnique({ where: { mediaId: id } }),
     ).toBeNull();
     expect(
-      await registerVariantAttemptFile(
-        id,
-        key,
-        "image/png",
-        lease.token,
-        "after-delete",
-      ),
+      await registerVariantAttemptFile({
+        mediaId: id,
+        sourceKey: key,
+        mime: "image/png",
+        token: lease.token,
+        key: "after-delete",
+      }),
     ).toBe(false);
     await expect(mediaStorage.read(key)).rejects.toMatchObject({
       code: "ENOENT",
@@ -217,13 +217,13 @@ describe.skipIf(!url)("derivative lifecycle with disposable PostgreSQL", () => {
       );
       expect(contender.rowCount).toBe(0);
       expect(
-        await registerVariantAttemptFile(
-          id,
-          key,
-          "image/png",
-          first.token,
-          "attempt-file",
-        ),
+        await registerVariantAttemptFile({
+          mediaId: id,
+          sourceKey: key,
+          mime: "image/png",
+          token: first.token,
+          key: "attempt-file",
+        }),
       ).toBe(true);
       await client.query(
         `UPDATE "MediaVariantLease" SET "expiresAt" = timezone('UTC', clock_timestamp()) - interval '1 second' WHERE "mediaId"=$1`,
@@ -240,13 +240,13 @@ describe.skipIf(!url)("derivative lifecycle with disposable PostgreSQL", () => {
         await db.$transaction((tx) => lockVariantLease(tx, id, first.token)),
       ).toBe(false);
       expect(
-        await registerVariantAttemptFile(
-          id,
-          key,
-          "image/png",
-          first.token,
-          "stale-file",
-        ),
+        await registerVariantAttemptFile({
+          mediaId: id,
+          sourceKey: key,
+          mime: "image/png",
+          token: first.token,
+          key: "stale-file",
+        }),
       ).toBe(false);
       await releaseVariantLease(id, first.token);
       expect(

@@ -13,20 +13,7 @@ export function PostTaxonomies({
 }: {
   taxonomies: PublicPostSummary["taxonomies"];
 }) {
-  const assignments = [
-    ...new Map(
-      taxonomies
-        .filter(
-          (item) =>
-            item.name.trim() &&
-            PublicTaxonomyParamsSchema.safeParse({
-              type: item.type,
-              slug: item.slug,
-            }).success,
-        )
-        .map((item) => [`${item.type}:${item.slug}`, item]),
-    ).values(),
-  ].sort((left, right) => left.slug.localeCompare(right.slug, "en"));
+  const assignments = taxonomyAssignments(taxonomies);
 
   if (assignments.length === 0) {
     return null;
@@ -71,4 +58,22 @@ export function PostTaxonomies({
       })}
     </dl>
   );
+}
+
+// One entry per taxonomy, ordered by slug; entries that cannot be linked or have no name are dropped.
+function taxonomyAssignments(taxonomies: PublicPostSummary["taxonomies"]) {
+  return [
+    ...new Map(
+      taxonomies
+        .filter(
+          (item) =>
+            item.name.trim() &&
+            PublicTaxonomyParamsSchema.safeParse({
+              type: item.type,
+              slug: item.slug,
+            }).success,
+        )
+        .map((item) => [`${item.type}:${item.slug}`, item]),
+    ).values(),
+  ].sort((left, right) => left.slug.localeCompare(right.slug, "en"));
 }
