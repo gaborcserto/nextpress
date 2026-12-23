@@ -23,6 +23,7 @@
     "./editorial-contracts": "./src/editorial/editorial-contracts.ts",
     "./working-aggregate": "./src/editorial/working-aggregate.ts",
     "./request-correlation": "./src/request-correlation.ts",
+    "./root-environment": "./src/root-environment.ts",
     "./server-logging": "./src/server-logging.ts",
     "./service-unavailable": "./src/service-unavailable.ts",
     "./i18n": "./src/i18n.ts",

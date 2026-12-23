@@ -1,3 +1,4 @@
+import { loadRootEnvironment } from "@nextpress/shared/root-environment";
 import path from "path";
 
 import {
@@ -8,6 +9,17 @@ import {
 import type { NextConfig } from "next";
 
 const monorepoRoot = path.resolve(__dirname, "..", "..");
+
+// Web reads only these variables. Database and authentication secrets stay out of its process.
+loadRootEnvironment({
+  root: monorepoRoot,
+  scope: [
+    "SITE_URL",
+    "API_INTERNAL_ORIGIN",
+    "PREVIEW_ADMIN_ORIGIN",
+    "NEXTPRESS_REQUEST_CORRELATION_SECRET",
+  ],
+});
 const nextConfig: NextConfig = {
   agentRules: false,
   distDir: process.env.NEXTPRESS_E2E === "1" ? ".next-e2e" : ".next",

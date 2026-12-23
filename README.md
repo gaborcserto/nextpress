@@ -80,16 +80,13 @@ cd nextpress
 npm ci
 ```
 
-Copy the root and application environment templates to `.env` files:
+Copy the environment template to a single local `.env` file at the repository root:
 
 ```sh
 cp .env.example .env
-cp apps/api/.env.example apps/api/.env
-cp apps/admin/.env.example apps/admin/.env
-cp apps/web/.env.example apps/web/.env
 ```
 
-Set `POSTGRES_VOLUME_NAME` in the root `.env` to the local volume name below. In `apps/api/.env`, set a unique `BETTER_AUTH_SECRET` of at least 32 characters, `ADMIN_EMAIL`, and an `ADMIN_PASSWORD` of at least 15 characters. Keep real `.env` files and secrets out of Git. Do not replace existing environment files or point setup commands at a database containing data you need to preserve.
+Set `POSTGRES_VOLUME_NAME` to the local volume name below, a unique `BETTER_AUTH_SECRET` of at least 32 characters, `ADMIN_EMAIL`, and an `ADMIN_PASSWORD` of at least 15 characters. Keep `.env` and secrets out of Git. Do not replace an existing `.env` or point setup commands at a database containing data you need to preserve. The [Development guide](docs/development.md#environment-files) lists every variable and which application reads it.
 
 For a fresh local database, create its volume and start PostgreSQL:
 

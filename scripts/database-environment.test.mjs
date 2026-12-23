@@ -15,7 +15,9 @@ const editorial =
 const compose = "postgresql://fixture:fixture_secret@127.0.0.1:5432/cms";
 const isolated =
   "postgresql://fixture:fixture_secret@127.0.0.1:54123/nextpress_dev_verify_fixture";
+const migrator = editorial.replace("fixture", "nextpress_dev_migrator");
 
+// The fixture mirrors the repository layout: one root .env and packages/db/.env.migrator.
 function fixture(t) {
   const temporary = mkdtempDisposableSync(
     join(root, "node_modules", ".nextpress-db-config-"),
@@ -33,12 +35,20 @@ function fixture(t) {
     copyFileSync(join(root, file), destination);
   }
 
-  const api = join(temporary.path, "apps/api");
   const db = join(temporary.path, "packages/db");
-  mkdirSync(api, { recursive: true });
-  writeFileSync(join(db, ".env"), `DATABASE_URL=${compose}\n`);
 
-  return { api, db };
+  return { root: temporary.path, db };
+}
+
+function writeRootEnvironment(fixturePaths, content) {
+  writeFileSync(join(fixturePaths.root, ".env"), content);
+}
+
+function writeMigrationEnvironment(fixturePaths, url) {
+  writeFileSync(
+    join(fixturePaths.db, ".env.migrator"),
+    `MIGRATION_DATABASE_URL=${url}\n`,
+  );
 }
 
 function runTsx(cwd, args, overrides = {}) {
@@ -78,30 +88,12 @@ function prismaConfig(db, overrides) {
   );
 }
 
-test("Prisma config follows the API development dotenv order and expansion", (t) => {
-  const { api, db } = fixture(t);
-  writeFileSync(join(api, ".env"), `DATABASE_URL=${compose}\n`);
-  writeFileSync(
-    join(db, ".env.migrator"),
-    `MIGRATION_DATABASE_URL=${editorial.replace("fixture", "nextpress_dev_migrator")}\n`,
-  );
-  writeFileSync(
-    join(api, ".env.development.local"),
-    `EDITORIAL_NAME=nextpress_dev_editorial\nDATABASE_URL=${editorial.replace("nextpress_dev_editorial", "$EDITORIAL_NAME")}\n`,
-  );
+test("Prisma config reads the root environment and the separate migration credential", (t) => {
+  const paths = fixture(t);
+  writeRootEnvironment(paths, `DATABASE_URL=${editorial}\n`);
+  writeMigrationEnvironment(paths, migrator);
 
-  const next = runTsx(api, [
-    "--eval",
-    `
-    require("@next/env").loadEnvConfig(process.cwd(), true);
-    const { target } = require("../../packages/db/src/database-config.ts").resolveDatabase(process.env);
-    console.log(target.database);
-  `,
-  ]);
-  assert.equal(next.status, 0, next.stderr);
-  assert.equal(next.stdout.trim(), "nextpress_dev_editorial");
-
-  const prisma = prismaConfig(db);
+  const prisma = prismaConfig(paths.db);
   assert.equal(prisma.status, 0, prisma.stderr);
   assert.equal(
     prisma.stdout.trim(),
@@ -109,59 +101,54 @@ test("Prisma config follows the API development dotenv order and expansion", (t)
   );
 });
 
-test("isolated and production process URLs take precedence over local files", (t) => {
-  const { api, db } = fixture(t);
-  writeFileSync(join(api, ".env"), `DATABASE_URL=${editorial}\n`);
-  writeFileSync(
-    join(db, ".env.migrator"),
-    `MIGRATION_DATABASE_URL=${editorial.replace("fixture", "nextpress_dev_migrator")}\n`,
+test("the runtime target never receives the migration credential", (t) => {
+  const paths = fixture(t);
+  writeRootEnvironment(paths, `DATABASE_URL=${compose}\n`);
+  writeMigrationEnvironment(paths, migrator);
+
+  const runtime = runTsx(paths.db, ["prisma/target.ts"]);
+  assert.equal(runtime.status, 0, runtime.stderr);
+  assert.match(
+    runtime.stdout,
+    /Runtime database target: 127\.0\.0\.1:5432\/cms/,
   );
+  assert.doesNotMatch(
+    runtime.stdout + runtime.stderr,
+    /nextpress_dev_migrator/,
+  );
+  assert.doesNotMatch(runtime.stdout + runtime.stderr, /fixture_secret/);
+});
+
+test("isolated and production process URLs take precedence over local files", (t) => {
+  const paths = fixture(t);
+  writeRootEnvironment(paths, `DATABASE_URL=${editorial}\n`);
+  writeMigrationEnvironment(paths, migrator);
 
   for (const NODE_ENV of ["development", "production"]) {
-    const result = prismaConfig(db, { DATABASE_URL: isolated, NODE_ENV });
+    const result = prismaConfig(paths.db, { DATABASE_URL: isolated, NODE_ENV });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /:54123\/nextpress_dev_verify_fixture/);
     assert.doesNotMatch(result.stdout + result.stderr, /fixture_secret/);
   }
 });
 
-test("an explicit production phase selects the API production file", (t) => {
-  const { api, db } = fixture(t);
-  writeFileSync(
-    join(api, ".env.development.local"),
-    `DATABASE_URL=${editorial}\n`,
-  );
-  writeFileSync(
-    join(api, ".env.production.local"),
-    `DATABASE_URL=${isolated}\n`,
-  );
-  writeFileSync(
-    join(db, ".env.migrator"),
-    `MIGRATION_DATABASE_URL=${editorial.replace("fixture", "nextpress_dev_migrator")}\n`,
-  );
-
-  const result = prismaConfig(db, { NODE_ENV: "production" });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /:54123\/nextpress_dev_verify_fixture/);
-});
-
 test("local editorial migrations reject the API runtime identity", (t) => {
-  const { api, db } = fixture(t);
-  writeFileSync(join(api, ".env"), `DATABASE_URL=${editorial}\n`);
+  const paths = fixture(t);
+  writeRootEnvironment(paths, `DATABASE_URL=${editorial}\n`);
 
-  const result = prismaConfig(db);
+  const result = prismaConfig(paths.db);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /require the nextpress_dev_migrator credential/);
   assert.doesNotMatch(result.stdout + result.stderr, /fixture_secret/);
 });
 
-test("missing and invalid Prisma URLs fail without exposing secrets or using packages/db/.env", (t) => {
-  const { db } = fixture(t);
-  const missing = prismaConfig(db);
+test("missing and invalid Prisma URLs fail without exposing secrets", (t) => {
+  const paths = fixture(t);
+  const missing = prismaConfig(paths.db);
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /DATABASE_URL is not set/);
 
-  const invalid = prismaConfig(db, {
+  const invalid = prismaConfig(paths.db, {
     DATABASE_URL: "https://fixture:fixture_secret@localhost/cms",
   });
   assert.equal(invalid.status, 1);
@@ -170,14 +157,14 @@ test("missing and invalid Prisma URLs fail without exposing secrets or using pac
 });
 
 test("Compose bootstrap preflight accepts cms and refuses the editorial target", (t) => {
-  const { api, db } = fixture(t);
-  writeFileSync(join(api, ".env"), `DATABASE_URL=${editorial}\n`);
+  const paths = fixture(t);
+  writeRootEnvironment(paths, `DATABASE_URL=${editorial}\n`);
   const args = ["prisma/target.ts", "--compose"];
-  const editorialTarget = runTsx(db, args);
+  const editorialTarget = runTsx(paths.db, args);
   assert.equal(editorialTarget.status, 1);
   assert.match(editorialTarget.stderr, /bootstrap requires the Compose target/);
 
-  const composeTarget = runTsx(db, args, { DATABASE_URL: compose });
+  const composeTarget = runTsx(paths.db, args, { DATABASE_URL: compose });
   assert.equal(composeTarget.status, 0, composeTarget.stderr);
   assert.match(composeTarget.stdout, /:5432\/cms/);
 });

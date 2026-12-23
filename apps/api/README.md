@@ -6,7 +6,7 @@ Follow the repository [Quick Start](../../README.md#quick-start) for installatio
 
 ## Configuration
 
-Set the shared development `DATABASE_URL` in the API workspace. Prisma CLI and both bootstrap and seed commands use the API's environment lookup. Run `npm run db:target` from the root to inspect the selected database without credentials. [API environment template](.env.example)
+Set the shared development `DATABASE_URL` in the root `.env`. Prisma CLI and both bootstrap and seed commands use the API's environment lookup. Run `npm run db:target` from the root to inspect the selected database without credentials. [environment template](../../.env.example)
 
 The API uses the restricted `nextpress_dev_api` database role at runtime. Prisma migrations must use the separately provisioned `nextpress_dev_migrator` role, which owns the application schema and Prisma migration history. Do not grant schema ownership or migration-table access to the runtime role. For local work, provide the migrator URL only as a temporary process-level `DATABASE_URL` override; never store it in an API environment file or expose it to browser configuration. Before applying migrations, run `npm run db:target` and `npm run db:migration-ready` with that same override. The readiness command is read-only and reports the effective target plus pending migrations. Apply reviewed migrations with `npm --workspace @nextpress/db run prisma:deploy`, then rerun readiness. Local provisioner access is for role setup only; it is not the application's migration credential.
 

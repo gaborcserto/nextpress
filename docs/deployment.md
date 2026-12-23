@@ -6,7 +6,7 @@ NextPress supports a self-hosted topology using the standalone Next.js builds fo
 
 Provide the API with a production PostgreSQL URL, a unique strong Better Auth secret, exact trusted origins and production application URLs. Keep credentials server-side and out of client bundles and logs. Web reads public API projections and does not receive database credentials. Admin forwards authenticated same-origin requests to API.
 
-Use the environment templates in each app as the source for required variables. Set `MEDIA_STORAGE_ROOT` to a private, writable, durable location outside public directories. Preserve it with PostgreSQL backups. All API instances sharing media must use the same private storage and database until an alternative storage adapter is selected.
+Use the root [`.env.example`](../.env.example) as the reference for required variables. Each deployed application (API, Admin and Web) receives only its own variables from its platform, as described in [Environment files](development.md#environment-files). Set `MEDIA_STORAGE_ROOT` to a private, writable, durable location outside public directories. Preserve it with PostgreSQL backups. All API instances sharing media must use the same private storage and database until an alternative storage adapter is selected.
 
 ## Database and release sequence
 

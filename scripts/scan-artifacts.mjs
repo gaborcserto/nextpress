@@ -21,12 +21,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const artifactRoot = realpathSync(path.resolve(directory));
 const sources = [process.env];
 
-for (const file of [
-  "apps/api/.env",
-  "apps/admin/.env",
-  "apps/web/.env",
-  "packages/db/.env",
-]) {
+for (const file of [".env", "packages/db/.env.migrator"]) {
   const source = path.join(root, file);
 
   if (existsSync(source)) {
