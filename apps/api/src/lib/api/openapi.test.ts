@@ -109,7 +109,7 @@ describe("OpenAPI contract", () => {
     );
   });
 
-  it("documents maintenance conflicts on legacy writer endpoints", () => {
+  it("documents conflict responses on mutating endpoints", () => {
     for (const [path, method] of [
       ["/api/pages/{id}", "delete"],
       ["/api/post/{id}", "delete"],

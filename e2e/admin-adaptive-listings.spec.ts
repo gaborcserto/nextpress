@@ -216,10 +216,8 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
     }
   }
 
-  for (const [name, layout, slug] of [
-    ["Home", "HOME", "home"],
-    ["Posts", "POSTS", "posts"],
-  ]) {
+  // The Homepage is a singleton that installation creates, so only the Posts system page is added here.
+  for (const [name, layout, slug] of [["Posts", "POSTS", "posts"]]) {
     const response = await page.request.post("/api/pages", {
       headers: { origin: "http://localhost:49201" },
       data: { type: "PAGE", title: name, layout, slug, status: "DRAFT" },

@@ -21,14 +21,14 @@ import type { PostEditorScreenProps } from "./PostEditorScreen.types";
 export default function PostEditorScreen({ postId }: PostEditorScreenProps) {
   return postId ? (
     <PrivateDraftBoundary key={postId} id={postId} kind="POST">
-      <LegacyPostEditorScreen postId={postId} />
+      <PostEditorContent postId={postId} />
     </PrivateDraftBoundary>
   ) : (
-    <LegacyPostEditorScreen />
+    <PostEditorContent />
   );
 }
 
-function LegacyPostEditorScreen({ postId }: PostEditorScreenProps) {
+function PostEditorContent({ postId }: PostEditorScreenProps) {
   const translate = useTranslations();
 
   const { isEdit, item, isLoading, notFound, error, saving, handleSubmit } =

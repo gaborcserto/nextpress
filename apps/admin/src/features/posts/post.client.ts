@@ -1,9 +1,9 @@
 import { slateToString } from "@/features/content/editor/editor";
 import {
-  readLegacyCreateResponse,
-  readLegacyUpdateResponse,
-  type LegacyUpdate,
-} from "@/features/content/editor/legacy-editor";
+  readRecordCreateResponse,
+  readRecordUpdateResponse,
+  type RecordUpdate,
+} from "@/features/content/editor/record-save";
 import { apiFetch } from "@/lib/api";
 
 import type { PageSchema } from "@nextpress/shared/api-contracts";
@@ -43,7 +43,7 @@ export function postWorkingPatch(values: PostFormValues): WorkingPatch {
 }
 
 function postContentFields(
-  values: LegacyUpdate<PostFormValues>,
+  values: RecordUpdate<PostFormValues>,
 ): Omit<PostDto, "status"> {
   const tagIds =
     values.tags?.map((tag) => tag.id).filter((id): id is string => !!id) ?? [];
@@ -88,7 +88,7 @@ export async function createPostApi(
     body: JSON.stringify(body),
   });
 
-  return readLegacyCreateResponse(res);
+  return readRecordCreateResponse(res);
 }
 
 /**
@@ -96,7 +96,7 @@ export async function createPostApi(
  */
 export async function updatePostApi(
   id: string,
-  values: LegacyUpdate<PostFormValues>,
+  values: RecordUpdate<PostFormValues>,
   expectedVersion: number,
 ) {
   const body = {
@@ -111,5 +111,5 @@ export async function updatePostApi(
     body: JSON.stringify(body),
   });
 
-  return readLegacyUpdateResponse(res);
+  return readRecordUpdateResponse(res);
 }

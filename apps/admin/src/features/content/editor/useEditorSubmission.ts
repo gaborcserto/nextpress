@@ -11,7 +11,7 @@ import type { Dispatch, FormEvent, SetStateAction } from "react";
 import type { AdminMessageKey } from "@/lib/i18n/messages";
 
 import type { PageFormValues, PostFormValues } from "./contracts";
-import type { LegacySaveOutcome } from "./legacy-editor";
+import type { RecordSaveOutcome } from "./record-save";
 import type { PrivateEditing } from "../private-drafts/usePrivateDraft";
 import type { PublicationFields } from "../publication/publication-status";
 
@@ -23,7 +23,7 @@ type EditorSubmission<T> = {
   submitting: boolean;
   privateEditing?: PrivateEditing;
   formPatch: (values: T) => WorkingPatch;
-  onSubmitAction: (values: T) => LegacySaveOutcome | Promise<LegacySaveOutcome>;
+  onSubmitAction: (values: T) => RecordSaveOutcome | Promise<RecordSaveOutcome>;
 };
 
 type FieldErrorKey = "title" | "slug";
@@ -153,7 +153,7 @@ function useSubmitHandler<T extends FormValues>({
 function commitOutcome<T extends FormValues>(
   form: T,
   setForm: Dispatch<SetStateAction<T>>,
-  outcome: Exclude<LegacySaveOutcome, false>,
+  outcome: Exclude<RecordSaveOutcome, false>,
 ): T {
   if (outcome === true) {
     return form;

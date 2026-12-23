@@ -1,12 +1,13 @@
 import "server-only";
 
-import { verifyBackfillDatabase } from "./legacy-backfill/legacy-backfill-identity.server";
-
 import type { PrismaClient } from "@nextpress/db/generated/prisma/client";
 
 export class PrivateDraftUnavailableError extends Error {}
 
-/** Development rehearsal only. Production admission requires the remaining NP-01C evidence. */
+/**
+ * Development rehearsal only. Production admission requires the remaining NP-01C evidence.
+ * The runtime role must be nonprivileged and must not own or alter the private tables.
+ */
 export async function requirePrivateDraftAdmission(db: PrismaClient) {
   if (
     !["development", "test"].includes(process.env.NODE_ENV ?? "") ||
@@ -16,12 +17,11 @@ export async function requirePrivateDraftAdmission(db: PrismaClient) {
   }
 
   try {
-    // Checks the independently configured database, cluster and nonprivileged role.
-    // This is read-only; it neither claims maintenance nor enrolls SHADOW records.
-    await verifyBackfillDatabase(db);
     const [privileges] = await db.$queryRaw<{ ready: boolean }[]>`
       SELECT (
-        (SELECT count(*) = 5 AND bool_and(
+        (SELECT NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls)
+          FROM pg_roles WHERE rolname = current_user)
+        AND (SELECT count(*) = 5 AND bool_and(
           has_table_privilege(c.oid, 'SELECT') AND has_table_privilege(c.oid, 'INSERT') AND
           (c.relname <> 'NPContentFence' OR has_table_privilege(c.oid, 'UPDATE'))
         ) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -32,8 +32,7 @@ export async function requirePrivateDraftAdmission(db: PrismaClient) {
           SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = 'public' AND c.relname IN (
             'Page','PageRevision','PageOnTaxonomy','PageMedia','Media','Taxonomy','User',
-            'NPContentFence','NPWorkingRevision','NPWorkingMedia','NPWorkingTaxonomy','NPWorkingPage',
-            'LegacyBackfillFence','ContentEditorialState'
+            'NPContentFence','NPWorkingRevision','NPWorkingMedia','NPWorkingTaxonomy','NPWorkingPage'
           ) AND pg_has_role(c.relowner, 'MEMBER')
         )
         AND NOT has_schema_privilege('public', 'CREATE')

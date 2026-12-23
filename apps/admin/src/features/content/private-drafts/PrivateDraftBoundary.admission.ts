@@ -10,7 +10,7 @@ import type { WorkingAggregateEnvelope } from "@nextpress/shared/working-aggrega
 
 export type Admission =
   | { phase: "checking" }
-  | { phase: "legacy" }
+  | { phase: "direct" }
   | { phase: "error" }
   | {
       phase: "private";
@@ -44,7 +44,7 @@ export function usePrivateDraftAdmission(id: string, kind: DraftKind) {
             error instanceof PrivateDraftRequestError &&
               error.status === 503 &&
               error.code === "PRIVATE_DRAFT_DISABLED"
-              ? { phase: "legacy" }
+              ? { phase: "direct" }
               : { phase: "error" },
           );
         }

@@ -37,7 +37,7 @@
     "db:target": "npm --workspace @nextpress/db run target --",
     "db:migration-target": "npm --workspace @nextpress/db run target -- --migration",
     "db:migration-ready": "npm --workspace @nextpress/db exec prisma migrate status",
-    "db:seed": "npm --workspace @nextpress/db run seed",
+    "db:seed:demo": "npm --workspace @nextpress/db run seed:demo",
     "admin:bootstrap": "npm --workspace api run bootstrap:admin",
     "bootstrap": "npm run db:target -- --compose && npm run db:up && npm run dev",
     "prepare": "husky",

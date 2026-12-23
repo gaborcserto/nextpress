@@ -19,7 +19,7 @@ import {
   type WorkingAggregate,
 } from "@/lib/validation/working-aggregate";
 
-import { legacyPageMapping } from "./editorial-mapping";
+import { pageSnapshotMapping } from "./editorial-mapping";
 
 import type {
   PageRevision,
@@ -112,7 +112,7 @@ export function captureWorkingAggregate(
   }
 
   const snapshot = EditorialSnapshotSchema.parse(
-    legacyPageMapping(source).snapshot,
+    pageSnapshotMapping(source).snapshot,
   );
   const state = {
     contractVersion: 1 as const,

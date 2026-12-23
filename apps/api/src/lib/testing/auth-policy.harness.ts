@@ -13,6 +13,7 @@ const doubles = vi.hoisted(() => ({
     user: { findUnique: vi.fn(), create: vi.fn(), upsert: vi.fn() },
     account: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
     siteSettings: { upsert: vi.fn() },
+    page: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
   },
   requestHeaders: vi.fn(),
 }));

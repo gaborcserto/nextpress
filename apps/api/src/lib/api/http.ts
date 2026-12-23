@@ -79,10 +79,6 @@ export function oops(error?: unknown): NextResponse<ErrorBody> {
 
   const kind = databaseConflictKind(error);
 
-  if (kind === "maintenance") {
-    return conflict("Content maintenance conflict; retry after maintenance");
-  }
-
   if (kind === "reference") {
     return conflict("Content is retained by references");
   }
@@ -113,14 +109,8 @@ export function internalError(error?: unknown): NextResponse<ErrorBody> {
 }
 
 /** Prisma adapters wrap PostgreSQL diagnostics differently; only known guard codes are exposed. */
-function databaseConflictKind(
-  error: unknown,
-): "maintenance" | "reference" | null {
+function databaseConflictKind(error: unknown): "reference" | null {
   for (const code of databaseDiagnostics(error)) {
-    if (["P5501", "P5502", "P5503", "BACKFILL_WRITER_HELD"].includes(code)) {
-      return "maintenance";
-    }
-
     if (["P2003", "23001", "23503"].includes(code)) {
       return "reference";
     }

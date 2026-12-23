@@ -43,7 +43,7 @@ export type ImageVariant = z.infer<typeof ImageVariantSchema>;
 /*
  * Consumer contract: descriptors list only completed derivatives of the
  * current source, so a missing preset is normal (originals at or below the
- * preset, media awaiting backfill). Consumers choose from the descriptors and
+ * preset, media awaiting variant generation). Consumers choose from the descriptors and
  * fall back to the canonical image; they never request an unlisted preset.
  */
 

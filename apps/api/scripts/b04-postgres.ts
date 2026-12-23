@@ -296,10 +296,6 @@ async function configureRuntime(family: Family, cluster: ProvisionedCluster) {
       ? "NEXTPRESS_CONTENT_TEST_DATABASE_URL"
       : "NEXTPRESS_SECURITY_TEST_DATABASE_URL";
   process.env[optIn] = url;
-  // Derive maintenance identity from this independently verified disposable run.
-  process.env.NEXTPRESS_BACKFILL_DATABASE_NAME = cluster.manifest.database;
-  process.env.NEXTPRESS_BACKFILL_CLUSTER_ID = cluster.manifest.cluster;
-  process.env.NEXTPRESS_BACKFILL_DATABASE_ROLE = "b04_runtime";
   const { prisma } = await import("@nextpress/db/src/client");
 
   return { prisma, url };
@@ -414,9 +410,6 @@ const family = process.argv[2];
 const mediaReconciliationOnly = process.argv.includes(
   "--media-reconciliation-only",
 );
-const mediaVariantBackfillOnly = process.argv.includes(
-  "--media-variant-backfill-only",
-);
 const privateDraftPreviewOnly = process.argv.includes(
   "--private-draft-preview-only",
 );
@@ -432,13 +425,11 @@ if (family !== "content" && family !== "security") {
 
 if (
   (mediaReconciliationOnly ||
-    mediaVariantBackfillOnly ||
     privateDraftPreviewOnly ||
     privateDraftHttpOnly ||
     privateDraftHttpAfterPersistence ||
     mediaDetailsOnly ||
-    process.argv.includes("--working-aggregate-only") ||
-    process.argv.includes("--legacy-backfill-fence-only")) &&
+    process.argv.includes("--working-aggregate-only")) &&
   family !== "content"
 ) {
   throw new Error(

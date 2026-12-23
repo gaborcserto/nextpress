@@ -14,17 +14,15 @@ Use the supported Prisma migration history. Verify a clean install and supported
 
 Provision runtime permissions for the operations used by the API. In particular, a role restricted to column-level `Page` updates must be allowed to update `readingMinutes`, `editorialLabel` and `homepageComposition` along with the other editable publication fields. Verify these grants on the deployment target before enabling writes; the disposable test role is not a production provisioning mechanism. Do not grant the runtime role schema ownership or access to `_prisma_migrations`.
 
-### Post-migration data steps
+### Fresh installation
 
-Migrations that add derived data need an explicit step after `prisma migrate deploy` in the same release. Run it with the API runtime configuration and stop the release if it fails.
+The V1 schema is a single initial migration. Pre-release development databases cannot be upgraded in place. For a new installation:
 
-- **Reading time (migration `20261220100000_page_reading_minutes`).** Run `npm --workspace @nextpress/db run backfill:reading-minutes` once. The script recomputes `Page.readingMinutes` from stored content for every page and post, in id order, and writes only changed values. It is idempotent: a second run reports zero updated rows. Until it has run, existing stories show no reading time; new and edited stories are calculated on save.
-- **Homepage and announcement (migration `20261220110000_homepage_announcement_settings`).** No data step. The announcement settings column keeps the announcement hidden by default. The old homepage setting column is no longer read; it is retained until the owner approves its removal.
-- **Home page sections (migration `20261220140000_homepage_sections_ownership`).** Copies the Minimal and Magazine carousel visibility and the Magazine featured layout from `SiteSettings.templateSettings` onto the single Home page composition. Values are copied, not reset, and the old Appearance keys remain in the database (they are ignored). If the site has no Home page, nothing is copied; the values are retained in the database but have no effect until a Home page is created, and a Home page created later uses the defaults. No data step is needed.
-- **Homepage composition on the Home page (migration `20261220130000_homepage_composition_on_page`).** Adds `Page.homepageComposition` and `PageRevision.homepageComposition`, and copies a configured `SiteSettings.homepageSettings` value onto the single Home page when that page has no composition. No data step is needed; a configured installation keeps its homepage.
-- **Editorial labels (migration `20261220120000_editorial_labels`).** No data step. Existing stories have no label.
+1. Deploy the schema with the migrator role: `npm run prisma:deploy`.
+2. Create the administrator and required system records with the API runtime configuration: `npm --workspace api run bootstrap:admin`. This creates the roles, site settings, the configured administrator, and the Homepage. It is safe to repeat; an existing password is never replaced.
+3. Optionally load demo pages and tags into a local or development database with `npm run db:seed:demo`. The command is refused in production and for targets it does not explicitly permit.
 
-Include the reading-time step in every upgrade, including the first upgrade of a restored backup, before the public site is reopened.
+No further data step is needed before the public site is opened.
 
 ## PDF requirements
 

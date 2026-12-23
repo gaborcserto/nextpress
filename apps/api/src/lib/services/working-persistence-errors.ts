@@ -34,7 +34,7 @@ export function workingPersistenceFailure(error: unknown): string | null {
       return "CONTENT_CONFLICT";
     }
 
-    if (["P5501", "P5502", "P5503", "P5504"].includes(value)) {
+    if (value === "P5504") {
       return "WRITER_FENCE_CONFLICT";
     }
   }

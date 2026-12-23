@@ -1,16 +1,12 @@
 import { prisma } from "@nextpress/db/src/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { verifyBackfillDatabase } from "./legacy-backfill/legacy-backfill-identity.server";
 import {
   PrivateDraftUnavailableError,
   requirePrivateDraftAdmission,
 } from "./private-draft-admission.server";
 
 vi.mock("@nextpress/db/src/client", () => ({ prisma: { $queryRaw: vi.fn() } }));
-vi.mock("./legacy-backfill/legacy-backfill-identity.server", () => ({
-  verifyBackfillDatabase: vi.fn(),
-}));
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -26,7 +22,7 @@ describe("private draft rehearsal admission", () => {
       await expect(requirePrivateDraftAdmission(prisma)).rejects.toBeInstanceOf(
         PrivateDraftUnavailableError,
       );
-      expect(verifyBackfillDatabase).not.toHaveBeenCalled();
+      expect(prisma.$queryRaw).not.toHaveBeenCalled();
     },
   );
 
@@ -36,22 +32,27 @@ describe("private draft rehearsal admission", () => {
     await expect(requirePrivateDraftAdmission(prisma)).rejects.toBeInstanceOf(
       PrivateDraftUnavailableError,
     );
-    expect(verifyBackfillDatabase).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
-  it("requires independent connected database identity on every admission", async () => {
+  it("checks the runtime privileges on every admission", async () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("NEXTPRESS_PRIVATE_DRAFT_REHEARSAL", "enabled");
-    vi.mocked(verifyBackfillDatabase).mockResolvedValueOnce(undefined);
-    vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ ready: true }]);
+    vi.mocked(prisma.$queryRaw)
+      .mockResolvedValueOnce([{ ready: true }])
+      .mockResolvedValueOnce([{ ready: true }]);
     await expect(requirePrivateDraftAdmission(prisma)).resolves.toBeUndefined();
-    vi.mocked(verifyBackfillDatabase).mockRejectedValueOnce(
-      new Error("secret"),
-    );
+    await expect(requirePrivateDraftAdmission(prisma)).resolves.toBeUndefined();
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails closed when the privilege check cannot run", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("NEXTPRESS_PRIVATE_DRAFT_REHEARSAL", "enabled");
+    vi.mocked(prisma.$queryRaw).mockRejectedValueOnce(new Error("secret"));
     await expect(requirePrivateDraftAdmission(prisma)).rejects.toBeInstanceOf(
       PrivateDraftUnavailableError,
     );
-    expect(verifyBackfillDatabase).toHaveBeenCalledTimes(2);
   });
 
   it("refuses missing grants or a role capable of altering protected tables", async () => {

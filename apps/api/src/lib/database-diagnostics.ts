@@ -19,15 +19,6 @@ export function* databaseDiagnostics(
       yield* databaseDiagnostics(value, depth + 1);
     }
   }
-
-  if (
-    error instanceof Error &&
-    /\b(BACKFILL_WRITER_HELD|BACKFILL_COORDINATION_UNAVAILABLE|EDITORIAL_WRITER_OWNED)\b/.test(
-      error.message,
-    )
-  ) {
-    yield "BACKFILL_WRITER_HELD";
-  }
 }
 
 const unavailableCodes = new Set([

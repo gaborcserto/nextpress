@@ -40,11 +40,6 @@ describe.skipIf(!url)(
         expect(await db.page.findUnique({ where: { id: page.id } })).toEqual(
           page,
         );
-        expect(
-          await db.contentEditorialState.findUnique({
-            where: { pageId: page.id },
-          }),
-        ).toBeNull();
       },
     );
 

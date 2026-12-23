@@ -8,7 +8,7 @@ import { pageValuesToDto } from "../page.client";
 import PageForm from "./PageForm";
 
 import type { PageFormValues } from "@/features/content/editor/contracts";
-import type { LegacySaveOutcome } from "@/features/content/editor/legacy-editor";
+import type { RecordSaveOutcome } from "@/features/content/editor/record-save";
 
 const { submitAction } = vi.hoisted(() => ({ submitAction: vi.fn() }));
 
@@ -59,7 +59,7 @@ const initial: PageFormValues = {
 function renderPageForm(
   values: PageFormValues = initial,
   options: {
-    save?: (values: PageFormValues) => Promise<LegacySaveOutcome>;
+    save?: (values: PageFormValues) => Promise<RecordSaveOutcome>;
     contentId?: string;
     submitting?: boolean;
     submitLabel?: string;
@@ -170,7 +170,7 @@ describe("PageForm", () => {
   });
 
   it("retains edits typed during a save and adopts the server publication date on the next submit", async () => {
-    const { resolve, promise } = deferred<LegacySaveOutcome>();
+    const { resolve, promise } = deferred<RecordSaveOutcome>();
     const savedAt = "2026-01-01T12:34:00.000Z";
     const save = vi
       .fn()

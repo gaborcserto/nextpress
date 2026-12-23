@@ -24,7 +24,7 @@ const tagActions = {
   updateEntityTagsAction,
 };
 
-/** A rejected or uncertain private session never falls back to a legacy live-save handler. */
+/** A rejected or uncertain private session never falls back to direct record saving. */
 export function PrivateDraftBoundary({
   id,
   kind,
@@ -37,7 +37,7 @@ export function PrivateDraftBoundary({
   const translate = useTranslations();
   const { admission, reloadDraft } = usePrivateDraftAdmission(id, kind);
 
-  if (admission.phase === "legacy") {
+  if (admission.phase === "direct") {
     return children;
   }
 

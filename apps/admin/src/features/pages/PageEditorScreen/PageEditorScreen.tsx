@@ -21,14 +21,14 @@ import type { PageEditorScreenProps } from "./PageEditorScreen.types";
 export default function PageEditorScreen({ id }: PageEditorScreenProps) {
   return id ? (
     <PrivateDraftBoundary key={id} id={id} kind="PAGE">
-      <LegacyPageEditorScreen id={id} />
+      <PageEditorContent id={id} />
     </PrivateDraftBoundary>
   ) : (
-    <LegacyPageEditorScreen />
+    <PageEditorContent />
   );
 }
 
-function LegacyPageEditorScreen({ id }: PageEditorScreenProps) {
+function PageEditorContent({ id }: PageEditorScreenProps) {
   const translate = useTranslations();
 
   const { isEdit, item, isLoading, notFound, error, saving, handleSubmit } =

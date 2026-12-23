@@ -60,16 +60,16 @@ describe.each([
 
   it("does not submit publication fields for a title edit on an undated published record", async () => {
     update.mockResolvedValue(accepted);
-    const legacy = {
+    const record = {
       ...values,
       status: "PUBLISHED" as const,
       publishedAt: null,
     };
-    state.item = { ...legacy, workingVersion: 7 };
+    state.item = { ...record, workingVersion: 7 };
     const { result } = renderHook(() => useEditor("item"));
 
     await act(async () =>
-      result.current.handleSubmit({ ...legacy, title: "Updated title" }),
+      result.current.handleSubmit({ ...record, title: "Updated title" }),
     );
 
     const [, submitted] = update.mock.lastCall ?? [];

@@ -84,13 +84,10 @@ function reorderHeaderItems(
   nestedId: string,
 ): HeaderItem[] {
   return [
-    ...originalItems
-      .slice(1)
-      .reverse()
-      .map((item, index) => ({
-        ...item,
-        visible: index !== 0,
-      })),
+    ...[...originalItems].reverse().map((item, index) => ({
+      ...item,
+      visible: index !== 0,
+    })),
     {
       id: groupId,
       parentId: null,

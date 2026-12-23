@@ -17,7 +17,7 @@ test("post Live Preview keeps unsaved edits through language and fullscreen chan
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/sign-in/, { timeout: 30_000 });
 
-  await page.goto("/admin/posts/legacy-plain-post");
+  await page.goto("/admin/posts/literal-text-post");
   const title = page.getByLabel("Title", { exact: true });
   await title.fill("Unsaved post preview");
   await page.getByRole("button", { name: "Live Preview", exact: true }).click();
@@ -163,7 +163,7 @@ test("@critical disposable editorial publication, public rendering and session l
       },
     ],
   });
-  const legacyDocument = {
+  const pageDocumentFixture = {
     version: 1,
     blocks: [
       ...composition.blocks,
@@ -222,7 +222,7 @@ test("@critical disposable editorial publication, public rendering and session l
         layout: "STANDARD",
         content: JSON.stringify(textDocument("Revision body")),
         excerpt: JSON.stringify(textDocument("")),
-        pageDocument: legacyDocument,
+        pageDocument: pageDocumentFixture,
       },
     },
   );

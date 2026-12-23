@@ -317,7 +317,6 @@ describe("parent and taxonomy access boundaries", () => {
         type: "CATEGORY",
         pages: { none: {} },
         Page: { none: {} },
-        back_ContentRevisionTaxonomy_target: { none: {} },
         privateWorkingReferences: { none: {} },
       },
     });

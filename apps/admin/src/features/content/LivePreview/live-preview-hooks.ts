@@ -9,7 +9,7 @@ export type FrontendAvailability = "checking" | "available" | "unavailable";
 
 export type SavedContent = { title: string; slug: string } | undefined;
 
-export type LegacySaved = {
+export type AcknowledgedSave = {
   snapshot: PreviewSnapshot;
   id: string;
   source: SavedContent;
@@ -147,14 +147,14 @@ async function loadSavedRevision(id: string, signal: AbortSignal) {
 }
 
 /** For a saved page without a provided snapshot, loads its current saved revision for the preview. */
-export function useLegacySavedRevision({
+export function useAcknowledgedSaveRevision({
   open,
   id,
   snapshot,
   privateSnapshot,
   savedContent,
   retryKey,
-  setLegacySaved,
+  setAcknowledgedSave,
   setSavedUnavailable,
 }: {
   open: boolean;
@@ -163,7 +163,7 @@ export function useLegacySavedRevision({
   privateSnapshot: PreviewSnapshot | undefined;
   savedContent: SavedContent;
   retryKey: number;
-  setLegacySaved: (saved: LegacySaved) => void;
+  setAcknowledgedSave: (saved: AcknowledgedSave) => void;
   setSavedUnavailable: (unavailable: boolean) => void;
 }) {
   useEffect(() => {
@@ -179,7 +179,7 @@ export function useLegacySavedRevision({
           return;
         }
 
-        setLegacySaved({ snapshot: current, id, source: savedContent });
+        setAcknowledgedSave({ snapshot: current, id, source: savedContent });
         setSavedUnavailable(false);
       })
       .catch(() => {
@@ -196,7 +196,7 @@ export function useLegacySavedRevision({
     savedContent,
     privateSnapshot,
     retryKey,
-    setLegacySaved,
+    setAcknowledgedSave,
     setSavedUnavailable,
   ]);
 }

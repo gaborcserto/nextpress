@@ -304,9 +304,6 @@ describe.skipIf(!url)("Private aggregate scheduled release execution", () => {
     );
     expect(final.aggregate.snapshot.fields.title).toBe("Newer private edits");
     expect(final.aggregate.release?.state).toBe("EXECUTED");
-    expect(
-      await db.contentEditorialState.count({ where: { pageId: source.id } }),
-    ).toBe(0);
   });
 
   it.each(["PAGE", "POST"] as const)(

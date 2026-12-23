@@ -39,7 +39,7 @@ PDFs are stored as Media assets with a separately validated delivery contract. U
 
 ## Enduring decisions
 
-- Editorial mapping is independent of database and backfill entry points; changes to serialized snapshots must preserve backfill and live-writer reference/fingerprint behavior.
+- Editorial mapping is independent of database entry points; changes to serialized snapshots must preserve reference and fingerprint behavior.
 - Page URLs preserve legacy `/pages/:slug` access and use current eligible ancestry for canonical nested paths. Page hierarchy and menu hierarchy are independent.
 - Public appearance is validated by `AppearanceSchema` (shared) at the Admin write boundary. The public read uses a looser wire shape so that an unknown stored identifier normalises to the default on read instead of failing the page; top-level keys stay strict.
 - The public Web has two independent templates. `apps/web/src/templates/registry.ts` (server-only) resolves the active template; `client-views.ts` exposes client-safe views for Live Preview. Each template owns its shell, home, story, archive, search and tag views. Shared behavior lives in `apps/web/src/components`, and template CSS modules and `*.tokens.css` files own presentation.

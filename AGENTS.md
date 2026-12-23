@@ -16,6 +16,10 @@ NextPress is an npm workspace monorepo run with Turborepo (npm `12.2.2`, Node 24
 
 Keep code in its owning workspace. Add to `packages/shared` only when more than one workspace needs the same contract. An Admin pattern is not automatically a public-frontend pattern.
 
+## Agent resources
+
+`.agents/README.md` indexes the repository skills and workflows. Read the readability skill before any maintained source edit, the verification skill to choose and report checks, and the testing skill for test design. Add the implementation skill for the area you change: React, API contracts, security, accessibility, frontend design, performance, or CI performance. Workflows: `.agents/workflows/change.md` for features, fixes and refactors; `review.md` for review-only work; `execution.md` for complex or long-running tasks; `dependency-update.md` for dependency changes.
+
 ## Commands
 
 Run from the repository root unless a workspace is targeted.
@@ -53,7 +57,7 @@ Apply SRP, KISS, YAGNI and DRY pragmatically.
 
 ## Source readability
 
-The conventions are part of the codebase standard. Their full text, with examples, is in [engineering quality](docs/engineering-quality.md#source-readability-conventions). Apply them to new, merged, simplified and touched source. Do not reformat unrelated code.
+The conventions are part of the codebase standard. Their full text, with examples, is in [the readability reference](.agents/skills/nextpress-readability/references/source-conventions.md). Apply them to new, merged, simplified and touched source. Do not reformat unrelated code.
 
 - Separate distinct stages with blank lines. Use exactly one blank line before a `return`, around `if`, loop, `switch` and `try` statements, between independent functions, methods and function-valued declarations, and between multiline or computed initializers and the next operation. The readability checker enforces the mechanical cases.
 - Always use braces for control-flow bodies. Prefer early returns and keep `else` only where it reads better.
