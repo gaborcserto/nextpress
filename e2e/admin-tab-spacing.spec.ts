@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { expectSegmentedControlReady } from "./admin-design-support";
 import { adminPassword, currentAdminEmail } from "./admin-session";
 
 // Taxonomy switches Tag and Category with a segmented filter in the list toolbar, not a tab strip with a content panel.
@@ -72,6 +73,9 @@ test("keeps Admin tab-to-panel spacing consistent", async ({ page }) => {
 
   await page.goto("/admin/media");
   const fileTypes = page.getByRole("group", { name: "File type" });
+
+  // Server markup ignores clicks until React attaches the segment handlers, so wait for hydration first.
+  await expectSegmentedControlReady(fileTypes);
 
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
