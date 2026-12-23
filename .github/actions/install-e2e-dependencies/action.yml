@@ -1,0 +1,77 @@
+name: Install E2E dependencies
+description: Installs Playwright browsers with their system libraries, plus optional apt packages, and reuses downloaded apt packages across runs.
+
+# Apt throughput differs per runner: one run downloaded the same libraries at about 25 kB/s while another finished in 35 seconds.
+# Caching the downloaded packages keeps later installs independent of the mirror.
+inputs:
+  browsers:
+    description: Space-separated Playwright browser names to install.
+    required: false
+    default: chromium
+  apt-packages:
+    description: Space-separated apt packages to install after the browsers.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Restore cached apt packages
+      id: apt-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/apt-archives
+        key: apt-archives-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}-${{ replace(inputs.browsers, ' ', '-') }}-${{ replace(inputs.apt-packages, ' ', '-') }}
+        restore-keys: |
+          apt-archives-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Keep downloaded apt packages until the cache is saved
+      shell: bash
+      # Ubuntu removes downloaded packages after installing them unless this option is set.
+      run: echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99keep-downloaded-packages > /dev/null
+
+    - name: Reuse cached apt packages
+      if: steps.apt-cache.outputs.cache-matched-key != ''
+      shell: bash
+      run: |
+        shopt -s nullglob
+        packages=("$HOME"/apt-archives/*.deb)
+
+        if (( ${#packages[@]} )); then
+          sudo cp -n "${packages[@]}" /var/cache/apt/archives/
+        fi
+
+    - name: Install Playwright browsers with system libraries
+      shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: npx playwright install --with-deps $BROWSERS
+
+    - name: Install apt packages
+      if: inputs.apt-packages != ''
+      shell: bash
+      env:
+        APT_PACKAGES: ${{ inputs.apt-packages }}
+      # Playwright has already refreshed the package lists, so this install does not update them again.
+      run: sudo apt-get install --yes $APT_PACKAGES
+
+    - name: Copy downloaded apt packages for the cache
+      if: steps.apt-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        shopt -s nullglob
+        cache_dir="$HOME/apt-archives"
+        packages=(/var/cache/apt/archives/*.deb)
+        mkdir -p "$cache_dir"
+
+        if (( ${#packages[@]} )); then
+          sudo cp -n "${packages[@]}" "$cache_dir"/
+          sudo chown -R "$(id -u):$(id -g)" "$cache_dir"
+        fi
+
+    - name: Save downloaded apt packages
+      if: steps.apt-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/apt-archives
+        key: ${{ steps.apt-cache.outputs.cache-primary-key }}
