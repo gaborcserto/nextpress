@@ -1,5 +1,3 @@
-"use client";
-
 import { useLayoutEffect, useRef } from "react";
 
 export function useSegmentIndicator(active: string, enabled = true) {

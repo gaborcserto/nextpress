@@ -29,7 +29,7 @@ P1 items block release. P2 items are required before release but can be schedule
 | P1       | Accessibility review                | Review Admin and Minimal/Magazine against WCAG 2.2 AA with automated and manual evidence, including keyboard, zoom/reflow, reduced motion, forced colors and supported screen readers.                                                |
 | P1       | Documentation and release readiness | Complete installation, configuration, upgrade, backup/restore, editor/admin guides and known limitations. Rehearse a fresh install and supported upgrade; verify deployment, logging and monitoring.                                  |
 | P2       | Maintainability and testing         | Review maintainability by responsibility, preserve coverage while improving integration/E2E reliability, and update the obsolete Document Library browser journey.                                                                    |
-| P2       | Standards and security review       | Complete the standards review, resolve or explicitly disposition retained boundary concerns, and perform an independent final security and readability review.                                                                        |
+| P2       | Standards and security review       | Complete the standards review, resolve or explicitly disposition retained boundary concerns, and perform an independent final security and maintainability review.                                                                    |
 | P2       | Performance review                  | Measure Core Web Vitals, image delivery, pipeline cost, caching and revocation, query plans and capacity before optimization.                                                                                                         |
 | P2       | Release repository checks           | Verify hosted release protections, secrets handling and release artifacts.                                                                                                                                                            |
 
@@ -38,7 +38,6 @@ MEDIA-02D and MEDIA-02E acceptance is complete. Authenticated development-runtim
 ## Open decisions
 
 - Whether to accept or defer the standards review recommendations and remaining maintainability criteria.
-- Disposition of retained structural debt before the release candidate: `npm run structure:release` must pass, so each remaining entry in `scripts/structure-baseline.json` needs a reduction or a user-approved reason, and each physical-line review trigger in `scripts/structure-reviews.json` needs a user-approved review. See [engineering quality](engineering-quality.md#recorded-debt-and-reduction-plan).
 - Approval and configuration details for environment-only OAuth credentials.
 - Supported deployment targets and the reference self-hosted topology, including durable media storage.
 - Whether private drafts, autosave and scheduled release should be enabled in production.

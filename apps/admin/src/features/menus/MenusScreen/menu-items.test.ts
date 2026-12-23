@@ -112,8 +112,18 @@ describe("flattenMenuItems", () => {
 describe("projectMenuItemDrop", () => {
   it("projects before the first item, between siblings, and after the last item", () => {
     const items = [group("first"), group("second"), group("third")];
-    const beforeFirst = projectMenuItemDrop(items, "third", 0, 0);
-    const afterLast = projectMenuItemDrop(items, "first", 2, 0);
+    const beforeFirst = projectMenuItemDrop({
+      items,
+      id: "third",
+      slotIndex: 0,
+      requestedDepth: 0,
+    });
+    const afterLast = projectMenuItemDrop({
+      items,
+      id: "first",
+      slotIndex: 2,
+      requestedDepth: 0,
+    });
 
     expect(beforeFirst).toMatchObject({
       parentId: null,
@@ -122,7 +132,14 @@ describe("projectMenuItemDrop", () => {
       index: 0,
     });
     expect(beforeFirst && menuDropPlaceholderIndex(items, beforeFirst)).toBe(0);
-    expect(projectMenuItemDrop(items, "third", 1, 0)).toMatchObject({
+    expect(
+      projectMenuItemDrop({
+        items,
+        id: "third",
+        slotIndex: 1,
+        requestedDepth: 0,
+      }),
+    ).toMatchObject({
       parentId: null,
       beforeId: "second",
       depth: 0,
@@ -138,7 +155,12 @@ describe("projectMenuItemDrop", () => {
 
   it("projects horizontal indentation under the first item and clamps invalid cycles", () => {
     const items = [group("first"), group("second"), group("third")];
-    const nested = projectMenuItemDrop(items, "third", 1, 1);
+    const nested = projectMenuItemDrop({
+      items,
+      id: "third",
+      slotIndex: 1,
+      requestedDepth: 1,
+    });
 
     expect(nested).toMatchObject({
       parentId: "first",
@@ -146,19 +168,24 @@ describe("projectMenuItemDrop", () => {
       index: 1,
     });
     expect(
-      projectMenuItemDrop(
-        [group("first"), group("child", "first")],
-        "first",
-        1,
-        1,
-        "child",
-      ),
+      projectMenuItemDrop({
+        items: [group("first"), group("child", "first")],
+        id: "first",
+        slotIndex: 1,
+        requestedDepth: 1,
+        insideTargetId: "child",
+      }),
     ).toBeNull();
   });
 
   it("reduces nesting when moved left and places the placeholder at that sibling slot", () => {
     const items = [group("first"), group("child", "first"), group("last")];
-    const projection = projectMenuItemDrop(items, "child", 1, 0);
+    const projection = projectMenuItemDrop({
+      items,
+      id: "child",
+      slotIndex: 1,
+      requestedDepth: 0,
+    });
 
     expect(projection).toMatchObject({
       parentId: null,

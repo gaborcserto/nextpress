@@ -12,6 +12,11 @@ import {
   observePreviewSnapshots,
 } from "./private-draft-rehearsal-fixtures";
 
+import type { Page } from "@playwright/test";
+
+type SeededPage = Awaited<ReturnType<typeof seed>>;
+type PageKind = "PAGE" | "POST";
+
 export function registerRecovery() {
   describe("Private draft browser autosave and recovery", () => {
     it.each(["PAGE", "POST"] as const)(
@@ -48,117 +53,10 @@ export function registerRecovery() {
             },
           });
 
-          await page.goto(
-            `${adminOrigin}/admin/${kind === "PAGE" ? "pages" : "posts"}/${source.id}`,
-            { waitUntil: "commit" },
-          );
-          await page
-            .getByRole("region", { name: "Private draft" })
-            .waitFor({ state: "visible" });
-          await browserExpect(
-            page.getByLabel("Status", { exact: true }),
-          ).toBeDisabled();
-          const initialWorkingRevisions = await db.nPWorkingRevision.count({
-            where: { pageId: source.id },
-          });
-          expect(initialWorkingRevisions).toBe(0);
-          await page
-            .getByLabel("Title", { exact: true })
-            .fill(`Browser private ${kind}`);
-          await browserExpect(
-            page.getByText(
-              `Private draft saved · revision ${initialWorkingRevisions + 1}`,
-              { exact: true },
-            ),
-          ).toBeVisible();
-          await page.reload();
-          const recovery = page.getByRole("region", {
-            name: "Recover private draft",
-          });
-          await browserExpect(recovery.locator("time")).toBeVisible();
-          await recovery
-            .getByRole("button", { name: "Recover private draft" })
-            .click();
-          await browserExpect(
-            page.getByLabel("Title", { exact: true }),
-          ).toHaveValue(`Browser private ${kind}`);
-          await page.reload();
-          await recovery
-            .getByRole("button", { name: "Discard recovery draft" })
-            .click();
-          await browserExpect(page.getByRole("dialog")).toContainText(
-            "immutable historical storage",
-          );
-          await page
-            .getByRole("dialog")
-            .getByRole("button", {
-              name: "Discard recovery draft",
-              exact: true,
-            })
-            .click();
-          await browserExpect(
-            page.getByLabel("Title", { exact: true }),
-          ).toHaveValue("Public original");
-          expect(
-            await db.page.findUnique({ where: { id: source.id } }),
-          ).toEqual(source);
-          expect(
-            await db.nPWorkingRevision.count({ where: { pageId: source.id } }),
-          ).toBe(2);
-          await page
-            .getByText("Draft recovery and history", { exact: true })
-            .click();
-          await page
-            .getByLabel("Private revision history (latest 100 at load)")
-            .selectOption("1");
-          await page
-            .getByRole("button", { name: "Restore to Draft", exact: true })
-            .click();
-          await browserExpect(page.getByRole("dialog")).toContainText(
-            "Public content and publication dates are unchanged",
-          );
-          await page
-            .getByRole("button", { name: "Confirm", exact: true })
-            .click();
-          await browserExpect(
-            page.getByLabel("Title", { exact: true }),
-          ).toHaveValue(`Browser private ${kind}`);
-          expect(
-            await db.page.findUnique({ where: { id: source.id } }),
-          ).toEqual(source);
-          expect(
-            await db.nPWorkingRevision.count({ where: { pageId: source.id } }),
-          ).toBe(3);
-          await page
-            .getByText("Draft recovery and history", { exact: true })
-            .click();
-          await page
-            .getByLabel("Supported legacy history (from latest 100 at load)")
-            .selectOption(legacy.id);
-          await page
-            .getByRole("button", {
-              name: "Restore Legacy to Draft",
-              exact: true,
-            })
-            .click();
-          await browserExpect(page.getByRole("dialog")).toContainText(
-            "legacy history did not record them",
-          );
-          await page
-            .getByRole("button", { name: "Confirm", exact: true })
-            .click();
-          await browserExpect(
-            page.getByLabel("Title", { exact: true }),
-          ).toHaveValue(legacy.title);
-          expect(
-            await db.page.findUnique({ where: { id: source.id } }),
-          ).toEqual(source);
-          expect(
-            await db.pageRevision.findUnique({ where: { id: legacy.id } }),
-          ).toEqual(legacy);
-          expect(
-            await db.nPWorkingRevision.count({ where: { pageId: source.id } }),
-          ).toBe(4);
+          await editPrivateDraft(page, kind, source);
+          await recoverAndDiscardDraft(page, kind, source);
+          await restorePublicRevision(page, kind, source);
+          await restoreLegacyRevision(page, source, legacy);
         } finally {
           await context.close();
         }
@@ -166,4 +64,133 @@ export function registerRecovery() {
       180000,
     );
   });
+}
+
+async function editPrivateDraft(
+  page: Page,
+  kind: PageKind,
+  source: SeededPage,
+) {
+  await page.goto(
+    `${adminOrigin}/admin/${kind === "PAGE" ? "pages" : "posts"}/${source.id}`,
+    { waitUntil: "commit" },
+  );
+  await page
+    .getByRole("region", { name: "Private draft" })
+    .waitFor({ state: "visible" });
+  await browserExpect(
+    page.getByLabel("Status", { exact: true }),
+  ).toBeDisabled();
+  const initialWorkingRevisions = await db.nPWorkingRevision.count({
+    where: { pageId: source.id },
+  });
+  expect(initialWorkingRevisions).toBe(0);
+  await page
+    .getByLabel("Title", { exact: true })
+    .fill(`Browser private ${kind}`);
+  await browserExpect(
+    page.getByText(
+      `Private draft saved · revision ${initialWorkingRevisions + 1}`,
+      { exact: true },
+    ),
+  ).toBeVisible();
+}
+
+async function recoverAndDiscardDraft(
+  page: Page,
+  kind: PageKind,
+  source: SeededPage,
+) {
+  await page.reload();
+  const recovery = page.getByRole("region", {
+    name: "Recover private draft",
+  });
+  await browserExpect(recovery.locator("time")).toBeVisible();
+  await recovery.getByRole("button", { name: "Recover private draft" }).click();
+  await browserExpect(page.getByLabel("Title", { exact: true })).toHaveValue(
+    `Browser private ${kind}`,
+  );
+  await page.reload();
+  await recovery
+    .getByRole("button", { name: "Discard recovery draft" })
+    .click();
+  await browserExpect(page.getByRole("dialog")).toContainText(
+    "immutable historical storage",
+  );
+  await page
+    .getByRole("dialog")
+    .getByRole("button", {
+      name: "Discard recovery draft",
+      exact: true,
+    })
+    .click();
+  await browserExpect(page.getByLabel("Title", { exact: true })).toHaveValue(
+    "Public original",
+  );
+  expect(await db.page.findUnique({ where: { id: source.id } })).toEqual(
+    source,
+  );
+  expect(
+    await db.nPWorkingRevision.count({ where: { pageId: source.id } }),
+  ).toBe(2);
+}
+
+async function restorePublicRevision(
+  page: Page,
+  kind: PageKind,
+  source: SeededPage,
+) {
+  await page.getByText("Draft recovery and history", { exact: true }).click();
+  await page
+    .getByLabel("Private revision history (latest 100 at load)")
+    .selectOption("1");
+  await page
+    .getByRole("button", { name: "Restore to Draft", exact: true })
+    .click();
+  await browserExpect(page.getByRole("dialog")).toContainText(
+    "Public content and publication dates are unchanged",
+  );
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  await browserExpect(page.getByLabel("Title", { exact: true })).toHaveValue(
+    `Browser private ${kind}`,
+  );
+  expect(await db.page.findUnique({ where: { id: source.id } })).toEqual(
+    source,
+  );
+  expect(
+    await db.nPWorkingRevision.count({ where: { pageId: source.id } }),
+  ).toBe(3);
+}
+
+async function restoreLegacyRevision(
+  page: Page,
+  source: SeededPage,
+  legacy: { id: string; title: string },
+) {
+  await page.getByText("Draft recovery and history", { exact: true }).click();
+  await page
+    .getByLabel("Supported legacy history (from latest 100 at load)")
+    .selectOption(legacy.id);
+  await page
+    .getByRole("button", {
+      name: "Restore Legacy to Draft",
+      exact: true,
+    })
+    .click();
+  await browserExpect(page.getByRole("dialog")).toContainText(
+    "legacy history did not record them",
+  );
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  await browserExpect(page.getByLabel("Title", { exact: true })).toHaveValue(
+    legacy.title,
+  );
+  expect(await db.page.findUnique({ where: { id: source.id } })).toEqual(
+    source,
+  );
+  expect(
+    await db.pageRevision.findUnique({ where: { id: legacy.id } }),
+  ).toEqual(legacy);
+  expect(
+    await db.nPWorkingRevision.count({ where: { pageId: source.id } }),
+  ).toBe(4);
 }

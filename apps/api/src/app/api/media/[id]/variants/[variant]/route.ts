@@ -4,7 +4,7 @@ import { notfound, oops } from "@/lib/api";
 import { withRequestLogging } from "@/lib/api/request-logging.server";
 import { getSessionWithRole } from "@/lib/auth/auth-server";
 import { ContentNotFoundError } from "@/lib/auth/content-access";
-import { serveMediaVariant } from "@/lib/services/media.server";
+import { serveMediaVariant } from "@/lib/services/media-serving.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

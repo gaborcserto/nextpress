@@ -142,7 +142,7 @@ test("root lint and CI retain the readability gate and hooks expose actual repor
   );
   assert.match(
     manifest.scripts["lint:root"],
-    /npm run lint:readability && npm run structure:check && eslint/,
+    /npm run lint:readability && eslint/,
   );
   assert.match(manifest.scripts.lint, /npm run lint:root && turbo run lint/);
   assert.match(
@@ -150,31 +150,20 @@ test("root lint and CI retain the readability gate and hooks expose actual repor
       new URL("../.github/workflows/ci.yml", import.meta.url),
       "utf8",
     ),
-    /run: npm run lint:root/,
+    /run: npm run lint\n/,
   );
   assert.match(
     readFileSync(new URL("../.husky/pre-commit", import.meta.url), "utf8"),
-    /lint-staged --verbose/,
+    /^npx lint-staged\s*$/m,
   );
-  const staged = readFileSync(
-    new URL("./check-staged.mjs", import.meta.url),
+  const lintStaged = readFileSync(
+    new URL("../lint-staged.config.mjs", import.meta.url),
     "utf8",
   );
-  const hook = readFileSync(
-    new URL("../.husky/pre-commit", import.meta.url),
-    "utf8",
-  );
-  assert.match(
-    hook,
-    /node scripts\/test-readability\.mjs\s+&&\s+npx lint-staged --verbose\s+&&\s+node scripts\/test-staged\.mjs/,
-  );
-  assert.doesNotMatch(staged, /--test-reporter|spawnSync|readability.test.mjs/);
+  assert.match(lintStaged, /node scripts\/readability\.mjs --files/);
   assert.match(
     readFileSync(new URL("./test-readability.mjs", import.meta.url), "utf8"),
     /--test-reporter=spec/,
-  );
-  assert.ok(
-    staged.indexOf("inspectFiles(files") < staged.indexOf("formatFiles(files"),
   );
 });
 

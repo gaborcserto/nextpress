@@ -39,19 +39,14 @@ describe.skipIf(!url)(
                 : { slug: `INVALID_${randomUUID()}` },
           });
 
-          const make = async (operation?: string) => {
-            const input = await command(source.id);
-
-            return {
-              ...input,
-              ...(operation ? { operation } : {}),
-              edit: { ...input.edit, patch: {} },
-            };
-          };
-          await saveDisposableWorkingAggregate(db, await make(), publisher);
+          await saveDisposableWorkingAggregate(
+            db,
+            await publicationCommand(source.id),
+            publisher,
+          );
 
           for (const operation of ["PUBLISH", "SCHEDULE"]) {
-            const input = await make(operation);
+            const input = await publicationCommand(source.id, operation);
             await expect(
               saveDisposableWorkingAggregate(
                 db,
@@ -70,35 +65,20 @@ describe.skipIf(!url)(
             ).rejects.toThrow();
           }
 
-          // Emulate an immutable schedule accepted by the historical permissive writer.
-          const captured = await loadDisposableWorkingAggregate(
-            db,
-            source.id,
-            publisher,
-          );
-          const historicalSchedule = {
-            ...captured.aggregate,
-            release: {
-              id: randomUUID(),
-              pinnedVersion: 1,
-              actorId: publisher.id,
-              actorRole: publisher.role,
-              scheduledFor: new Date(Date.now() - 1000).toISOString(),
-              state: "PENDING",
-            },
-          };
-          await db.$executeRaw`INSERT INTO "NPWorkingRevision"
-          (id, "pageId", version, "sourceVersion", "requestId", "requestHash", aggregate)
-          VALUES (${randomUUID()}::uuid, ${source.id}, 2, ${captured.sourceVersion}, ${randomUUID()}::uuid,
-            'historical-fixture', ${JSON.stringify(historicalSchedule)}::jsonb)`;
+          await insertHistoricalSchedule(source.id, publisher);
           const { saveWorkingAggregate } =
             await import("../services/working-aggregate-persistence.server");
           await expect(
-            saveWorkingAggregate(db, await make("EXECUTE"), publisher, {
-              scheduledExecution: true,
-            }),
+            saveWorkingAggregate(
+              db,
+              await publicationCommand(source.id, "EXECUTE"),
+              publisher,
+              {
+                scheduledExecution: true,
+              },
+            ),
           ).rejects.toThrow();
-          const valid = await make();
+          const valid = await publicationCommand(source.id);
           await saveDisposableWorkingAggregate(
             db,
             {
@@ -112,7 +92,10 @@ describe.skipIf(!url)(
           );
           await saveDisposableWorkingAggregate(
             db,
-            { ...(await make("RESTORE")), restoreVersion: 1 },
+            {
+              ...(await publicationCommand(source.id, "RESTORE")),
+              restoreVersion: 1,
+            },
             publisher,
           );
           const before = await db.page.findUniqueOrThrow({
@@ -121,7 +104,7 @@ describe.skipIf(!url)(
           await expect(
             saveDisposableWorkingAggregate(
               db,
-              await make("PUBLISH"),
+              await publicationCommand(source.id, "PUBLISH"),
               publisher,
             ),
           ).rejects.toThrow();
@@ -134,7 +117,7 @@ describe.skipIf(!url)(
           ).toBe(4);
           await saveDisposableWorkingAggregate(
             db,
-            await make("CANCEL_SCHEDULE"),
+            await publicationCommand(source.id, "CANCEL_SCHEDULE"),
             publisher,
           );
         } finally {
@@ -157,62 +140,10 @@ describe.skipIf(!url)(
     it.each(["PAGE", "POST"] as const)(
       "publishes %s with replay, retained taxonomy and concurrent version checks",
       async (kind) => {
-        const publicationActor = {
-          id: randomUUID(),
-          role: "ADMIN" as const,
-        };
-        await db.user.create({
-          data: { id: publicationActor.id, roleId: "b04-admin" },
-        });
-        const source = await seed(kind);
-        await db.page.update({
-          where: { id: source.id },
-          data: { status: "DRAFT" },
-        });
-        const tag = await db.taxonomy.create({
-          data: { type: "TAG", name: "Publication tag", slug: randomUUID() },
-        });
+        const { publicationActor, source, tag, category } =
+          await prepareTaggedPublication(kind);
 
-        const category = await db.taxonomy.create({
-          data: {
-            type: "CATEGORY",
-            name: "Historical category",
-            slug: randomUUID(),
-          },
-        });
-        await db.pageOnTaxonomy.create({
-          data: { pageId: source.id, taxonomyId: category.id },
-        });
-        const initial = await command(source.id);
-        await saveDisposableWorkingAggregate(
-          db,
-          {
-            ...initial,
-            edit: {
-              ...initial.edit,
-              patch: { title: "Private title", tagIds: [tag.id] },
-            },
-          },
-          publicationActor,
-        );
-        await expect(
-          db.taxonomy.delete({ where: { id: tag.id } }),
-        ).rejects.toThrow();
-        expect(
-          (await db.page.findUniqueOrThrow({ where: { id: source.id } })).title,
-        ).toBe(source.title);
-
-        const make = async (operation: string, extra = {}) => {
-          const input = await command(source.id);
-
-          return {
-            ...input,
-            ...(operation ? { operation } : {}),
-            edit: { ...input.edit, patch: {} },
-            ...extra,
-          };
-        };
-        const publish = await make("PUBLISH");
+        const publish = await publishRequest(source.id, "PUBLISH");
 
         const published = await saveDisposableWorkingAggregate(
           db,
@@ -266,7 +197,7 @@ describe.skipIf(!url)(
         expect(
           (await db.page.findUniqueOrThrow({ where: { id: source.id } })).title,
         ).toBe("Private title");
-        const concurrent = await make("PUBLISH");
+        const concurrent = await publishRequest(source.id, "PUBLISH");
 
         const attempts = await Promise.allSettled([
           saveDisposableWorkingAggregate(db, concurrent, publicationActor),
@@ -353,3 +284,98 @@ describe.skipIf(!url)(
     });
   },
 );
+
+async function publicationCommand(sourceId: string, operation?: string) {
+  const input = await command(sourceId);
+
+  return {
+    ...input,
+    ...(operation ? { operation } : {}),
+    edit: { ...input.edit, patch: {} },
+  };
+}
+
+// Emulates an immutable schedule accepted by the historical permissive writer.
+async function insertHistoricalSchedule(
+  sourceId: string,
+  publisher: { id: string; role: "ADMIN" },
+) {
+  const captured = await loadDisposableWorkingAggregate(
+    db,
+    sourceId,
+    publisher,
+  );
+  const historicalSchedule = {
+    ...captured.aggregate,
+    release: {
+      id: randomUUID(),
+      pinnedVersion: 1,
+      actorId: publisher.id,
+      actorRole: publisher.role,
+      scheduledFor: new Date(Date.now() - 1000).toISOString(),
+      state: "PENDING",
+    },
+  };
+  await db.$executeRaw`INSERT INTO "NPWorkingRevision"
+          (id, "pageId", version, "sourceVersion", "requestId", "requestHash", aggregate)
+          VALUES (${randomUUID()}::uuid, ${sourceId}, 2, ${captured.sourceVersion}, ${randomUUID()}::uuid,
+            'historical-fixture', ${JSON.stringify(historicalSchedule)}::jsonb)`;
+}
+
+async function prepareTaggedPublication(kind: "PAGE" | "POST") {
+  const publicationActor = {
+    id: randomUUID(),
+    role: "ADMIN" as const,
+  };
+  await db.user.create({
+    data: { id: publicationActor.id, roleId: "b04-admin" },
+  });
+  const source = await seed(kind);
+  await db.page.update({
+    where: { id: source.id },
+    data: { status: "DRAFT" },
+  });
+  const tag = await db.taxonomy.create({
+    data: { type: "TAG", name: "Publication tag", slug: randomUUID() },
+  });
+
+  const category = await db.taxonomy.create({
+    data: {
+      type: "CATEGORY",
+      name: "Historical category",
+      slug: randomUUID(),
+    },
+  });
+  await db.pageOnTaxonomy.create({
+    data: { pageId: source.id, taxonomyId: category.id },
+  });
+  const initial = await command(source.id);
+  await saveDisposableWorkingAggregate(
+    db,
+    {
+      ...initial,
+      edit: {
+        ...initial.edit,
+        patch: { title: "Private title", tagIds: [tag.id] },
+      },
+    },
+    publicationActor,
+  );
+  await expect(db.taxonomy.delete({ where: { id: tag.id } })).rejects.toThrow();
+  expect(
+    (await db.page.findUniqueOrThrow({ where: { id: source.id } })).title,
+  ).toBe(source.title);
+
+  return { publicationActor, source, tag, category };
+}
+
+async function publishRequest(sourceId: string, operation: string, extra = {}) {
+  const input = await command(sourceId);
+
+  return {
+    ...input,
+    ...(operation ? { operation } : {}),
+    edit: { ...input.edit, patch: {} },
+    ...extra,
+  };
+}

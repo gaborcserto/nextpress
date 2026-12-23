@@ -24,6 +24,24 @@ export type PrivateDraftState = {
   savedAt: string | null;
   snapshot: WorkingAggregate;
 };
+
+type SaveOperation =
+  | "SAVE"
+  | "RESET"
+  | "RESTORE"
+  | "RESTORE_LEGACY"
+  | "PUBLISH"
+  | "UNPUBLISH"
+  | "SCHEDULE"
+  | "CANCEL_SCHEDULE";
+
+type AttemptRequest = {
+  operation: SaveOperation;
+  restoreVersion?: number;
+  legacyRevisionId?: string;
+  scheduledFor?: string;
+};
+
 type Attempt<T> = {
   command: WorkingAggregateSave;
   values: T;
@@ -32,7 +50,33 @@ type Attempt<T> = {
 };
 type Transport = typeof requestPrivateDraft;
 
-export function privateDraftFailure(error: unknown): AdminMessageKey {
+const PUBLICATION_OPERATIONS = [
+  "PUBLISH",
+  "UNPUBLISH",
+  "SCHEDULE",
+  "CANCEL_SCHEDULE",
+];
+
+/** Retry delay for a failed autosave, and the debounce after an edit. */
+const AUTOSAVE_DELAY_MS = 1000;
+const RETRY_DELAY_MS = 2000;
+const MAX_RETRIES = 2;
+
+function isPublicationOperation(operation: string | undefined): boolean {
+  return PUBLICATION_OPERATIONS.includes(operation ?? "");
+}
+
+/** Operations that replace the editor's values with server state and therefore block further edits. */
+function isBlockingOperation(operation: string | undefined): boolean {
+  return (
+    operation === "RESET" ||
+    operation === "RESTORE" ||
+    operation === "RESTORE_LEGACY" ||
+    isPublicationOperation(operation)
+  );
+}
+
+function privateDraftFailure(error: unknown): AdminMessageKey {
   if (!(error instanceof PrivateDraftRequestError)) {
     return "drafts.saveUncertain";
   }
@@ -132,6 +176,12 @@ export class PrivateDraftController<T> {
     this.listeners.forEach((listener) => listener());
   }
 
+  private scheduleSave(delayMs: number) {
+    this.timer = setTimeout(() => {
+      void this.save();
+    }, delayMs);
+  }
+
   hasLocalChanges() {
     return (
       canonicalEditorialJson(this.current.patch) !==
@@ -158,34 +208,19 @@ export class PrivateDraftController<T> {
     this.publish({ phase: dirty ? "unsaved" : "saved", message: "" });
 
     if (dirty) {
-      this.timer = setTimeout(() => {
-        void this.save();
-      }, 1000);
+      this.scheduleSave(AUTOSAVE_DELAY_MS);
     }
   }
 
   save(
-    operation:
-      | "SAVE"
-      | "RESET"
-      | "RESTORE"
-      | "RESTORE_LEGACY"
-      | "PUBLISH"
-      | "UNPUBLISH"
-      | "SCHEDULE"
-      | "CANCEL_SCHEDULE" = "SAVE",
+    operation: SaveOperation = "SAVE",
     restoreVersion?: number,
     legacyRevisionId?: string,
     scheduledFor?: string,
   ): Promise<boolean> {
     const reset = operation === "RESET";
     const restore = operation === "RESTORE" || operation === "RESTORE_LEGACY";
-    const publication = [
-      "PUBLISH",
-      "UNPUBLISH",
-      "SCHEDULE",
-      "CANCEL_SCHEDULE",
-    ].includes(operation);
+    const publication = isPublicationOperation(operation);
 
     if (this.disposed || this.reloading || (this.blocked && !reset)) {
       return Promise.resolve(false);
@@ -218,62 +253,97 @@ export class PrivateDraftController<T> {
         return Promise.resolve(true);
       }
 
-      const delta = Object.fromEntries(
-        Object.entries(this.current.patch).filter(
-          ([key, value]) =>
-            !Object.hasOwn(this.acknowledged.patch, key) ||
-            canonicalEditorialJson(value) !==
-              canonicalEditorialJson(Reflect.get(this.acknowledged.patch, key)),
-        ),
-      );
-      const parsed = WorkingAggregateEditSchema.shape.patch.safeParse(
-        reset || restore || publication ? {} : delta,
-      );
+      const attempt = this.createAttempt({
+        operation,
+        restoreVersion,
+        legacyRevisionId,
+        scheduledFor,
+      });
 
-      if (!parsed.success) {
-        this.publish({
-          phase: "error",
-          message: "drafts.requiredFields",
-          dirty: true,
-        });
-
-        return Promise.resolve(false);
+      if (!attempt) {
+        return this.rejectInvalidPatch();
       }
 
-      this.attempt = {
-        values: this.current.values,
-        patch: this.current.patch,
-        retries: 0,
-        command: {
-          pageId: this.draft.aggregate.pageId,
-          requestId: crypto.randomUUID(),
-          expectedDraftVersion: this.draft.version,
-          expectedSourceVersion: reset
-            ? (this.draft.currentSourceVersion ?? this.draft.sourceVersion)
-            : this.draft.sourceVersion,
-          edit: {
-            expectedVersion: this.draft.aggregate.baseVersion,
-            expectedFingerprint: this.draft.aggregate.baseFingerprint,
-            patch: parsed.data,
-          },
-          ...(reset ? { operation: "RESET" as const } : {}),
-          ...(operation === "RESTORE" ? { operation, restoreVersion } : {}),
-          ...(operation === "RESTORE_LEGACY"
-            ? { operation, legacyRevisionId }
-            : {}),
-          ...(publication && operation !== "SAVE" ? { operation } : {}),
-          ...(operation === "SCHEDULE" ? { scheduledFor } : {}),
-        },
-      };
+      this.attempt = attempt;
     }
 
-    const attempt = this.attempt;
+    return this.startFlight(this.attempt);
+  }
+
+  private rejectInvalidPatch(): Promise<boolean> {
+    this.publish({
+      phase: "error",
+      message: "drafts.requiredFields",
+      dirty: true,
+    });
+
+    return Promise.resolve(false);
+  }
+
+  private startFlight(attempt: Attempt<T>): Promise<boolean> {
     this.publish({ phase: "saving", pending: true, dirty: true, message: "" });
     this.flight = this.send(attempt).finally(() => {
       this.flight = null;
     });
 
     return this.flight;
+  }
+
+  /** The command for the next durable write, or null when its patch does not validate. */
+  private createAttempt({
+    operation,
+    restoreVersion,
+    legacyRevisionId,
+    scheduledFor,
+  }: AttemptRequest): Attempt<T> | null {
+    const reset = operation === "RESET";
+    const restore = operation === "RESTORE" || operation === "RESTORE_LEGACY";
+    const publication = isPublicationOperation(operation);
+    const parsed = WorkingAggregateEditSchema.shape.patch.safeParse(
+      reset || restore || publication ? {} : this.changedPatch(),
+    );
+
+    if (!parsed.success) {
+      return null;
+    }
+
+    return {
+      values: this.current.values,
+      patch: this.current.patch,
+      retries: 0,
+      command: {
+        pageId: this.draft.aggregate.pageId,
+        requestId: crypto.randomUUID(),
+        expectedDraftVersion: this.draft.version,
+        expectedSourceVersion: reset
+          ? (this.draft.currentSourceVersion ?? this.draft.sourceVersion)
+          : this.draft.sourceVersion,
+        edit: {
+          expectedVersion: this.draft.aggregate.baseVersion,
+          expectedFingerprint: this.draft.aggregate.baseFingerprint,
+          patch: parsed.data,
+        },
+        ...(reset ? { operation: "RESET" as const } : {}),
+        ...(operation === "RESTORE" ? { operation, restoreVersion } : {}),
+        ...(operation === "RESTORE_LEGACY"
+          ? { operation, legacyRevisionId }
+          : {}),
+        ...(publication && operation !== "SAVE" ? { operation } : {}),
+        ...(operation === "SCHEDULE" ? { scheduledFor } : {}),
+      },
+    };
+  }
+
+  /** The fields that differ from the last acknowledged server state. */
+  private changedPatch() {
+    return Object.fromEntries(
+      Object.entries(this.current.patch).filter(
+        ([key, value]) =>
+          !Object.hasOwn(this.acknowledged.patch, key) ||
+          canonicalEditorialJson(value) !==
+            canonicalEditorialJson(Reflect.get(this.acknowledged.patch, key)),
+      ),
+    );
   }
 
   private async send(attempt: Attempt<T>): Promise<boolean> {
@@ -289,94 +359,97 @@ export class PrivateDraftController<T> {
 
       this.draft = result;
 
-      if (
-        attempt.command.operation === "RESET" ||
-        attempt.command.operation === "RESTORE" ||
-        attempt.command.operation === "RESTORE_LEGACY" ||
-        ["PUBLISH", "UNPUBLISH", "SCHEDULE", "CANCEL_SCHEDULE"].includes(
-          attempt.command.operation ?? "",
-        )
-      ) {
-        this.attempt = null;
-        this.blocked = true;
-        this.publish({
-          phase: "conflict",
-          dirty: true,
-          pending: false,
-          version: result.version,
-          savedAt: result.aggregate.savedAt ?? null,
-          snapshot: result.aggregate,
-          message:
-            attempt.command.operation &&
-            ["PUBLISH", "UNPUBLISH", "SCHEDULE", "CANCEL_SCHEDULE"].includes(
-              attempt.command.operation,
-            )
-              ? "drafts.publicationAcknowledged"
-              : "drafts.recoveryAcknowledged",
-        });
-
-        return true;
+      if (isBlockingOperation(attempt.command.operation)) {
+        return this.acknowledgeOperation(result, attempt.command.operation);
       }
 
-      this.acknowledged = { values: attempt.values, patch: attempt.patch };
-      this.attempt = null;
-      const dirty = this.hasLocalChanges();
-      this.publish({
-        phase: dirty ? "unsaved" : "saved",
-        dirty,
-        pending: false,
-        version: result.version,
-        savedAt: result.aggregate.savedAt ?? null,
-        snapshot: result.aggregate,
-        message: "",
-      });
-
-      if (dirty) {
-        this.timer = setTimeout(() => {
-          void this.save();
-        }, 1000);
-      }
-
-      return true;
+      return this.acknowledgeSave(attempt, result);
     } catch (error) {
       if (this.disposed) {
         return false;
       }
 
-      const initialAdmissionRefusal =
-        error instanceof PrivateDraftRequestError &&
-        error.code === "PRIVATE_DRAFT_DISABLED" &&
-        attempt.retries === 0;
-      const transient =
-        !initialAdmissionRefusal &&
-        (!(error instanceof PrivateDraftRequestError) ||
-          error.status >= 500 ||
-          error.code === "TRANSACTION_RETRY_REQUIRED");
-
-      if (!transient) {
-        this.attempt = null;
-        this.blocked =
-          error instanceof PrivateDraftRequestError &&
-          ([401, 403, 404, 409].includes(error.status) ||
-            error.code === "PRIVATE_DRAFT_DISABLED");
-      }
-
-      this.publish({
-        phase: this.blocked ? "conflict" : "error",
-        dirty: true,
-        pending: transient,
-        message: privateDraftFailure(error),
-      });
-
-      if (transient && attempt.retries < 2) {
-        attempt.retries += 1;
-        this.timer = setTimeout(() => {
-          void this.save();
-        }, attempt.retries * 2000);
-      }
-
-      return false;
+      return this.failSend(attempt, error);
     }
+  }
+
+  private acknowledgeOperation(
+    result: WorkingAggregateEnvelope,
+    operation: string | undefined,
+  ): true {
+    this.attempt = null;
+    this.blocked = true;
+    this.publish({
+      phase: "conflict",
+      dirty: true,
+      pending: false,
+      version: result.version,
+      savedAt: result.aggregate.savedAt ?? null,
+      snapshot: result.aggregate,
+      message: isPublicationOperation(operation)
+        ? "drafts.publicationAcknowledged"
+        : "drafts.recoveryAcknowledged",
+    });
+
+    return true;
+  }
+
+  private acknowledgeSave(
+    attempt: Attempt<T>,
+    result: WorkingAggregateEnvelope,
+  ): true {
+    this.acknowledged = { values: attempt.values, patch: attempt.patch };
+    this.attempt = null;
+    const dirty = this.hasLocalChanges();
+    this.publish({
+      phase: dirty ? "unsaved" : "saved",
+      dirty,
+      pending: false,
+      version: result.version,
+      savedAt: result.aggregate.savedAt ?? null,
+      snapshot: result.aggregate,
+      message: "",
+    });
+
+    if (dirty) {
+      this.scheduleSave(AUTOSAVE_DELAY_MS);
+    }
+
+    return true;
+  }
+
+  private failSend(attempt: Attempt<T>, error: unknown): false {
+    const initialAdmissionRefusal =
+      error instanceof PrivateDraftRequestError &&
+      error.code === "PRIVATE_DRAFT_DISABLED" &&
+      attempt.retries === 0;
+    const transient =
+      !initialAdmissionRefusal &&
+      (!(error instanceof PrivateDraftRequestError) ||
+        error.status >= 500 ||
+        error.code === "TRANSACTION_RETRY_REQUIRED");
+
+    if (!transient) {
+      this.attempt = null;
+      this.blocked =
+        error instanceof PrivateDraftRequestError &&
+        ([401, 403, 404, 409].includes(error.status) ||
+          error.code === "PRIVATE_DRAFT_DISABLED");
+    }
+
+    this.publish({
+      phase: this.blocked ? "conflict" : "error",
+      dirty: true,
+      pending: transient,
+      message: privateDraftFailure(error),
+    });
+
+    if (transient && attempt.retries < MAX_RETRIES) {
+      attempt.retries += 1;
+      this.scheduleSave(attempt.retries * RETRY_DELAY_MS);
+    }
+
+    return false;
   }
 
   discardLocal(): T | null {

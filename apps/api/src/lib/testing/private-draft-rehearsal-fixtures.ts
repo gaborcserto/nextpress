@@ -72,24 +72,22 @@ async function browserForRehearsal() {
   return browser;
 }
 
-function http(
-  path: string,
-  method = "GET",
-  body?: unknown,
-  session = cookie,
-  origin = adminOrigin,
-) {
-  return fetch(`${apiOrigin}${path}`, {
-    method,
-    headers: {
-      origin,
-      ...(session ? { cookie: session } : {}),
-      ...(body === undefined ? {} : { "content-type": "application/json" }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(30000),
-  });
+// The origin is fixed per client so that every request keeps four parameters.
+function httpFrom(origin: string) {
+  return (path: string, method = "GET", body?: unknown, session = cookie) =>
+    fetch(`${apiOrigin}${path}`, {
+      method,
+      headers: {
+        origin,
+        ...(session ? { cookie: session } : {}),
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(30000),
+    });
 }
+
+const http = httpFrom(adminOrigin);
 
 async function seed(kind: "PAGE" | "POST") {
   return db.page.create({
@@ -329,83 +327,102 @@ async function browserDiagnostics(page: Page, errors: string[]) {
   return [...errors.slice(-30), ...frames].join("\n");
 }
 
-export function usePrivateDraftRehearsal() {
-  beforeAll(async () => {
-    const name = disposableDatabaseName(
-      ownerUrl,
-      process.env.DATABASE_URL,
-      "content",
-    );
-    db = (await import("@nextpress/db/src/client")).prisma;
-    await verifyDisposableDatabase(name, db);
-    const target = new URL(appUrl ?? "");
-    expect(target.pathname).toBe(`/${name}`);
-    expect(target.username).toBe("np_private_app");
-    client = new Client({ connectionString: appUrl });
-    await client.connect();
-    const identity = await client.query<{
-      role: string;
-      canCreateInPublicSchema: boolean;
-      hasElevatedRoleAttributes: boolean;
-      canDeleteMediaLeases: boolean;
-      canDeleteVariants: boolean;
-      canReadMediaLeases: boolean;
-    }>(`SELECT current_user AS role,
-      has_schema_privilege('public','CREATE') AS "canCreateInPublicSchema",
-      has_table_privilege(current_user, 'public."MediaVariantLease"', 'DELETE') AS "canDeleteMediaLeases",
-      has_table_privilege(current_user, 'public."MediaVariantLease"', 'SELECT') AS "canReadMediaLeases",
-      has_table_privilege(current_user, 'public."MediaVariant"', 'DELETE') AS "canDeleteVariants",
-      (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls) AS "hasElevatedRoleAttributes"
-      FROM pg_roles WHERE rolname=current_user`);
-    expect(identity.rows).toEqual([
-      {
-        role: "np_private_app",
-        canCreateInPublicSchema: false,
-        hasElevatedRoleAttributes: false,
-        canDeleteMediaLeases: true,
-        canDeleteVariants: true,
-        canReadMediaLeases: true,
-      },
-    ]);
-    await expect(
-      client.query('ALTER TABLE "NPWorkingRevision" DISABLE TRIGGER ALL'),
-    ).rejects.toMatchObject({ code: "42501" });
-    await db.user.create({
-      data: {
-        id: authorId,
-        email,
-        name: "Private rehearsal author",
-        roleId: "b04-author",
-        accounts: {
-          create: {
-            provider: "credential",
-            providerAccountId: authorId,
-            password: await hash(password, 12),
-          },
+// Ordered startup: each step proves the target before the next one mutates it.
+async function verifyOwnerDatabase() {
+  const name = disposableDatabaseName(
+    ownerUrl,
+    process.env.DATABASE_URL,
+    "content",
+  );
+  db = (await import("@nextpress/db/src/client")).prisma;
+  await verifyDisposableDatabase(name, db);
+  const target = new URL(appUrl ?? "");
+  expect(target.pathname).toBe(`/${name}`);
+  expect(target.username).toBe("np_private_app");
+}
+
+async function verifyApplicationRole() {
+  client = new Client({ connectionString: appUrl });
+  await client.connect();
+  const identity = await client.query<{
+    role: string;
+    canCreateInPublicSchema: boolean;
+    hasElevatedRoleAttributes: boolean;
+    canDeleteMediaLeases: boolean;
+    canDeleteVariants: boolean;
+    canReadMediaLeases: boolean;
+  }>(`SELECT current_user AS role,
+    has_schema_privilege('public','CREATE') AS "canCreateInPublicSchema",
+    has_table_privilege(current_user, 'public."MediaVariantLease"', 'DELETE') AS "canDeleteMediaLeases",
+    has_table_privilege(current_user, 'public."MediaVariantLease"', 'SELECT') AS "canReadMediaLeases",
+    has_table_privilege(current_user, 'public."MediaVariant"', 'DELETE') AS "canDeleteVariants",
+    (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls) AS "hasElevatedRoleAttributes"
+    FROM pg_roles WHERE rolname=current_user`);
+  expect(identity.rows).toEqual([
+    {
+      role: "np_private_app",
+      canCreateInPublicSchema: false,
+      hasElevatedRoleAttributes: false,
+      canDeleteMediaLeases: true,
+      canDeleteVariants: true,
+      canReadMediaLeases: true,
+    },
+  ]);
+  await expect(
+    client.query('ALTER TABLE "NPWorkingRevision" DISABLE TRIGGER ALL'),
+  ).rejects.toMatchObject({ code: "42501" });
+}
+
+async function createRehearsalRecords() {
+  await db.user.create({
+    data: {
+      id: authorId,
+      email,
+      name: "Private rehearsal author",
+      roleId: "b04-author",
+      accounts: {
+        create: {
+          provider: "credential",
+          providerAccountId: authorId,
+          password: await hash(password, 12),
         },
       },
-    });
-    await db.taxonomy.create({
-      data: { id: tagId, type: "TAG", name: "Rehearsal tag", slug: tagId },
-    });
+    },
+  });
+  await db.taxonomy.create({
+    data: { id: tagId, type: "TAG", name: "Rehearsal tag", slug: tagId },
+  });
+}
+
+async function signInRehearsalAuthor() {
+  const response = await http(
+    "/api/auth/sign-in/email",
+    "POST",
+    { email, password },
+    "",
+  );
+  expect(response.status).toBe(200);
+  const sessionCookie =
+    response.headers
+      .getSetCookie()
+      .find((value) => value.startsWith("better-auth.session_token="))
+      ?.split(";")[0] ?? "";
+  expect(sessionCookie.length).toBeGreaterThan(20);
+
+  return sessionCookie;
+}
+
+export function usePrivateDraftRehearsal() {
+  beforeAll(async () => {
+    await verifyOwnerDatabase();
+    await verifyApplicationRole();
+    await createRehearsalRecords();
     previewStorageRoot = await mkdtemp(
       join(tmpdir(), "nextpress-private-preview-"),
     );
     process.env.MEDIA_STORAGE_ROOT = previewStorageRoot;
     await startApp("api", 49312);
-    const signIn = await http(
-      "/api/auth/sign-in/email",
-      "POST",
-      { email, password },
-      "",
-    );
-    expect(signIn.status).toBe(200);
-    cookie =
-      signIn.headers
-        .getSetCookie()
-        .find((value) => value.startsWith("better-auth.session_token="))
-        ?.split(";")[0] ?? "";
-    expect(cookie.length).toBeGreaterThan(20);
+    cookie = await signInRehearsalAuthor();
     await startApp("admin", 49311);
     await startApp("web", 49310);
   }, 120000);
@@ -457,6 +474,7 @@ export {
   rehearsalAppDiagnostics,
   browserForRehearsal,
   http,
+  httpFrom,
   seed,
   load,
   command,

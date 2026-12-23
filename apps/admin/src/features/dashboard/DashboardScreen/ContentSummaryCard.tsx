@@ -7,15 +7,23 @@ import styles from "./DashboardScreen.module.css";
 
 import type { DashboardSummary } from "@nextpress/shared/api-contracts";
 
-export function ContentSummaryCard({ summary }: { summary: DashboardSummary }) {
-  const text = useTranslations("dashboard");
-  const { number } = useFormatter();
+import type { DashboardText } from "./dashboard-text";
+
+type Segment = { count: number; label: string; className: string };
+
+// The published, draft and scheduled counts as one proportional bar with a legend.
+function segmentsOf(
+  summary: DashboardSummary,
+  text: DashboardText,
+  number: (value: number) => string,
+): Segment[] {
   const published = summary.posts.published + summary.pages.published;
   const draftLabel =
     summary.drafts === 1
       ? text("draftCountOne")
       : text("draftCountOther", { count: number(summary.drafts) });
-  const segments = [
+
+  return [
     {
       count: published,
       label: text("countWithLabel", {
@@ -38,46 +46,24 @@ export function ContentSummaryCard({ summary }: { summary: DashboardSummary }) {
       className: styles.segmentScheduled,
     },
   ];
-  const metrics = [
-    {
-      label: text("posts"),
-      value: summary.posts.total,
-      href: "/admin/posts",
-    },
-    {
-      label: text("pages"),
-      value: summary.pages.total,
-      href: "/admin/pages",
-    },
-    {
-      label: text("drafts"),
-      value: summary.drafts,
-      href: "/admin/posts?status=DRAFT",
-    },
-    {
-      label: text("scheduledCount"),
-      value: summary.scheduled,
-      href: "/admin/posts?status=SCHEDULED",
-    },
-  ];
-  const segmentSummary = segments.map(({ label }) => label).join(", ");
+}
+
+export function ContentSummaryCard({ summary }: { summary: DashboardSummary }) {
+  const text = useTranslations("dashboard");
+  const { number } = useFormatter();
+  const segments = segmentsOf(summary, text, number);
 
   return (
     <Section title={text("statistics")}>
-      <ul className={styles.metrics}>
-        {metrics.map(({ label, value, href }) => (
-          <li key={href}>
-            <Link href={href} className={styles.metric}>
-              <span className={styles.metricLabel}>{label}</span>
-              <span className={styles.metricValue}>{number(value)}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <div role="img" aria-label={segmentSummary} className={styles.segmentBar}>
-        {segments.map(({ count, label, className }) => (
+      <ContentMetrics summary={summary} text={text} number={number} />
+      <div
+        role="img"
+        aria-label={segments.map(({ label }) => label).join(", ")}
+        className={styles.segmentBar}
+      >
+        {segments.map(({ count, className }, index) => (
           <span
-            key={label}
+            key={index}
             aria-hidden="true"
             className={`${styles.segment} ${className}`}
             style={{ flexGrow: count }}
@@ -93,5 +79,44 @@ export function ContentSummaryCard({ summary }: { summary: DashboardSummary }) {
         ))}
       </ul>
     </Section>
+  );
+}
+
+// Totals that link to the matching filtered list.
+function ContentMetrics({
+  summary,
+  text,
+  number,
+}: {
+  summary: DashboardSummary;
+  text: DashboardText;
+  number: (value: number) => string;
+}) {
+  const metrics = [
+    { label: text("posts"), value: summary.posts.total, href: "/admin/posts" },
+    { label: text("pages"), value: summary.pages.total, href: "/admin/pages" },
+    {
+      label: text("drafts"),
+      value: summary.drafts,
+      href: "/admin/posts?status=DRAFT",
+    },
+    {
+      label: text("scheduledCount"),
+      value: summary.scheduled,
+      href: "/admin/posts?status=SCHEDULED",
+    },
+  ];
+
+  return (
+    <ul className={styles.metrics}>
+      {metrics.map(({ label, value, href }) => (
+        <li key={href}>
+          <Link href={href} className={styles.metric}>
+            <span className={styles.metricLabel}>{label}</span>
+            <span className={styles.metricValue}>{number(value)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

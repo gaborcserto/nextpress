@@ -8,7 +8,9 @@ import { getLocale } from "@/lib/i18n/server";
 import { getPublicSiteSettings } from "@/lib/settings/public-site-settings.server";
 import { resolveWebsiteAppearance } from "@/lib/website-appearance";
 
-export async function generateMetadata() {
+import type { Metadata } from "next";
+
+export async function generateMetadata(): Promise<Metadata> {
   return {
     title: getMessages(await getLocale())["search.results"],
     robots: { index: false, follow: true },

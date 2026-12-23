@@ -40,17 +40,51 @@ function response(
   return { description, content: { "application/json": { schema: value } } };
 }
 
-export function operation(
+export function operation({
+  operationId,
+  tag,
+  summary,
+  result,
+  codes,
+  description,
+  access = "public",
+  body,
+  success = 200,
+}: {
+  operationId: string;
+  tag: string;
+  summary: string;
+  result: OpenAPIV3.SchemaObject | OpenAPIV3.ReferenceObject;
+  codes: number[];
+  description: string;
+  access?: "public" | "optional" | "protected";
+  body?: string;
+  success?: number;
+}): OpenAPIV3.OperationObject {
+  return {
+    operationId,
+    tags: [tag],
+    summary,
+    description,
+    responses: operationResponses(operationId, result, codes, success),
+    security: operationSecurity(access),
+    ...(body
+      ? {
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: ref(body) } },
+          },
+        }
+      : {}),
+  };
+}
+
+function operationResponses(
   operationId: string,
-  tag: string,
-  summary: string,
   result: OpenAPIV3.SchemaObject | OpenAPIV3.ReferenceObject,
   codes: number[],
-  description: string,
-  access: "public" | "optional" | "protected" = "public",
-  body?: string,
-  success = 200,
-): OpenAPIV3.OperationObject {
+  success: number,
+): OpenAPIV3.ResponsesObject {
   const responses: OpenAPIV3.ResponsesObject = {
     [success]: response("Success", result),
   };
@@ -92,35 +126,33 @@ export function operation(
     }
   }
 
-  return {
-    operationId,
-    tags: [tag],
-    summary,
-    description,
-    responses,
-    security:
-      access === "public"
-        ? []
-        : access === "optional"
-          ? [{}, { sessionCookie: [] }, { secureSessionCookie: [] }]
-          : [{ sessionCookie: [] }, { secureSessionCookie: [] }],
-    ...(body
-      ? {
-          requestBody: {
-            required: true,
-            content: { "application/json": { schema: ref(body) } },
-          },
-        }
-      : {}),
-  };
+  return responses;
 }
 
-export function parameter(
-  name: string,
-  location: "path" | "query",
-  value: OpenAPIV3.SchemaObject,
-  description: string,
+function operationSecurity(
+  access: "public" | "optional" | "protected",
+): OpenAPIV3.OperationObject["security"] {
+  if (access === "public") {
+    return [];
+  }
+
+  return access === "optional"
+    ? [{}, { sessionCookie: [] }, { secureSessionCookie: [] }]
+    : [{ sessionCookie: [] }, { secureSessionCookie: [] }];
+}
+
+export function parameter({
+  name,
+  location,
+  value,
+  description,
   required = location === "path",
-): OpenAPIV3.ParameterObject {
+}: {
+  name: string;
+  location: "path" | "query";
+  value: OpenAPIV3.SchemaObject;
+  description: string;
+  required?: boolean;
+}): OpenAPIV3.ParameterObject {
   return { name, in: location, required, schema: value, description };
 }

@@ -1,7 +1,6 @@
-import { ArchivePageLink } from "@/components/public-content/archive/ArchivePageLink";
+import { ArchivePager } from "@/components/public-content/archive/ArchivePager";
 import { LoadMorePostList } from "@/components/public-content/archive/LoadMorePostList";
-import { PostArchivePagination } from "@/components/public-content/archive/PostArchivePagination";
-import { archivePageCount, getMaxPostsPage } from "@/lib/content/post-archive";
+import { archivePageCount } from "@/lib/content/post-archive";
 import { StoryCount, UiText } from "@/lib/i18n/client";
 
 import styles from "./MinimalArchive.module.css";
@@ -9,21 +8,19 @@ import { MinimalPostCards } from "./MinimalStory";
 
 import type { ArchiveProps } from "../types";
 
-export function MinimalArchive({
-  title,
-  kicker,
-  name,
-  basePath = "/posts",
-  pageSlug,
-  children,
-  posts,
-  page,
-  hasMore,
-  total,
-  postsPerPage,
-  listingMode,
-  previewNavigation,
-}: ArchiveProps) {
+// The archive list: its heading and count, the stories, and paging. Load-more and numbered
+// pagination are chosen by the site's listing mode.
+export function MinimalArchive(props: ArchiveProps) {
+  const {
+    posts,
+    page,
+    hasMore,
+    total,
+    postsPerPage,
+    listingMode,
+    previewNavigation,
+    basePath = "/posts",
+  } = props;
   // The exact total comes from the API; without it, only the previous and next links are offered.
   const totalPages =
     total === undefined ? undefined : archivePageCount(total, postsPerPage);
@@ -34,56 +31,65 @@ export function MinimalArchive({
 
   return (
     <div className={styles.wrap}>
-      <header className={styles.head}>
-        {kicker ? <p className={styles.kicker}>{kicker}</p> : null}
-        <h1 className={styles.title}>
-          {name ?? title ?? <UiText id="navigation.posts" />}
-        </h1>
-        {total !== undefined && total > 0 ? (
-          <p className={styles.count}>
-            <StoryCount count={total} />
-          </p>
-        ) : null}
-        {children}
-      </header>
-      {listingMode === "LOAD_MORE" && posts.length > 0 ? (
-        <LoadMorePostList
-          key={`${page}:${posts.map(({ slug }) => slug).join(",")}`}
-          template="minimal"
+      <ArchiveHead {...props} />
+      <ArchiveListing {...props} basePath={basePath} />
+      {showPagination ? (
+        <ArchivePager
+          className={styles.pagination}
           basePath={basePath}
-          pageSlug={pageSlug}
-          posts={posts}
           page={page}
+          totalPages={totalPages}
           hasMore={hasMore}
           postsPerPage={postsPerPage}
           previewNavigation={previewNavigation}
         />
-      ) : (
-        <MinimalPostCards posts={posts} />
-      )}
-      {showPagination ? (
-        <div className={styles.pagination}>
-          <PostArchivePagination
-            basePath={basePath}
-            page={page}
-            totalPages={totalPages}
-            previewNavigation={previewNavigation}
-          >
-            {totalPages === undefined &&
-            hasMore &&
-            page < getMaxPostsPage(postsPerPage) ? (
-              <ArchivePageLink
-                basePath={basePath}
-                page={page + 1}
-                label="pagination.next"
-                previewNavigation={previewNavigation}
-              />
-            ) : (
-              <span aria-hidden="true" />
-            )}
-          </PostArchivePagination>
-        </div>
       ) : null}
     </div>
   );
+}
+
+function ArchiveHead({ title, kicker, name, total, children }: ArchiveProps) {
+  return (
+    <header className={styles.head}>
+      {kicker ? <p className={styles.kicker}>{kicker}</p> : null}
+      <h1 className={styles.title}>
+        {name ?? title ?? <UiText id="navigation.posts" />}
+      </h1>
+      {total !== undefined && total > 0 ? (
+        <p className={styles.count}>
+          <StoryCount count={total} />
+        </p>
+      ) : null}
+      {children}
+    </header>
+  );
+}
+
+function ArchiveListing({
+  basePath,
+  pageSlug,
+  posts,
+  page,
+  hasMore,
+  postsPerPage,
+  listingMode,
+  previewNavigation,
+}: ArchiveProps & { basePath: string }) {
+  if (listingMode === "LOAD_MORE" && posts.length > 0) {
+    return (
+      <LoadMorePostList
+        key={`${page}:${posts.map(({ slug }) => slug).join(",")}`}
+        template="minimal"
+        basePath={basePath}
+        pageSlug={pageSlug}
+        posts={posts}
+        page={page}
+        hasMore={hasMore}
+        postsPerPage={postsPerPage}
+        previewNavigation={previewNavigation}
+      />
+    );
+  }
+
+  return <MinimalPostCards posts={posts} />;
 }

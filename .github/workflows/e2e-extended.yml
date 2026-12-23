@@ -1,10 +1,10 @@
 name: E2E extended
 
-# Nightly Chromium coverage, weekly full regression and manually selected E2E groups.
+# Nightly functional regression, weekly full regression and manually selected E2E groups.
 
 on:
   schedule:
-    # Nightly Chromium coverage includes every functional, responsive and visual assertion.
+    # Nightly functional regression, including the smoke, critical, responsive and visual groups.
     - cron: "0 2 * * *"
     # Weekly full regression, every project (Chromium, Firefox, WebKit).
     - cron: "17 2 * * 1"
@@ -27,118 +27,16 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  actions: read
   contents: read
 
 jobs:
-  select:
-    name: Select scheduled coverage
-    runs-on: ubuntu-latest
-    outputs:
-      should_run: ${{ steps.selection.outputs.should_run }}
-      group: ${{ steps.selection.outputs.group }}
-
-    steps:
-      - name: Check out repository history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Set up Node.js for change selection
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
-
-      - name: Find the latest scheduled verification
-        id: previous
-        if: github.event_name == 'schedule' && github.event.schedule == '0 2 * * *'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/e2e-extended.yml/runs?branch=master&event=schedule&per_page=20")
-          latest=$(node -e 'const runs=JSON.parse(process.argv[1]).workflow_runs; const run=runs.find(({id}) => id !== Number(process.env.GITHUB_RUN_ID)); process.stdout.write(JSON.stringify(run ?? {}))' "$runs")
-          run_id=$(node -e 'const run=JSON.parse(process.argv[1]); process.stdout.write(String(run.id ?? ""))' "$latest")
-          conclusion=$(node -e 'const run=JSON.parse(process.argv[1]); process.stdout.write(run.conclusion ?? "")' "$latest")
-          head_sha=$(node -e 'const run=JSON.parse(process.argv[1]); process.stdout.write(run.head_sha ?? "")' "$latest")
-          group=""
-          if [[ -n "$run_id" ]]; then
-            jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100")
-            group=$(node -e 'const jobs=JSON.parse(process.argv[1]).jobs; const job=jobs.find(({name,conclusion}) => conclusion === "success" && (name === "E2E functional" || name === "E2E full")); process.stdout.write(job?.name.replace("E2E ", "") ?? "")' "$jobs")
-          fi
-          {
-            echo "run_id=$run_id"
-            echo "conclusion=$conclusion"
-            echo "head_sha=$head_sha"
-            echo "group=$group"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Classify changes since the last successful scheduled run
-        id: changed
-        if: github.event_name == 'schedule' && github.event.schedule == '0 2 * * *' && steps.previous.outputs.conclusion == 'success' && (steps.previous.outputs.group == 'functional' || steps.previous.outputs.group == 'full')
-        continue-on-error: true
-        env:
-          BASE_SHA: ${{ steps.previous.outputs.head_sha }}
-          HEAD_SHA: ${{ github.sha }}
-          GITHUB_EVENT_NAME: schedule
-          GITHUB_OUTPUT: ${{ runner.temp }}/nightly-changes
-          NIGHTLY_E2E: "1"
-        run: node scripts/check-changed.mjs --ci
-
-      - name: Decide whether scheduled coverage is needed
-        id: selection
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          SCHEDULE: ${{ github.event.schedule }}
-          PREVIOUS_CONCLUSION: ${{ steps.previous.outputs.conclusion }}
-          PREVIOUS_GROUP: ${{ steps.previous.outputs.group }}
-          CHANGED_OUTPUT: ${{ runner.temp }}/nightly-changes
-          DISPATCH_GROUP: ${{ inputs.group }}
-        run: |
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            echo "should_run=true" >> "$GITHUB_OUTPUT"
-            echo "group=$DISPATCH_GROUP" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ "$SCHEDULE" == "17 2 * * 1" ]]; then
-            echo "should_run=true" >> "$GITHUB_OUTPUT"
-            echo "group=full" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ "$(date -u +%u)" == "1" ]]; then
-            echo "should_run=false" >> "$GITHUB_OUTPUT"
-            echo "group=functional" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ -f "$CHANGED_OUTPUT" ]]; then
-            changed_groups=$(sed -n 's/^e2e_groups=//p' "$CHANGED_OUTPUT" | tail -n 1)
-          else
-            changed_groups="unknown"
-          fi
-          PREVIOUS_CONCLUSION="$PREVIOUS_CONCLUSION" PREVIOUS_GROUP="$PREVIOUS_GROUP" CHANGED_GROUPS="$changed_groups" node --input-type=module -e '
-            import { appendFileSync } from "node:fs";
-            import { shouldRunNightlyE2e } from "./scripts/nightly-e2e-selection.mjs";
-            const previousRun = process.env.PREVIOUS_CONCLUSION && process.env.PREVIOUS_GROUP
-              ? { conclusion: process.env.PREVIOUS_CONCLUSION, group: process.env.PREVIOUS_GROUP }
-              : null;
-            const changedGroups = process.env.CHANGED_GROUPS && process.env.CHANGED_GROUPS !== "unknown"
-              ? process.env.CHANGED_GROUPS.split(",").filter(Boolean)
-              : ["unknown"];
-            const shouldRun = shouldRunNightlyE2e({ previousRun, changedGroups });
-            appendFileSync(process.env.GITHUB_OUTPUT, `should_run=${shouldRun}\ngroup=functional\n`);
-          '
-
   e2e:
-    name: E2E ${{ needs.select.outputs.group }}
-    needs: select
-    if: needs.select.outputs.should_run == 'true'
+    name: E2E ${{ env.E2E_GROUP }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      # The selected group is passed through the environment, never expanded in the script.
-      E2E_GROUP: ${{ needs.select.outputs.group }}
+      # The group is passed through the environment, never expanded in the script.
+      E2E_GROUP: ${{ github.event_name == 'workflow_dispatch' && inputs.group || github.event.schedule == '17 2 * * 1' && 'full' || 'functional' }}
 
     steps:
       - name: Check out repository

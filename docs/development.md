@@ -55,17 +55,17 @@ Copy `packages/db/.env.example` to `packages/db/.env`, set `ALLOW_DEVELOPMENT_CO
 ## Checks
 
 ```sh
-npm run format:changed -- --files path/to/file.md
-npm run format:check:changed -- --files path/to/file.md
+npm run format:check
 npm run lint
-npm run structure:changed
 npm run typecheck
+npm run test:scripts
 npm test
 npm run build
 npm run prisma:validate
 npm run openapi:validate
-npm run agents:validate
 ```
+
+Readability spacing is checked by `npm run lint:readability`, which also runs inside `npm run lint`; the conventions are in [engineering quality](engineering-quality.md#source-readability-conventions). Format a subset of files with `npx oxfmt --write path/to/file.md`. The pre-commit hook runs lint-staged, which formats, checks readability and lints staged files; it does not replace the checks above before a release.
 
 Use workspace lint and tests for focused changes, for example `npm --workspace admin run lint` and `npm --workspace admin test`. `npm test` does not provision PostgreSQL. API database integration tests are opt-in and must use guarded disposable runners, never a shared or production database.
 
@@ -73,7 +73,7 @@ For database and browser integration suites, use the commands in the owning work
 
 ### End-to-end tests
 
-Playwright specs live in `e2e/`. Each run provisions a disposable PostgreSQL database (`nextpress_e2e`), applies migrations, verifies the legacy-data upgrade, and seeds one disposable administrator per spec file (`apps/api/scripts/e2e-identities.ts`). Specs share one API, Admin and Web server session per run, so the three servers start once for the shared session instead of once per spec file. Each spec file signs in as its own administrator (`e2e/admin-session.ts`), so per-user mutation budgets, which live in the API process, are not shared across files. `e2e/media-library.spec.ts` still starts a fresh session per test, as before, because all of its tests share one identity and its uploads draw on the 30-per-10-minutes creation budget.
+Playwright specs live in `e2e/`. Each run provisions a disposable PostgreSQL database (`nextpress_e2e`), applies migrations, verifies the legacy-data upgrade, and seeds one disposable administrator per spec file (`apps/api/scripts/e2e-identities.ts`). Specs share one API, Admin and Web server session per run, so the three servers start once for the shared session instead of once per spec file. Each spec file signs in as its own administrator (`e2e/admin-session.ts`), so per-user mutation budgets, which live in the API process, are not shared across files. The Media Library specs (`e2e/media-library.spec.ts`, `e2e/media-library-editing.spec.ts` and `e2e/media-library-lightbox.spec.ts`, with shared helpers in `e2e/media-library.support.ts`) still start a fresh session per test, as before, because they share one identity and their uploads draw on the 30-per-10-minutes creation budget.
 
 | Command                          | Projects                  | Selection                        | PostgreSQL families |
 | -------------------------------- | ------------------------- | -------------------------------- | ------------------- |
@@ -92,8 +92,8 @@ Targeted runs pass spec paths or Playwright flags after `--`. A spec path keeps 
 
 #### CI and E2E
 
-- `ci.yml` selects browser coverage from the complete changed-file set. Documentation and agent-resource-only changes, and isolated unit-test changes, skip browser E2E. Relevant application changes run Chromium smoke and critical tests. Pull requests with UI, API, auth, database, shared runtime, dependency, runner or uncertain changes run functional coverage; this group contains all Chromium specs, so responsive and visual assertions run once without a separate overlapping invocation. Master pushes use smoke and critical for those changes while preserving all static, structural, unit, integration and security gates. Version-tag pushes run the full configured regression, including cross-browser and PostgreSQL families. This repository has no release publication workflow, so tag-triggered CI verifies a release after tag creation but cannot block an external publication process. `quality-gates` requires E2E only when the selector or release event requires it; an unexpected skip or failure still fails the aggregate gate.
-- `e2e-extended.yml` runs the functional Chromium regression daily at 02:00 UTC, except Monday when the weekly full regression runs at 02:17 UTC. Nightly runs compare against the latest successful scheduled functional or full run and skip only when no browser-relevant changes have landed. Failed, cancelled, missing or uncertain prior state runs again. Weekly coverage includes Chromium, Firefox, WebKit and PostgreSQL. Manual dispatch preserves the `full`, `cross-browser`, `responsive`, `visual` and `functional` choices.
+- `ci.yml` runs dependency audit, formatting, lint, script tests, Prisma validation, typecheck, coverage, build, the guarded PostgreSQL content and security suites, and the functional Chromium regression on every pull request and master push. Version-tag pushes run the complete configured regression, including cross-browser and PostgreSQL families. This repository has no release publication workflow, so tag-triggered CI verifies a release after tag creation but cannot block an external publication process. `quality-gates` requires all of these jobs to succeed.
+- `e2e-extended.yml` runs the functional Chromium regression daily at 02:00 UTC and the full regression weekly on Monday at 02:17 UTC, across Chromium, Firefox and WebKit. Manual dispatch runs any group: `full`, `cross-browser`, `responsive`, `visual` or `functional`.
 - Failure diagnostics (traces, error context and screenshots) are uploaded from `.notes/e2e-results`.
 
 #### Safe continuation

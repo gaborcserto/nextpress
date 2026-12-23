@@ -7,22 +7,15 @@ import {
   RevisionRecordSchema,
 } from "@nextpress/shared/revisions";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  FaArrowLeft,
-  FaCheck,
-  FaEyeSlash,
-  FaHistory,
-  FaSave,
-} from "react-icons/fa";
+import { FaArrowLeft, FaSave } from "react-icons/fa";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { AdminTimestamp } from "@/lib/settings/admin-date-time";
 import { AdminAsyncButton, Section } from "@/ui/primitives";
 import { LinkButton } from "@/ui/primitives/Buttons";
 import { AdminPageLayout } from "@/ui/shell";
 
-import { RevisionActionButton } from "./RevisionActionButton";
 import { revisionActions } from "./RevisionEditor.constants";
+import { RevisionTimeline, WorkingCopySection } from "./RevisionEditorSections";
 import LivePreview from "../LivePreview/LivePreview";
 
 import type { AdminMessageKey } from "@/lib/i18n/messages";
@@ -33,6 +26,339 @@ import type {
   RevisionList,
   RevisionRecord,
 } from "./RevisionEditor.types";
+
+type PendingAction = RevisionAction | null;
+
+/** Revision history for a page: the working copy, saved revisions and their preview, publish and restore actions. */
+export default function RevisionEditor({
+  pageId,
+  kind = "pages",
+}: RevisionEditorProps) {
+  const translate = useTranslations();
+  const state = useRevisionState(pageId);
+  const { revisions, pending, preview } = state;
+  const busy = pending !== null;
+
+  const perform = (
+    action: RevisionAction,
+    revisionId = state.selectedRevisionId,
+  ) =>
+    performRevisionAction({ pageId, revisions, action, revisionId, ui: state });
+
+  return (
+    <AdminPageLayout
+      title={translate("revisions.working")}
+      description={translate("revisions.description")}
+      actions={
+        <RevisionPageActions
+          kind={kind}
+          pageId={pageId}
+          hasRevisions={!!revisions}
+          busy={busy}
+          pending={pending}
+          onSave={() => void perform("save")}
+        />
+      }
+    >
+      <RevisionStatus
+        message={state.message}
+        failureDetail={state.failureDetail}
+      />
+      {revisions && (
+        <RevisionLayout
+          revisions={revisions}
+          state={state}
+          busy={busy}
+          pending={pending}
+          onAction={(action, id) => void perform(action, id)}
+        />
+      )}
+      {preview && <RevisionPreview kind={kind} record={preview} />}
+    </AdminPageLayout>
+  );
+}
+
+function RevisionPageActions({
+  kind,
+  pageId,
+  hasRevisions,
+  busy,
+  pending,
+  onSave,
+}: {
+  kind: RevisionEditorProps["kind"];
+  pageId: string;
+  hasRevisions: boolean;
+  busy: boolean;
+  pending: PendingAction;
+  onSave: () => void;
+}) {
+  const translate = useTranslations();
+
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <LinkButton href={`/admin/${kind}/${pageId}`} variant="ghost">
+        <FaArrowLeft aria-hidden="true" />
+        {translate("revisions.backToEditor")}
+      </LinkButton>
+      {hasRevisions && (
+        <AdminAsyncButton
+          type="button"
+          color="primary"
+          disabled={busy}
+          loading={pending === "save"}
+          onClick={onSave}
+        >
+          <FaSave aria-hidden="true" />
+          {translate("revisions.saveWorking")}
+        </AdminAsyncButton>
+      )}
+    </div>
+  );
+}
+
+function RevisionLayout({
+  revisions,
+  state,
+  busy,
+  pending,
+  onAction,
+}: {
+  revisions: RevisionList;
+  state: ReturnType<typeof useRevisionState>;
+  busy: boolean;
+  pending: PendingAction;
+  onAction: (action: RevisionAction, id: string) => void;
+}) {
+  return (
+    <div className="admin-revisions-layout">
+      <WorkingCopySection revisions={revisions} />
+      <RevisionTimeline
+        revisions={revisions}
+        selectedRevisionId={state.selectedRevisionId}
+        busy={busy}
+        pending={pending}
+        onSelect={state.selectRevision}
+        onAction={onAction}
+      />
+    </div>
+  );
+}
+
+function RevisionPreview({
+  kind,
+  record,
+}: {
+  kind: RevisionEditorProps["kind"];
+  record: RevisionRecord;
+}) {
+  const translate = useTranslations();
+
+  return (
+    <Section title={translate("revisions.preview")} desc={record.title}>
+      <LivePreview kind={kind} key={record.id} snapshot={record} />
+    </Section>
+  );
+}
+
+/** Loads the page's revisions and owns the view state that the actions update. */
+function useRevisionState(pageId: string) {
+  const [revisions, setRevisions] = useState<RevisionList | null>(null);
+  const [selectedRevisionId, setSelectedRevisionId] = useState("");
+  const [message, setMessage] = useState<AdminMessageKey | null>(
+    "revisions.loading",
+  );
+  const [failureDetail, setFailureDetail] = useState<AdminMessageKey | null>(
+    null,
+  );
+  const [pending, setPending] = useState<PendingAction>(null);
+  const activeAction = useRef(false);
+  const [preview, setPreview] = useState<RevisionRecord | null>(null);
+
+  const showRevisions = useCallback((data: RevisionList) => {
+    setRevisions(data);
+    setSelectedRevisionId(data.revisions[0]?.id ?? "");
+  }, []);
+
+  useRevisionLoader(pageId, showRevisions, setMessage);
+
+  return {
+    revisions,
+    selectedRevisionId,
+    message,
+    failureDetail,
+    pending,
+    preview,
+    activeAction,
+    setPending,
+    setMessage,
+    setFailureDetail,
+    setPreview,
+    showRevisions,
+    selectRevision: (id: string) => {
+      setSelectedRevisionId(id);
+      setPreview(null);
+    },
+  };
+}
+
+function useRevisionLoader(
+  pageId: string,
+  showRevisions: (data: RevisionList) => void,
+  setMessage: (message: AdminMessageKey | null) => void,
+) {
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadRevisions(pageId, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          showRevisions(data);
+          setMessage(null);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setMessage("revisions.loadError");
+        }
+      });
+
+    return () => controller.abort();
+  }, [pageId, showRevisions, setMessage]);
+}
+
+type RevisionUi = {
+  activeAction: { current: boolean };
+  setPending: (action: PendingAction) => void;
+  setMessage: (message: AdminMessageKey | null) => void;
+  setFailureDetail: (detail: AdminMessageKey | null) => void;
+  setPreview: (preview: RevisionRecord | null) => void;
+  showRevisions: (data: RevisionList) => void;
+};
+
+/** Runs one revision action and reports its outcome through the view state. */
+async function performRevisionAction({
+  pageId,
+  revisions,
+  action,
+  revisionId,
+  ui,
+}: {
+  pageId: string;
+  revisions: RevisionList | null;
+  action: RevisionAction;
+  revisionId: string;
+  ui: RevisionUi;
+}) {
+  if (!revisions || ui.activeAction.current) {
+    return;
+  }
+
+  const feedback = revisionActions[action];
+
+  ui.activeAction.current = true;
+  ui.setPending(action);
+  ui.setFailureDetail(null);
+  ui.setMessage(null);
+
+  try {
+    if (action === "preview") {
+      await showPreview(pageId, revisionId, ui);
+
+      return;
+    }
+
+    const response = await sendRevisionAction(
+      pageId,
+      revisions,
+      action,
+      revisionId,
+    );
+
+    if (!response.ok) {
+      ui.setMessage(feedback.error);
+      ui.setFailureDetail(
+        response.status === 409 ? "revisions.conflict" : "revisions.checkInput",
+      );
+
+      return;
+    }
+
+    ui.showRevisions(await loadRevisions(pageId));
+    ui.setPreview(null);
+    ui.setMessage(feedback.success);
+  } catch {
+    ui.setMessage(feedback.error);
+  } finally {
+    ui.activeAction.current = false;
+    ui.setPending(null);
+  }
+}
+
+/** Fetches the preview of one saved revision, or reports that it cannot be shown. */
+async function showPreview(pageId: string, revisionId: string, ui: RevisionUi) {
+  const feedback = revisionActions.preview;
+  const record = await fetchPreview(pageId, revisionId);
+
+  if (!record) {
+    ui.setMessage(feedback.error);
+    ui.setFailureDetail("revisions.previewUnavailable");
+
+    return;
+  }
+
+  ui.setPreview(record);
+  ui.setMessage(feedback.success);
+}
+
+/** The page's revisions and the working copy, fetched without caching. */
+async function loadRevisions(pageId: string, signal?: AbortSignal) {
+  const response = await fetch(`/api/pages/${pageId}/revisions`, {
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new Error("revisions.loadError");
+  }
+
+  return RevisionListSchema.parse(await response.json());
+}
+
+/** The saved revision's full record, or null when the server refuses the preview. */
+async function fetchPreview(
+  pageId: string,
+  revisionId: string,
+): Promise<RevisionRecord | null> {
+  const response = await fetch(
+    `/api/pages/${pageId}/revisions?revisionId=${encodeURIComponent(revisionId)}`,
+    { cache: "no-store" },
+  );
+
+  if (!response.ok) {
+    return null;
+  }
+
+  return RevisionRecordSchema.parse(await response.json());
+}
+
+/** Saving copies the working copy into history; publish, unpublish and restore act on a chosen revision. */
+function sendRevisionAction(
+  pageId: string,
+  revisions: RevisionList,
+  action: RevisionAction,
+  revisionId: string,
+) {
+  const body =
+    action === "save"
+      ? buildRevisionInput(revisions)
+      : { expectedVersion: revisions.version, revisionId, action };
+
+  return fetch(`/api/pages/${pageId}/revisions`, {
+    method: action === "save" ? "POST" : "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
 
 function buildRevisionInput(revisions: RevisionList) {
   const source = revisions.current;
@@ -48,354 +374,25 @@ function buildRevisionInput(revisions: RevisionList) {
   });
 }
 
-export default function RevisionEditor({
-  pageId,
-  kind = "pages",
-}: RevisionEditorProps) {
+function RevisionStatus({
+  message,
+  failureDetail,
+}: {
+  message: AdminMessageKey | null;
+  failureDetail: AdminMessageKey | null;
+}) {
   const translate = useTranslations();
 
-  const [revisions, setRevisions] = useState<RevisionList | null>(null);
-  const [selectedRevisionId, setSelectedRevisionId] = useState("");
-  const [message, setMessage] = useState<AdminMessageKey | null>(
-    "revisions.loading",
-  );
-  const [failureDetail, setFailureDetail] = useState<AdminMessageKey | null>(
-    null,
-  );
-  const [pending, setPending] = useState<RevisionAction | null>(null);
-  const busy = pending !== null;
-  const activeAction = useRef(false);
-  const [preview, setPreview] = useState<RevisionRecord | null>(null);
-
-  const load = useCallback(
-    async (signal?: AbortSignal) => {
-      const response = await fetch(`/api/pages/${pageId}/revisions`, {
-        cache: "no-store",
-        signal,
-      });
-
-      if (!response.ok) {
-        throw new Error("revisions.loadError");
-      }
-
-      const data = RevisionListSchema.parse(await response.json());
-
-      return data;
-    },
-    [pageId],
-  );
-
-  const showRevisions = useCallback((data: RevisionList) => {
-    setRevisions(data);
-    setSelectedRevisionId(data.revisions[0]?.id ?? "");
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void load(controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) {
-          showRevisions(data);
-          setMessage(null);
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setMessage("revisions.loadError");
-        }
-      });
-
-    return () => controller.abort();
-  }, [load, showRevisions]);
-
-  async function perform(
-    action: RevisionAction,
-    revisionId = selectedRevisionId,
-  ) {
-    if (!revisions || activeAction.current) {
-      return;
-    }
-
-    const feedback = revisionActions[action];
-
-    activeAction.current = true;
-    setPending(action);
-    setFailureDetail(null);
-    setMessage(null);
-
-    try {
-      if (action === "preview") {
-        const response = await fetch(
-          `/api/pages/${pageId}/revisions?revisionId=${encodeURIComponent(revisionId)}`,
-          { cache: "no-store" },
-        );
-
-        if (!response.ok) {
-          setMessage(feedback.error);
-          setFailureDetail("revisions.previewUnavailable");
-
-          return;
-        }
-
-        setPreview(RevisionRecordSchema.parse(await response.json()));
-        setMessage(feedback.success);
-
-        return;
-      }
-
-      let body: unknown;
-      const endpoint = `/api/pages/${pageId}/revisions`;
-      const method = action === "save" ? "POST" : "PATCH";
-
-      if (action === "save") {
-        body = buildRevisionInput(revisions);
-      } else {
-        body = {
-          expectedVersion: revisions.version,
-          revisionId,
-          action,
-        };
-      }
-
-      const response = await fetch(endpoint, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-
-      if (!response.ok) {
-        setMessage(feedback.error);
-        setFailureDetail(
-          response.status === 409
-            ? "revisions.conflict"
-            : "revisions.checkInput",
-        );
-
-        return;
-      }
-
-      showRevisions(await load());
-      setPreview(null);
-      setMessage(feedback.success);
-    } catch {
-      setMessage(feedback.error);
-    } finally {
-      activeAction.current = false;
-      setPending(null);
-    }
-  }
-
-  function selectRevision(id: string) {
-    setSelectedRevisionId(id);
-
-    setPreview(null);
-  }
-
-  const currentAuthorName = revisions?.revisions.find(
-    (revision) =>
-      revision.workingVersion === revisions.version &&
-      revision.title === revisions.current.title &&
-      revision.slug === revisions.current.slug &&
-      revision.content === revisions.current.content &&
-      revision.excerpt === revisions.current.excerpt &&
-      revision.layout === revisions.current.layout &&
-      revision.pageDocument === revisions.current.pageDocument,
-  )?.authorName;
-
   return (
-    <AdminPageLayout
-      title={translate("revisions.working")}
-      description={translate("revisions.description")}
-      actions={
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <LinkButton href={`/admin/${kind}/${pageId}`} variant="ghost">
-            <FaArrowLeft aria-hidden="true" />
-            {translate("revisions.backToEditor")}
-          </LinkButton>
-          {revisions && (
-            <AdminAsyncButton
-              type="button"
-              color="primary"
-              disabled={busy}
-              loading={pending === "save"}
-              onClick={() => void perform("save")}
-            >
-              <FaSave aria-hidden="true" />
-              {translate("revisions.saveWorking")}
-            </AdminAsyncButton>
-          )}
-        </div>
-      }
-    >
-      <p role="status" className="text-sm text-(--text-muted) empty:hidden">
-        {message && failureDetail
-          ? translate("revisions.failureDetail", {
-              summary: translate(message),
-              detail: translate(failureDetail),
-            })
-          : message
-            ? translate(message)
-            : null}
-      </p>
-      {revisions && (
-        <div className="admin-revisions-layout">
-          <Section
-            title={translate("revisions.workingCopy")}
-            headerAside={
-              <span className="admin-revision-version-badge">
-                {translate("revisions.workingVersion")} {revisions.version}
-              </span>
-            }
-          >
-            <dl className="admin-working-copy-details">
-              <div>
-                <dt>{translate("revisions.documentTitle")}</dt>
-                <dd>{revisions.current.title}</dd>
-              </div>
-              <div>
-                <dt>{translate("revisions.lastModifiedLabel")}</dt>
-                <dd>
-                  <AdminTimestamp value={revisions.current.updatedAt} />
-                  {currentAuthorName && <span> · {currentAuthorName}</span>}
-                </dd>
-              </div>
-            </dl>
-          </Section>
-          <Section title={translate("revisions.history")}>
-            <fieldset disabled={busy} className="admin-revision-timeline">
-              <article className="admin-revision-entry admin-current-revision">
-                <div className="admin-revision-date">
-                  <AdminTimestamp value={revisions.current.updatedAt} />
-                </div>
-                <span className="admin-revision-marker" aria-hidden="true">
-                  <FaHistory />
-                </span>
-                <div className="admin-revision-card">
-                  <div className="admin-revision-card-heading">
-                    <span>
-                      {translate("revisions.workingVersion")}{" "}
-                      {revisions.version}
-                    </span>
-                    <span className="admin-revision-current-badge">
-                      {translate("revisions.currentWorking")}
-                    </span>
-                  </div>
-                  <strong>{revisions.current.title}</strong>
-                  {currentAuthorName && (
-                    <span className="admin-revision-author">
-                      {translate("revisions.modifiedBy")} {currentAuthorName}
-                    </span>
-                  )}
-                </div>
-              </article>
-              {revisions.revisions.map((revision, index) => (
-                <article
-                  className="admin-revision-entry"
-                  data-selected={revision.id === selectedRevisionId}
-                  key={revision.id}
-                >
-                  <div className="admin-revision-date">
-                    <AdminTimestamp value={revision.createdAt} />
-                  </div>
-                  <span className="admin-revision-marker" aria-hidden="true">
-                    <FaHistory />
-                  </span>
-                  <div
-                    className="admin-revision-card"
-                    data-selected={revision.id === selectedRevisionId}
-                  >
-                    <label className="admin-revision-select">
-                      <input
-                        type="radio"
-                        name="saved-revision"
-                        aria-label={translate("revisions.selectNamed", {
-                          version: revision.workingVersion,
-                          title: revision.title,
-                        })}
-                        checked={revision.id === selectedRevisionId}
-                        onChange={() => selectRevision(revision.id)}
-                      />
-                      <span className="admin-revision-card-copy">
-                        <span className="admin-revision-card-heading">
-                          <span>
-                            {translate("revisions.revision")}{" "}
-                            {revision.workingVersion}
-                          </span>
-                          {index === 0 && (
-                            <span className="admin-revision-latest">
-                              {translate("revisions.latestSaved")}
-                            </span>
-                          )}
-                        </span>
-                        <strong>{revision.title}</strong>
-                        <span className="admin-revision-slug">
-                          /{revision.slug}
-                        </span>
-                        {revision.authorName && (
-                          <span className="admin-revision-author">
-                            {translate("revisions.by")} {revision.authorName}
-                          </span>
-                        )}
-                      </span>
-                    </label>
-                    <div className="admin-revision-actions">
-                      <RevisionActionButton
-                        revision={revision}
-                        action="preview"
-                        disabled={busy}
-                        onAction={(action, id) => void perform(action, id)}
-                      />
-                      <RevisionActionButton
-                        revision={revision}
-                        action="restore"
-                        disabled={busy}
-                        onAction={(action, id) => void perform(action, id)}
-                      />
-                    </div>
-                  </div>
-                </article>
-              ))}
-              {revisions.revisions.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  <AdminAsyncButton
-                    className="min-w-0 max-w-full"
-                    color="primary"
-                    disabled={!selectedRevisionId || busy}
-                    loading={pending === "publish"}
-                    onClick={() => void perform("publish")}
-                  >
-                    <FaCheck aria-hidden="true" />
-                    {translate(revisionActions.publish.label)}
-                  </AdminAsyncButton>
-                  <AdminAsyncButton
-                    className="min-w-0 max-w-full"
-                    variant="ghost"
-                    color="neutral"
-                    disabled={!selectedRevisionId || busy}
-                    loading={pending === "unpublish"}
-                    onClick={() => void perform("unpublish")}
-                  >
-                    <FaEyeSlash aria-hidden="true" />
-                    {translate(revisionActions.unpublish.label)}
-                  </AdminAsyncButton>
-                </div>
-              )}
-            </fieldset>
-            {!revisions.revisions.length && (
-              <div className="admin-revision-empty-state">
-                <FaHistory aria-hidden="true" />
-                <p>{translate("revisions.noSaved")}</p>
-                <span>{translate("revisions.savedHint")}</span>
-              </div>
-            )}
-          </Section>
-        </div>
-      )}
-      {preview && (
-        <Section title={translate("revisions.preview")} desc={preview.title}>
-          <LivePreview kind={kind} key={preview.id} snapshot={preview} />
-        </Section>
-      )}
-    </AdminPageLayout>
+    <p role="status" className="text-sm text-(--text-muted) empty:hidden">
+      {message && failureDetail
+        ? translate("revisions.failureDetail", {
+            summary: translate(message),
+            detail: translate(failureDetail),
+          })
+        : message
+          ? translate(message)
+          : null}
+    </p>
   );
 }

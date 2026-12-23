@@ -26,7 +26,7 @@ const publicationAcknowledgementSchema = ContentRecordSchema.pick({
   workingVersion: true,
 });
 
-export type PublicationAcknowledgement = ReturnType<
+type PublicationAcknowledgement = ReturnType<
   typeof publicationAcknowledgementSchema.parse
 >;
 export type LegacySaveOutcome =

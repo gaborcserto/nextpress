@@ -43,13 +43,15 @@ export async function lockVariantLease(
   return rows.length === 1;
 }
 
-export async function registerVariantAttemptFile(
-  mediaId: string,
-  sourceKey: string,
-  mime: string,
-  token: string,
-  key: string,
-) {
+export async function registerVariantAttemptFile(input: {
+  mediaId: string;
+  sourceKey: string;
+  mime: string;
+  token: string;
+  key: string;
+}) {
+  const { mediaId, sourceKey, mime, token, key } = input;
+
   return prisma.$transaction(async (tx) => {
     const media = await tx.$queryRaw<
       { key: string | null; mime: string }[]

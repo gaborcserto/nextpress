@@ -88,7 +88,8 @@ describe.skipIf(!url)(
 
     it("persists canonical bytes before producing and serving a current derivative", async () => {
       const { mediaStorage } = await import("./media-storage.server");
-      const { serveMediaVariant, storeMedia } = await import("./media.server");
+      const { storeMedia } = await import("./media.server");
+      const { serveMediaVariant } = await import("./media-serving.server");
 
       const source = await sharp({
         create: {
@@ -101,10 +102,14 @@ describe.skipIf(!url)(
         .png()
         .toBuffer();
 
-      const media = await storeMedia(source, "png", "image/png", actor, {
-        width: 640,
-        height: 360,
-      });
+      const media = await storeMedia(
+        { bytes: source, extension: "png", mime: "image/png" },
+        actor,
+        {
+          width: 640,
+          height: 360,
+        },
+      );
       mediaIds.push(media.id);
 
       const stored = await db.media.findUnique({

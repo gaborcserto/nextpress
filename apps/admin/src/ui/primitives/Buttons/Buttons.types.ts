@@ -19,7 +19,7 @@ export type ButtonAppearance = {
 
 type ButtonIcon = ComponentType<SVGProps<SVGSVGElement> & { size?: number }>;
 
-export type IconProps = {
+type IconProps = {
   icon?: ButtonIcon;
   rightIcon?: ButtonIcon;
   iconSize?: number;

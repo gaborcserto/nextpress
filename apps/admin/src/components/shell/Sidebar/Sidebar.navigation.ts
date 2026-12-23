@@ -31,6 +31,20 @@ export const administrationItems: readonly NavConfig[] = [
   },
 ];
 
+/** The longest matching href wins, so nested sections highlight their own item only. */
+export function activeNavigationHref(
+  pathname: string,
+  items: readonly NavConfig[],
+): string | undefined {
+  return items.reduce<string | undefined>((active, { href }) => {
+    const matches =
+      pathname === href ||
+      (href !== "/admin" && pathname.startsWith(href + "/"));
+
+    return matches && href.length > (active?.length ?? 0) ? href : active;
+  }, undefined);
+}
+
 export function editorialNavigationItems(
   role: string | null | undefined,
 ): readonly NavConfig[] {

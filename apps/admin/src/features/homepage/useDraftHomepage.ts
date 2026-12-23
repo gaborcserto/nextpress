@@ -1,5 +1,3 @@
-"use client";
-
 import {
   PublicHomepageSchema,
   type PublicHomepage,
@@ -51,24 +49,10 @@ export function useDraftHomepage(
 
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      apiFetch("/api/admin/homepage/preview", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          template,
-          composition: JSON.parse(serialized),
-        }),
-        signal: controller.signal,
-      })
-        .then(async (response) => {
-          if (!response.ok) {
-            throw new Error(`Homepage preview failed with ${response.status}`);
-          }
-
-          const body = DraftHomepageResponseSchema.parse(await response.json());
-
+      requestDraftHomepage(template, serialized, controller.signal)
+        .then((homepage) => {
           if (!controller.signal.aborted) {
-            setResolved({ key, draft: { template, homepage: body.homepage } });
+            setResolved({ key, draft: { template, homepage } });
           }
         })
         .catch(() => {
@@ -86,4 +70,26 @@ export function useDraftHomepage(
 
   // The last resolved draft stays on screen while a new one is pending, so the preview does not flicker.
   return key === null ? null : (resolved?.draft ?? null);
+}
+
+async function requestDraftHomepage(
+  template: WebsiteTemplateId,
+  serializedComposition: string,
+  signal: AbortSignal,
+): Promise<PublicHomepage> {
+  const response = await apiFetch("/api/admin/homepage/preview", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      template,
+      composition: JSON.parse(serializedComposition),
+    }),
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(`Homepage preview failed with ${response.status}`);
+  }
+
+  return DraftHomepageResponseSchema.parse(await response.json()).homepage;
 }

@@ -1,5 +1,3 @@
-﻿"use client";
-
 import {
   formatSiteDateTime,
   SiteDateTimeSchema,
@@ -33,69 +31,12 @@ export function DateTimeSettings({
   return (
     <Section title={text("dateTime")} desc={text("dateTimeDescription")}>
       <div className="admin-settings-info-grid">
-        <div className="admin-settings-span-full">
-          <Input
-            id="site-time-zone"
-            label={text("timeZone")}
-            hint={text("timeZoneHint")}
-            error={validZone ? undefined : text("invalidTimeZone")}
-            fullWidth
-            value={value.timeZone}
-            list="site-time-zone-options"
-            required
-            maxLength={100}
-            onChange={(event) =>
-              onChange({ ...value, timeZone: event.target.value })
-            }
-          />
-        </div>
-        <datalist id="site-time-zone-options">
-          {timeZones.map((zone) => (
-            <option key={zone} value={zone} label={zone.replaceAll("_", " ")} />
-          ))}
-        </datalist>
-        <Select
-          label={text("dateFormat")}
-          value={value.dateFormat}
-          fullWidth
-          options={SiteDateTimeSchema.shape.dateFormat.options.map(
-            (dateFormat) => ({
-              value: dateFormat,
-              label:
-                dateFormat === "localized"
-                  ? text("localizedDate")
-                  : formatSiteDateTime(
-                      example,
-                      { ...value, timeZone: "UTC", dateFormat },
-                      locale,
-                      "date",
-                    ),
-            }),
-          )}
-          onChangeAction={(dateFormat) =>
-            onChange({
-              ...value,
-              dateFormat: SiteDateTimeSchema.shape.dateFormat.parse(dateFormat),
-            })
-          }
+        <TimeZoneField
+          value={value}
+          timeZones={timeZones}
+          onChange={onChange}
         />
-        <Select
-          label={text("timeFormat")}
-          value={value.timeFormat}
-          fullWidth
-          options={SiteDateTimeSchema.shape.timeFormat.options.map(
-            (timeFormat) => ({
-              value: timeFormat,
-              label: `${timeFormat.startsWith("12h") ? 12 : 24} ${text("hour")}${timeFormat.endsWith("-seconds") ? text("withSeconds") : ""}`,
-            }),
-          )}
-          onChangeAction={(timeFormat) =>
-            onChange({
-              ...value,
-              timeFormat: SiteDateTimeSchema.shape.timeFormat.parse(timeFormat),
-            })
-          }
-        />
+        <DateTimeFormatFields value={value} onChange={onChange} />
       </div>
       {validZone && (
         <p
@@ -117,5 +58,102 @@ export function DateTimeSettings({
         </div>
       )}
     </Section>
+  );
+}
+
+function TimeZoneField({
+  value,
+  timeZones,
+  onChange,
+}: {
+  value: SiteDateTime;
+  timeZones: readonly string[];
+  onChange: (value: SiteDateTime) => void;
+}) {
+  const text = useTranslations("settings");
+  const validZone = SiteTimeZoneSchema.safeParse(value.timeZone).success;
+
+  return (
+    <>
+      <div className="admin-settings-span-full">
+        <Input
+          id="site-time-zone"
+          label={text("timeZone")}
+          hint={text("timeZoneHint")}
+          error={validZone ? undefined : text("invalidTimeZone")}
+          fullWidth
+          value={value.timeZone}
+          list="site-time-zone-options"
+          required
+          maxLength={100}
+          onChange={(event) =>
+            onChange({ ...value, timeZone: event.target.value })
+          }
+        />
+      </div>
+      <datalist id="site-time-zone-options">
+        {timeZones.map((zone) => (
+          <option key={zone} value={zone} label={zone.replaceAll("_", " ")} />
+        ))}
+      </datalist>
+    </>
+  );
+}
+
+function DateTimeFormatFields({
+  value,
+  onChange,
+}: {
+  value: SiteDateTime;
+  onChange: (value: SiteDateTime) => void;
+}) {
+  const locale = useAdminDateLocale();
+  const text = useTranslations("settings");
+
+  return (
+    <>
+      <Select
+        label={text("dateFormat")}
+        value={value.dateFormat}
+        fullWidth
+        options={SiteDateTimeSchema.shape.dateFormat.options.map(
+          (dateFormat) => ({
+            value: dateFormat,
+            label:
+              dateFormat === "localized"
+                ? text("localizedDate")
+                : formatSiteDateTime(
+                    example,
+                    { ...value, timeZone: "UTC", dateFormat },
+                    locale,
+                    "date",
+                  ),
+          }),
+        )}
+        onChangeAction={(dateFormat) =>
+          onChange({
+            ...value,
+            dateFormat: SiteDateTimeSchema.shape.dateFormat.parse(dateFormat),
+          })
+        }
+      />
+      <Select
+        label={text("timeFormat")}
+        value={value.timeFormat}
+        fullWidth
+        options={SiteDateTimeSchema.shape.timeFormat.options.map(
+          (timeFormat) => ({
+            value: timeFormat,
+            label: `${timeFormat.startsWith("12h") ? 12 : 24} ${text("hour")}${timeFormat.endsWith("-seconds") ? text("withSeconds") : ""}`,
+          }),
+        )}
+        onChangeAction={(timeFormat) =>
+          onChange({
+            ...value,
+            timeFormat: SiteDateTimeSchema.shape.timeFormat.parse(timeFormat),
+          })
+        }
+      />
+    </>
   );
 }

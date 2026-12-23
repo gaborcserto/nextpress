@@ -47,49 +47,37 @@ export const accountPolicy = createAuthMiddleware(async (ctx) => {
     return;
   }
 
-  const input = body;
+  if (ctx.path === "/update-user") {
+    return { context: { body: profileUpdateBody(body) } };
+  }
 
-  if (ctx.path === "/sign-up/email" && ("role" in input || "roleId" in input)) {
+  return { context: { body: accountBody(ctx.path, body) } };
+});
+
+function profileUpdateBody(input: Record<string, unknown>) {
+  const profile = ProfileUpdateSchema.safeParse(input);
+
+  if (!profile.success) {
     throw new APIError("BAD_REQUEST", {
       code: "INVALID_INPUT",
-      message: "Role assignment is not allowed",
+      message: "Invalid profile update",
     });
   }
 
-  if (ctx.path === "/update-user") {
-    const profile = ProfileUpdateSchema.safeParse(input);
+  return profile.data;
+}
 
-    if (!profile.success) {
-      throw new APIError("BAD_REQUEST", {
-        code: "INVALID_INPUT",
-        message: "Invalid profile update",
-      });
-    }
-
-    return { context: { body: profile.data } };
-  }
-
-  if (ctx.path === "/sign-up/email") {
-    if (typeof input.name === "string" && input.name.length > 200) {
-      throw new APIError("BAD_REQUEST", {
-        code: "INVALID_INPUT",
-        message: "Name is too long",
-      });
-    }
-
-    if (typeof input.image === "string" && input.image.length > 2048) {
-      throw new APIError("BAD_REQUEST", {
-        code: "INVALID_INPUT",
-        message: "Image URL is too long",
-      });
-    }
+/** Validates and normalizes a credential or account body; the caller cannot opt out of any step. */
+function accountBody(path: string | undefined, input: Record<string, unknown>) {
+  if (path === "/sign-up/email") {
+    assertSignUpFields(input);
   }
 
   const normalized = { ...input };
 
   // The caller cannot opt out: Better Auth revokes all old sessions and issues
   // a fresh current session when this supported flag is true.
-  if (ctx.path === "/change-password") {
+  if (path === "/change-password") {
     normalized.revokeOtherSessions = true;
   }
 
@@ -110,8 +98,40 @@ export const accountPolicy = createAuthMiddleware(async (ctx) => {
     normalized[field] = result.data;
   }
 
+  assertPasswordPolicy(path, input);
+
+  return normalized;
+}
+
+function assertSignUpFields(input: Record<string, unknown>) {
+  if ("role" in input || "roleId" in input) {
+    throw new APIError("BAD_REQUEST", {
+      code: "INVALID_INPUT",
+      message: "Role assignment is not allowed",
+    });
+  }
+
+  if (typeof input.name === "string" && input.name.length > 200) {
+    throw new APIError("BAD_REQUEST", {
+      code: "INVALID_INPUT",
+      message: "Name is too long",
+    });
+  }
+
+  if (typeof input.image === "string" && input.image.length > 2048) {
+    throw new APIError("BAD_REQUEST", {
+      code: "INVALID_INPUT",
+      message: "Image URL is too long",
+    });
+  }
+}
+
+function assertPasswordPolicy(
+  path: string | undefined,
+  input: Record<string, unknown>,
+) {
   const newPassword =
-    ctx.path === "/sign-up/email" ? input.password : input.newPassword;
+    path === "/sign-up/email" ? input.password : input.newPassword;
 
   if (newPassword !== undefined) {
     const result = passwordSchema.safeParse(newPassword);
@@ -135,6 +155,4 @@ export const accountPolicy = createAuthMiddleware(async (ctx) => {
       });
     }
   }
-
-  return { context: { body: normalized } };
-});
+}

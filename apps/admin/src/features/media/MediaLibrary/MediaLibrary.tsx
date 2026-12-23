@@ -24,19 +24,44 @@ import { initialMediaQuery, MediaBrowser } from "../MediaBrowser/MediaBrowser";
 import { MediaDetails } from "../MediaDetails/MediaDetails";
 import { MediaUploads } from "../MediaUploads/MediaUploads";
 
-export function MediaLibrary({
-  canManageFolders,
-}: {
-  canManageFolders: boolean;
-}) {
+/** The library's address: the kind, paging, search, folder and open asset are all kept in the URL. */
+function libraryUrl(
+  query: MediaBrowse,
+  { view, asset, kind }: { view?: string; asset?: string; kind: AssetKind },
+) {
+  const next = new URLSearchParams({
+    kind,
+    page: String(query.page),
+    direction: query.direction,
+    sort: query.sort,
+  });
+
+  if (query.q) {
+    next.set("q", query.q);
+  }
+
+  if (query.folderId) {
+    next.set("folderId", query.folderId);
+  }
+
+  if (query.mime && kind !== "document") {
+    next.set("mime", query.mime);
+  }
+
+  if (view === "list") {
+    next.set("view", view);
+  }
+
+  if (asset) {
+    next.set("asset", asset);
+  }
+
+  return `?${next}`;
+}
+
+/** The library state read from the URL, and the navigation that writes it back. */
+function useLibraryLocation() {
   const params = useSearchParams();
-  const { mutate } = useSWRConfig();
-  const text = useTranslations("media");
-  const [notice, setNotice] = useState("");
-  const pickerRef = useRef<HTMLInputElement>(null);
-  const [selectMode, setSelectMode] = useState(false);
-  const { droppedFiles, setDroppedFiles, reset, dropAreaProps, dropOverlay } =
-    useMediaDrop(selectMode);
   const {
     view,
     asset,
@@ -52,43 +77,20 @@ export function MediaLibrary({
   const assetId = MediaIdSchema.safeParse(asset);
 
   function setLocation(
-    query: MediaBrowse,
-    view?: string,
-    asset?: string,
+    nextQuery: MediaBrowse,
+    nextView?: string,
+    nextAsset?: string,
     nextKind: AssetKind = kind,
   ) {
-    const next = new URLSearchParams({
-      kind: nextKind,
-      page: String(query.page),
-      direction: query.direction,
-      sort: query.sort,
-    });
-
-    if (query.q) {
-      next.set("q", query.q);
-    }
-
-    if (query.folderId) {
-      next.set("folderId", query.folderId);
-    }
-
-    if (query.mime && nextKind !== "document") {
-      next.set("mime", query.mime);
-    }
-
-    if (view === "list") {
-      next.set("view", view);
-    }
-
-    if (asset) {
-      next.set("asset", asset);
-    }
-
-    window.history.pushState(null, "", `?${next}`);
-  }
-
-  function refresh() {
-    void mutate(isMediaBrowseKey);
+    window.history.pushState(
+      null,
+      "",
+      libraryUrl(nextQuery, {
+        view: nextView,
+        asset: nextAsset,
+        kind: nextKind,
+      }),
+    );
   }
 
   /** Selecting the file that is already open closes the panel. */
@@ -100,99 +102,232 @@ export function MediaLibrary({
     );
   }
 
+  return {
+    view,
+    kind,
+    documents,
+    query,
+    assetId,
+    setLocation,
+    toggleAsset,
+  };
+}
+
+type LibraryLocation = ReturnType<typeof useLibraryLocation>;
+
+export function MediaLibrary({
+  canManageFolders,
+}: {
+  canManageFolders: boolean;
+}) {
+  const { mutate } = useSWRConfig();
+  const text = useTranslations("media");
+  const location = useLibraryLocation();
+  const [notice, setNotice] = useState("");
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const drop = useMediaDrop(selectMode);
+
+  const refresh = () => void mutate(isMediaBrowseKey);
+
   return (
     <AdminPageLayout
       title={text("library")}
       description={text("libraryDescription")}
-      actions={
-        <AdminButton
-          type="button"
-          color="primary"
-          icon={FaUpload}
-          disabled={selectMode}
-          onClick={() => pickerRef.current?.click()}
-        >
-          {text("uploadFiles")}
-        </AdminButton>
-      }
+      actions={<UploadAction disabled={selectMode} pickerRef={pickerRef} />}
     >
       <div className="grid min-w-0 gap-4">
-        <MediaUploads
-          integrated
+        <LibraryUploads
+          location={location}
+          drop={drop}
           pickerRef={pickerRef}
-          all={kind === "all"}
-          documents={documents}
-          folderId={query.folderId ?? null}
-          droppedFiles={droppedFiles}
-          onDroppedFilesHandled={() => setDroppedFiles(null)}
-          dropTarget={false}
-          onAssetUploaded={refresh}
           onUploaded={refresh}
         />
-        {notice && (
-          <p role="status" className="text-(--text-muted)">
-            {notice}
-          </p>
-        )}
-        <MediaBrowser
-          dropAreaProps={dropAreaProps}
-          dropOverlay={dropOverlay}
-          library
+        <LibraryNotice notice={notice} />
+        <LibraryBrowser
+          location={location}
+          drop={drop}
           canManageFolders={canManageFolders}
-          showUploads={false}
-          all={kind === "all"}
-          documents={documents}
-          query={query}
-          onQuery={(next) => setLocation(next, view)}
-          view={view === "list" ? "list" : "grid"}
-          onView={(next) => setLocation(query, next)}
-          onAsset={(asset) => toggleAsset(asset.id)}
-          activeAssetId={assetId.success ? assetId.data : undefined}
-          kindControl={
-            <SegmentedControl
-              label={text("fileType")}
-              value={kind}
-              options={AssetKindSchema.options.map((option) => ({
-                value: option,
-                label: text(`assetKinds.${option}`),
-              }))}
-              onChangeAction={(tab) =>
-                setLocation(
-                  { ...query, page: 1, mime: undefined },
-                  view,
-                  undefined,
-                  tab,
-                )
-              }
-            />
-          }
-          onUploadTile={() => pickerRef.current?.click()}
+          pickerRef={pickerRef}
           onSelectionModeChange={(active) => {
             setSelectMode(active);
-            reset();
+            drop.reset();
           }}
-          renderPanel={({ moveAssets }) =>
-            assetId.success ? (
-              <MediaDetailsPresentation
-                onClose={() => setLocation(query, view)}
-              >
-                <MediaDetails
-                  id={assetId.data}
-                  onClose={() => setLocation(query, view)}
-                  onChange={refresh}
-                  onMove={(id) => moveAssets([id])}
-                  onDelete={() => {
-                    refresh();
-                    setLocation(query, view);
-                    setNotice(text("deleted"));
-                  }}
-                />
-              </MediaDetailsPresentation>
-            ) : null
-          }
+          renderPanel={(moveAssets) => (
+            <LibraryDetailsPanel
+              location={location}
+              moveAssets={moveAssets}
+              onRefresh={refresh}
+              onDeleted={() => setNotice(text("deleted"))}
+            />
+          )}
         />
       </div>
     </AdminPageLayout>
+  );
+}
+
+function UploadAction({
+  disabled,
+  pickerRef,
+}: {
+  disabled: boolean;
+  pickerRef: { current: HTMLInputElement | null };
+}) {
+  const text = useTranslations("media");
+
+  return (
+    <AdminButton
+      type="button"
+      color="primary"
+      icon={FaUpload}
+      disabled={disabled}
+      onClick={() => pickerRef.current?.click()}
+    >
+      {text("uploadFiles")}
+    </AdminButton>
+  );
+}
+
+function LibraryUploads({
+  location,
+  drop,
+  pickerRef,
+  onUploaded,
+}: {
+  location: LibraryLocation;
+  drop: ReturnType<typeof useMediaDrop>;
+  pickerRef: { current: HTMLInputElement | null };
+  onUploaded: () => void;
+}) {
+  return (
+    <MediaUploads
+      integrated
+      pickerRef={pickerRef}
+      all={location.kind === "all"}
+      documents={location.documents}
+      folderId={location.query.folderId ?? null}
+      droppedFiles={drop.droppedFiles}
+      onDroppedFilesHandled={() => drop.setDroppedFiles(null)}
+      dropTarget={false}
+      onAssetUploaded={onUploaded}
+      onUploaded={onUploaded}
+    />
+  );
+}
+
+/** The file grid or list of the library, with its kind control and drop target. */
+function LibraryBrowser({
+  location,
+  drop,
+  canManageFolders,
+  pickerRef,
+  onSelectionModeChange,
+  renderPanel,
+}: {
+  location: LibraryLocation;
+  drop: ReturnType<typeof useMediaDrop>;
+  canManageFolders: boolean;
+  pickerRef: { current: HTMLInputElement | null };
+  onSelectionModeChange: (active: boolean) => void;
+  renderPanel: (moveAssets: (ids: string[]) => void) => ReactNode;
+}) {
+  const { view, kind, documents, query, setLocation, toggleAsset, assetId } =
+    location;
+
+  return (
+    <MediaBrowser
+      dropAreaProps={drop.dropAreaProps}
+      dropOverlay={drop.dropOverlay}
+      library
+      canManageFolders={canManageFolders}
+      showUploads={false}
+      all={kind === "all"}
+      documents={documents}
+      query={query}
+      onQuery={(next) => setLocation(next, view)}
+      view={view === "list" ? "list" : "grid"}
+      onView={(next) => setLocation(query, next)}
+      onAsset={(asset) => toggleAsset(asset.id)}
+      activeAssetId={assetId.success ? assetId.data : undefined}
+      kindControl={<LibraryKindControl location={location} />}
+      onUploadTile={() => pickerRef.current?.click()}
+      onSelectionModeChange={onSelectionModeChange}
+      renderPanel={({ moveAssets }) => renderPanel(moveAssets)}
+    />
+  );
+}
+
+/** The open file's details dialog; closing it returns the library to its list. */
+function LibraryDetailsPanel({
+  location,
+  moveAssets,
+  onRefresh,
+  onDeleted,
+}: {
+  location: LibraryLocation;
+  moveAssets: (ids: string[]) => void;
+  onRefresh: () => void;
+  onDeleted: () => void;
+}) {
+  const { view, query, assetId, setLocation } = location;
+
+  if (!assetId.success) {
+    return null;
+  }
+
+  return (
+    <MediaDetailsPresentation onClose={() => setLocation(query, view)}>
+      <MediaDetails
+        id={assetId.data}
+        onClose={() => setLocation(query, view)}
+        onChange={onRefresh}
+        onMove={(id) => moveAssets([id])}
+        onDelete={() => {
+          onRefresh();
+          setLocation(query, view);
+          onDeleted();
+        }}
+      />
+    </MediaDetailsPresentation>
+  );
+}
+
+/** A confirmation of the last library action, such as a deletion. */
+function LibraryNotice({ notice }: { notice: string }) {
+  if (!notice) {
+    return null;
+  }
+
+  return (
+    <p role="status" className="text-(--text-muted)">
+      {notice}
+    </p>
+  );
+}
+
+/** The kind filter (all, images, documents, ...); choosing one resets paging and the mime filter. */
+function LibraryKindControl({ location }: { location: LibraryLocation }) {
+  const text = useTranslations("media");
+  const { kind, query, view, setLocation } = location;
+
+  return (
+    <SegmentedControl
+      label={text("fileType")}
+      value={kind}
+      options={AssetKindSchema.options.map((option) => ({
+        value: option,
+        label: text(`assetKinds.${option}`),
+      }))}
+      onChangeAction={(tab) =>
+        setLocation(
+          { ...query, page: 1, mime: undefined },
+          view,
+          undefined,
+          tab,
+        )
+      }
+    />
   );
 }
 

@@ -2,7 +2,7 @@ import { PublicPostNeighboursSchema } from "@nextpress/shared/api-contracts";
 
 import { ok, notfound, internalError } from "@/lib/api/http";
 import { withRequestLogging } from "@/lib/api/request-logging.server";
-import { getPublishedPostNeighbours } from "@/lib/public/content.server";
+import { getPublishedPostNeighbours } from "@/lib/public/public-listings.server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 

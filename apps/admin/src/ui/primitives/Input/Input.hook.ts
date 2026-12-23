@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useState, type ChangeEvent } from "react";
 
 import type { InputProps } from "./Input.types";

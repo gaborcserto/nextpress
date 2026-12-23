@@ -25,6 +25,8 @@ import type {
 export { BackfillConflictError, mapLegacyRevisionHistory };
 
 type BackfillClient = PrismaClient | Prisma.TransactionClient;
+type IncludedPage = Prisma.PageGetPayload<{ include: typeof include }>;
+type CurrentMapping = ReturnType<typeof legacyPageMapping>;
 
 function isPrismaClient(db: BackfillClient): db is PrismaClient {
   return "$transaction" in db;
@@ -54,6 +56,97 @@ export async function planLegacyPage(db: BackfillClient, pageId: string) {
     include,
   });
 
+  const sources = await readPlanningSources(db, pageId);
+
+  const history = mapLegacyRevisionHistory(
+    pageId,
+    sources.records,
+    sources.targets,
+    sources.imports,
+  );
+  const issues = history.flatMap((item) => item.issues);
+  const mapped = mapCurrentSnapshot(page);
+
+  if (page.status === "PUBLISHED" && !page.publishedAt) {
+    issues.push("MISSING_PUBLICATION_TIMESTAMP");
+  }
+
+  if (page.authorId && !sources.targets.userIds.has(page.authorId)) {
+    issues.push("MISSING_AUTHOR");
+  }
+
+  const baselineId = `legacy-baseline-${digestLegacySource(pageId).slice(0, 48)}`;
+  const references = mapEditorialReferenceEdges(
+    baselineId,
+    mapped.snapshot,
+    sources.targets,
+  );
+  issues.push(...references.issues);
+  const number = history.length + 1;
+
+  return {
+    issues: [...new Set(issues)].sort(),
+    ...relationshipRecords(
+      history,
+      references,
+      baselineRevisionRecord(page, baselineId, number, mapped),
+    ),
+    state: stateRecord(page, baselineId, number, mapped),
+    draft: draftRecord(page, baselineId),
+    publications: mapped.published ? [publicationRecord(page, baselineId)] : [],
+    slugs: mapped.published
+      ? [{ normalizedSlug: page.slug, pageId, releaseGeneration: 1 }]
+      : [],
+    checkpoint: checkpointRecord(page, mapped, history, baselineId),
+  };
+}
+
+/** Revision, import and relationship rows: history first, then the baseline and current references. */
+function relationshipRecords(
+  history: ReturnType<typeof mapLegacyRevisionHistory>,
+  references: ReturnType<typeof mapEditorialReferenceEdges>,
+  baseline: ReturnType<typeof baselineRevisionRecord>,
+) {
+  return {
+    revisions: [
+      ...history.map((item) => ({
+        ...item.revision,
+        aggregate: null,
+        sourceRevisionId: null,
+        baseRevisionId: null,
+        provenance: null,
+      })),
+      baseline,
+    ],
+    imports: history.map((item) => item.importRecord),
+    media: [
+      ...history.flatMap((item) => item.edges.media),
+      ...references.edges.media,
+    ],
+    taxonomies: [
+      ...history.flatMap((item) => item.edges.taxonomies),
+      ...references.edges.taxonomies,
+    ],
+    pages: [
+      ...history.flatMap((item) => item.edges.pages),
+      ...references.edges.pages,
+    ],
+  };
+}
+
+function mapCurrentSnapshot(page: IncludedPage): CurrentMapping {
+  try {
+    const mapped = legacyPageMapping(page);
+    EditorialSnapshotSchema.parse(mapped.snapshot);
+
+    return mapped;
+  } catch {
+    throw new BackfillConflictError("UNSUPPORTED_CURRENT_SNAPSHOT");
+  }
+}
+
+/** The page's history, target identities and import records, read in one place for planning. */
+async function readPlanningSources(db: BackfillClient, pageId: string) {
   const reads = [
     () => db.media.findMany({ select: { id: true } }),
     () => db.taxonomy.findMany({ select: { id: true } }),
@@ -62,7 +155,7 @@ export async function planLegacyPage(db: BackfillClient, pageId: string) {
     () => db.pageRevision.findMany({ where: { pageId } }),
     () => db.contentLegacyRevisionImport.findMany({ where: { pageId } }),
   ] as const;
-  const [media, taxonomies, pages, users, sources, imports] = isPrismaClient(db)
+  const [media, taxonomies, pages, users, records, imports] = isPrismaClient(db)
     ? await Promise.all([
         reads[0](),
         reads[1](),
@@ -79,42 +172,28 @@ export async function planLegacyPage(db: BackfillClient, pageId: string) {
         await reads[4](),
         await reads[5](),
       ];
-  const targets = {
-    mediaIds: new Set(media.map((item) => item.id)),
-    taxonomyIds: new Set(taxonomies.map((item) => item.id)),
-    pageIds: new Set(pages.map((item) => item.id)),
-    userIds: new Set(users.map((item) => item.id)),
+
+  return {
+    targets: {
+      mediaIds: new Set(media.map((item) => item.id)),
+      taxonomyIds: new Set(taxonomies.map((item) => item.id)),
+      pageIds: new Set(pages.map((item) => item.id)),
+      userIds: new Set(users.map((item) => item.id)),
+    },
+    records,
+    imports,
   };
-  const history = mapLegacyRevisionHistory(pageId, sources, targets, imports);
-  const issues = history.flatMap((item) => item.issues);
-  let mapped: ReturnType<typeof legacyPageMapping>;
+}
 
-  try {
-    mapped = legacyPageMapping(page);
-    EditorialSnapshotSchema.parse(mapped.snapshot);
-  } catch {
-    throw new BackfillConflictError("UNSUPPORTED_CURRENT_SNAPSHOT");
-  }
-
-  if (page.status === "PUBLISHED" && !page.publishedAt) {
-    issues.push("MISSING_PUBLICATION_TIMESTAMP");
-  }
-
-  if (page.authorId && !targets.userIds.has(page.authorId)) {
-    issues.push("MISSING_AUTHOR");
-  }
-
-  const baselineId = `legacy-baseline-${digestLegacySource(pageId).slice(0, 48)}`;
-  const references = mapEditorialReferenceEdges(
-    baselineId,
-    mapped.snapshot,
-    targets,
-  );
-  issues.push(...references.issues);
-  const number = history.length + 1;
-  const revision = {
+function baselineRevisionRecord(
+  page: IncludedPage,
+  baselineId: string,
+  number: number,
+  mapped: CurrentMapping,
+) {
+  return {
     id: baselineId,
-    pageId,
+    pageId: page.id,
     number,
     schemaVersion: 1,
     aggregate: mapped.snapshot,
@@ -128,12 +207,14 @@ export async function planLegacyPage(db: BackfillClient, pageId: string) {
     baseRevisionId: null,
     provenance: null,
   };
-  const publicationId = `legacy-publication-${digestLegacySource(pageId).slice(0, 44)}`;
-  const operationHash = digestLegacySource(`publication:${pageId}`);
-  const operationId = `${operationHash.slice(0, 8)}-${operationHash.slice(8, 12)}-4${operationHash.slice(13, 16)}-a${operationHash.slice(17, 20)}-${operationHash.slice(20, 32)}`;
-  const publication = {
-    id: publicationId,
-    pageId,
+}
+
+function publicationRecord(page: IncludedPage, baselineId: string) {
+  const operationHash = digestLegacySource(`publication:${page.id}`);
+
+  return {
+    id: `legacy-publication-${digestLegacySource(page.id).slice(0, 44)}`,
+    pageId: page.id,
     revisionId: baselineId,
     generation: 1,
     action: "PUBLISH",
@@ -141,89 +222,77 @@ export async function planLegacyPage(db: BackfillClient, pageId: string) {
     committedAt: page.updatedAt,
     effectiveAt: page.publishedAt,
     displayedPublishedAt: page.publishedAt,
-    operationId,
+    operationId: `${operationHash.slice(0, 8)}-${operationHash.slice(8, 12)}-4${operationHash.slice(13, 16)}-a${operationHash.slice(17, 20)}-${operationHash.slice(20, 32)}`,
     enrollmentEpoch: 0,
   };
+}
 
+function stateRecord(
+  page: IncludedPage,
+  baselineId: string,
+  number: number,
+  mapped: CurrentMapping,
+) {
   return {
-    issues: [...new Set(issues)].sort(),
-    revisions: [
-      ...history.map((item) => ({
-        ...item.revision,
-        aggregate: null,
-        sourceRevisionId: null,
-        baseRevisionId: null,
-        provenance: null,
-      })),
-      revision,
-    ],
-    imports: history.map((item) => item.importRecord),
-    media: [
-      ...history.flatMap((item) => item.edges.media),
-      ...references.edges.media,
-    ],
-    taxonomies: [
-      ...history.flatMap((item) => item.edges.taxonomies),
-      ...references.edges.taxonomies,
-    ],
-    pages: [
-      ...history.flatMap((item) => item.edges.pages),
-      ...references.edges.pages,
-    ],
-    state: {
-      pageId,
-      contentVersion: 0,
-      nextRevisionNumber: number + 1,
-      visibility: mapped.published ? "PUBLIC" : "PRIVATE",
-      liveRevisionId: mapped.published ? baselineId : null,
-      initialRevisionId: baselineId,
-      lastPublishedAt: mapped.published ? page.publishedAt : null,
-      enrollmentState: "SHADOW",
-      enrollmentEpoch: 0,
-      enrolledAt: null,
-      updatedAt: page.updatedAt,
-    },
-    draft: {
-      pageId,
-      draftVersion: 0,
-      baseContentVersion: 0,
-      revisionId: baselineId,
-      updatedById: page.authorId,
-      updatedAt: page.updatedAt,
-    },
-    publications: mapped.published ? [publication] : [],
-    slugs: mapped.published
-      ? [{ normalizedSlug: page.slug, pageId, releaseGeneration: 1 }]
-      : [],
-    checkpoint: {
-      pageId,
-      adapterVersion: ADAPTER_VERSION,
-      sourceFingerprint: digestLegacySource(
-        canonicalEditorialJson(
-          JSON.parse(
-            JSON.stringify({
-              page: {
-                ...page,
-                taxonomies: [...page.taxonomies].sort((a, b) =>
-                  a.taxonomyId < b.taxonomyId
-                    ? -1
-                    : a.taxonomyId > b.taxonomyId
-                      ? 1
-                      : 0,
-                ),
-                gallery: mapped.snapshot.relationships.gallery,
-              },
-              sources: history.map((item) => item.revision.aggregateHash),
-            }),
-          ),
+    pageId: page.id,
+    contentVersion: 0,
+    nextRevisionNumber: number + 1,
+    visibility: mapped.published ? "PUBLIC" : "PRIVATE",
+    liveRevisionId: mapped.published ? baselineId : null,
+    initialRevisionId: baselineId,
+    lastPublishedAt: mapped.published ? page.publishedAt : null,
+    enrollmentState: "SHADOW",
+    enrollmentEpoch: 0,
+    enrolledAt: null,
+    updatedAt: page.updatedAt,
+  };
+}
+
+function draftRecord(page: IncludedPage, baselineId: string) {
+  return {
+    pageId: page.id,
+    draftVersion: 0,
+    baseContentVersion: 0,
+    revisionId: baselineId,
+    updatedById: page.authorId,
+    updatedAt: page.updatedAt,
+  };
+}
+
+function checkpointRecord(
+  page: IncludedPage,
+  mapped: CurrentMapping,
+  history: ReturnType<typeof mapLegacyRevisionHistory>,
+  baselineId: string,
+) {
+  return {
+    pageId: page.id,
+    adapterVersion: ADAPTER_VERSION,
+    sourceFingerprint: digestLegacySource(
+      canonicalEditorialJson(
+        JSON.parse(
+          JSON.stringify({
+            page: {
+              ...page,
+              taxonomies: [...page.taxonomies].sort((a, b) =>
+                a.taxonomyId < b.taxonomyId
+                  ? -1
+                  : a.taxonomyId > b.taxonomyId
+                    ? 1
+                    : 0,
+              ),
+              gallery: mapped.snapshot.relationships.gallery,
+            },
+            sources: history.map((item) => item.revision.aggregateHash),
+          }),
         ),
       ),
-      projectionHash: mapped.hash,
-      baselineRevisionId: baselineId,
-      status: "VERIFIED",
-      capturedWorkingVersion: page.workingVersion,
-      failureCode: null,
-    },
+    ),
+    projectionHash: mapped.hash,
+    baselineRevisionId: baselineId,
+    status: "VERIFIED",
+    capturedWorkingVersion: page.workingVersion,
+    failureCode: null,
   };
 }
 
@@ -242,24 +311,7 @@ function comparableRows(rows: readonly object[], keys?: readonly string[]) {
 
 export async function inspectLegacyPage(db: BackfillClient, pageId: string) {
   const plan = await planLegacyPage(db, pageId);
-  const where = { pageId };
-  const revisionWhere = { revision: { pageId } };
-  const actual = {
-    revisions: await db.contentRevision.findMany({ where }),
-    imports: await db.contentLegacyRevisionImport.findMany({ where }),
-    media: await db.contentRevisionMedia.findMany({ where: revisionWhere }),
-    taxonomies: await db.contentRevisionTaxonomy.findMany({
-      where: revisionWhere,
-    }),
-    pages: await db.contentRevisionPageReference.findMany({
-      where: revisionWhere,
-    }),
-    state: await db.contentEditorialState.findMany({ where }),
-    draft: await db.contentDraft.findMany({ where }),
-    publications: await db.contentPublication.findMany({ where }),
-    slugs: await db.contentSlugReservation.findMany({ where }),
-    checkpoint: await db.contentMigrationCheckpoint.findMany({ where }),
-  };
+  const actual = await readActualRows(db, pageId);
   const expected = {
     ...plan,
     state: [plan.state],
@@ -283,6 +335,43 @@ export async function inspectLegacyPage(db: BackfillClient, pageId: string) {
     }
   }
 
+  if (await hasEditorialActivity(db, pageId)) {
+    populated = true;
+    issues.push("EXISTING_EDITORIAL_ACTIVITY");
+  }
+
+  if (await hasSlugConflict(db, pageId, plan)) {
+    issues.push("SLUG_CONFLICT");
+  }
+
+  return { plan, populated, issues: [...new Set(issues)].sort() };
+}
+
+async function readActualRows(db: BackfillClient, pageId: string) {
+  const where = { pageId };
+  const revisionWhere = { revision: { pageId } };
+
+  return {
+    revisions: await db.contentRevision.findMany({ where }),
+    imports: await db.contentLegacyRevisionImport.findMany({ where }),
+    media: await db.contentRevisionMedia.findMany({ where: revisionWhere }),
+    taxonomies: await db.contentRevisionTaxonomy.findMany({
+      where: revisionWhere,
+    }),
+    pages: await db.contentRevisionPageReference.findMany({
+      where: revisionWhere,
+    }),
+    state: await db.contentEditorialState.findMany({ where }),
+    draft: await db.contentDraft.findMany({ where }),
+    publications: await db.contentPublication.findMany({ where }),
+    slugs: await db.contentSlugReservation.findMany({ where }),
+    checkpoint: await db.contentMigrationCheckpoint.findMany({ where }),
+  };
+}
+
+/** Schedules, leases and operations mean the page already has editorial activity. */
+async function hasEditorialActivity(db: BackfillClient, pageId: string) {
+  const where = { pageId };
   const countReads = [
     () => db.contentScheduledRelease.count({ where }),
     () => db.contentEditLease.count({ where }),
@@ -303,20 +392,19 @@ export async function inspectLegacyPage(db: BackfillClient, pageId: string) {
         await countReads[3](),
       ];
 
-  if (extras.some(Boolean)) {
-    populated = true;
-    issues.push("EXISTING_EDITORIAL_ACTIVITY");
-  }
+  return extras.some(Boolean);
+}
 
+async function hasSlugConflict(
+  db: BackfillClient,
+  pageId: string,
+  plan: Awaited<ReturnType<typeof planLegacyPage>>,
+) {
   const slugOwner = await db.contentSlugReservation.findUnique({
     where: { normalizedSlug: plan.slugs[0]?.normalizedSlug ?? "" },
   });
 
-  if (plan.slugs.length && slugOwner && slugOwner.pageId !== pageId) {
-    issues.push("SLUG_CONFLICT");
-  }
-
-  return { plan, populated, issues: [...new Set(issues)].sort() };
+  return Boolean(plan.slugs.length && slugOwner && slugOwner.pageId !== pageId);
 }
 
 export async function reconcileLegacyContent(db: PrismaClient = prisma) {

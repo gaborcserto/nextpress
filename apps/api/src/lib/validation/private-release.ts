@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const PrivateReleaseCursorSchema = z.strictObject({
+const PrivateReleaseCursorSchema = z.strictObject({
   scheduledFor: z.iso.datetime(),
   pageId: z.string().min(1).max(200),
 });

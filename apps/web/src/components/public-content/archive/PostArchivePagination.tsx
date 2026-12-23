@@ -1,7 +1,8 @@
 import { archivePageItems } from "@/lib/content/post-archive";
-import { LocaleLink, UiNav, UiText } from "@/lib/i18n/client";
+import { LocaleLink, UiText } from "@/lib/i18n/client";
 
 import styles from "./archive-navigation.module.css";
+import { ArchiveNavigation } from "./ArchiveNavigation";
 import { ArchivePageLink } from "./ArchivePageLink";
 
 import type { ReactNode, Ref } from "react";
@@ -29,78 +30,105 @@ export function PostArchivePagination({
   navRef?: Ref<HTMLElement>;
   tabIndex?: number;
 }) {
+  const navigation = { navRef, tabIndex };
+
   if (totalPages !== undefined && totalPages > 1) {
     return (
-      <UiNav
-        ref={navRef}
-        tabIndex={tabIndex}
-        className={styles.archiveNavigation}
-        label="accessibility.postArchivePages"
-      >
-        {page > 1 ? (
-          <ArchivePageLink
-            basePath={basePath}
-            page={page - 1}
-            label="pagination.previous"
-            previewNavigation={previewNavigation}
-          />
-        ) : (
-          <span aria-hidden="true" />
-        )}
-        <ol className={styles.pageNumbers}>
-          {archivePageItems(page, totalPages).map((item, index) =>
-            item === "gap" ? (
-              <li key={`gap-${index}`} aria-hidden="true">
-                …
-              </li>
-            ) : (
-              <li key={item}>
-                <ArchiveNumber
-                  basePath={basePath}
-                  page={item}
-                  current={item === page}
-                  previewNavigation={previewNavigation}
-                />
-              </li>
-            ),
-          )}
-        </ol>
-        {page < totalPages ? (
-          <ArchivePageLink
-            basePath={basePath}
-            page={page + 1}
-            label="pagination.next"
-            previewNavigation={previewNavigation}
-          />
-        ) : (
-          <span aria-hidden="true" />
-        )}
-      </UiNav>
+      <ArchiveNavigation {...navigation}>
+        <PreviousLink
+          basePath={basePath}
+          page={page}
+          previewNavigation={previewNavigation}
+        />
+        <ArchiveNumberedPages
+          basePath={basePath}
+          page={page}
+          totalPages={totalPages}
+          previewNavigation={previewNavigation}
+        />
+      </ArchiveNavigation>
     );
   }
 
   return (
-    <UiNav
-      ref={navRef}
-      tabIndex={tabIndex}
-      className={styles.archiveNavigation}
-      label="accessibility.postArchivePages"
-    >
-      {page > 1 ? (
+    <ArchiveNavigation {...navigation}>
+      <PreviousLink
+        basePath={basePath}
+        page={page}
+        previewNavigation={previewNavigation}
+      />
+      <p>
+        <UiText id="pagination.page" /> <span aria-current="page">{page}</span>
+      </p>
+      {children}
+    </ArchiveNavigation>
+  );
+}
+
+// Numbered pages with the current one marked, and the next link when more pages remain.
+function ArchiveNumberedPages({
+  basePath,
+  page,
+  totalPages,
+  previewNavigation,
+}: {
+  basePath: string;
+  page: number;
+  totalPages: number;
+  previewNavigation?: PreviewArchiveNavigation;
+}) {
+  return (
+    <>
+      <ol className={styles.pageNumbers}>
+        {archivePageItems(page, totalPages).map((item, index) =>
+          item === "gap" ? (
+            <li key={`gap-${index}`} aria-hidden="true">
+              …
+            </li>
+          ) : (
+            <li key={item}>
+              <ArchiveNumber
+                basePath={basePath}
+                page={item}
+                current={item === page}
+                previewNavigation={previewNavigation}
+              />
+            </li>
+          ),
+        )}
+      </ol>
+      {page < totalPages ? (
         <ArchivePageLink
           basePath={basePath}
-          page={page - 1}
-          label="pagination.previous"
+          page={page + 1}
+          label="pagination.next"
           previewNavigation={previewNavigation}
         />
       ) : (
         <span aria-hidden="true" />
       )}
-      <p>
-        <UiText id="pagination.page" /> <span aria-current="page">{page}</span>
-      </p>
-      {children}
-    </UiNav>
+    </>
+  );
+}
+
+function PreviousLink({
+  basePath,
+  page,
+  previewNavigation,
+}: {
+  basePath: string;
+  page: number;
+  previewNavigation?: PreviewArchiveNavigation;
+}) {
+  return page > 1 ? (
+    <ArchivePageLink
+      basePath={basePath}
+      page={page - 1}
+      label="pagination.previous"
+      previewNavigation={previewNavigation}
+    />
+  ) : (
+    <span aria-hidden="true" />
   );
 }
 

@@ -1,19 +1,26 @@
-"use client";
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useEffect } from "react";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
+
+import { useBreadcrumbTitles } from "./use-breadcrumb-titles";
 
 import type { AdminMessageKey } from "@/lib/i18n/messages";
 
 import type { DetailTitle } from "./Breadcrumbs.types";
 
+type Translate = (key: AdminMessageKey) => string;
+
+type BreadcrumbItem = {
+  href: string;
+  label: string;
+  isLast: boolean;
+};
+
 function toLabel(
   segment: string,
   parent: string | undefined,
-  translate: (key: AdminMessageKey) => string,
+  translate: Translate,
 ) {
   if (parent === "pages" || parent === "posts") {
     const isNew = segment === "new" || segment === "create";
@@ -57,80 +64,21 @@ function toLabel(
   return segment;
 }
 
-export default function Breadcrumbs() {
-  const translate = useTranslations();
-
-  const pathname = usePathname();
-  const segments = pathname.split("/").filter(Boolean);
-
-  const [detailTitle, setDetailTitle] = useState<DetailTitle | null>(null);
-
-  const last = segments[segments.length - 1];
-  const secondLast = segments[segments.length - 2];
-
-  // Detect detail pages: /admin/pages/:id or /admin/posts/:id
-  const isDetail =
-    (secondLast === "pages" || secondLast === "posts") &&
-    last !== "new" &&
-    last !== "create";
-
-  const detailId = isDetail ? last : null;
-  const isPostDetail = isDetail && secondLast === "posts";
-  const userId =
-    segments.length === 4 && segments[1] === "users" && last === "edit"
-      ? segments[2]
-      : null;
-
-  useEffect(() => {
-    if (!userId) {
-      return;
-    }
-
-    const controller = new AbortController();
-    fetch("/api/admin/users", { signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: unknown) => {
-        if (!Array.isArray(data)) {
-          return;
-        }
-
-        const user = data.find(
-          (entry) => entry?.id === decodeURIComponent(userId),
-        );
-        const title = user?.name || user?.email;
-
-        if (typeof title === "string") {
-          setDetailTitle({ id: userId, title });
-        }
-      })
-      .catch(() => {});
-
-    return () => controller.abort();
-  }, [userId]);
-
-  // Fetch title for the current detail item
-  useEffect(() => {
-    if (!detailId) {
-      return;
-    }
-
-    const controller = new AbortController();
-    const basePath = isPostDetail ? "/api/post" : "/api/pages";
-
-    fetch(`${basePath}/${detailId}`, { signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        const title = data?.item?.title ?? data?.title;
-
-        if (typeof title === "string") {
-          setDetailTitle({ id: detailId, title });
-        }
-      })
-      .catch(() => {});
-
-    return () => controller.abort();
-  }, [detailId, isPostDetail]);
-
+function breadcrumbItems({
+  pathname,
+  segments,
+  translate,
+  detailId,
+  userId,
+  detailTitle,
+}: {
+  pathname: string;
+  segments: readonly string[];
+  translate: Translate;
+  detailId: string | null;
+  userId: string | null;
+  detailTitle: DetailTitle | null;
+}): BreadcrumbItem[] {
   const items = segments.flatMap((seg, i) => {
     const href = "/" + segments.slice(0, i + 1).join("/");
     const isLast = i === segments.length - 1;
@@ -173,22 +121,40 @@ export default function Breadcrumbs() {
     });
   }
 
-  if (items.length === 0) {
-    return (
-      <nav
-        aria-label={translate("general.breadcrumb")}
-        className="admin-breadcrumbs"
-      >
-        <ol>
-          <li>
-            <Link href="/admin">
-              {translate("general.navigation.dashboard")}
-            </Link>
-          </li>
-        </ol>
-      </nav>
-    );
-  }
+  return items;
+}
+
+export default function Breadcrumbs() {
+  const translate = useTranslations();
+
+  const pathname = usePathname();
+  const segments = pathname.split("/").filter(Boolean);
+
+  const last = segments[segments.length - 1];
+  const secondLast = segments[segments.length - 2];
+
+  // Detect detail pages: /admin/pages/:id or /admin/posts/:id
+  const isDetail =
+    (secondLast === "pages" || secondLast === "posts") &&
+    last !== "new" &&
+    last !== "create";
+
+  const detailId = isDetail ? last : null;
+  const isPostDetail = isDetail && secondLast === "posts";
+  const userId =
+    segments.length === 4 && segments[1] === "users" && last === "edit"
+      ? segments[2]
+      : null;
+
+  const detailTitle = useBreadcrumbTitles({ detailId, isPostDetail, userId });
+  const items = breadcrumbItems({
+    pathname,
+    segments,
+    translate,
+    detailId,
+    userId,
+    detailTitle,
+  });
 
   return (
     <nav
@@ -196,17 +162,25 @@ export default function Breadcrumbs() {
       className="admin-breadcrumbs"
     >
       <ol>
-        {items.map(({ href, label, isLast }) => (
-          <li key={`${href}-${label}`}>
-            {isLast ? (
-              <span aria-current="page" title={label}>
-                {label}
-              </span>
-            ) : (
-              <Link href={href}>{label}</Link>
-            )}
+        {items.length === 0 ? (
+          <li>
+            <Link href="/admin">
+              {translate("general.navigation.dashboard")}
+            </Link>
           </li>
-        ))}
+        ) : (
+          items.map(({ href, label, isLast }) => (
+            <li key={`${href}-${label}`}>
+              {isLast ? (
+                <span aria-current="page" title={label}>
+                  {label}
+                </span>
+              ) : (
+                <Link href={href}>{label}</Link>
+              )}
+            </li>
+          ))
+        )}
       </ol>
     </nav>
   );

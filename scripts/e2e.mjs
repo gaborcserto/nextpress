@@ -67,7 +67,11 @@ const {
 );
 
 const specFiles = selectSpecFiles(parsed.specArguments, group.specs);
-const perTestSpecFiles = new Set(["e2e/media-library.spec.ts"]);
+const perTestSpecFiles = new Set([
+  "e2e/media-library.spec.ts",
+  "e2e/media-library-editing.spec.ts",
+  "e2e/media-library-lightbox.spec.ts",
+]);
 const mainSpecs = specFiles.filter(
   (specFile) => !perTestSpecFiles.has(specFile),
 );

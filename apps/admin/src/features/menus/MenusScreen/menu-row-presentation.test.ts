@@ -2,10 +2,17 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const screen = readFileSync(
-  new URL("./MenusScreen.tsx", import.meta.url),
-  "utf8",
-);
+const read = (file: string) =>
+  readFileSync(new URL(file, import.meta.url), "utf8");
+const headerSource = read("./MenuItemHeader.tsx");
+const screen = [
+  "./menu-row-presentation.ts",
+  "./MenuItemRow.tsx",
+  "./MenuItemHeader.tsx",
+]
+  .map(read)
+  .join("\n");
+const visibilitySource = read("./MenuItemVisibility.tsx");
 const styles = readFileSync(
   new URL("./MenusScreen.module.css", import.meta.url),
   "utf8",
@@ -36,9 +43,9 @@ describe("menu row presentation", () => {
       "utf8",
     );
     const dragHandle = row.indexOf("FaGripVertical");
-    const title = screen.indexOf("styles.menuItemName}");
-    const itemKind = screen.indexOf("styles.menuItemKind}", title);
-    const visibility = screen.indexOf('className="menu-visibility', itemKind);
+    const title = headerSource.indexOf("styles.menuItemName}");
+    const itemKind = headerSource.indexOf("styles.menuItemKind}", title);
+    const visibility = headerSource.indexOf("<MenuItemVisibility", itemKind);
     const expansion = row.indexOf("styles.expansionIcon", dragHandle);
     const removal = row.indexOf("{remove}", expansion);
 
@@ -46,6 +53,7 @@ describe("menu row presentation", () => {
     expect(title).toBeGreaterThan(-1);
     expect(itemKind).toBeGreaterThan(title);
     expect(visibility).toBeGreaterThan(itemKind);
+    expect(visibilitySource).toContain('className="menu-visibility');
     expect(expansion).toBeGreaterThan(dragHandle);
     expect(removal).toBeGreaterThan(expansion);
     expect(styles).toContain("display: flex");

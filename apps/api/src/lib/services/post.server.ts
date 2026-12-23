@@ -11,7 +11,7 @@ import {
 } from "./content-mutations.server";
 import { PageNotFoundError } from "./content.shared";
 
-import type { ContentListFilters } from "@/lib/repos/pageRepo";
+import type { ContentListFilters } from "@/lib/repos/page-queries";
 
 export function createPostService(rawBody: unknown, actor: ContentActor) {
   return createContentService("POST", rawBody, actor);
@@ -46,7 +46,13 @@ export function listPostsService(
   actor?: ContentActor | null,
   filters?: ContentListFilters,
 ) {
-  return listAdministrativeContent("POST", page, limit, actor, filters);
+  return listAdministrativeContent({
+    type: "POST",
+    page,
+    limit,
+    actor,
+    filters,
+  });
 }
 
 /**

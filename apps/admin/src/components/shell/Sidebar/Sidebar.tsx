@@ -1,5 +1,3 @@
-"use client";
-
 import { usePathname } from "next/navigation";
 import { FaTimes } from "react-icons/fa";
 import {
@@ -8,16 +6,21 @@ import {
 } from "react-icons/tb";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { AdminLogo } from "@/ui/components/AdminLogo";
 import { AdminButton } from "@/ui/primitives/Buttons";
 
 import { NavItem } from "../NavItem";
 import {
+  activeNavigationHref,
   administrationItems,
   editorialNavigationItems,
 } from "./Sidebar.navigation";
 
-import type { SidebarProps } from "./Sidebar.types";
+import type { NavConfig, SidebarProps } from "./Sidebar.types";
+
+type NavigationGroup = {
+  label: string;
+  items: readonly NavConfig[];
+};
 
 export default function Sidebar({
   collapsed,
@@ -27,98 +30,133 @@ export default function Sidebar({
   onToggleCollapsedAction,
 }: SidebarProps) {
   const translate = useTranslations();
-
   const pathname = usePathname();
-  const editorialItems = editorialNavigationItems(role);
-  const collapseLabel = collapsed
-    ? translate("general.expandSidebar")
-    : translate("general.collapseSidebar");
-  const groups =
+  const publishing = {
+    label: translate("general.navigation.publishing"),
+    items: editorialNavigationItems(role),
+  };
+  const groups: readonly NavigationGroup[] =
     role === "ADMIN"
       ? [
-          {
-            label: translate("general.navigation.publishing"),
-            items: editorialItems,
-          },
+          publishing,
           {
             label: translate("general.navigation.administration"),
             items: administrationItems,
           },
         ]
-      : [
-          {
-            label: translate("general.navigation.publishing"),
-            items: editorialItems,
-          },
-        ];
+      : [publishing];
 
-  const activeHref = groups
-    .flatMap(({ items }) => items)
-    .reduce<string | undefined>((active, { href }) => {
-      const matches =
-        pathname === href ||
-        (href !== "/admin" && pathname.startsWith(href + "/"));
-
-      return matches && href.length > (active?.length ?? 0) ? href : active;
-    }, undefined);
+  const activeHref = activeNavigationHref(
+    pathname,
+    groups.flatMap(({ items }) => items),
+  );
 
   return (
     <div className="admin-sidebar" data-collapsed={collapsed}>
-      <nav
-        aria-label={translate("general.adminNavigation")}
-        className="admin-sidebar-nav"
-      >
-        <div className="admin-sidebar-heading">
-          <AdminLogo collapsed={collapsed} />
-          {onCloseAction && (
-            <AdminButton
-              type="button"
-              aria-label={translate("general.closeNavigation")}
-              variant="ghost"
-              className="admin-button-square admin-nav-trigger"
-              onClick={onCloseAction}
-            >
-              <FaTimes size={18} aria-hidden="true" />
-            </AdminButton>
-          )}
-        </div>
-        {groups.map(({ label, items }) => (
-          <div key={label} className="admin-nav-section">
-            <p className={collapsed ? "sr-only" : "admin-nav-label"}>{label}</p>
-            <ul aria-label={label} className="admin-nav-group">
-              {items.map(({ href, label: itemLabel, icon }) => (
-                <li key={href}>
-                  <NavItem
-                    href={href}
-                    label={translate(itemLabel)}
-                    IconAction={icon}
-                    active={href === activeHref}
-                    collapsed={collapsed}
-                    onClickAction={onItemClickAction}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </nav>
+      <SidebarNavigation
+        collapsed={collapsed}
+        groups={groups}
+        activeHref={activeHref}
+        onItemClickAction={onItemClickAction}
+        onCloseAction={onCloseAction}
+      />
       {onToggleCollapsedAction && (
-        <div className="admin-sidebar-footer">
-          <button
-            type="button"
-            aria-label={collapseLabel}
-            className="admin-nav-link"
-            onClick={onToggleCollapsedAction}
-          >
-            {collapsed ? (
-              <TbLayoutSidebarLeftCollapseFilled size={18} aria-hidden="true" />
-            ) : (
-              <TbLayoutSidebarRightExpandFilled size={18} aria-hidden="true" />
-            )}
-            {!collapsed && <span>{translate("general.collapse")}</span>}
-          </button>
-        </div>
+        <SidebarFooter
+          collapsed={collapsed}
+          onToggleCollapsedAction={onToggleCollapsedAction}
+        />
       )}
+    </div>
+  );
+}
+
+function SidebarNavigation({
+  collapsed,
+  groups,
+  activeHref,
+  onItemClickAction,
+  onCloseAction,
+}: {
+  collapsed: boolean;
+  groups: readonly NavigationGroup[];
+  activeHref: string | undefined;
+  onItemClickAction?: () => void;
+  onCloseAction?: () => void;
+}) {
+  const translate = useTranslations();
+
+  return (
+    <nav
+      aria-label={translate("general.adminNavigation")}
+      className="admin-sidebar-nav"
+    >
+      <div className="admin-sidebar-heading">
+        <span className="admin-wordmark" aria-label="nextpress.">
+          {collapsed ? "np" : "nextpress"}
+          <span aria-hidden="true">.</span>
+        </span>
+        {onCloseAction && (
+          <AdminButton
+            type="button"
+            aria-label={translate("general.closeNavigation")}
+            variant="ghost"
+            className="admin-button-square admin-nav-trigger"
+            onClick={onCloseAction}
+          >
+            <FaTimes size={18} aria-hidden="true" />
+          </AdminButton>
+        )}
+      </div>
+      {groups.map(({ label, items }) => (
+        <div key={label} className="admin-nav-section">
+          <p className={collapsed ? "sr-only" : "admin-nav-label"}>{label}</p>
+          <ul aria-label={label} className="admin-nav-group">
+            {items.map(({ href, label: itemLabel, icon }) => (
+              <li key={href}>
+                <NavItem
+                  href={href}
+                  label={translate(itemLabel)}
+                  IconAction={icon}
+                  active={href === activeHref}
+                  collapsed={collapsed}
+                  onClickAction={onItemClickAction}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function SidebarFooter({
+  collapsed,
+  onToggleCollapsedAction,
+}: {
+  collapsed: boolean;
+  onToggleCollapsedAction: () => void;
+}) {
+  const translate = useTranslations();
+  const collapseLabel = collapsed
+    ? translate("general.expandSidebar")
+    : translate("general.collapseSidebar");
+
+  return (
+    <div className="admin-sidebar-footer">
+      <button
+        type="button"
+        aria-label={collapseLabel}
+        className="admin-nav-link"
+        onClick={onToggleCollapsedAction}
+      >
+        {collapsed ? (
+          <TbLayoutSidebarLeftCollapseFilled size={18} aria-hidden="true" />
+        ) : (
+          <TbLayoutSidebarRightExpandFilled size={18} aria-hidden="true" />
+        )}
+        {!collapsed && <span>{translate("general.collapse")}</span>}
+      </button>
     </div>
   );
 }

@@ -7,7 +7,7 @@ import {
   MAX_PASSWORD_LENGTH,
 } from "@nextpress/shared/auth-policy";
 import { writeServerLog } from "@nextpress/shared/server-logging";
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
@@ -51,127 +51,148 @@ function createAuth(providerRows: readonly OAuthProviderRow[]) {
     secret: getAuthSecret(),
     // No authoritative source IP is available. Targeted hooks also cover auth.api.
     rateLimit: { enabled: false },
-    logger: {
-      // Provider errors may contain remote responses. Never forward their text
-      // or arguments, and do not amplify credential failures into unlimited logs.
-      log: (level) => {
-        if (
-          (level === "warn" || level === "error") &&
-          authBudgets.consume("auth-log", 1, 60_000) === null
-        ) {
-          writeServerLog("api", "auth.operation.failed", apiLogContext());
-        }
-      },
-    },
-    advanced: {
-      ipAddress: { disableIpTracking: true },
-      disableCSRFCheck: false,
-      disableOriginCheck: false,
-      useSecureCookies:
-        process.env.NODE_ENV === "production" ||
-        getAuthBaseURL().startsWith("https://"),
-      defaultCookieAttributes: { httpOnly: true, sameSite: "lax", path: "/" },
-    },
-
-    emailAndPassword: {
-      enabled: true,
-      autoSignIn: false,
-      revokeSessionsOnPasswordReset: true,
-      minPasswordLength: MIN_PASSWORD_LENGTH,
-      maxPasswordLength: MAX_PASSWORD_LENGTH,
-      // Addresses remain unverified until a real delivery service is integrated.
-      requireEmailVerification: false,
-      password: {
-        hash: hashPassword,
-        verify: verifyCredentialPassword,
-      },
-    },
-
+    logger: authLogger(),
+    advanced: authAdvanced(),
+    emailAndPassword: emailAndPasswordOptions(),
     socialProviders: buildSocialProviders(providerRows),
-
-    session: {
-      // Keep the existing seven-day window, but do not extend a stolen session
-      // indefinitely through activity. Existing stored expiries remain valid.
-      expiresIn: 60 * 60 * 24 * 7,
-      disableSessionRefresh: true,
-      cookieCache: { enabled: false },
-      modelName: "Session",
-      fields: {
-        id: "id",
-        token: "sessionToken",
-        expiresAt: "expires",
-        createdAt: "createdAt",
-        updatedAt: "updatedAt",
-        ipAddress: "ipAddress",
-        userAgent: "userAgent",
-        userId: "userId",
-      },
-    },
-
-    account: {
-      accountLinking: {
-        disableImplicitLinking: true,
-        trustedProviders: [],
-        allowDifferentEmails: false,
-      },
-      modelName: "Account",
-      fields: {
-        providerId: "provider",
-        accountId: "providerAccountId",
-        refreshToken: "refresh_token",
-        refreshTokenExpiresAt: "refresh_token_expires_at",
-        accessToken: "access_token",
-        accessTokenExpiresAt: "expires_at",
-        tokenType: "token_type",
-        scope: "scope",
-        idToken: "id_token",
-        sessionState: "session_state",
-        password: "password",
-      },
-    },
-
-    user: {
-      modelName: "User",
-      additionalFields: {
-        roleId: {
-          type: "string",
-          required: false,
-          input: false,
-          returned: false,
-        },
-      },
-    },
-
-    databaseHooks: {
-      user: {
-        create: {
-          before: async (user) => {
-            limitAccountCreation();
-            const email = emailSchema.safeParse(user.email);
-
-            if (!email.success) {
-              throw new APIError("BAD_REQUEST", {
-                code: "INVALID_EMAIL",
-                message: "Invalid email",
-              });
-            }
-
-            const role = await prisma.role.findUniqueOrThrow({
-              where: { name: "SUBSCRIBER" },
-              select: { id: true },
-            });
-
-            return { data: { email: email.data, roleId: role.id } };
-          },
-        },
-      },
-    },
-
+    session: sessionOptions(),
+    account: accountOptions(),
+    user: userOptions(),
+    databaseHooks: databaseHooks(),
     trustedOrigins: getTrustedOrigins(),
     hooks: { before: accountPolicy, after: verifyLogout },
     basePath: "/api/auth",
     plugins: [nextCookies()],
   });
+}
+
+/** Provider errors may contain remote responses, so only a bounded, text-free event is logged. */
+function authLogger(): BetterAuthOptions["logger"] {
+  return {
+    log: (level) => {
+      if (
+        (level === "warn" || level === "error") &&
+        authBudgets.consume("auth-log", 1, 60_000) === null
+      ) {
+        writeServerLog("api", "auth.operation.failed", apiLogContext());
+      }
+    },
+  };
+}
+
+function authAdvanced(): BetterAuthOptions["advanced"] {
+  return {
+    ipAddress: { disableIpTracking: true },
+    disableCSRFCheck: false,
+    disableOriginCheck: false,
+    useSecureCookies:
+      process.env.NODE_ENV === "production" ||
+      getAuthBaseURL().startsWith("https://"),
+    defaultCookieAttributes: { httpOnly: true, sameSite: "lax", path: "/" },
+  };
+}
+
+function emailAndPasswordOptions(): BetterAuthOptions["emailAndPassword"] {
+  return {
+    enabled: true,
+    autoSignIn: false,
+    revokeSessionsOnPasswordReset: true,
+    minPasswordLength: MIN_PASSWORD_LENGTH,
+    maxPasswordLength: MAX_PASSWORD_LENGTH,
+    // Addresses remain unverified until a real delivery service is integrated.
+    requireEmailVerification: false,
+    password: {
+      hash: hashPassword,
+      verify: verifyCredentialPassword,
+    },
+  };
+}
+
+function sessionOptions() {
+  return {
+    // Keep the existing seven-day window, but do not extend a stolen session
+    // indefinitely through activity. Existing stored expiries remain valid.
+    expiresIn: 60 * 60 * 24 * 7,
+    disableSessionRefresh: true,
+    cookieCache: { enabled: false },
+    modelName: "Session",
+    fields: {
+      id: "id",
+      token: "sessionToken",
+      expiresAt: "expires",
+      createdAt: "createdAt",
+      updatedAt: "updatedAt",
+      ipAddress: "ipAddress",
+      userAgent: "userAgent",
+      userId: "userId",
+    },
+  };
+}
+
+function accountOptions() {
+  return {
+    accountLinking: {
+      disableImplicitLinking: true,
+      trustedProviders: [],
+      allowDifferentEmails: false,
+    },
+    modelName: "Account",
+    fields: {
+      providerId: "provider",
+      accountId: "providerAccountId",
+      refreshToken: "refresh_token",
+      refreshTokenExpiresAt: "refresh_token_expires_at",
+      accessToken: "access_token",
+      accessTokenExpiresAt: "expires_at",
+      tokenType: "token_type",
+      scope: "scope",
+      idToken: "id_token",
+      sessionState: "session_state",
+      password: "password",
+    },
+  };
+}
+
+function userOptions(): BetterAuthOptions["user"] {
+  return {
+    modelName: "User",
+    additionalFields: {
+      roleId: {
+        type: "string",
+        required: false,
+        input: false,
+        returned: false,
+      },
+    },
+  };
+}
+
+/** New accounts always start as subscribers, and the email is normalized before it is stored. */
+function databaseHooks(): BetterAuthOptions["databaseHooks"] {
+  return {
+    user: {
+      create: {
+        before: async (user) => {
+          limitAccountCreation();
+          const email = emailSchema.safeParse(user.email);
+
+          if (!email.success) {
+            throw new APIError("BAD_REQUEST", {
+              code: "INVALID_EMAIL",
+              message: "Invalid email",
+            });
+          }
+
+          const role = await prisma.role.findUniqueOrThrow({
+            where: { name: "SUBSCRIBER" },
+            select: { id: true },
+          });
+
+          return { data: { email: email.data, roleId: role.id } };
+        },
+      },
+    },
+  };
 }
 
 export type AppAuth = ReturnType<typeof createAuth>;
@@ -334,29 +355,14 @@ export function withAuth<
       }
 
       const params = await ctx.params;
+      const access = await authorizeRequest(req, allowed, mutationLimit);
 
-      const session = await getSessionWithRole();
-
-      if (!session?.user?.id) {
-        return unauthorized();
-      }
-
-      const role = session.user.role;
-
-      if (!hasAnyRole(role, allowed)) {
-        return forbid();
-      }
-
-      if (mutationLimit && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
-        const throttled = limitMutation(session.user.id, mutationLimit);
-
-        if (throttled) {
-          return throttled;
-        }
+      if ("response" in access) {
+        return access.response;
       }
 
       if (streamingContentType) {
-        return handler(req, { params }, { session, roleName: role });
+        return handler(req, { params }, access);
       }
 
       const bounded = await readBoundedMutationRequest(req);
@@ -365,17 +371,43 @@ export function withAuth<
         return bounded.response;
       }
 
-      const bodyRejection = requireTrustedMutation(bounded.request ?? req);
+      const target = bounded.request ?? req;
+      const bodyRejection = requireTrustedMutation(target);
 
       if (bodyRejection) {
         return bodyRejection;
       }
 
-      return handler(
-        bounded.request ?? req,
-        { params },
-        { session, roleName: role },
-      );
+      return handler(target, { params }, access);
     },
   );
+}
+
+/** A session must exist, hold an allowed role, and pass the mutation limit before any body is read. */
+async function authorizeRequest(
+  req: Request,
+  allowed: RoleName[],
+  mutationLimit: MutationLimit | undefined,
+): Promise<Authed | { response: Response }> {
+  const session = await getSessionWithRole();
+
+  if (!session?.user?.id) {
+    return { response: unauthorized() };
+  }
+
+  const role = session.user.role;
+
+  if (!hasAnyRole(role, allowed)) {
+    return { response: forbid() };
+  }
+
+  if (mutationLimit && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    const throttled = limitMutation(session.user.id, mutationLimit);
+
+    if (throttled) {
+      return { response: throttled };
+    }
+  }
+
+  return { session, roleName: role };
 }

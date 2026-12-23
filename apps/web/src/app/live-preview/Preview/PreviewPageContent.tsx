@@ -1,5 +1,3 @@
-"use client";
-
 import { resolvePageType } from "@nextpress/shared/content";
 import { readPageDocument } from "@nextpress/shared/page-document";
 import { useEffect, useMemo, useState } from "react";
@@ -87,23 +85,13 @@ function PreviewDocumentListing({
   );
 }
 
-function PreviewPostsPage({
-  snapshot,
-  appearance,
-  children,
-}: {
-  snapshot: LivePreviewSnapshot;
-  appearance: PreviewAppearance;
-  children: ReactNode;
-}) {
-  const { Archive } = previewViews[appearance.websiteTemplate];
-  const [page, setPage] = useState(1);
+/** Loads the requested listing page; the previous page stays visible until the next one arrives. */
+function usePreviewPostsPage(page: number, tag: string | null) {
   const [result, setResult] = useState<{
     page: number;
     batch: Awaited<ReturnType<typeof getPreviewPosts>>;
     failed?: boolean;
   } | null>(null);
-  const tag = snapshot.listingTagSlug ?? null;
 
   useEffect(() => {
     let active = true;
@@ -124,6 +112,23 @@ function PreviewPostsPage({
       active = false;
     };
   }, [page, tag]);
+
+  return result;
+}
+
+function PreviewPostsPage({
+  snapshot,
+  appearance,
+  children,
+}: {
+  snapshot: LivePreviewSnapshot;
+  appearance: PreviewAppearance;
+  children: ReactNode;
+}) {
+  const { Archive } = previewViews[appearance.websiteTemplate];
+  const tag = snapshot.listingTagSlug ?? null;
+  const [page, setPage] = useState(1);
+  const result = usePreviewPostsPage(page, tag);
 
   const navigation = useMemo(
     () => ({

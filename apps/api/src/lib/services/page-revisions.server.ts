@@ -119,3 +119,25 @@ function canonicalJson(value: unknown): string {
 
   return JSON.stringify(value ?? null);
 }
+
+export function revisionFieldsOf(page: {
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  content: string;
+  layout: PageRevisionFields["layout"];
+  editorialLabel: PageRevisionFields["editorialLabel"];
+  homepageComposition: Prisma.JsonValue | null;
+  pageDocument: string | null;
+}): PageRevisionFields {
+  return {
+    title: page.title,
+    slug: page.slug,
+    excerpt: page.excerpt,
+    content: page.content,
+    layout: page.layout,
+    editorialLabel: page.editorialLabel,
+    homepageComposition: page.homepageComposition,
+    pageDocument: page.pageDocument,
+  };
+}

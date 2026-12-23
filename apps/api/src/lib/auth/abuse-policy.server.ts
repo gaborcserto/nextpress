@@ -14,6 +14,19 @@ import {
   logAbuseThrottle,
 } from "@/lib/security/rate-limit.server";
 
+type MiddlewareContext = Parameters<
+  Parameters<typeof createAuthMiddleware>[0]
+>[0];
+
+const passwordPaths = ["/change-password", "/verify-password"];
+const accountMutationPaths = [
+  "/update-user",
+  "/change-email",
+  "/unlink-account",
+  "/get-access-token",
+  "/refresh-token",
+];
+
 function enforce(retry: number | null) {
   if (retry === null) {
     return;
@@ -44,62 +57,70 @@ function accountKey(body: unknown): string {
 /** Runs before validation/hashing for HTTP and direct auth.api calls. */
 export const authAbusePolicy = createAuthMiddleware(async (ctx) => {
   if (ctx.path === "/sign-in/email") {
-    // Reserve before verification so parallel requests cannot overspend.
-    enforce(accountAttempts.consume(accountKey(ctx.body), 5, 60_000));
+    enforceSignIn(ctx.body);
   } else if (ctx.path === "/sign-up/email") {
-    // Duplicate and malformed registrations spend the same budget as new ones.
-    enforce(authBudgets.consume("registration-work", 10, 600_000));
-    enforce(
-      actionLimits.consume(`registration:${accountKey(ctx.body)}`, 3, 600_000),
-    );
+    enforceRegistration(ctx.body);
   } else if (
     ctx.path === "/sign-in/social" ||
     ctx.path === "/link-social" ||
     ctx.path?.startsWith("/callback/")
   ) {
     enforce(authBudgets.consume("oauth-work", 60, 60_000));
-  } else if (
-    ["/change-password", "/verify-password"].includes(ctx.path ?? "")
-  ) {
-    const session = await getSessionFromCtx(ctx, { disableCookieCache: true });
-
-    if (session) {
-      // One account bucket across sign-in and current-password verification.
-      enforce(
-        accountAttempts.consume(
-          `credential:${session.user.email.trim().toLowerCase()}`,
-          5,
-          60_000,
-        ),
-      );
-    }
-  } else if (
-    [
-      "/update-user",
-      "/change-email",
-      "/unlink-account",
-      "/get-access-token",
-      "/refresh-token",
-    ].includes(ctx.path ?? "")
-  ) {
-    const session = await getSessionFromCtx(ctx, { disableCookieCache: true });
-
-    if (session) {
-      enforce(
-        actionLimits.consume(`account-mutation:${session.user.id}`, 30, 60_000),
-      );
-    }
+  } else if (passwordPaths.includes(ctx.path ?? "")) {
+    await enforcePasswordAttempts(ctx);
+  } else if (accountMutationPaths.includes(ctx.path ?? "")) {
+    await enforceAccountMutation(ctx);
   } else if (ctx.path === "/list-sessions" || ctx.path === "/list-accounts") {
-    // Better Auth returns the complete account-owned set rather than pagination.
-    const session = await getSessionFromCtx(ctx, { disableCookieCache: true });
-
-    if (session) {
-      enforce(
-        actionLimits.consume(`account-list:${session.user.id}`, 30, 60_000),
-      );
-    }
+    await enforceAccountList(ctx);
   }
 });
+
+function enforceSignIn(body: unknown) {
+  // Reserve before verification so parallel requests cannot overspend.
+  enforce(accountAttempts.consume(accountKey(body), 5, 60_000));
+}
+
+function enforceRegistration(body: unknown) {
+  // Duplicate and malformed registrations spend the same budget as new ones.
+  enforce(authBudgets.consume("registration-work", 10, 600_000));
+  enforce(actionLimits.consume(`registration:${accountKey(body)}`, 3, 600_000));
+}
+
+async function enforcePasswordAttempts(ctx: MiddlewareContext) {
+  const session = await getSessionFromCtx(ctx, { disableCookieCache: true });
+
+  if (session) {
+    // One account bucket across sign-in and current-password verification.
+    enforce(
+      accountAttempts.consume(
+        `credential:${session.user.email.trim().toLowerCase()}`,
+        5,
+        60_000,
+      ),
+    );
+  }
+}
+
+async function enforceAccountMutation(ctx: MiddlewareContext) {
+  const session = await getSessionFromCtx(ctx, { disableCookieCache: true });
+
+  if (session) {
+    enforce(
+      actionLimits.consume(`account-mutation:${session.user.id}`, 30, 60_000),
+    );
+  }
+}
+
+async function enforceAccountList(ctx: MiddlewareContext) {
+  // Better Auth returns the complete account-owned set rather than pagination.
+  const session = await getSessionFromCtx(ctx, { disableCookieCache: true });
+
+  if (session) {
+    enforce(
+      actionLimits.consume(`account-list:${session.user.id}`, 30, 60_000),
+    );
+  }
+}
 
 export const resetSuccessfulLogin = createAuthMiddleware(async (ctx) => {
   // newSession proves a completed sign-in; errors and partial successes cannot reset it.

@@ -37,20 +37,10 @@ export const POST = withAuth(
       return bad("Email is required");
     }
 
-    if (
-      input.name !== undefined &&
-      input.name !== null &&
-      typeof input.name !== "string"
-    ) {
-      return bad("Invalid name");
-    }
+    const shapeMessage = shapeError(input);
 
-    if (input.password !== undefined && typeof input.password !== "string") {
-      return bad("Invalid password");
-    }
-
-    if (input.role !== undefined && !isRole(input.role)) {
-      return bad("Invalid role");
+    if (shapeMessage) {
+      return bad(shapeMessage);
     }
 
     const parsedEmail = emailSchema.safeParse(input.email);
@@ -59,24 +49,14 @@ export const POST = withAuth(
       return bad("Invalid email");
     }
 
-    const email = parsedEmail.data;
+    const policyMessage = policyError(input);
 
-    if (typeof input.name === "string" && input.name.length > 200) {
-      return bad("Name must not exceed 200 characters");
-    }
-
-    if (input.password !== undefined) {
-      const parsedPassword = passwordSchema.safeParse(input.password);
-
-      if (!parsedPassword.success) {
-        return bad(
-          parsedPassword.error.issues[0]?.message ?? "Invalid password",
-        );
-      }
+    if (policyMessage) {
+      return bad(policyMessage);
     }
 
     const body: Body = {
-      email,
+      email: parsedEmail.data,
       name: typeof input.name === "string" ? input.name.trim() || null : null,
       password: typeof input.password === "string" ? input.password : undefined,
       role: isRole(input.role) ? input.role : await getDefaultUserRole(),
@@ -92,40 +72,7 @@ export const POST = withAuth(
         return conflict("Email already exists");
       }
 
-      const id = randomUUID();
-      let password: string | undefined;
-
-      if (body.password !== undefined) {
-        const auth = await getAuth();
-        const context = await auth.$context;
-        password = await context.password.hash(body.password);
-      }
-
-      // Atomic provisioning using Better Auth's mapped account contract:
-      // providerId=credential, accountId=user.id, and the configured hash function.
-      const user = await prisma.user.create({
-        data: {
-          id,
-          email: body.email,
-          name: body.name ?? null,
-          role: { connect: { name: body.role } },
-          accounts: password
-            ? {
-                create: {
-                  provider: "credential",
-                  providerAccountId: id,
-                  password,
-                },
-              }
-            : undefined,
-        },
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          role: { select: { name: true } },
-        },
-      });
+      const user = await createUser(body);
 
       return ok({ ...user, roleName: user.role?.name ?? null }, 201);
     } catch (error) {
@@ -138,3 +85,80 @@ export const POST = withAuth(
   },
   "users",
 );
+
+/** Field types are checked before any value is interpreted. */
+function shapeError(input: Record<string, unknown>): string | null {
+  if (
+    input.name !== undefined &&
+    input.name !== null &&
+    typeof input.name !== "string"
+  ) {
+    return "Invalid name";
+  }
+
+  if (input.password !== undefined && typeof input.password !== "string") {
+    return "Invalid password";
+  }
+
+  if (input.role !== undefined && !isRole(input.role)) {
+    return "Invalid role";
+  }
+
+  return null;
+}
+
+/** Name length and the password policy; the first policy issue is returned to the operator. */
+function policyError(input: Record<string, unknown>): string | null {
+  if (typeof input.name === "string" && input.name.length > 200) {
+    return "Name must not exceed 200 characters";
+  }
+
+  if (input.password !== undefined) {
+    const parsedPassword = passwordSchema.safeParse(input.password);
+
+    if (!parsedPassword.success) {
+      return parsedPassword.error.issues[0]?.message ?? "Invalid password";
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Atomic provisioning using Better Auth's mapped account contract:
+ * providerId=credential, accountId=user.id, and the configured hash function.
+ */
+async function createUser(body: Body) {
+  const id = randomUUID();
+  let password: string | undefined;
+
+  if (body.password !== undefined) {
+    const auth = await getAuth();
+    const context = await auth.$context;
+    password = await context.password.hash(body.password);
+  }
+
+  return prisma.user.create({
+    data: {
+      id,
+      email: body.email,
+      name: body.name ?? null,
+      role: { connect: { name: body.role } },
+      accounts: password
+        ? {
+            create: {
+              provider: "credential",
+              providerAccountId: id,
+              password,
+            },
+          }
+        : undefined,
+    },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: { select: { name: true } },
+    },
+  });
+}

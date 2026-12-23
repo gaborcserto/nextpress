@@ -1,6 +1,6 @@
-"use client";
-
 import Link from "next/link";
+
+import { cx } from "@/ui/utils/class-names";
 
 import type {
   AdminAsyncButtonProps,
@@ -12,9 +12,6 @@ import type {
   LinkIconButtonProps,
   NativeAdminButtonProps,
 } from "./Buttons.types";
-
-const cx = (...xs: Array<string | false | undefined>) =>
-  xs.filter(Boolean).join(" ");
 
 function buildClasses({
   variant = "solid",
@@ -118,18 +115,6 @@ export function AdminAsyncButton({
   const hasSeparateLoadingState = hasLoadingLabel || !Icon;
   const showLoadingState = loading && hasSeparateLoadingState;
   // Both states keep their grid space so translated loading labels do not resize the button.
-  const spinner = loading && (
-    <span
-      className="admin-spinner size-4 shrink-0"
-      style={
-        hasSeparateLoadingState
-          ? undefined
-          : { inlineSize: iconSize, blockSize: iconSize }
-      }
-      aria-hidden="true"
-    />
-  );
-
   return (
     <BaseButton
       {...props}
@@ -147,7 +132,11 @@ export function AdminAsyncButton({
                 size={iconSize}
                 style={{ visibility: loading ? "hidden" : undefined }}
               />
-              {spinner}
+              {loading && (
+                <AsyncSpinner
+                  iconSize={hasSeparateLoadingState ? undefined : iconSize}
+                />
+              )}
             </span>
           )}
           {hasLoadingLabel && Icon && (
@@ -158,13 +147,31 @@ export function AdminAsyncButton({
         {hasSeparateLoadingState && (
           <span className="admin-async-button-state" aria-hidden={!loading}>
             <span className="size-4 shrink-0" aria-hidden="true">
-              {spinner}
+              {loading && (
+                <AsyncSpinner
+                  iconSize={hasSeparateLoadingState ? undefined : iconSize}
+                />
+              )}
             </span>
             {loadingLabel ?? children}
           </span>
         )}
       </span>
     </BaseButton>
+  );
+}
+
+function AsyncSpinner({ iconSize }: { iconSize?: number }) {
+  return (
+    <span
+      className="admin-spinner size-4 shrink-0"
+      style={
+        iconSize === undefined
+          ? undefined
+          : { inlineSize: iconSize, blockSize: iconSize }
+      }
+      aria-hidden="true"
+    />
   );
 }
 

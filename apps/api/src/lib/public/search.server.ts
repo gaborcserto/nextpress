@@ -9,6 +9,24 @@ import { parsePublicRichContent } from "./rich-content";
 
 import type { z } from "zod";
 
+const pageSize = 10;
+
+const searchSelect = {
+  type: true,
+  slug: true,
+  title: true,
+  excerpt: true,
+  publishedAt: true,
+  taxonomies: {
+    select: { taxonomy: { select: { type: true, slug: true, name: true } } },
+  },
+} satisfies Prisma.PageSelect;
+
+const searchOrder: Prisma.PageOrderByWithRelationInput[] = [
+  { publishedAt: "desc" },
+  { slug: "asc" },
+];
+
 export async function searchPublishedContent(
   input: z.input<typeof PublicSearchQuerySchema>,
 ) {
@@ -25,7 +43,35 @@ export async function searchPublishedContent(
     return { results: [], total: 0, taxonomies };
   }
 
-  const term = query.q.replace(/[\\%_]/g, "\\$&");
+  const { where, title } = searchFilter(query, published, query.q);
+  const skip = (query.page - 1) * pageSize;
+  const total = await prisma.page.count({ where });
+
+  const rows =
+    query.sort === "newest"
+      ? await prisma.page.findMany({
+          where,
+          select: searchSelect,
+          orderBy: searchOrder,
+          skip,
+          take: pageSize,
+        })
+      : await findRelevantRows({ where, title, skip });
+
+  return {
+    total,
+    taxonomies,
+    results: rows.map(projectSearchResult),
+  };
+}
+
+/** The where clause for one search: publication boundary, type, taxonomy assignments and the term. */
+function searchFilter(
+  query: z.infer<typeof PublicSearchQuerySchema>,
+  published: ReturnType<typeof publicPublicationWhere>,
+  text: string,
+) {
+  const term = text.replace(/[\\%_]/g, "\\$&");
   const title = {
     title: { contains: term, mode: "insensitive" },
   } satisfies Prisma.PageWhereInput;
@@ -54,84 +100,71 @@ export async function searchPublishedContent(
       })),
     ],
   };
-  const select = {
-    type: true,
-    slug: true,
-    title: true,
-    excerpt: true,
-    publishedAt: true,
-    taxonomies: {
-      select: { taxonomy: { select: { type: true, slug: true, name: true } } },
-    },
-  } satisfies Prisma.PageSelect;
-  const orderBy: Prisma.PageOrderByWithRelationInput[] = [
-    { publishedAt: "desc" },
-    { slug: "asc" },
-  ];
-  const skip = (query.page - 1) * 10;
-  const total = await prisma.page.count({ where });
-  let rows;
 
-  if (query.sort === "newest") {
-    rows = await prisma.page.findMany({
-      where,
-      select,
-      orderBy,
-      skip,
-      take: 10,
-    });
-  } else {
-    // Two disjoint tiers keep ranking and pagination in PostgreSQL, without loading the corpus.
-    const titleWhere = { AND: [where, title] };
-    const titleCount = await prisma.page.count({ where: titleWhere });
+  return { where, title };
+}
 
-    const titleRows =
-      skip < titleCount
-        ? await prisma.page.findMany({
-            where: titleWhere,
-            select,
-            orderBy,
-            skip,
-            take: 10,
-          })
-        : [];
-    const bodyRows =
-      titleRows.length < 10
-        ? await prisma.page.findMany({
-            where: { AND: [where, { NOT: title }] },
-            select,
-            orderBy,
-            skip: Math.max(0, skip - titleCount),
-            take: 10 - titleRows.length,
-          })
-        : [];
-    rows = [...titleRows, ...bodyRows];
+/**
+ * Relevance ranking: title matches come first, then body matches. Two disjoint tiers keep
+ * ranking and pagination in PostgreSQL, without loading the corpus.
+ */
+async function findRelevantRows({
+  where,
+  title,
+  skip,
+}: {
+  where: Prisma.PageWhereInput;
+  title: Prisma.PageWhereInput;
+  skip: number;
+}) {
+  const titleWhere = { AND: [where, title] };
+  const titleCount = await prisma.page.count({ where: titleWhere });
+
+  const titleRows =
+    skip < titleCount
+      ? await prisma.page.findMany({
+          where: titleWhere,
+          select: searchSelect,
+          orderBy: searchOrder,
+          skip,
+          take: pageSize,
+        })
+      : [];
+  const bodyRows =
+    titleRows.length < pageSize
+      ? await prisma.page.findMany({
+          where: { AND: [where, { NOT: title }] },
+          select: searchSelect,
+          orderBy: searchOrder,
+          skip: Math.max(0, skip - titleCount),
+          take: pageSize - titleRows.length,
+        })
+      : [];
+
+  return [...titleRows, ...bodyRows];
+}
+
+function projectSearchResult(row: {
+  type: "POST" | "PAGE";
+  slug: string;
+  title: string;
+  excerpt: string | null;
+  publishedAt: Date | null;
+  taxonomies: { taxonomy: { type: string; slug: string; name: string } }[];
+}) {
+  if (!row.publishedAt) {
+    throw new Error("Missing publication time");
   }
 
   return {
-    total,
-    taxonomies,
-    results: rows.map((row) => {
-      if (!row.publishedAt) {
-        throw new Error("Missing publication time");
-      }
-
-      return {
-        type: row.type,
-        slug: row.slug,
-        title: row.title,
-        summary: richContentText(parsePublicRichContent(row.excerpt)).slice(
-          0,
-          300,
-        ),
-        publishedAt: row.publishedAt.toISOString(),
-        author: null,
-        cover: null,
-        taxonomies:
-          row.type === "POST"
-            ? row.taxonomies.map(({ taxonomy }) => taxonomy)
-            : [],
-      };
-    }),
+    type: row.type,
+    slug: row.slug,
+    title: row.title,
+    summary: richContentText(parsePublicRichContent(row.excerpt)).slice(0, 300),
+    publishedAt: row.publishedAt.toISOString(),
+    author: null,
+    cover: null,
+    taxonomies:
+      row.type === "POST" ? row.taxonomies.map(({ taxonomy }) => taxonomy) : [],
   };
 }

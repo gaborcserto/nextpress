@@ -209,25 +209,7 @@ export function writeServerLog(
   }
 
   const { category, level, outcome } = events[event];
-  const {
-    requestId,
-    upstreamRequestId,
-    operation,
-    code,
-    status,
-    errorClass,
-    prismaCode,
-    constraint,
-    actorId,
-    targetId,
-    role,
-    action,
-    revisionId,
-    sourceRevisionId,
-    resultStatus,
-    failedCount,
-  } = fields ?? {};
-
+  const values: LogFields = fields ?? {};
   const record = {
     timestamp: new Date().toISOString(),
     service,
@@ -235,71 +217,109 @@ export function writeServerLog(
     category,
     level,
     outcome,
-    requestId: isRequestId(requestId) ? requestId : undefined,
-    upstreamRequestId:
-      category === "operational" &&
-      upstreamRequestId !== requestId &&
-      isRequestId(upstreamRequestId)
-        ? upstreamRequestId
-        : undefined,
-    operation: allowedValue(operations, operation) ? operation : undefined,
-    code:
-      category === "operational" && allowedValue(reasons, code)
-        ? code
-        : undefined,
-    status:
-      category === "operational" &&
-      typeof status === "number" &&
-      Number.isInteger(status) &&
-      status >= 100 &&
-      status <= 599
-        ? status
-        : undefined,
-    errorClass:
-      category === "operational" ? safeDiagnostic(errorClass) : undefined,
-    prismaCode:
-      category === "operational" ? safeDiagnostic(prismaCode) : undefined,
-    constraint:
-      category === "operational" ? safeDiagnostic(constraint) : undefined,
-    actorId: category === "audit" && isEntityId(actorId) ? actorId : undefined,
-    targetId:
-      category === "audit" &&
-      (isEntityId(targetId) ||
-        (event.startsWith("navigation.menu.") &&
-          ["initial-header", "initial-footer"].some((id) => id === targetId)))
-        ? targetId
-        : undefined,
-    role: event === "user.role.changed" && isRole(role) ? role : undefined,
-    action:
-      event === "revision.transition" &&
-      allowedValue(["restore", "publish", "unpublish"], action)
-        ? action
-        : undefined,
-    revisionId:
-      (event === "revision.saved" ||
-        (event === "revision.transition" && action === "restore")) &&
-      isEntityId(revisionId)
-        ? revisionId
-        : undefined,
-    sourceRevisionId:
-      event === "revision.transition" &&
-      allowedValue(["publish", "unpublish"], action) &&
-      isEntityId(sourceRevisionId)
-        ? sourceRevisionId
-        : undefined,
-    resultStatus:
-      event === "media.variants_generation_failed"
-        ? safeDiagnostic(resultStatus)
-        : undefined,
-    failedCount:
-      event === "media.variants_generation_failed" &&
-      typeof failedCount === "number" &&
-      Number.isInteger(failedCount) &&
-      failedCount >= 0 &&
-      failedCount <= 5
-        ? failedCount
-        : undefined,
+    requestId: isRequestId(values.requestId) ? values.requestId : undefined,
+    operation: allowedValue(operations, values.operation)
+      ? values.operation
+      : undefined,
+    ...operationalFields(category, values),
+    ...auditFields(event, category, values),
+    ...revisionFields(event, values),
+    ...mediaFields(event, values),
   };
 
   console[level](JSON.stringify(record));
+}
+
+// Operational records carry diagnostics only; the values are allowlisted or reduced to safe forms.
+function operationalFields(category: string, values: LogFields) {
+  const operational = category === "operational";
+
+  return {
+    upstreamRequestId:
+      operational &&
+      values.upstreamRequestId !== values.requestId &&
+      isRequestId(values.upstreamRequestId)
+        ? values.upstreamRequestId
+        : undefined,
+    code:
+      operational && allowedValue(reasons, values.code)
+        ? values.code
+        : undefined,
+    status:
+      operational &&
+      typeof values.status === "number" &&
+      Number.isInteger(values.status) &&
+      values.status >= 100 &&
+      values.status <= 599
+        ? values.status
+        : undefined,
+    errorClass: operational ? safeDiagnostic(values.errorClass) : undefined,
+    prismaCode: operational ? safeDiagnostic(values.prismaCode) : undefined,
+    constraint: operational ? safeDiagnostic(values.constraint) : undefined,
+  };
+}
+
+function auditFields(
+  event: keyof typeof events,
+  category: string,
+  values: LogFields,
+) {
+  const audit = category === "audit";
+
+  return {
+    actorId: audit && isEntityId(values.actorId) ? values.actorId : undefined,
+    targetId:
+      audit &&
+      (isEntityId(values.targetId) ||
+        (event.startsWith("navigation.menu.") &&
+          ["initial-header", "initial-footer"].some(
+            (id) => id === values.targetId,
+          )))
+        ? values.targetId
+        : undefined,
+    role:
+      event === "user.role.changed" && isRole(values.role)
+        ? values.role
+        : undefined,
+  };
+}
+
+function revisionFields(event: keyof typeof events, values: LogFields) {
+  return {
+    action:
+      event === "revision.transition" &&
+      allowedValue(["restore", "publish", "unpublish"], values.action)
+        ? values.action
+        : undefined,
+    revisionId:
+      (event === "revision.saved" ||
+        (event === "revision.transition" && values.action === "restore")) &&
+      isEntityId(values.revisionId)
+        ? values.revisionId
+        : undefined,
+    sourceRevisionId:
+      event === "revision.transition" &&
+      allowedValue(["publish", "unpublish"], values.action) &&
+      isEntityId(values.sourceRevisionId)
+        ? values.sourceRevisionId
+        : undefined,
+  };
+}
+
+function mediaFields(event: keyof typeof events, values: LogFields) {
+  const variantsFailed = event === "media.variants_generation_failed";
+
+  return {
+    resultStatus: variantsFailed
+      ? safeDiagnostic(values.resultStatus)
+      : undefined,
+    failedCount:
+      variantsFailed &&
+      typeof values.failedCount === "number" &&
+      Number.isInteger(values.failedCount) &&
+      values.failedCount >= 0 &&
+      values.failedCount <= 5
+        ? values.failedCount
+        : undefined,
+  };
 }

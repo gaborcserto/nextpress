@@ -1,5 +1,3 @@
-"use client";
-
 import { Children, useId } from "react";
 
 import type { SectionProps } from "./Section.types";

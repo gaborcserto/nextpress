@@ -2,7 +2,9 @@ import { getNamespaceTranslations } from "@/lib/i18n/server";
 
 import HealthDashboard from "./HealthDashboard";
 
-export async function generateMetadata() {
+import type { Metadata } from "next";
+
+export async function generateMetadata(): Promise<Metadata> {
   const translate = await getNamespaceTranslations("health");
 
   return { title: `${translate("tabTitle")} | NextPress Admin` };

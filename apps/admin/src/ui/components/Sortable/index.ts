@@ -7,7 +7,5 @@ export {
 export {
   sortableHandleId,
   useSortableReorder,
-  type SortableDrag,
-  type SortableHandleProps,
   type SortablePointer,
 } from "./useSortableReorder";

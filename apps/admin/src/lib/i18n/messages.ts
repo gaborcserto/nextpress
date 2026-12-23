@@ -5,6 +5,12 @@ import hungarian from "../../../locales/hu.json";
 
 export type AdminLocale = Locale;
 export type AdminMessageKey = keyof typeof english;
+
+// The translator returned by useTranslations() for the full message catalogue.
+export type AdminTranslate = (
+  key: AdminMessageKey,
+  values?: Readonly<Record<string, string | number>>,
+) => string;
 export type AdminNamespace = AdminMessageKey extends infer Key
   ? Key extends `${infer Namespace}.${string}`
     ? Namespace

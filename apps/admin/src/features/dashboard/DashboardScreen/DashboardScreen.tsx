@@ -6,23 +6,16 @@ import {
 } from "@nextpress/shared/api-contracts";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
-import { FaPlus, FaUpload } from "react-icons/fa";
 import useSWR from "swr";
 
 import { jsonFetcher } from "@/lib/api";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminTimestampWithZone } from "@/lib/settings/admin-date-time";
-import { DataListLoading } from "@/ui/components/DataList";
-import { AdminAsyncButton, Alert, LinkButton } from "@/ui/primitives";
 import { AdminPageLayout } from "@/ui/shell/AdminPageLayout";
 
-import { ContentHealthCard } from "./ContentHealthCard";
-import { ContentSummaryCard } from "./ContentSummaryCard";
-import { ContinueEditingCard } from "./ContinueEditingCard";
+import { DashboardActions } from "./DashboardActions";
+import { DashboardBody } from "./DashboardBody";
 import styles from "./DashboardScreen.module.css";
-import { RecentlyUpdatedCard } from "./RecentlyUpdatedCard";
-import { RecentMediaCard } from "./RecentMediaCard";
-import { UpNextCard } from "./UpNextCard";
 
 import type { RoleName } from "@/lib/auth/roles";
 
@@ -125,66 +118,21 @@ export default function DashboardScreen({
 
   return (
     <AdminPageLayout
-      title={text(greetingKey, {
-        name: account.name || text("publisher"),
-      })}
+      title={text(greetingKey, { name: account.name || text("publisher") })}
       description={data && <DashboardLede summary={data} />}
-      actions={
-        canEdit ? (
-          <>
-            <LinkButton href="/admin/posts/new" color="primary">
-              <FaPlus aria-hidden="true" />
-              {text("newPost")}
-            </LinkButton>
-            <LinkButton href="/admin/pages/new" variant="outline">
-              <FaPlus aria-hidden="true" />
-              {text("newPage")}
-            </LinkButton>
-            <LinkButton href="/admin/media" variant="outline">
-              <FaUpload aria-hidden="true" />
-              {text("uploadMedia")}
-            </LinkButton>
-          </>
-        ) : undefined
-      }
+      actions={canEdit ? <DashboardActions translate={text} /> : undefined}
     >
       {!canEdit && (
         <p className="text-(--text-muted)">{text("editorialAccess")}</p>
       )}
-      {canEdit && error && (
-        <div className="grid justify-items-start gap-3">
-          <Alert status="error" message={text("loadError")} />
-          <AdminAsyncButton
-            size="sm"
-            loading={isValidating}
-            loadingLabel={text("retrying")}
-            onClick={() => void mutate()}
-          >
-            {text("retry")}
-          </AdminAsyncButton>
-        </div>
-      )}
-      {canEdit && !error && !data && (
-        <DataListLoading label="dashboard" message={text("loading")} />
-      )}
-      {canEdit && !error && data && (
-        <div className={styles.dashboard}>
-          <div className={styles.split}>
-            <ContentSummaryCard summary={data} />
-            <UpNextCard item={data.scheduledContent[0]} />
-          </div>
-          <div className={styles.splitReverse}>
-            <ContinueEditingCard
-              drafts={data.recentDrafts}
-              draftCount={data.drafts}
-            />
-            <RecentlyUpdatedCard items={data.recentContent} />
-          </div>
-          <div className={styles.split}>
-            <ContentHealthCard health={data.contentHealth} />
-            <RecentMediaCard enabled={canEdit} />
-          </div>
-        </div>
+      {canEdit && (
+        <DashboardBody
+          data={data}
+          error={error}
+          isValidating={isValidating}
+          onRetry={() => void mutate()}
+          translate={text}
+        />
       )}
     </AdminPageLayout>
   );

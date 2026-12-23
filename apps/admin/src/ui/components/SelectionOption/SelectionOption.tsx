@@ -1,6 +1,4 @@
-"use client";
-
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode, type RefObject } from "react";
 
 import { StatusPill } from "@/features/content/publication/StatusPill";
 import { useTranslations } from "@/lib/i18n/use-translations";
@@ -43,18 +41,10 @@ export function SelectionOption({
   trailing,
   onCheckedChange,
 }: SelectionOptionProps) {
-  const translate = useTranslations();
-
   const { ref: titleRef, truncated } = useTextOverflow(title);
   const [isTooltipOpen, setIsTooltipOpen] = useState(false);
-  const tooltipId = `selection-option-title-tooltip-${id}`;
-  // The checkbox is named by its title, system-page badge and status, never by secondary metadata.
-  const titleId = useId();
-  const badgeId = useId();
-  const statusId = useId();
-  const labelledBy = [titleId, systemPage && badgeId, status && statusId]
-    .filter(Boolean)
-    .join(" ");
+  const { tooltipId, titleId, badgeId, statusId, labelledBy } =
+    useSelectionOptionIds({ id, systemPage, status });
 
   return (
     <Tooltip
@@ -77,24 +67,108 @@ export function SelectionOption({
           onChange={(event) => onCheckedChange(event.target.checked)}
         />
         {leading}
-        <span className="grid min-w-0 flex-1 gap-0.5">
-          <span id={titleId} ref={titleRef} className="admin-ellipsis">
-            {title}
-          </span>
-          {meta}
-        </span>
-        {systemPage && (
-          <span id={badgeId} className="admin-badge admin-badge-info shrink-0">
-            {translate("content.systemPage")}
-          </span>
-        )}
-        {status && (
-          <span id={statusId} className="shrink-0">
-            <StatusPill status={status} />
-          </span>
-        )}
+        <SelectionOptionText
+          titleId={titleId}
+          titleRef={titleRef}
+          title={title}
+          meta={meta}
+        />
+        <SelectionOptionBadges
+          systemPage={systemPage}
+          status={status}
+          badgeId={badgeId}
+          statusId={statusId}
+        />
         {trailing && <span className="shrink-0">{trailing}</span>}
       </label>
     </Tooltip>
+  );
+}
+
+/** Badges named by the checkbox alongside the title, so each one keeps a stable id. */
+function SelectionOptionBadges({
+  systemPage,
+  status,
+  badgeId,
+  statusId,
+}: {
+  systemPage: boolean;
+  status?: PublicationState;
+  badgeId: string;
+  statusId: string;
+}) {
+  const translate = useTranslations();
+
+  return (
+    <>
+      {systemPage && (
+        <span id={badgeId} className="admin-badge admin-badge-info shrink-0">
+          {translate("content.systemPage")}
+        </span>
+      )}
+      {status && (
+        <span id={statusId} className="shrink-0">
+          <StatusPill status={status} />
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * Ids for the tooltip and the checkbox name. The checkbox is named by its title, system-page badge and
+ * status, never by secondary metadata.
+ */
+function useSelectionOptionIds({
+  id,
+  systemPage,
+  status,
+}: {
+  id: string;
+  systemPage: boolean;
+  status?: PublicationState;
+}) {
+  const titleId = useId();
+  const badgeId = useId();
+  const statusId = useId();
+  const labelledBy = joinIds(
+    titleId,
+    systemPage && badgeId,
+    status && statusId,
+  );
+
+  return {
+    tooltipId: `selection-option-title-tooltip-${id}`,
+    titleId,
+    badgeId,
+    statusId,
+    labelledBy,
+  };
+}
+
+/** Space-separated id list for aria-labelledby; absent parts are skipped. */
+function joinIds(...ids: (string | false | undefined)[]) {
+  return ids.filter(Boolean).join(" ");
+}
+
+/** The title, with secondary metadata under it; the title carries the checkbox name and the overflow ref. */
+function SelectionOptionText({
+  titleId,
+  titleRef,
+  title,
+  meta,
+}: {
+  titleId: string;
+  titleRef: RefObject<HTMLSpanElement | null>;
+  title: string;
+  meta: ReactNode;
+}) {
+  return (
+    <span className="grid min-w-0 flex-1 gap-0.5">
+      <span id={titleId} ref={titleRef} className="admin-ellipsis">
+        {title}
+      </span>
+      {meta}
+    </span>
   );
 }

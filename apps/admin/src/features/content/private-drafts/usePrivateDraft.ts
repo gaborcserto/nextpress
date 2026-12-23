@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { PrivateDraftController } from "./private-draft-controller";
@@ -22,7 +20,9 @@ export type PrivateEditing = {
   offerRecovery: boolean;
 };
 
-export function usePrivateDraft<T extends PageFormValues | PostFormValues>(
+type FormValues = PageFormValues | PostFormValues;
+
+export function usePrivateDraft<T extends FormValues>(
   values: T,
   setValues: Dispatch<SetStateAction<T>>,
   formPatch: (values: T) => WorkingPatch,
@@ -30,6 +30,56 @@ export function usePrivateDraft<T extends PageFormValues | PostFormValues>(
 ) {
   const [contentKey, setContentKey] = useState(0);
   const [recovering, setRecovering] = useState(editing?.offerRecovery ?? false);
+  const { controller, state } = usePrivateDraftStore(
+    values,
+    formPatch,
+    editing,
+  );
+  const snapshot = state?.snapshot;
+  const acknowledgedValues = controller?.acknowledgedValues();
+  const authorName = controller?.authorName() ?? null;
+  const savedPreview = useMemo(
+    () => savedPreviewOf(snapshot, acknowledgedValues, authorName),
+    [snapshot, acknowledgedValues, authorName],
+  );
+
+  if (!controller || !state || !editing || !savedPreview) {
+    return null;
+  }
+
+  const { snapshot: acknowledged, ...saveState } = state;
+
+  return {
+    ...saveState,
+    contentKey,
+    recovering,
+    recover: () => setRecovering(false),
+    savedPreview,
+    publicState: acknowledged.publicState,
+    pendingPrivateChanges:
+      state.dirty ||
+      state.version > editing.draft.version ||
+      editing.draft.pendingPrivateChanges === true,
+    history: editing.draft.history ?? [],
+    legacyHistory: editing.draft.legacyHistory ?? [],
+    release: acknowledged.release,
+    ...localDraftCommands({
+      controller,
+      values,
+      formPatch,
+      setValues,
+      setContentKey,
+    }),
+    ...reloadingCommands(controller, editing),
+  };
+}
+
+/** Owns one editor session's controller and subscribes the editor to its saved state. */
+function usePrivateDraftStore<T extends FormValues>(
+  values: T,
+  formPatch: (values: T) => WorkingPatch,
+  editing: PrivateEditing | undefined,
+) {
   const [controller] = useState(() =>
     editing
       ? new PrivateDraftController(editing.draft, values, formPatch(values))
@@ -51,94 +101,24 @@ export function usePrivateDraft<T extends PageFormValues | PostFormValues>(
     controller?.update(values, formPatch(values));
   }, [controller, values, formPatch]);
 
-  const snapshot = state?.snapshot;
-  const acknowledgedValues = controller?.acknowledgedValues();
-  const authorName = controller?.authorName() ?? null;
-  const savedPreview = useMemo<LivePreviewSnapshot | null>(() => {
-    if (!snapshot) {
-      return null;
-    }
+  return { controller, state };
+}
 
-    const { fields, relationships } = snapshot.snapshot;
-
-    return {
-      title: fields.title,
-      publishedAt:
-        snapshot.release?.state === "PENDING"
-          ? snapshot.release.scheduledFor
-          : snapshot.publicState.publishedAt,
-      slug: fields.slug,
-      content: fields.content,
-      excerpt: fields.excerpt,
-      layout: fields.layout,
-      pageDocument: snapshot.rawPageDocument,
-      cover: relationships.coverId
-        ? { id: relationships.coverId, url: `/media/${relationships.coverId}` }
-        : null,
-      gallery: relationships.gallery
-        .slice(0, 48)
-        .map(({ mediaId: id }) => ({ id, url: `/media/${id}` })),
-      listingTagSlug:
-        acknowledgedValues && "type" in acknowledgedValues
-          ? (acknowledgedValues.listingTag?.slug ?? null)
-          : null,
-      author: authorName ? { name: authorName } : null,
-      taxonomies:
-        acknowledgedValues && "tags" in acknowledgedValues
-          ? acknowledgedValues.tags.map(({ slug, name }) => ({
-              type: "TAG" as const,
-              slug,
-              name,
-            }))
-          : undefined,
-    };
-  }, [snapshot, acknowledgedValues, authorName]);
-
-  if (!controller || !state || !editing || !savedPreview) {
-    return null;
-  }
-
-  const reload = (acceptedVersion?: number) =>
-    controller.reload((canApply) =>
-      editing.reloadAction(canApply, acceptedVersion),
-    );
-
-  const reloadAfterAcknowledgement = async (
-    save: Promise<boolean>,
-    refusalMessage: string,
-  ) => {
-    if (!(await save)) {
-      throw new Error(refusalMessage);
-    }
-
-    if (!controller.hasLocalChanges()) {
-      await reload(controller.snapshot().version);
-    }
-  };
-  const { snapshot: acknowledged, ...saveState } = state;
-
+/** Saves and discards that only touch the editor's local values and the controller. */
+function localDraftCommands<T extends FormValues>({
+  controller,
+  values,
+  formPatch,
+  setValues,
+  setContentKey,
+}: {
+  controller: PrivateDraftController<T>;
+  values: T;
+  formPatch: (values: T) => WorkingPatch;
+  setValues: Dispatch<SetStateAction<T>>;
+  setContentKey: Dispatch<SetStateAction<number>>;
+}) {
   return {
-    ...saveState,
-    contentKey,
-    recovering,
-    recover: () => setRecovering(false),
-    savedPreview,
-    publicState: acknowledged.publicState,
-    pendingPrivateChanges:
-      state.dirty ||
-      state.version > editing.draft.version ||
-      editing.draft.pendingPrivateChanges === true,
-    history: editing.draft.history ?? [],
-    legacyHistory: editing.draft.legacyHistory ?? [],
-    release: acknowledged.release,
-    publication: (
-      operation: "PUBLISH" | "UNPUBLISH" | "SCHEDULE" | "CANCEL_SCHEDULE",
-      scheduledFor?: string,
-    ) =>
-      reloadAfterAcknowledgement(
-        controller.save(operation, undefined, undefined, scheduledFor),
-        "Publication command was not acknowledged; check status before retrying",
-      ),
     save: () => {
       controller.update(values, formPatch(values));
 
@@ -152,23 +132,113 @@ export function usePrivateDraft<T extends PageFormValues | PostFormValues>(
         setContentKey((key) => key + 1);
       }
     },
+  };
+}
+
+/** Publication, restore and discard commands; each reloads the editor only after the server acknowledges it. */
+function reloadingCommands<T>(
+  controller: PrivateDraftController<T>,
+  editing: PrivateEditing,
+) {
+  const reload = (acceptedVersion?: number) =>
+    controller.reload((canApply) =>
+      editing.reloadAction(canApply, acceptedVersion),
+    );
+
+  return {
+    reload: () => reload(),
+    publication: (
+      operation: "PUBLISH" | "UNPUBLISH" | "SCHEDULE" | "CANCEL_SCHEDULE",
+      scheduledFor?: string,
+    ) =>
+      reloadAfterAcknowledgement(
+        controller,
+        reload,
+        controller.save(operation, undefined, undefined, scheduledFor),
+        "Publication command was not acknowledged; check status before retrying",
+      ),
     reset: () =>
       reloadAfterAcknowledgement(
+        controller,
+        reload,
         controller.save("RESET"),
         "Private discard was not acknowledged",
       ),
     restore: (version: number) =>
       reloadAfterAcknowledgement(
+        controller,
+        reload,
         controller.save("RESTORE", version),
         "Private restore was not acknowledged",
       ),
     restoreLegacy: (id: string) =>
       reloadAfterAcknowledgement(
+        controller,
+        reload,
         controller.save("RESTORE_LEGACY", undefined, id),
         "Legacy restore was not acknowledged",
       ),
-    reload: () => reload(),
   };
+}
+
+function savedPreviewOf(
+  snapshot: WorkingAggregateEnvelope["aggregate"] | undefined,
+  acknowledgedValues: FormValues | undefined,
+  authorName: string | null,
+): LivePreviewSnapshot | null {
+  if (!snapshot) {
+    return null;
+  }
+
+  const { fields, relationships } = snapshot.snapshot;
+
+  return {
+    title: fields.title,
+    publishedAt:
+      snapshot.release?.state === "PENDING"
+        ? snapshot.release.scheduledFor
+        : snapshot.publicState.publishedAt,
+    slug: fields.slug,
+    content: fields.content,
+    excerpt: fields.excerpt,
+    layout: fields.layout,
+    pageDocument: snapshot.rawPageDocument,
+    cover: relationships.coverId
+      ? { id: relationships.coverId, url: `/media/${relationships.coverId}` }
+      : null,
+    gallery: relationships.gallery
+      .slice(0, 48)
+      .map(({ mediaId: id }) => ({ id, url: `/media/${id}` })),
+    listingTagSlug:
+      acknowledgedValues && "type" in acknowledgedValues
+        ? (acknowledgedValues.listingTag?.slug ?? null)
+        : null,
+    author: authorName ? { name: authorName } : null,
+    taxonomies:
+      acknowledgedValues && "tags" in acknowledgedValues
+        ? acknowledgedValues.tags.map(({ slug, name }) => ({
+            type: "TAG" as const,
+            slug,
+            name,
+          }))
+        : undefined,
+  };
+}
+
+/** Reloads the editor after an accepted command; a refused command throws so the caller can report it. */
+async function reloadAfterAcknowledgement<T>(
+  controller: PrivateDraftController<T>,
+  reload: (acceptedVersion?: number) => Promise<void>,
+  save: Promise<boolean>,
+  refusalMessage: string,
+) {
+  if (!(await save)) {
+    throw new Error(refusalMessage);
+  }
+
+  if (!controller.hasLocalChanges()) {
+    await reload(controller.snapshot().version);
+  }
 }
 
 export type PrivateDraftControls = NonNullable<

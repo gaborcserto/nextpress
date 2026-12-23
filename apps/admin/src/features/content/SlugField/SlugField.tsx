@@ -1,5 +1,3 @@
-"use client";
-
 import { useId } from "react";
 import { FaLock } from "react-icons/fa";
 
@@ -38,7 +36,6 @@ export function SlugField({
   readOnly,
   lockedReason,
 }: SlugFieldProps) {
-  const translate = useTranslations();
   const helperId = useId();
 
   return (
@@ -61,27 +58,57 @@ export function SlugField({
           onChange={(event) => onChangeAction(event.target.value)}
         />
       </div>
-      <p id={helperId} className={styles.helper}>
-        {lockedReason ? (
-          <>
-            <FaLock size={11} aria-hidden="true" /> {lockedReason}
-          </>
-        ) : customized ? (
-          <>
-            {translate("content.customUrl")} ·{" "}
-            <button
-              type="button"
-              className={styles.matchButton}
-              disabled={disabled || readOnly}
-              onClick={onMatchTitleAction}
-            >
-              {translate("content.matchTitle")}
-            </button>
-          </>
-        ) : (
-          translate("content.urlFollowsTitle")
-        )}
-      </p>
+      <SlugHelper
+        id={helperId}
+        customized={customized}
+        disabled={disabled}
+        readOnly={readOnly}
+        lockedReason={lockedReason}
+        onMatchTitleAction={onMatchTitleAction}
+      />
     </div>
+  );
+}
+
+/** Says who owns the URL: the locked reason, the custom value with a reset action, or that it follows the title. */
+function SlugHelper({
+  id,
+  customized,
+  disabled,
+  readOnly,
+  lockedReason,
+  onMatchTitleAction,
+}: {
+  id: string;
+  customized: boolean;
+  disabled?: boolean;
+  readOnly?: boolean;
+  lockedReason?: string;
+  onMatchTitleAction: () => void;
+}) {
+  const translate = useTranslations();
+
+  return (
+    <p id={id} className={styles.helper}>
+      {lockedReason ? (
+        <>
+          <FaLock size={11} aria-hidden="true" /> {lockedReason}
+        </>
+      ) : customized ? (
+        <>
+          {translate("content.customUrl")} ·{" "}
+          <button
+            type="button"
+            className={styles.matchButton}
+            disabled={disabled || readOnly}
+            onClick={onMatchTitleAction}
+          >
+            {translate("content.matchTitle")}
+          </button>
+        </>
+      ) : (
+        translate("content.urlFollowsTitle")
+      )}
+    </p>
   );
 }

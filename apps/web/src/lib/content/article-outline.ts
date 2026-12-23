@@ -5,7 +5,7 @@ import { parsePublicRichContent } from "./rich-content";
 
 import type { RichDocument } from "@nextpress/shared/content";
 
-export type ArticleOutlineEntry = {
+type ArticleOutlineEntry = {
   id: string;
   text: string;
   level: 2 | 3;

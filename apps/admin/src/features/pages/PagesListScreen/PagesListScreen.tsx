@@ -16,6 +16,40 @@ import { PagePathRowsSchema, resolvePagePath } from "./page-path";
 import { usePagesList, useDeletePage } from "./PagesListScreen.hooks";
 import { isSystemPage } from "../system-page";
 
+type PageRow = ReturnType<typeof usePagesList>["items"][number];
+
+// Maps page rows to list rows; the public path comes from the hierarchy when it is known.
+function toContentListItems(
+  items: PageRow[],
+  pagePaths: ReturnType<typeof PagePathRowsSchema.parse>,
+  labels: Record<"standard" | "home" | "posts" | "gallery", string>,
+): ContentListItem[] {
+  return items.map((p) => ({
+    id: p.id,
+    workingVersion: p.workingVersion,
+    title: p.title,
+    authorName: p.authorName,
+    typeLabel: labels[resolvePageType(p.layout ?? "STANDARD")],
+    slug: p.slug,
+    publicPath:
+      resolvePagePath(p.id, pagePaths) ??
+      (p.layout === "HOME"
+        ? "/"
+        : p.layout === "POSTS" && p.slug === "posts"
+          ? "/posts"
+          : undefined),
+    systemPage: isSystemPage(p.layout, p.slug),
+    status: p.status,
+    canDelete:
+      p.layout !== "HOME" && !(p.layout === "POSTS" && p.slug === "posts"),
+    publishedAt: p.publishedAt,
+    publicationState: p.publicationState,
+    updatedAt: p.updatedAt,
+    createdAt: p.createdAt,
+    scheduledAt: p.publicationState === "SCHEDULED" ? p.publishedAt : null,
+  }));
+}
+
 export default function PagesListScreen() {
   const translate = useTranslations();
 
@@ -33,30 +67,7 @@ export default function PagesListScreen() {
     posts: translate("pages.layout.posts"),
     gallery: translate("pages.layout.gallery"),
   };
-  const mapped: ContentListItem[] = items.map((p) => ({
-    id: p.id,
-    workingVersion: p.workingVersion,
-    title: p.title,
-    authorName: p.authorName,
-    typeLabel: labels[resolvePageType(p.layout ?? "STANDARD")],
-    slug: p.slug,
-    publicPath:
-      resolvePagePath(p.id, pagePaths ?? []) ??
-      (p.layout === "HOME"
-        ? "/"
-        : p.layout === "POSTS" && p.slug === "posts"
-          ? "/posts"
-          : undefined),
-    systemPage: isSystemPage(p.layout, p.slug),
-    status: p.status,
-    canDelete:
-      p.layout !== "HOME" && !(p.layout === "POSTS" && p.slug === "posts"),
-    publishedAt: p.publishedAt,
-    publicationState: p.publicationState,
-    updatedAt: p.updatedAt,
-    createdAt: p.createdAt,
-    scheduledAt: p.publicationState === "SCHEDULED" ? p.publishedAt : null,
-  }));
+  const mapped = toContentListItems(items, pagePaths ?? [], labels);
 
   return (
     <>

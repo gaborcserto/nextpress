@@ -19,6 +19,11 @@ import { assertDevelopmentSeedAllowed } from "../src/development-seed-policy";
 import type { PrismaClient } from "../generated/prisma/client";
 
 async function ensureDevelopmentContent(prisma: PrismaClient) {
+  await ensureTaxonomies(prisma);
+  await ensurePages(prisma);
+}
+
+async function ensureTaxonomies(prisma: PrismaClient) {
   for (const taxonomy of developmentTaxonomies) {
     const idOwner = await prisma.taxonomy.findUnique({
       where: { id: taxonomy.id },
@@ -48,7 +53,9 @@ async function ensureDevelopmentContent(prisma: PrismaClient) {
       update: {},
     });
   }
+}
 
+async function ensurePages(prisma: PrismaClient) {
   for (const page of developmentPages) {
     const idOwner = await prisma.page.findUnique({
       where: { id: page.id },
@@ -72,23 +79,7 @@ async function ensureDevelopmentContent(prisma: PrismaClient) {
       );
     }
 
-    const serialized = serializeDevelopmentContent(page);
-    const values = {
-      type: page.type === "POST" ? PageType.POST : PageType.PAGE,
-      layout: PageLayout.STANDARD,
-      status:
-        page.status === "PUBLISHED"
-          ? PublishStatus.PUBLISHED
-          : PublishStatus.DRAFT,
-      slug: page.slug,
-      title: page.title,
-      excerpt: serialized.excerpt,
-      content: serialized.content,
-      readingMinutes: readingMinutesFromContent(serialized.content),
-      publishedAt: page.publishedAt,
-      inHeaderMenu: page.inHeaderMenu ?? false,
-      inFooterMenu: page.inFooterMenu ?? false,
-    };
+    const values = pageValues(page);
     const taxonomies = {
       create: page.taxonomies.map((slug) => ({
         taxonomy: { connect: { slug } },
@@ -101,20 +92,48 @@ async function ensureDevelopmentContent(prisma: PrismaClient) {
       update: {},
     });
 
-    // Fill missing associations without replacing locally edited content or tags.
-    for (const slug of page.taxonomies) {
-      const taxonomy = await prisma.taxonomy.findUniqueOrThrow({
-        where: { slug },
-        select: { id: true },
-      });
-      await prisma.pageOnTaxonomy.upsert({
-        where: {
-          pageId_taxonomyId: { pageId: page.id, taxonomyId: taxonomy.id },
-        },
-        create: { pageId: page.id, taxonomyId: taxonomy.id },
-        update: {},
-      });
-    }
+    await ensurePageTaxonomies(prisma, page);
+  }
+}
+
+function pageValues(page: (typeof developmentPages)[number]) {
+  const serialized = serializeDevelopmentContent(page);
+
+  return {
+    type: page.type === "POST" ? PageType.POST : PageType.PAGE,
+    layout: PageLayout.STANDARD,
+    status:
+      page.status === "PUBLISHED"
+        ? PublishStatus.PUBLISHED
+        : PublishStatus.DRAFT,
+    slug: page.slug,
+    title: page.title,
+    excerpt: serialized.excerpt,
+    content: serialized.content,
+    readingMinutes: readingMinutesFromContent(serialized.content),
+    publishedAt: page.publishedAt,
+    inHeaderMenu: page.inHeaderMenu ?? false,
+    inFooterMenu: page.inFooterMenu ?? false,
+  };
+}
+
+// Fill missing associations without replacing locally edited content or tags.
+async function ensurePageTaxonomies(
+  prisma: PrismaClient,
+  page: (typeof developmentPages)[number],
+) {
+  for (const slug of page.taxonomies) {
+    const taxonomy = await prisma.taxonomy.findUniqueOrThrow({
+      where: { slug },
+      select: { id: true },
+    });
+    await prisma.pageOnTaxonomy.upsert({
+      where: {
+        pageId_taxonomyId: { pageId: page.id, taxonomyId: taxonomy.id },
+      },
+      create: { pageId: page.id, taxonomyId: taxonomy.id },
+      update: {},
+    });
   }
 }
 

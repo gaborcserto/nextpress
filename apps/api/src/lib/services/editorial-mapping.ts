@@ -34,137 +34,204 @@ export function mapEditorialReferenceEdges(
   },
   targets?: ReferenceTargets,
 ) {
-  const edges: ReferenceEdges = { media: [], taxonomies: [], pages: [] };
-  const issues: string[] = [];
-
-  const addMedia = (
-    mediaId: string,
-    usage: string,
-    path: string,
-    position: number,
-  ) => {
-    if (targets && !targets.mediaIds.has(mediaId)) {
-      issues.push(`MISSING_MEDIA:${path}`);
-
-      return;
-    }
-
-    edges.media.push({ revisionId, mediaId, usage, path, position });
-  };
-
-  const addTaxonomy = (taxonomyId: string, usage: string, position: number) => {
-    if (targets && !targets.taxonomyIds.has(taxonomyId)) {
-      issues.push(`MISSING_TAXONOMY:${usage}:${position}`);
-
-      return;
-    }
-
-    edges.taxonomies.push({ revisionId, taxonomyId, usage, position });
-  };
+  const collector = createEdgeCollector(revisionId, targets);
   const { fields, relationships } = snapshot;
-
-  if (relationships.coverId) {
-    addMedia(relationships.coverId, "COVER", "coverId", 0);
-  }
-
-  relationships.gallery.forEach((item, position) => {
-    addMedia(item.mediaId, "GALLERY", `gallery.${position}`, position);
-  });
-  relationships.tagIds.forEach((id, position) =>
-    addTaxonomy(id, "TAG", position),
-  );
-  relationships.categoryIds.forEach((id, position) =>
-    addTaxonomy(id, "CATEGORY", position),
-  );
   const listingIds = new Set<string>();
+
+  addRelationshipEdges(collector, relationships);
 
   if (fields.listingTaxonomyId) {
     listingIds.add(fields.listingTaxonomyId);
   }
 
   if (fields.parentId) {
-    if (!targets || targets.pageIds.has(fields.parentId)) {
-      edges.pages.push({
-        revisionId,
-        targetPageId: fields.parentId,
-        usage: "PARENT",
-        path: "parentId",
-      });
-    } else {
-      issues.push("MISSING_PAGE:parentId");
-    }
+    collector.addPage(fields.parentId);
   }
 
-  const visit = (
-    block: NonNullable<
-      EditorialSnapshot["fields"]["pageDocument"]
-    >["blocks"][number],
-    path: string,
-  ) => {
-    if (block.type === "columns") {
-      block.regions.forEach((region, regionIndex) =>
-        region.forEach((child, childIndex) =>
-          visit(child, `${path}.regions.${regionIndex}.${childIndex}`),
-        ),
-      );
-    } else if (
-      (block.type === "image" || block.type === "hero") &&
-      block.props.mediaId
-    ) {
-      addMedia(block.props.mediaId, "DOCUMENT", `${path}.props.mediaId`, 0);
-    } else if (block.type === "document") {
-      addMedia(
-        block.props.documentId,
-        "DOCUMENT",
-        `${path}.props.documentId`,
-        0,
-      );
-    } else if (block.type === "rich-text") {
-      richContentMediaIds(block.props.document).forEach((id, position) =>
-        addMedia(
-          id,
-          "DOCUMENT",
-          `${path}.props.document.image.${position}`,
-          position,
-        ),
-      );
-      richContentDocumentIds(block.props.document).forEach((id, position) =>
-        addMedia(
-          id,
-          "DOCUMENT",
-          `${path}.props.document.link.${position}.documentId`,
-          position,
-        ),
-      );
-    } else if (block.type === "content-listing" && block.props.taxonomyId) {
-      listingIds.add(block.props.taxonomyId);
-    }
-  };
   fields.pageDocument?.blocks.forEach((block, index) =>
-    visit(block, `pageDocument.blocks.${index}`),
+    collectBlockReferences(
+      collector,
+      block,
+      `pageDocument.blocks.${index}`,
+      listingIds,
+    ),
   );
 
+  addRichContentReferences(collector, fields);
+
+  [...listingIds].forEach((id, position) =>
+    collector.addTaxonomy(id, "LISTING", position),
+  );
+
+  return { edges: collector.edges, issues: collector.issues };
+}
+
+type EdgeCollector = ReturnType<typeof createEdgeCollector>;
+
+/** Missing targets are recorded as issues; a plan with issues is held rather than written. */
+function createEdgeCollector(revisionId: string, targets?: ReferenceTargets) {
+  const edges: ReferenceEdges = { media: [], taxonomies: [], pages: [] };
+  const issues: string[] = [];
+
+  return {
+    edges,
+    issues,
+    addMedia(mediaId: string, usage: string, path: string, position: number) {
+      if (targets && !targets.mediaIds.has(mediaId)) {
+        issues.push(`MISSING_MEDIA:${path}`);
+
+        return;
+      }
+
+      edges.media.push({ revisionId, mediaId, usage, path, position });
+    },
+    addTaxonomy(taxonomyId: string, usage: string, position: number) {
+      if (targets && !targets.taxonomyIds.has(taxonomyId)) {
+        issues.push(`MISSING_TAXONOMY:${usage}:${position}`);
+
+        return;
+      }
+
+      edges.taxonomies.push({ revisionId, taxonomyId, usage, position });
+    },
+    addPage(targetPageId: string) {
+      if (!targets || targets.pageIds.has(targetPageId)) {
+        edges.pages.push({
+          revisionId,
+          targetPageId,
+          usage: "PARENT",
+          path: "parentId",
+        });
+      } else {
+        issues.push("MISSING_PAGE:parentId");
+      }
+    },
+  };
+}
+
+function addRelationshipEdges(
+  collector: EdgeCollector,
+  relationships: EditorialSnapshot["relationships"],
+) {
+  if (relationships.coverId) {
+    collector.addMedia(relationships.coverId, "COVER", "coverId", 0);
+  }
+
+  relationships.gallery.forEach((item, position) => {
+    collector.addMedia(
+      item.mediaId,
+      "GALLERY",
+      `gallery.${position}`,
+      position,
+    );
+  });
+  relationships.tagIds.forEach((id, position) =>
+    collector.addTaxonomy(id, "TAG", position),
+  );
+  relationships.categoryIds.forEach((id, position) =>
+    collector.addTaxonomy(id, "CATEGORY", position),
+  );
+}
+
+/** Rich-text fields reference images and documents through their serialized content. */
+function addRichContentReferences(
+  collector: EdgeCollector,
+  fields: Partial<Pick<EditorialSnapshot["fields"], "content" | "excerpt">>,
+) {
   for (const [field, value] of [
     ["content", fields.content],
     ["excerpt", fields.excerpt],
   ] as const) {
     richContentMediaIds(value ?? null).forEach((mediaId, position) =>
-      addMedia(mediaId, "CONTENT", `${field}.image.${position}`, position),
+      collector.addMedia(
+        mediaId,
+        "CONTENT",
+        `${field}.image.${position}`,
+        position,
+      ),
     );
     richContentDocumentIds(value ?? null).forEach((mediaId, position) =>
-      addMedia(mediaId, "CONTENT", `${field}.document.${position}`, position),
+      collector.addMedia(
+        mediaId,
+        "CONTENT",
+        `${field}.document.${position}`,
+        position,
+      ),
     );
   }
-
-  [...listingIds].forEach((id, position) =>
-    addTaxonomy(id, "LISTING", position),
-  );
-
-  return { edges, issues };
 }
 
-/** Current Page state is a baseline snapshot, never represented as historical editorial activity. */
-export function legacyPageMapping(page: {
+type PageBlock = NonNullable<
+  EditorialSnapshot["fields"]["pageDocument"]
+>["blocks"][number];
+
+type RichTextBlock = Extract<PageBlock, { type: "rich-text" }>;
+
+function collectRichTextReferences(
+  collector: EdgeCollector,
+  block: RichTextBlock,
+  path: string,
+) {
+  richContentMediaIds(block.props.document).forEach((id, position) =>
+    collector.addMedia(
+      id,
+      "DOCUMENT",
+      `${path}.props.document.image.${position}`,
+      position,
+    ),
+  );
+  richContentDocumentIds(block.props.document).forEach((id, position) =>
+    collector.addMedia(
+      id,
+      "DOCUMENT",
+      `${path}.props.document.link.${position}.documentId`,
+      position,
+    ),
+  );
+}
+
+function collectBlockReferences(
+  collector: EdgeCollector,
+  block: PageBlock,
+  path: string,
+  listingIds: Set<string>,
+) {
+  if (block.type === "columns") {
+    block.regions.forEach((region, regionIndex) =>
+      region.forEach((child, childIndex) =>
+        collectBlockReferences(
+          collector,
+          child,
+          `${path}.regions.${regionIndex}.${childIndex}`,
+          listingIds,
+        ),
+      ),
+    );
+  } else if (
+    (block.type === "image" || block.type === "hero") &&
+    block.props.mediaId
+  ) {
+    collector.addMedia(
+      block.props.mediaId,
+      "DOCUMENT",
+      `${path}.props.mediaId`,
+      0,
+    );
+  } else if (block.type === "document") {
+    collector.addMedia(
+      block.props.documentId,
+      "DOCUMENT",
+      `${path}.props.documentId`,
+      0,
+    );
+  } else if (block.type === "rich-text") {
+    collectRichTextReferences(collector, block, path);
+  } else if (block.type === "content-listing" && block.props.taxonomyId) {
+    listingIds.add(block.props.taxonomyId);
+  }
+}
+
+type LegacyPage = {
   id: string;
   title: string;
   slug: string;
@@ -192,42 +259,14 @@ export function legacyPageMapping(page: {
   createdAt: Date;
   taxonomies: { taxonomyId: string; taxonomy: { type: string } }[];
   gallery: { mediaId: string; sort: number }[];
-}) {
+};
+
+/** Current Page state is a baseline snapshot, never represented as historical editorial activity. */
+export function legacyPageMapping(page: LegacyPage) {
   const snapshot = {
     schemaVersion: 1 as const,
-    fields: {
-      title: page.title,
-      slug: page.slug,
-      excerpt: page.excerpt,
-      editorialLabel: page.editorialLabel,
-      content: page.content,
-      pageDocument: page.pageDocument ? JSON.parse(page.pageDocument) : null,
-      layout: page.layout,
-      inHeaderMenu: page.inHeaderMenu,
-      inFooterMenu: page.inFooterMenu,
-      parentId: page.parentId,
-      listingKind: page.listingKind,
-      listingTaxonomyId: page.listingTaxonomyId,
-      eventStart: page.eventStart?.toISOString() ?? null,
-      eventEnd: page.eventEnd?.toISOString() ?? null,
-      eventLocation: page.eventLocation,
-      registrationUrl: page.registrationUrl,
-      redirectTo: page.redirectTo,
-    },
-    relationships: {
-      coverId: page.coverId,
-      tagIds: page.taxonomies
-        .filter((item) => item.taxonomy.type === "TAG")
-        .map((item) => item.taxonomyId)
-        .sort(),
-      categoryIds: page.taxonomies
-        .filter((item) => item.taxonomy.type === "CATEGORY")
-        .map((item) => item.taxonomyId)
-        .sort(),
-      gallery: page.gallery
-        .map(({ mediaId, sort }) => ({ mediaId, sort }))
-        .sort((a, b) => a.sort - b.sort || a.mediaId.localeCompare(b.mediaId)),
-    },
+    fields: snapshotFields(page),
+    relationships: snapshotRelationships(page),
     extensions: { schemaVersion: 1 as const, values: {} },
   };
 
@@ -235,5 +274,44 @@ export function legacyPageMapping(page: {
     snapshot,
     hash: createHash("sha256").update(JSON.stringify(snapshot)).digest("hex"),
     published: page.status === "PUBLISHED" && page.publishedAt !== null,
+  };
+}
+
+function snapshotFields(page: LegacyPage) {
+  return {
+    title: page.title,
+    slug: page.slug,
+    excerpt: page.excerpt,
+    editorialLabel: page.editorialLabel,
+    content: page.content,
+    pageDocument: page.pageDocument ? JSON.parse(page.pageDocument) : null,
+    layout: page.layout,
+    inHeaderMenu: page.inHeaderMenu,
+    inFooterMenu: page.inFooterMenu,
+    parentId: page.parentId,
+    listingKind: page.listingKind,
+    listingTaxonomyId: page.listingTaxonomyId,
+    eventStart: page.eventStart?.toISOString() ?? null,
+    eventEnd: page.eventEnd?.toISOString() ?? null,
+    eventLocation: page.eventLocation,
+    registrationUrl: page.registrationUrl,
+    redirectTo: page.redirectTo,
+  };
+}
+
+function snapshotRelationships(page: LegacyPage) {
+  return {
+    coverId: page.coverId,
+    tagIds: page.taxonomies
+      .filter((item) => item.taxonomy.type === "TAG")
+      .map((item) => item.taxonomyId)
+      .sort(),
+    categoryIds: page.taxonomies
+      .filter((item) => item.taxonomy.type === "CATEGORY")
+      .map((item) => item.taxonomyId)
+      .sort(),
+    gallery: page.gallery
+      .map(({ mediaId, sort }) => ({ mediaId, sort }))
+      .sort((a, b) => a.sort - b.sort || a.mediaId.localeCompare(b.mediaId)),
   };
 }

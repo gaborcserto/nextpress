@@ -6,7 +6,7 @@ import {
 
 import { bad, notfound, ok, internalError } from "@/lib/api/http";
 import { withRequestLogging } from "@/lib/api/request-logging.server";
-import { getPublishedTaxonomyPosts } from "@/lib/public/content.server";
+import { getPublishedTaxonomyPosts } from "@/lib/public/public-taxonomies.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

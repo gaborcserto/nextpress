@@ -10,12 +10,3 @@ export function editorPath(item: Pick<DashboardContentItem, "id" | "type">) {
 export function scheduledListPath(type: DashboardContentItem["type"]) {
   return `/admin/${type === "POST" ? "posts" : "pages"}?status=SCHEDULED`;
 }
-
-export function authorInitials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
-}

@@ -1,0 +1,182 @@
+import "server-only";
+
+import {
+  pageLayouts,
+  readingMinutesFromContent,
+} from "@nextpress/shared/content";
+
+import { PublicationFieldsSchema } from "@/lib/validation/page";
+
+import { homepageCompositionJson } from "./homepage-composition.server";
+import { recordPageRevision } from "./page-revisions.server";
+import { captureWorkingAggregate } from "./working-aggregate";
+
+import type { Prisma } from "@nextpress/db/generated/prisma/client";
+
+import type { WorkingAggregate } from "@/lib/validation/working-aggregate";
+
+import type { LockedSource } from "./working-aggregate-locks.server";
+
+type PublicationOperation = "PUBLISH" | "UNPUBLISH" | "EXECUTE";
+
+type PublicationInput = {
+  operation: PublicationOperation;
+  actorId: string;
+  source: LockedSource;
+  currentAggregate: WorkingAggregate;
+  aggregate: WorkingAggregate;
+};
+
+/**
+ * Write the public page for a publication command and return the aggregate the
+ * page now holds. Unpublishing and executing a release keep the draft content
+ * the author saved, so only the publication state and tags move with the page.
+ */
+export async function publishSourceAggregate(
+  tx: Prisma.TransactionClient,
+  input: PublicationInput,
+): Promise<{ acceptedSourceVersion: number; aggregate: WorkingAggregate }> {
+  const { source, operation } = input;
+  const unpublish = operation === "UNPUBLISH";
+
+  if (!unpublish) {
+    // Validate the actual projection after capture, restore or pinned selection.
+    PublicationFieldsSchema.parse(input.aggregate.snapshot.fields);
+  }
+
+  const updated = await tx.page.update({
+    where: { id: source.id },
+    data: publishedPageData(input),
+  });
+
+  if (!unpublish) {
+    await replaceTagLinks(
+      tx,
+      source.id,
+      input.aggregate.snapshot.relationships.tagIds,
+    );
+  }
+
+  await recordPageRevision(tx, {
+    pageId: source.id,
+    actorId: input.actorId,
+    fields: {
+      title: updated.title,
+      slug: updated.slug,
+      excerpt: updated.excerpt,
+      content: updated.content,
+      layout: updated.layout,
+      editorialLabel: updated.editorialLabel,
+      homepageComposition: updated.homepageComposition,
+      pageDocument: updated.pageDocument,
+    },
+    status: updated.status,
+    publishedAt: updated.publishedAt,
+    workingVersion: updated.workingVersion,
+    note: operation,
+  });
+
+  return finalizePublication(tx, input);
+}
+
+/** Only fields editable/restorable by this contract are assigned; specialized fields, categories, gallery and counters stay intact. */
+function publishedPageData(
+  input: PublicationInput,
+): Prisma.PageUncheckedUpdateInput {
+  const { source, aggregate } = input;
+  const fields = aggregate.snapshot.fields;
+  const unpublish = input.operation === "UNPUBLISH";
+  let publishedAt = source.publishedAt;
+
+  if (
+    !unpublish &&
+    (source.status !== "PUBLISHED" || !publishedAt || publishedAt > new Date())
+  ) {
+    publishedAt = new Date();
+  }
+
+  return {
+    ...(unpublish
+      ? {}
+      : {
+          title: fields.title,
+          slug: fields.slug,
+          content: fields.content,
+          readingMinutes: readingMinutesFromContent(fields.content),
+          excerpt: fields.excerpt,
+          editorialLabel: fields.editorialLabel,
+          homepageComposition: homepageCompositionJson(
+            fields.homepageComposition,
+          ),
+          layout: fields.layout,
+          ...(fields.layout === pageLayouts.posts
+            ? { listingTaxonomyId: fields.listingTaxonomyId }
+            : {}),
+          pageDocument: aggregate.rawPageDocument,
+          inHeaderMenu: fields.inHeaderMenu,
+          inFooterMenu: fields.inFooterMenu,
+        }),
+    status: unpublish ? "DRAFT" : "PUBLISHED",
+    publishedAt,
+    workingVersion: { increment: 1 },
+  };
+}
+
+async function replaceTagLinks(
+  tx: Prisma.TransactionClient,
+  pageId: string,
+  tagIds: string[],
+) {
+  await tx.pageOnTaxonomy.deleteMany({
+    where: { pageId, taxonomy: { type: "TAG" } },
+  });
+  await tx.pageOnTaxonomy.createMany({
+    data: tagIds.map((taxonomyId) => ({ pageId, taxonomyId })),
+  });
+}
+
+/** Read back the page as stored, then pin the fence version it now carries. */
+async function finalizePublication(
+  tx: Prisma.TransactionClient,
+  input: PublicationInput,
+): Promise<{ acceptedSourceVersion: number; aggregate: WorkingAggregate }> {
+  const { source, operation } = input;
+  const finalSource = await tx.page.findUniqueOrThrow({
+    where: { id: source.id },
+    include: {
+      taxonomies: { include: { taxonomy: true } },
+      gallery: true,
+    },
+  });
+
+  const fence = await tx.nPContentFence.findUniqueOrThrow({
+    where: { pageId: source.id },
+  });
+
+  const baseline = captureWorkingAggregate(finalSource);
+  let release = input.aggregate.release;
+
+  if (release?.state === "PENDING") {
+    release = {
+      ...release,
+      state: operation === "EXECUTE" ? "EXECUTED" : "CANCELLED",
+    };
+  }
+
+  const keepsDraftContent =
+    operation === "UNPUBLISH" || operation === "EXECUTE";
+
+  return {
+    acceptedSourceVersion: fence.version,
+    aggregate: {
+      ...baseline,
+      ...(keepsDraftContent
+        ? {
+            snapshot: input.currentAggregate.snapshot,
+            rawPageDocument: input.currentAggregate.rawPageDocument,
+          }
+        : {}),
+      ...(release ? { release } : {}),
+    },
+  };
+}

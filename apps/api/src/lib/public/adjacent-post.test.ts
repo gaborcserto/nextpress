@@ -9,7 +9,7 @@ import {
   adjacentPublishedPostOrder,
   adjacentPublishedPostWhere,
   getPublishedPostNeighbours,
-} from "./content.server";
+} from "./public-listings.server";
 
 type Row = {
   slug: string;

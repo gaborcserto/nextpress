@@ -27,8 +27,6 @@ export async function readBoundedJson(
     throw new ImageRequestBodyError(400);
   }
 
-  const chunks: Uint8Array[] = [];
-  let size = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let rejectAbort: ((error: ImageRequestBodyError) => void) | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -42,27 +40,7 @@ export async function readBoundedJson(
   request.signal.addEventListener("abort", onAbort, { once: true });
 
   try {
-    while (true) {
-      const { done, value } = await Promise.race([
-        reader.read(),
-        timeout,
-        abort,
-      ]);
-
-      if (done) {
-        break;
-      }
-
-      size += value.byteLength;
-
-      if (size > maxBytes) {
-        throw new ImageRequestBodyError(413);
-      }
-
-      chunks.push(value);
-    }
-
-    const bytes = Buffer.concat(chunks, size);
+    const bytes = await readBodyBytes(reader, [timeout, abort], maxBytes);
 
     return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   } catch (error) {
@@ -85,4 +63,32 @@ export async function readBoundedJson(
       // Cancellation has already been requested; a nonconforming stream may retain a read.
     }
   }
+}
+
+/** Each chunk races the timeout and abort guards; a body larger than the limit is refused as soon as it is seen. */
+async function readBodyBytes(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  guards: Promise<never>[],
+  maxBytes: number,
+) {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+
+  while (true) {
+    const { done, value } = await Promise.race([reader.read(), ...guards]);
+
+    if (done) {
+      break;
+    }
+
+    size += value.byteLength;
+
+    if (size > maxBytes) {
+      throw new ImageRequestBodyError(413);
+    }
+
+    chunks.push(value);
+  }
+
+  return Buffer.concat(chunks, size);
 }

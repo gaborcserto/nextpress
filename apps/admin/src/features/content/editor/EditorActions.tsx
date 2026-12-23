@@ -1,5 +1,3 @@
-﻿"use client";
-
 import { useContext } from "react";
 import { createPortal } from "react-dom";
 import { FaCalendarAlt, FaClock, FaSave, FaTimes } from "react-icons/fa";
@@ -36,10 +34,9 @@ type EditorActionsProps = {
   onCancelAction: () => void;
 };
 
-function privateSaveStatus(
-  draft: PrivateDraftControls,
-  translate: (key: AdminMessageKey, values?: { version: number }) => string,
-) {
+type Translate = (key: AdminMessageKey, values?: { version: number }) => string;
+
+function privateSaveStatus(draft: PrivateDraftControls, translate: Translate) {
   switch (draft.phase) {
     case "saving":
       return translate("drafts.saving");
@@ -54,7 +51,19 @@ function privateSaveStatus(
   }
 }
 
-export function EditorActions({
+/** Editor header actions. Rendered in the shell header slot when one is mounted, inline otherwise. */
+export function EditorActions(props: EditorActionsProps) {
+  const headerSlot = useContext(EditorHeaderContext);
+  const actions = <EditorActionsLayout {...props} />;
+
+  if (headerSlot === undefined) {
+    return actions;
+  }
+
+  return headerSlot ? createPortal(actions, headerSlot) : null;
+}
+
+function EditorActionsLayout({
   publication,
   saveStatus,
   submitLabel,
@@ -64,63 +73,118 @@ export function EditorActions({
   preview,
   onCancelAction,
 }: EditorActionsProps) {
-  const translate = useTranslations();
-
-  const headerSlot = useContext(EditorHeaderContext);
-  const actions = (
+  return (
     <div className="admin-action-layout">
-      <div className="admin-action-status">
-        <Badge data-content-status={publication.status}>
-          {translate(publicationLabels[savedPublicationState(publication)])}
-        </Badge>
-        <span role="status">
-          {privateDraft
-            ? privateSaveStatus(privateDraft, translate)
-            : saveStatus}
-        </span>
-      </div>
+      <EditorStatus
+        publication={publication}
+        saveStatus={saveStatus}
+        privateDraft={privateDraft}
+      />
       <div className="admin-action-controls">
         <div className="admin-editor-buttons">
-          {revisionsHref && (
-            <LinkButton variant="ghost" href={revisionsHref}>
-              <FaClock aria-hidden="true" />
-              <span className="min-w-0">{translate("revisions.working")}</span>
-            </LinkButton>
-          )}
-          {preview}
-          {privateDraft && (
-            <a
-              className="admin-button admin-button-ghost"
-              href="#private-publication"
-            >
-              <FaCalendarAlt aria-hidden="true" />
-              {translate("content.publication")}
-            </a>
-          )}
+          <EditorLinks
+            revisionsHref={revisionsHref}
+            preview={preview}
+            hasPrivateDraft={privateDraft !== null}
+          />
           <AdminButton variant="ghost" onClick={onCancelAction}>
-            <FaTimes aria-hidden="true" />
-            {translate("general.actions.cancel")}
+            <CancelLabel />
           </AdminButton>
-          <AdminAsyncButton
-            type="submit"
-            form="admin-content-editor"
-            color="primary"
-            className="admin-editor-submit"
-            aria-label={saving ? translate("content.saving") : submitLabel}
-            loading={saving}
-            loadingLabel={translate("content.saving")}
-            icon={FaSave}
-          >
-            {submitLabel}
-          </AdminAsyncButton>
+          <SubmitButton saving={saving} submitLabel={submitLabel} />
         </div>
       </div>
     </div>
   );
+}
 
-  if (headerSlot === undefined) {
-    return actions;
-  }
+function EditorStatus({
+  publication,
+  saveStatus,
+  privateDraft,
+}: {
+  publication: PublicationFields;
+  saveStatus: string;
+  privateDraft: PrivateDraftControls | null;
+}) {
+  const translate = useTranslations();
 
-  return headerSlot ? createPortal(actions, headerSlot) : null;
+  return (
+    <div className="admin-action-status">
+      <Badge data-content-status={publication.status}>
+        {translate(publicationLabels[savedPublicationState(publication)])}
+      </Badge>
+      <span role="status">
+        {privateDraft ? privateSaveStatus(privateDraft, translate) : saveStatus}
+      </span>
+    </div>
+  );
+}
+
+function EditorLinks({
+  revisionsHref,
+  preview,
+  hasPrivateDraft,
+}: {
+  revisionsHref?: string;
+  preview: ReactNode;
+  hasPrivateDraft: boolean;
+}) {
+  const translate = useTranslations();
+
+  return (
+    <>
+      {revisionsHref && (
+        <LinkButton variant="ghost" href={revisionsHref}>
+          <FaClock aria-hidden="true" />
+          <span className="min-w-0">{translate("revisions.working")}</span>
+        </LinkButton>
+      )}
+      {preview}
+      {hasPrivateDraft && (
+        <a
+          className="admin-button admin-button-ghost"
+          href="#private-publication"
+        >
+          <FaCalendarAlt aria-hidden="true" />
+          {translate("content.publication")}
+        </a>
+      )}
+    </>
+  );
+}
+
+function CancelLabel() {
+  const translate = useTranslations();
+
+  return (
+    <>
+      <FaTimes aria-hidden="true" />
+      {translate("general.actions.cancel")}
+    </>
+  );
+}
+
+function SubmitButton({
+  saving,
+  submitLabel,
+}: {
+  saving: boolean;
+  submitLabel: string;
+}) {
+  const translate = useTranslations();
+
+  return (
+    <AdminAsyncButton
+      type="submit"
+      form="admin-content-editor"
+      color="primary"
+      className="admin-editor-submit"
+      aria-label={saving ? translate("content.saving") : submitLabel}
+      loading={saving}
+      loadingLabel={translate("content.saving")}
+      icon={FaSave}
+    >
+      {submitLabel}
+    </AdminAsyncButton>
+  );
 }

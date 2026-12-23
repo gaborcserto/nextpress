@@ -12,7 +12,7 @@ import type { TagValue } from "@/features/taxonomy/tag.types";
 
 export type PageType = ContentLayout;
 
-export type PageStatus = "DRAFT" | "PUBLISHED";
+type PageStatus = "DRAFT" | "PUBLISHED";
 export type ListingKind = "POSTS" | "PRODUCTS" | "EVENTS";
 
 export type PageFormValues = {

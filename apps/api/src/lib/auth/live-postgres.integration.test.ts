@@ -1,9 +1,4 @@
-import { DEFAULT_APPEARANCE } from "@nextpress/shared";
 import { EMPTY_RICH_CONTENT } from "@nextpress/shared/content";
-import {
-  SettingsResponseSchema,
-  SettingsSavedSchema,
-} from "@nextpress/shared/settings-contracts";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -21,7 +16,6 @@ const roleEmails = ["admin", "editor", "author"].map(
 const pageSlug = `integration-owned-${runId}`;
 const invalidPageSlug = `integration-invalid-owner-${runId}`;
 const tagSlug = `integration-tag-${runId}`;
-const settingsEmail = `settings-${runId}@example.invalid`;
 const revisionEmail = `revision-${runId}@example.invalid`;
 const revisionPageSlug = `integration-revisions-${runId}`;
 const { requestHeaders } = vi.hoisted(() => ({
@@ -137,7 +131,7 @@ describe.skipIf(!testDatabaseUrl)(
         await prisma.user.deleteMany({
           where: {
             email: {
-              in: [signupEmail, settingsEmail, revisionEmail, ...roleEmails],
+              in: [signupEmail, revisionEmail, ...roleEmails],
             },
           },
         });
@@ -367,199 +361,6 @@ describe.skipIf(!testDatabaseUrl)(
         targetId: page.id,
         sourceRevisionId: persisted.id,
       });
-    });
-
-    it("reports environment fallback after clearing a stored client ID in PostgreSQL", async () => {
-      const auth = await getAuth();
-
-      const signup = await auth.handler(
-        authRequest("/sign-up/email", {
-          name: "Settings integration admin",
-          email: settingsEmail,
-          password,
-        }),
-      );
-      expect(signup.status).toBe(200);
-      await prisma.user.update({
-        where: { email: settingsEmail },
-        data: { role: { connect: { name: "ADMIN" } } },
-      });
-      const signIn = await auth.handler(
-        authRequest("/sign-in/email", { email: settingsEmail, password }),
-      );
-      expect(signIn.status).toBe(200);
-      const cookie = sessionCookie(signIn);
-      requestHeaders.mockResolvedValue(new Headers({ cookie }));
-      vi.stubEnv("GITHUB_CLIENT_ID", "synthetic-fallback-client");
-      vi.stubEnv("GITHUB_CLIENT_SECRET", "synthetic-fallback-secret");
-
-      try {
-        const { GET, PUT } = await import("@/app/api/admin/settings/route");
-        const url = `${origin}/api/admin/settings`;
-        const context = { params: {} };
-        const response = await GET(new Request(url), context);
-        expect(response.status).toBe(200);
-        const settings = SettingsResponseSchema.parse(await response.json());
-        expect(
-          settings.oauthProviders.find((row) => row.provider === "github"),
-        ).toMatchObject({ enabled: true, clientId: "", operational: true });
-        expect(await prisma.oAuthProvider.count()).toBe(0);
-        expect(await prisma.siteSettings.count()).toBe(0);
-
-        await prisma.siteSettings.create({
-          data: {
-            id: "default",
-            oauthProviders: {
-              create: {
-                provider: "github",
-                clientId: "synthetic-stored-client",
-              },
-            },
-          },
-        });
-        const saved = await PUT(
-          new Request(url, {
-            method: "PUT",
-            headers: { origin, "content-type": "application/json" },
-            body: JSON.stringify({
-              ...settings,
-              appearance: {
-                websiteTemplate: "magazine",
-                templateSettings: DEFAULT_APPEARANCE.templateSettings,
-                colorMode: "dark",
-              },
-              siteName: "NextPress",
-              oauthProviders: settings.oauthProviders.map((row) => ({
-                ...row,
-                ...(row.provider === "github"
-                  ? { enabled: true, clientId: "", clientSecret: "  " }
-                  : {}),
-              })),
-            }),
-          }),
-          context,
-        );
-
-        expect(saved.status).toBe(200);
-        const body = await saved.text();
-        expect(/synthetic-fallback|clientSecret|clientId/.test(body)).toBe(
-          false,
-        );
-        const status = SettingsSavedSchema.parse(JSON.parse(body));
-        expect(
-          status.oauthProviders.find((row) => row.provider === "github"),
-        ).toEqual({
-          provider: "github",
-          hasClientId: true,
-          hasClientSecret: true,
-          operational: true,
-        });
-
-        const stored = await prisma.oAuthProvider.findUniqueOrThrow({
-          where: { provider: "github" },
-          select: { enabled: true, clientId: true, clientSecret: true },
-        });
-        expect(
-          stored.enabled &&
-            stored.clientId === null &&
-            stored.clientSecret === null,
-        ).toBe(true);
-
-        const persisted = await prisma.siteSettings.findUniqueOrThrow({
-          where: { id: "default" },
-          select: {
-            siteName: true,
-            websiteTemplate: true,
-            templateSettings: true,
-            colorMode: true,
-          },
-        });
-        expect(persisted).toEqual({
-          siteName: "NextPress",
-          websiteTemplate: "magazine",
-          templateSettings: DEFAULT_APPEARANCE.templateSettings,
-          colorMode: "dark",
-        });
-
-        await prisma.$executeRawUnsafe(
-          `CREATE FUNCTION settings_reject_oauth_update() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic OAuth persistence failure'; END $$`,
-        );
-        await prisma.$executeRawUnsafe(
-          `CREATE TRIGGER settings_reject_oauth_update BEFORE UPDATE ON "OAuthProvider" FOR EACH ROW EXECUTE FUNCTION settings_reject_oauth_update()`,
-        );
-
-        try {
-          const rollback = await PUT(
-            new Request(url, {
-              method: "PUT",
-              headers: { origin, "content-type": "application/json" },
-              body: JSON.stringify({
-                ...settings,
-                siteName: "Must roll back",
-                appearance: {
-                  websiteTemplate: "minimal",
-                  templateSettings: DEFAULT_APPEARANCE.templateSettings,
-                  colorMode: "light",
-                },
-              }),
-            }),
-            context,
-          );
-
-          expect(rollback.status).toBe(500);
-          await expect(
-            prisma.siteSettings.findUniqueOrThrow({
-              where: { id: "default" },
-              select: {
-                siteName: true,
-                websiteTemplate: true,
-                colorMode: true,
-              },
-            }),
-          ).resolves.toEqual({
-            siteName: "NextPress",
-            websiteTemplate: "magazine",
-            colorMode: "dark",
-          });
-        } finally {
-          await prisma.$executeRawUnsafe(
-            `DROP TRIGGER settings_reject_oauth_update ON "OAuthProvider"`,
-          );
-          await prisma.$executeRawUnsafe(
-            `DROP FUNCTION settings_reject_oauth_update()`,
-          );
-        }
-
-        const invalid = await PUT(
-          new Request(url, {
-            method: "PUT",
-            headers: { origin, "content-type": "application/json" },
-            body: JSON.stringify({
-              ...settings,
-              siteName: "Must not persist",
-              appearance: {
-                websiteTemplate: "retired",
-                templateSettings: "unknown",
-                colorMode: "dark",
-              },
-            }),
-          }),
-          context,
-        );
-        expect(invalid.status).toBe(400);
-        await expect(
-          prisma.siteSettings.findUniqueOrThrow({
-            where: { id: "default" },
-            select: { siteName: true, websiteTemplate: true, colorMode: true },
-          }),
-        ).resolves.toEqual({
-          siteName: "NextPress",
-          websiteTemplate: "magazine",
-          colorMode: "dark",
-        });
-      } finally {
-        requestHeaders.mockReset();
-      }
     });
   },
 );

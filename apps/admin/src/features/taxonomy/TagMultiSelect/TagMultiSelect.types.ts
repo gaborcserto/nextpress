@@ -2,7 +2,7 @@ import type { KeyboardEvent, InputHTMLAttributes } from "react";
 
 import type { TagCreateFn, TagLoadOptionsFn, TagValue } from "../tag.types";
 
-export type { TagCreateFn, TagLoadOptionsFn, TagValue } from "../tag.types";
+export type { TagLoadOptionsFn, TagValue } from "../tag.types";
 
 export type TagMultiSelectProps = {
   className?: string;

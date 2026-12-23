@@ -52,35 +52,49 @@ export async function duplicateContentService(
   }
 
   const tags = await getTagsForPage(source.id);
+  const slug = await availableCopySlug(source.slug);
 
   return createContentService(
     kind,
-    {
-      type: kind,
-      status: "DRAFT",
-      slug: await availableCopySlug(source.slug),
-      title: source.title,
-      excerpt: source.excerpt,
-      content: source.content,
-      layout: source.layout,
-      // Only post listing and gallery layouts accept these fields, so omit them otherwise.
-      ...(source.listingTaxonomyId && {
-        listingTaxonomyId: source.listingTaxonomyId,
-      }),
-      ...(source.layout === pageLayouts.gallery && {
-        galleryIds: source.gallery.map(({ media }) => media.id),
-      }),
-      inHeaderMenu: false,
-      inFooterMenu: false,
-      publishedAt: null,
-      coverId: source.coverId,
-      ...(structuredContent?.document && {
-        pageDocument: structuredContent.document,
-      }),
-      tagIds: tags.map(({ id: tagId }) => tagId),
-    },
+    copyInput({ kind, source, structuredContent, tags, slug }),
     actor,
   );
+}
+
+/** A copy keeps the editorial content and structure, and resets identity, schedule and menu placement. */
+function copyInput(input: {
+  kind: "PAGE" | "POST";
+  source: NonNullable<Awaited<ReturnType<typeof getPageById>>>;
+  structuredContent: ReturnType<typeof readPageDocument> | null;
+  tags: Awaited<ReturnType<typeof getTagsForPage>>;
+  slug: string;
+}): Parameters<typeof createContentService>[1] {
+  const { kind, source, structuredContent, tags, slug } = input;
+
+  return {
+    type: kind,
+    status: "DRAFT",
+    slug,
+    title: source.title,
+    excerpt: source.excerpt,
+    content: source.content,
+    layout: source.layout,
+    // Only post listing and gallery layouts accept these fields, so omit them otherwise.
+    ...(source.listingTaxonomyId && {
+      listingTaxonomyId: source.listingTaxonomyId,
+    }),
+    ...(source.layout === pageLayouts.gallery && {
+      galleryIds: source.gallery.map(({ media }) => media.id),
+    }),
+    inHeaderMenu: false,
+    inFooterMenu: false,
+    publishedAt: null,
+    coverId: source.coverId,
+    ...(structuredContent?.document && {
+      pageDocument: structuredContent.document,
+    }),
+    tagIds: tags.map(({ id: tagId }) => tagId),
+  };
 }
 
 async function availableCopySlug(sourceSlug: string) {

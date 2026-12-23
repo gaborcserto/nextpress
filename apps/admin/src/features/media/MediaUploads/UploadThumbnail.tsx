@@ -26,20 +26,7 @@ export function UploadThumbnail({ file }: { file: File }) {
       .then((bitmap) => {
         try {
           if (!cancelled) {
-            const size = Math.min(bitmap.width, bitmap.height);
-            canvas
-              .getContext("2d")
-              ?.drawImage(
-                bitmap,
-                (bitmap.width - size) / 2,
-                (bitmap.height - size) / 2,
-                size,
-                size,
-                0,
-                0,
-                canvas.width,
-                canvas.height,
-              );
+            drawCenteredSquare(canvas, bitmap);
           }
         } finally {
           bitmap.close();
@@ -70,4 +57,23 @@ export function UploadThumbnail({ file }: { file: File }) {
       )}
     </span>
   );
+}
+
+/** Draws the centre square of the image, scaled to the canvas, as the thumbnail. */
+function drawCenteredSquare(canvas: HTMLCanvasElement, bitmap: ImageBitmap) {
+  const size = Math.min(bitmap.width, bitmap.height);
+
+  canvas
+    .getContext("2d")
+    ?.drawImage(
+      bitmap,
+      (bitmap.width - size) / 2,
+      (bitmap.height - size) / 2,
+      size,
+      size,
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    );
 }

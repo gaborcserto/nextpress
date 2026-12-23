@@ -1,84 +1,240 @@
-# Engineering quality policy
+# Engineering quality
 
-This document is the single canonical owner of NextPress structural thresholds, their blocking or review classification, exception rules and the reduction plan for recorded structural debt. The agent skills, workflows and `AGENTS.md` link here instead of restating numbers. `scripts/structure-rules.mjs` reads the machine-readable block below, so the enforced values and this document cannot diverge.
+NextPress relies on a small set of automated checks, a written set of source conventions and code review. The working principles for contributors and coding agents are in [AGENTS.md](../AGENTS.md#engineering-principles).
 
-## Scope and principle
+## Automated checks
 
-Apply this policy to maintained production source, tests, tooling and configuration. Implementations must demonstrate correctness, readability, cohesion, clear responsibility ownership and testability. Passing lint, typecheck or tests does not establish maintainability; responsibility separation, cohesion and test granularity remain required review under the [change](../.agents/workflows/change.md) and [review](../.agents/workflows/review.md) workflows.
+| Risk                       | Check                                                                                                                                                        | Where it runs                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Formatting drift           | `npm run format:check` (Oxfmt)                                                                                                                               | CI; staged files are formatted by the pre-commit hook                      |
+| Lint and framework rules   | `npm run lint` (root tooling and each workspace's ESLint configuration)                                                                                      | CI; staged files are linted by the pre-commit hook                         |
+| Readability spacing        | `npm run lint:readability` (the repository readability checker, see [source conventions](#source-readability-conventions))                                   | Workspace lint and `lint:root`; staged source files in the pre-commit hook |
+| Type errors                | `npm run typecheck` (strict TypeScript)                                                                                                                      | CI                                                                         |
+| Behaviour regressions      | `npm test`, `npm run coverage` (Vitest and React Testing Library)                                                                                            | CI                                                                         |
+| Repository tooling         | `npm run test:scripts`                                                                                                                                       | CI                                                                         |
+| Schema and database safety | `npm run prisma:validate`, guarded PostgreSQL suites (`apps/api/scripts/b04-postgres.ts content` and `security`)                                             | CI                                                                         |
+| API contract               | `npm run openapi:validate`                                                                                                                                   | Local and CI                                                               |
+| Buildability               | `npm run build`                                                                                                                                              | CI                                                                         |
+| Browser journeys           | Playwright groups (`npm run test:e2e:functional` on pull requests and pushes, `npm run test:e2e:full` on version tags, scheduled runs in `e2e-extended.yml`) | CI                                                                         |
+| Vulnerable dependencies    | `npm audit --omit=dev`, `npm audit` for the full tree                                                                                                        | CI and the dependency audit workflow                                       |
+| Code scanning              | CodeQL                                                                                                                                                       | CI                                                                         |
 
-## Blocking thresholds
+The lint configuration includes TypeScript, React Hooks, import ordering, braced control flow, the Next.js Core Web Vitals rules, React accessibility rules and a rejection of focused tests. Lint does not establish architectural quality, accessibility or security by itself.
 
-Each threshold below is blocking through `npm run structure:check`. Counted lines exclude blank and comment-only lines.
+## Review expectations
 
-| Construct                                 | Threshold                 | Measure                |
-| ----------------------------------------- | ------------------------- | ---------------------- |
-| Production or tooling file                | above 500 counted lines   | file counted lines     |
-| Function, method, arrow or component body | above 50 counted lines    | function counted lines |
-| Control-flow nesting                      | deeper than 3 levels      | block nesting          |
-| Positional parameters                     | more than 4               | parameter count        |
-| Test file                                 | above 1,000 counted lines | file counted lines     |
-| Test-case callback (`it`/`test`)          | above 100 counted lines   | callback counted lines |
+- Judge a module by its responsibilities and cohesion, not by its line count. Split code when it has separate responsibilities that can change or fail independently; keep it together when splitting only adds indirection.
+- A bug fix includes a regression test that fails without the fix. Tests assert observable behaviour and the boundary contract, not private structure.
+- Security-sensitive changes enforce authorization on the server, validate at the owning boundary, and test the denied case as well as the permitted one.
+- UI changes are checked against WCAG 2.2 AA in the states they affect: keyboard operation, focus, labels and errors, and the relevant themes and locales.
+- Database changes are verified against the guarded disposable database and the restricted runtime role. Never verify them only against mocks.
+- Readability conventions apply to new, merged and substantially modified source. Passing the checker is necessary, not sufficient: review grouping and naming in the diff.
 
-A `describe` suite is sized by the file thresholds, not by the test-case callback threshold. Nested callbacks, cyclomatic complexity and cognitive complexity are not measured.
+## Retired checks
 
-Review bands below the blocking thresholds are prompts for responsibility review, not limits. Production files around 300 lines may prompt early reassessment. Test files: 300 to 500 counted lines evaluate cohesion and growth; 500 to 800 explicitly review responsibility boundaries; 800 to 1,000 prioritize decomposition review; above 1,000 is blocking.
+The repository no longer runs a custom numeric structure gate (line, function and parameter thresholds with an approval baseline), a staged-snapshot pre-commit runner, or changed-file CI selection. The readability checker is retained because none of ESLint's core or supported stylistic rules reproduces its initializer and function-value boundaries exactly, and Oxfmt does not insert required blank lines. ESLint, formatting, type checking, the test suites and the full CI matrix cover the remaining risks.
 
-## Mandatory physical-line review
+## Source readability conventions
 
-A production, tooling or test file above 500 physical lines (blank and comment lines included) is a mandatory structural review trigger. It is not a blocking numerical threshold and it is not recorded in the debt inventory. This requirement is adopted from the Weather App engineering-quality policy. Blank and comment lines are preserved; they must not be removed to avoid the trigger. The review is a responsibility assessment, not a line-count target: a file must not be mechanically decomposed solely to reduce its physical line count, and a retained file is assessed on its cohesion.
+The following conventions govern source spacing, grouping and structure. The readability checker enforces the mechanical blank-line boundaries described in [Logical grouping](#logical-grouping); the rest is review guidance.
 
-- A trigger in a file that the task does not touch is reported on every `npm run structure:check` run, so it cannot be dropped silently.
-- A touched file with a trigger needs a review record in `scripts/structure-reviews.json`. The record states the file's physical size, the review (responsibilities, cohesion, what was assessed) and an `approval` field.
-- The review is either a reduction, which removes the trigger, or retention above the threshold. Retention is an exception and needs the user's explicit approval in the `approval` field, quoting the user's words.
-- A review goes stale when the file grows after it was recorded. A record for a file that is no longer above the threshold must be removed.
-- `npm run structure:release` requires a user-approved review of every trigger.
+### Structural organization
 
-## Touched-file and exception rules
+Treat the following as a supported pattern, not a required file checklist:
 
-1. A new violation, or growth of a recorded violation, fails `npm run structure:check`.
-2. `npm run structure:changed` also fails when a touched file keeps any blocking violation without explicit user approval, and when a touched file has a physical-line trigger without a current user-approved review. Reduce within scope, or ask the user before completing.
-3. A justification is not an approval. An exception is valid only after the user explicitly approves it, recorded with `--user-approval` (blocking debt, in `scripts/structure-baseline.json`) or in the `approval` field (physical-line review, in `scripts/structure-reviews.json`).
-4. Agents must not approve their own exceptions, add approvals, or pass `--user-approval` on their own initiative.
-5. A task must not complete while an applicable requirement is violated without the user's explicit approval. Report the violation and ask.
-6. Automated suppressions (`eslint-disable`, `oxlint-disable`, ignore patterns for maintained source) require explicit user authorization and a stated reason. They are not a way to satisfy these thresholds.
+```text
+ComponentName/
+  ComponentName.tsx
+  ComponentName.types.ts
+  ComponentName.constants.ts
+  ComponentName.utils.ts
+  ComponentName.hooks.ts
+  ComponentName.test.tsx
+  ComponentName.module.css
+  index.ts
+  components/
+  hooks/
+```
 
-## Recorded debt and reduction plan
+Prefer a component directory when multiple related implementation, test, style
+or support files belong to that component. Keep a simple standalone component
+in one file when that is clearer. Apply the following decisions by responsibility:
 
-`scripts/structure-baseline.json` is a temporary inventory of existing blocking structural debt. It is not an exemption list.
+- Extract substantial, reusable or independently meaningful types into a named
+  type module; keep small private types inline and reuse existing shared
+  contracts instead of duplicating them.
+- Put meaningful static configuration, mappings and reusable constants in the
+  narrowest owning constants module. Trivial literals do not need a constants
+  file.
+- Extract cohesive pure transformations into focused utility modules when they
+  are independently meaningful or testable. Keep small local helpers inline;
+  do not collect unrelated helpers in generic `utils` directories or barrels.
+- Extract stateful behavior, effects, subscriptions and reusable component
+  logic into custom hooks when that clarifies responsibilities. Use a
+  component-specific hooks module for cohesive hooks and a `hooks/` directory
+  for multiple independently meaningful hooks. Do not extract hooks just to
+  shorten a component; preserve effect order, cleanup, dependencies and
+  server/client boundaries.
+- Extract private child components for independently meaningful rendering
+  responsibilities. Keep them with their owning component or feature; promote
+  them to shared ownership only when actual consumers justify it.
+- Colocate component-specific tests and styles where that fits their ownership.
+  Preserve feature-level integration tests and shared styles at their proper
+  level; do not force every test or stylesheet into a component directory.
+- Use an intentional `index.ts` with explicit named exports when it defines an
+  externally consumed component directory or cohesive module's public
+  interface. Use direct imports for private implementation dependencies.
+  Preserve package-level exports; avoid unnecessary barrels, wildcard exports,
+  circular dependencies and re-export chains.
 
-- **Phase 1, freeze (current):** the inventory may shrink without approval through `npm run structure:baseline`; adding or raising an entry requires explicit user approval. Entries are never deleted by hand to hide a violation.
-- **Phase 2, reduction on touch (current):** rule 2 above forces every touched file to be reduced or approved. Reductions are made within the scope of the task that touches the file; repository-wide decomposition is a separate, user-authorized task.
-- **Phase 3, release gate (before the release candidate):** `npm run structure:release` fails while any unapproved baseline entry remains, or while any physical-line trigger lacks a user-approved review. Before the release candidate, the user decides each remaining item: reduce it, or approve it with a recorded reason. The open decision is listed in [roadmap](roadmap.md).
-- **Visibility:** `npm run structure:check` reports the blocking total, the count by rule, and the number of physical-line review triggers on every run.
+Choose the narrowest feature or module that owns shared implementation. Keep
+Admin, API and Public Web independent; retain Web template registries and
+independent presets, API domain and technical boundaries, Shared package public
+interfaces, DB/Prisma ownership and repository tooling responsibilities. Apply
+the same responsibility-based reasoning to services, modules, scripts and
+packages without imposing React filenames on them. Avoid cross-feature leakage,
+generic dumping grounds, premature sharing, duplicated implementations,
+mechanical directory creation, arbitrary file-length targets and unnecessary
+architectural migrations.
 
-The inventory must trend toward zero. An increase requires explicit user approval and is not an acceptable side effect of an unrelated change.
+These rules apply to new components and modules. When substantially modifying
+existing code, assess its structure and correct directly related inconsistencies
+when justified; do not turn ordinary feature work into unrelated restructuring.
+For dedicated structural review or refactoring, assess in-scope existing code
+against the same conventions. Legacy status alone is not an exemption. Inspect
+implementation responsibilities, not filenames alone.
 
-## Machine-readable thresholds
+#### Structural Convention Review
 
-The gate reads this block. Changing a value here changes enforcement, and requires explicit user approval. `physicalLines` is the review trigger from the section above, not a blocking limit.
+For an explicit structural review, cleanup or convention-alignment request,
+scope the review to the full repository, one workspace, a feature or changed
+files. Review actual responsibilities, component directories, public entry
+points, types, constants, utilities, hooks, child components, test/style
+colocation, naming, imports/exports, ownership, separation of concerns,
+structural duplication, and unnecessary abstractions or support files.
+Distinguish review-only requests from review-and-fix requests. For review-and-fix,
+correct confirmed inconsistencies within scope and run proportionate verification.
+If no justified changes are needed, say so. Do not run this workflow during
+ordinary development unless the requested change calls for it.
 
-```json
-{
-  "production": {
-    "countedLines": 500,
-    "physicalLines": 500,
-    "functionCountedLines": 50,
-    "nestingDepth": 3,
-    "parameters": 4
+#### Review signals
+
+These are review prompts, not blocking limits. The repository does not enforce numeric line, function or parameter thresholds. Use these signals to decide whether a construct deserves a closer look.
+
+Passing lint is not a maintainability review. When a signal applies,
+identify the construct, its responsibilities, dependencies and control flow,
+then correct a confirmed structural problem within scope. Do not split solely to
+satisfy a size, extract single-use wrapper components or forwarding layers, move complexity into poorly named helpers, add forwarding
+layers or barrels, or compress readable code. A cohesion conclusion must explain
+the construct's responsibilities and why restructuring would reduce clarity or
+violate a boundary. It is a finding for the change and review workflows and is
+never an exception its author may approve.
+
+- Imports: external and workspace packages first, app aliases second, relatives last, with one blank line between groups. Follow ESLint ordering/type-import policy. Preserve directives, side-effect import order and CSS cascade; do not blindly sort or delete potentially effectful imports.
+- State/hooks: group related state and refs, derived setup, effects, handlers and render where dependencies allow. Preserve hook execution order. Separate independent effects and meaningful stages without spacing every declaration.
+- Functions/methods: separate independent functions, function-valued declarations and adjacent multiline object or class methods with a blank line, whether synchronous or asynchronous. Keep overloads together and comments attached. Prefer descriptive names and focused responsibilities; extract helpers only when they clarify meaningful work. Avoid ambiguous boolean arguments and unnecessary one-line helpers.
+- Control flow: always use braces for `if`, `else`, loops and similar statement bodies, including single-line guards. Prefer early returns; omit unnecessary `else` after an unconditional return. Avoid deeply nested conditional expressions; use explicit blocks for multi-step branches. Preserve evaluation order.
+- JSX: name handlers containing multiple state updates, storage or substantial branching. Trivial argument forwarding can stay inline. Keep semantic groups visible without spacer nodes or changing whitespace-sensitive text.
+- Cohesion: keep functions/components focused on a recognizable responsibility. Reuse owning-app primitives and colocate private logic. Small local extractions may clarify repeated work; avoid generic frameworks, extra providers, wrapper layers and speculative hooks.
+- Types: use named aliases for repeated schema-derived types or complex component props. Preserve type-only import conventions, strict typing and boundary validation; avoid `any` and unnecessary assertions.
+- Errors: distinguish validation, transport and domain failures. Use operation-specific action labels and success/error messages; retain useful safe error context and optimistic concurrency handling. Do not silently swallow failures. Keep cleanup in `finally` when needed.
+- Async flow: keep asynchronous functions focused and avoid unnecessary nested `try`/`catch`/`finally` blocks. Use early returns and extract meaningful helpers when they clarify responsibilities or remove genuine duplication, not merely to reduce line count. Preserve resource ownership, cleanup, error propagation, transaction boundaries and concurrency semantics; necessary nesting is preferable to weakening them.
+- Formatting: accept root Oxfmt layout, retaining logical blank lines it permits. Do not fight it with ignore directives or manual alignment. Check second-pass stability when introducing conventions.
+- Boundaries: preserve App Router special files, Server/Client directives, server-only dependencies and authorization. Do not impose universal barrels or client directives to normalize structure.
+
+### Logical grouping
+
+For maintained JavaScript, TypeScript, JSX and TSX, separate distinct stages with
+blank lines: guards, state setup/updates, data preparation, requests, response
+validation, result processing, error handling and returns where separation helps.
+Separate `if`, loops, `switch` and `try` from adjacent sibling statements.
+Keep leading comments attached to the next statement and trailing comments
+attached to the preceding statement. An `else if`, `else`, `catch`, `finally`
+or the closing `while` of a `do` loop stays with its complete construct.
+[The readability checker](../scripts/readability-core.mjs) checks sibling
+boundaries. [Shared ESLint](../packages/eslint-config/base.js) requires
+braces.
+
+Keep tightly related declarations and setters together; separate independent
+operations in longer functions without adding arbitrary or excessive blank lines.
+
+Separate adjacent initialized declarations when an awaited call or tagged
+template meets another call or computation and either initializer spans
+multiple lines. Also separate a multiline conditional or binary computation
+from a following synchronous call. A later operation can consume the previous
+result and still mark a new stage.
+
+The checker recognizes these initializer shapes and leaves compact
+declarations, literal configuration, property reads and groups of synchronous
+calls to contextual review. Add spacing to clarify distinct stages outside the
+mechanical rule where it helps.
+
+```ts
+const mediaIds = parsed.pageDocument ? pageMediaIds(parsed.pageDocument) : [];
+
+const mediaCount = await tx.media.count({
+  where: {
+    id: { in: mediaIds },
   },
-  "test": {
-    "countedLines": 1000,
-    "physicalLines": 500,
-    "testCaseCountedLines": 100
-  }
+});
+```
+
+```tsx
+setBusy(true);
+setMessage("");
+
+try {
+  await saveRevision();
+} catch (error) {
+  handleError(error);
+} finally {
+  setBusy(false);
 }
 ```
 
-## Verification commands
+Review grouping alongside Oxfmt and ESLint; formatting alone cannot infer intent.
+Oxfmt preserves optional blank lines between methods, but does not insert every
+required separation; apply the method convention during contextual review.
+Apply these conventions to task-owned edits, without unrelated repository-wide rewrites.
 
-- `npm run structure:check`: blocking repository-wide check and review-trigger report, run by `npm run lint:root` and CI.
-- `npm run structure:changed`: adds the touched-file rules; run by `npm run check:changed`.
-- `npm run structure:baseline`: lowers or removes recorded debt; refuses any addition or increase without the user's approval.
-- `npm run structure:release`: retirement check, fails while any unapproved debt or unapproved physical-line review remains.
+Passing mechanical checks does not prove meaningful naming, logical grouping, appropriate extraction or cohesive architecture. Review the complete task diff and report specific contextual exceptions with reasons.
 
-Rules and commands are verified by `scripts/structure-rules.test.mjs` and `scripts/structure-gate.test.mjs`.
+### Import paths and public entry points
+
+Use relative imports for files within the same component or feature directory:
+`./EmailField.types`, `./SignInFormFooter` and `./PostList` describe local ownership.
+An alias is not an instruction to replace those paths with an umbrella import.
+
+Across component/feature boundaries, prefer the owning module's explicit public
+entry point. Reuse a component-level index when it already exists, such as
+`@/ui/components/EmailField`. Where there is no index, a public module file such as
+`@/components/public-ui/Container` is the entry point. A neighboring feature's
+relative public entry is also valid; prefer an application alias over long parent
+chains when it makes ownership clearer. Do not reach through an entry point into
+another feature's private hooks, types or implementation files.
+
+Do not add index/barrel files solely to shorten paths. Existing broad public
+barrels can remain where their API is intentionally appropriate; prefer narrower
+module entry points for new cross-boundary imports. Do not migrate existing
+consumers or reorganize files as incidental cleanup.
+
+An implementation must not import through its own public index or an ancestor
+umbrella that re-exports it. That can form a cycle and couple otherwise independent
+modules. Trace relevant re-exports and dependency direction before changing paths;
+shorter spelling does not establish a safe dependency. Admin lint rejects static imports/re-exports
+of a UI section's own `@/ui/components`, `@/ui/primitives` or `@/ui/shell` umbrella
+from inside that section, including explicit index spellings. Relative ancestor
+barrels and other cycles still need contextual review; this guard is not a complete
+cycle detector.
+
+Preserve `"use client"`, `"use server"`, `server-only`, type-only imports and
+side-effect ordering. A barrel does not make a server module client-safe. Avoid
+mixing server-only data access and client UI in a common entry point, and do not
+add a directive to a barrel to disguise an invalid import.
+
+Both applications' existing `@/*` aliases resolve within their own `src` directory.
+ESLint's `import/order` groups alias imports but does not choose a path for you or
+prove that its exports are safe. Do not add a universal relative-import ban,
+alias-to-barrel autofix or cycle rule without reliable TypeScript alias resolution.
+Treat WebStorm/WebStorm-family IDE import-shortening suggestions as optional
+refactoring hints, not required quality fixes. Review the module boundary first.

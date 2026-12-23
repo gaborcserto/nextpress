@@ -20,58 +20,20 @@ export function inspectFiles(
   let errors = 0;
 
   for (const file of [...new Set(files)]) {
-    const normalized = file.replaceAll("\\", "/");
     const absolute = path.resolve(cwd, file);
 
-    if (
-      !/\.[cm]?[jt]sx?$/.test(normalized) ||
-      /(^|\/)(node_modules|\.next(?:-e2e)?|dist|build|coverage|generated|vendor|migrations|\.notes|\.references)\//.test(
-        normalized,
-      ) ||
-      /\/apps\/[^/]+\/public\//.test(absolute.replaceAll("\\", "/")) ||
-      /\.min\.[^.]+$/.test(normalized)
-    ) {
+    if (!isInspectable(file, absolute) || !isRegularFile(absolute)) {
       continue;
     }
 
-    try {
-      if (!statSync(absolute).isFile()) {
-        continue;
-      }
-    } catch (error) {
-      if (error.code === "ENOENT") {
-        continue;
-      }
-
-      throw error;
-    }
-
     inspected++;
-    const text = readFileSync(absolute, "utf8");
+    const outcome = inspectSource(file, absolute, { write, verbose, log });
 
-    try {
-      const gaps = boundaries(text, file);
-      violations += gaps.length;
+    violations += outcome.violations;
+    errors += outcome.errors;
 
-      if (gaps.length) {
-        filesWithViolations++;
-      }
-
-      if (write && gaps.length) {
-        writeFileSync(absolute, format(text, file));
-      } else if (verbose) {
-        for (const gap of gaps) {
-          const line = text.slice(0, gap.end).split("\n").length;
-          log(
-            `${file}:${line}: readability/spacing: Expected one blank line at this boundary. Run node scripts/readability.mjs --write --files "${file}" then Oxfmt.`,
-          );
-        }
-      }
-    } catch (error) {
-      errors++;
-      log(
-        `${file}:${error.line ?? 1}:${error.column ?? 1}: readability/parse: ${error.message}`,
-      );
+    if (outcome.violations) {
+      filesWithViolations++;
     }
   }
 
@@ -81,11 +43,70 @@ export function inspectFiles(
 
   if (violations && !write) {
     log(
-      "Autofix: node scripts/readability.mjs --write (then npm run format:changed). Details: node scripts/readability.mjs --verbose",
+      "Autofix: node scripts/readability.mjs --write (then npm run format). Details: node scripts/readability.mjs --verbose",
     );
   }
 
   return { inspected, filesWithViolations, violations, errors };
+}
+
+function isInspectable(file, absolute) {
+  const normalized = file.replaceAll("\\", "/");
+
+  return (
+    /\.[cm]?[jt]sx?$/.test(normalized) &&
+    !/(^|\/)(node_modules|\.next(?:-e2e)?|dist|build|coverage|generated|vendor|migrations|\.notes|\.references)\//.test(
+      normalized,
+    ) &&
+    !/\/apps\/[^/]+\/public\//.test(absolute.replaceAll("\\", "/")) &&
+    !/\.min\.[^.]+$/.test(normalized)
+  );
+}
+
+// A file deleted after it was listed is skipped; any other filesystem error is raised.
+function isRegularFile(absolute) {
+  try {
+    return statSync(absolute).isFile();
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return false;
+    }
+
+    throw error;
+  }
+}
+
+// Counts boundary gaps in one file, repairing or reporting them as requested.
+function inspectSource(file, absolute, { write, verbose, log }) {
+  const text = readFileSync(absolute, "utf8");
+  let gaps = [];
+
+  try {
+    gaps = boundaries(text, file);
+
+    if (write && gaps.length) {
+      writeFileSync(absolute, format(text, file));
+    } else if (verbose) {
+      reportGaps(file, text, gaps, log);
+    }
+
+    return { violations: gaps.length, errors: 0 };
+  } catch (error) {
+    log(
+      `${file}:${error.line ?? 1}:${error.column ?? 1}: readability/parse: ${error.message}`,
+    );
+
+    return { violations: gaps.length, errors: 1 };
+  }
+}
+
+function reportGaps(file, text, gaps, log) {
+  for (const gap of gaps) {
+    const line = text.slice(0, gap.end).split("\n").length;
+    log(
+      `${file}:${line}: readability/spacing: Expected one blank line at this boundary. Run node scripts/readability.mjs --write --files "${file}" then Oxfmt.`,
+    );
+  }
 }
 
 function main() {

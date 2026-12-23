@@ -28,7 +28,6 @@ import type {
 import type { z } from "zod";
 
 export type PublicContent = z.infer<typeof PublicContentSchema>;
-export type PublicPublishedPost = PublicContent;
 export type PublicPublishedPage = PublicContent;
 export type PublicPageNavigation = z.infer<typeof PublicNavigationSchema>;
 export type PublicPostSummary = z.infer<typeof PublicPostSummarySchema>;

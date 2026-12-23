@@ -73,6 +73,19 @@ export function verifyConnectedIdentity(
   }
 }
 
+const networkInspectionSchema = z
+  .array(
+    z.object({
+      Id: z.string(),
+      Driver: z.string(),
+      Scope: z.string(),
+      Internal: z.boolean(),
+      Labels: z.record(z.string(), z.string()),
+      Containers: z.record(z.string(), z.unknown()),
+    }),
+  )
+  .length(1);
+
 const inspectionSchema = z
   .array(
     z.object({
@@ -138,19 +151,7 @@ export function verifyDockerEvidence(
   networkRaw: unknown,
 ) {
   const [container] = inspectionSchema.parse(raw);
-  const [network] = z
-    .array(
-      z.object({
-        Id: z.string(),
-        Driver: z.string(),
-        Scope: z.string(),
-        Internal: z.boolean(),
-        Labels: z.record(z.string(), z.string()),
-        Containers: z.record(z.string(), z.unknown()),
-      }),
-    )
-    .length(1)
-    .parse(networkRaw);
+  const [network] = networkInspectionSchema.parse(networkRaw);
 
   if (!container || !network) {
     throw new Error("Missing Docker evidence");
@@ -258,19 +259,7 @@ export function verifyProvisioningCleanup(
   networkRaw: unknown,
 ) {
   const [container] = inspectionSchema.parse(raw);
-  const [network] = z
-    .array(
-      z.object({
-        Id: z.string(),
-        Driver: z.string(),
-        Scope: z.string(),
-        Internal: z.boolean(),
-        Labels: z.record(z.string(), z.string()),
-        Containers: z.record(z.string(), z.unknown()),
-      }),
-    )
-    .length(1)
-    .parse(networkRaw);
+  const [network] = networkInspectionSchema.parse(networkRaw);
   const bindings = container?.HostConfig.PortBindings["5432/tcp"];
   const endpoints = Object.values(container?.NetworkSettings.Networks ?? {});
 

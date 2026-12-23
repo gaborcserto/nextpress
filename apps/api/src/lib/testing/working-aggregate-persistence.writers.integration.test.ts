@@ -219,16 +219,14 @@ describe.skipIf(!url)("Private aggregate database writer coordination", () => {
   });
 
   it("admits one revision or live update from a shared base", async () => {
-    const { updatePageWithTags } = await import("../repos/pageRepo");
+    const { updatePageWithTags } = await import("../repos/page-aggregate");
     const { saveRevision } = await import("../services/revisions.server");
     const page = await seed();
 
     const results = await Promise.allSettled([
       updatePageWithTags(
-        page.id,
+        { id: page.id, type: "PAGE", actor },
         { expectedVersion: 0, title: "Live edit" },
-        "PAGE",
-        actor,
       ),
       saveRevision(
         page.id,

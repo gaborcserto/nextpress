@@ -1,5 +1,3 @@
-"use client";
-
 import { slateToString } from "@/features/content/editor/editor";
 import {
   readLegacyCreateResponse,

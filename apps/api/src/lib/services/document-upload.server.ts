@@ -66,21 +66,27 @@ export function acceptsPdfReport(report: unknown) {
   while (pending.length) {
     const value = pending.pop();
 
-    if (value !== null && typeof value === "object") {
-      for (const [key, child] of Object.entries(value)) {
-        if (
-          prohibitedNames.has(key) ||
-          (typeof child === "string" && prohibitedNames.has(child))
-        ) {
-          return false;
-        }
+    if (value === null || typeof value !== "object") {
+      continue;
+    }
 
-        pending.push(child);
+    for (const [key, child] of Object.entries(value)) {
+      if (isProhibitedEntry(key, child)) {
+        return false;
       }
+
+      pending.push(child);
     }
   }
 
   return true;
+}
+
+function isProhibitedEntry(key: string, child: unknown) {
+  return (
+    prohibitedNames.has(key) ||
+    (typeof child === "string" && prohibitedNames.has(child))
+  );
 }
 
 async function validatePdf(bytes: Buffer) {
@@ -223,11 +229,15 @@ export async function uploadDocument(request: Request, actor: ContentActor) {
     const bytes = await readUpload(request);
     await validatePdf(bytes);
 
-    return await storeMedia(bytes, "pdf", documentMime, actor, {
-      filename: filename.data,
-      caption: filename.data.slice(0, -4),
-      folderId,
-    });
+    return await storeMedia(
+      { bytes, extension: "pdf", mime: documentMime },
+      actor,
+      {
+        filename: filename.data,
+        caption: filename.data.slice(0, -4),
+        folderId,
+      },
+    );
   } finally {
     uploading = false;
   }

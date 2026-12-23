@@ -1,5 +1,3 @@
-"use client";
-
 import { PageForm } from "@/features/pages/PageForm";
 import { PostForm } from "@/features/posts/PostForm";
 import {

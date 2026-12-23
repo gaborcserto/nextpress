@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useRef, useState } from "react";
 
 import { useContentList } from "@/hooks/useContentList";
@@ -19,7 +17,10 @@ function shouldRetryPostList(error: Error) {
  * Load paginated list of posts from /api/post.
  */
 export function usePostsList() {
-  return useContentList("/api/post", fetchPostList, shouldRetryPostList);
+  return useContentList("/api/post", {
+    fetcher: fetchPostList,
+    shouldRetryOnError: shouldRetryPostList,
+  });
 }
 
 /**

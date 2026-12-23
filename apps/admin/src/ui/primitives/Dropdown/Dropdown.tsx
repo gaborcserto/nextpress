@@ -1,5 +1,3 @@
-﻿"use client";
-
 import {
   createContext,
   useContext,
@@ -8,6 +6,8 @@ import {
   useRef,
   useState,
 } from "react";
+
+import { cx } from "@/ui/utils/class-names";
 
 import { useInteractionReady } from "../../hooks/useInteractionReady";
 import { AdminButton } from "../Buttons";
@@ -27,9 +27,6 @@ import type {
   DropdownLabelProps,
   DropdownDividerProps,
 } from "./Dropdown.types";
-
-const cx = (...xs: Array<string | false | undefined>) =>
-  xs.filter(Boolean).join(" ");
 
 type DropdownContextValue = {
   open: boolean;

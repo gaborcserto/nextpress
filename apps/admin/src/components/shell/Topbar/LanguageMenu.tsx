@@ -1,5 +1,3 @@
-"use client";
-
 import { FiCheck, FiGlobe } from "react-icons/fi";
 
 import { useLanguage } from "@/lib/i18n/admin-locale";

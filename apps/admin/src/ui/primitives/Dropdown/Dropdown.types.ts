@@ -1,6 +1,6 @@
 import type { ReactNode, ButtonHTMLAttributes } from "react";
 
-export type Align = "start" | "end";
+type Align = "start" | "end";
 
 export type DropdownAction = (key: string | number) => void;
 
@@ -24,7 +24,7 @@ export type DropdownMenuProps = {
   onAction?: DropdownAction;
 };
 
-export type ItemColor = "default" | "danger";
+type ItemColor = "default" | "danger";
 
 export type DropdownItemProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   itemKey: string | number;

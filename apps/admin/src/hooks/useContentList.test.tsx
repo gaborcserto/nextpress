@@ -46,7 +46,10 @@ function setup(usePostFetcher = false) {
 
   return renderHook(
     () =>
-      useContentList("/api/post", usePostFetcher ? fetchPostList : undefined),
+      useContentList(
+        "/api/post",
+        usePostFetcher ? { fetcher: fetchPostList } : {},
+      ),
     {
       wrapper: ({ children }: { children: ReactNode }) => (
         <SWRConfig

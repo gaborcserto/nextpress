@@ -17,7 +17,7 @@ const adminOrigin = "http://localhost:49201";
  * keyed by user, so a file that shares an identity with another file would draw from
  * the same window. The seeded slug list is every top-level spec file in e2e/.
  */
-export function adminEmailForSpec(specFile: string) {
+function adminEmailForSpec(specFile: string) {
   const slug = path
     .basename(specFile)
     .replace(/\.spec\.ts$/, "")

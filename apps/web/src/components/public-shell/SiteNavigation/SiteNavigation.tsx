@@ -1,9 +1,11 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { useMessages } from "@/lib/i18n/client";
+
+import { useNavigationOverlay } from "./use-navigation-overlay";
 
 import type { ReactNode } from "react";
 
@@ -24,37 +26,13 @@ export function SiteNavigation({ children }: { children: ReactNode }) {
     setOpen(false);
   }
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    const inertTargets = [
-      document.getElementById("main-content"),
-      document.querySelector("footer"),
-    ].filter((node): node is HTMLElement => node instanceof HTMLElement);
-
-    for (const node of inertTargets) {
-      node.inert = true;
-    }
-
-    function handleKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-        toggle.current?.focus();
-      }
-    }
-
-    document.addEventListener("keydown", handleKey);
-
-    return () => {
-      document.removeEventListener("keydown", handleKey);
-
-      for (const node of inertTargets) {
-        node.inert = false;
-      }
-    };
-  }, [open]);
+  useNavigationOverlay({
+    open,
+    onEscape: () => {
+      setOpen(false);
+      toggle.current?.focus();
+    },
+  });
 
   return (
     <>

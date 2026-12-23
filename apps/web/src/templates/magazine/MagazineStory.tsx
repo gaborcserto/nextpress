@@ -107,7 +107,7 @@ export function MagazineFeatureItem({ post }: { post: PublicPostSummary }) {
 }
 
 /** Grid card for the latest stories: photograph above, headline and summary below. */
-export function MagazineCard({
+function MagazineCard({
   post,
   eager = false,
 }: {

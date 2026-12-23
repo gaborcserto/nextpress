@@ -29,55 +29,15 @@ describe.skipIf(!url)("Private aggregate scheduled release execution", () => {
     const { loadWorkingAggregate, saveWorkingAggregate } =
       await import("../services/working-aggregate-persistence.server");
 
-    const schedule = async (publisher: typeof blocked) => {
-      const source = await seed();
-      const current = await loadWorkingAggregate(db, source.id, publisher);
-
-      const saved = await saveWorkingAggregate(
-        db,
-        {
-          pageId: source.id,
-          requestId: randomUUID(),
-          expectedDraftVersion: current.version,
-          expectedSourceVersion: current.sourceVersion,
-          edit: {
-            expectedVersion: current.aggregate.baseVersion,
-            expectedFingerprint: current.aggregate.baseFingerprint,
-            patch: { title: "Scheduled" },
-          },
-        },
-        publisher,
-      );
-      await saveWorkingAggregate(
-        db,
-        {
-          pageId: source.id,
-          requestId: randomUUID(),
-          expectedDraftVersion: saved.version,
-          expectedSourceVersion: saved.sourceVersion,
-          operation: "SCHEDULE",
-          scheduledFor: new Date(Date.now() + 1000).toISOString(),
-          edit: {
-            expectedVersion: saved.aggregate.baseVersion,
-            expectedFingerprint: saved.aggregate.baseFingerprint,
-            patch: {},
-          },
-        },
-        publisher,
-      );
-
-      return source.id;
-    };
-
     for (let batch = 0; batch < 4; batch++) {
       ids.push(
         ...(await Promise.all(
-          Array.from({ length: 5 }, () => schedule(blocked)),
+          Array.from({ length: 5 }, () => scheduleSourcePage(blocked)),
         )),
       );
     }
 
-    const allowedId = await schedule(allowed);
+    const allowedId = await scheduleSourcePage(allowed);
     const [retryId] = ids;
 
     if (!retryId) {
@@ -367,19 +327,9 @@ describe.skipIf(!url)("Private aggregate scheduled release execution", () => {
         publicationActor,
       );
 
-      const make = async (operation: string, extra = {}) => {
-        const input = await command(source.id);
-
-        return {
-          ...input,
-          operation,
-          edit: { ...input.edit, patch: {} },
-          ...extra,
-        };
-      };
       await saveDisposableWorkingAggregate(
         db,
-        await make("PUBLISH"),
+        await lifecycleRequest(source.id, "PUBLISH"),
         publicationActor,
       );
       const live = await db.page.findUniqueOrThrow({
@@ -390,7 +340,7 @@ describe.skipIf(!url)("Private aggregate scheduled release execution", () => {
         where: { pageId: source.id },
       });
 
-      const schedule = await make("SCHEDULE", {
+      const schedule = await lifecycleRequest(source.id, "SCHEDULE", {
         scheduledFor: new Date(Date.now() + 60000).toISOString(),
       });
 
@@ -403,7 +353,7 @@ describe.skipIf(!url)("Private aggregate scheduled release execution", () => {
       expect(
         (await db.page.findUniqueOrThrow({ where: { id: source.id } })).title,
       ).toBe("Published changes");
-      const cancel = await make("CANCEL_SCHEDULE");
+      const cancel = await lifecycleRequest(source.id, "CANCEL_SCHEDULE");
 
       const cancelled = await saveDisposableWorkingAggregate(
         db,
@@ -416,12 +366,12 @@ describe.skipIf(!url)("Private aggregate scheduled release execution", () => {
       ).toEqual(cancelled);
       await saveDisposableWorkingAggregate(
         db,
-        await make("SCHEDULE", {
+        await lifecycleRequest(source.id, "SCHEDULE", {
           scheduledFor: new Date(Date.now() + 60000).toISOString(),
         }),
         publicationActor,
       );
-      const unpublish = await make("UNPUBLISH");
+      const unpublish = await lifecycleRequest(source.id, "UNPUBLISH");
 
       const unpublished = await saveDisposableWorkingAggregate(
         db,
@@ -440,44 +390,110 @@ describe.skipIf(!url)("Private aggregate scheduled release execution", () => {
       expect(
         await saveDisposableWorkingAggregate(db, unpublish, publicationActor),
       ).toEqual(unpublished);
-      const due = await make("SCHEDULE");
-      await saveDisposableWorkingAggregate(
-        db,
-        { ...due, scheduledFor: new Date(Date.now() + 3000).toISOString() },
+      await expectDueScheduleExecutes(
+        source.id,
         publicationActor,
+        beforeUnpublish,
       );
-      await new Promise((done) => setTimeout(done, 3100));
-      const { executeDuePrivateReleases } =
-        await import("../services/private-release-executor.server");
-
-      const executions = await Promise.all([
-        executeDuePrivateReleases(db),
-        executeDuePrivateReleases(db),
-      ]);
-      expect(
-        executions.flatMap((execution) => execution.results),
-      ).toContainEqual({
-        pageId: source.id,
-        outcome: "executed",
-      });
-      const afterExecution = await db.page.findUniqueOrThrow({
-        where: { id: source.id },
-      });
-      expect(afterExecution.status).toBe("PUBLISHED");
-      await executeDuePrivateReleases(db);
-      expect(
-        await db.page.findUniqueOrThrow({ where: { id: source.id } }),
-      ).toEqual(afterExecution);
-      expect(
-        await db.pageRevision.count({ where: { pageId: source.id } }),
-      ).toBe(beforeUnpublish + 2);
-      const laterUnpublish = await saveDisposableWorkingAggregate(
-        db,
-        await make("UNPUBLISH"),
-        publicationActor,
-      );
-      expect(laterUnpublish.aggregate.release?.state).toBe("EXECUTED");
     },
     60000,
   );
 });
+
+type Publisher = { id: string; role: "ADMIN" };
+
+// Seeds a page, saves a draft and schedules its release for the given publisher.
+async function scheduleSourcePage(publisher: Publisher) {
+  const { loadWorkingAggregate, saveWorkingAggregate } =
+    await import("../services/working-aggregate-persistence.server");
+  const source = await seed();
+  const current = await loadWorkingAggregate(db, source.id, publisher);
+
+  const saved = await saveWorkingAggregate(
+    db,
+    {
+      pageId: source.id,
+      requestId: randomUUID(),
+      expectedDraftVersion: current.version,
+      expectedSourceVersion: current.sourceVersion,
+      edit: {
+        expectedVersion: current.aggregate.baseVersion,
+        expectedFingerprint: current.aggregate.baseFingerprint,
+        patch: { title: "Scheduled" },
+      },
+    },
+    publisher,
+  );
+  await saveWorkingAggregate(
+    db,
+    {
+      pageId: source.id,
+      requestId: randomUUID(),
+      expectedDraftVersion: saved.version,
+      expectedSourceVersion: saved.sourceVersion,
+      operation: "SCHEDULE",
+      scheduledFor: new Date(Date.now() + 1000).toISOString(),
+      edit: {
+        expectedVersion: saved.aggregate.baseVersion,
+        expectedFingerprint: saved.aggregate.baseFingerprint,
+        patch: {},
+      },
+    },
+    publisher,
+  );
+
+  return source.id;
+}
+
+async function lifecycleRequest(id: string, operation: string, extra = {}) {
+  const input = await command(id);
+
+  return {
+    ...input,
+    operation,
+    edit: { ...input.edit, patch: {} },
+    ...extra,
+  };
+}
+
+async function expectDueScheduleExecutes(
+  sourceId: string,
+  publicationActor: Publisher,
+  beforeUnpublish: number,
+) {
+  const due = await lifecycleRequest(sourceId, "SCHEDULE");
+  await saveDisposableWorkingAggregate(
+    db,
+    { ...due, scheduledFor: new Date(Date.now() + 3000).toISOString() },
+    publicationActor,
+  );
+  await new Promise((done) => setTimeout(done, 3100));
+  const { executeDuePrivateReleases } =
+    await import("../services/private-release-executor.server");
+
+  const executions = await Promise.all([
+    executeDuePrivateReleases(db),
+    executeDuePrivateReleases(db),
+  ]);
+  expect(executions.flatMap((execution) => execution.results)).toContainEqual({
+    pageId: sourceId,
+    outcome: "executed",
+  });
+  const afterExecution = await db.page.findUniqueOrThrow({
+    where: { id: sourceId },
+  });
+  expect(afterExecution.status).toBe("PUBLISHED");
+  await executeDuePrivateReleases(db);
+  expect(await db.page.findUniqueOrThrow({ where: { id: sourceId } })).toEqual(
+    afterExecution,
+  );
+  expect(await db.pageRevision.count({ where: { pageId: sourceId } })).toBe(
+    beforeUnpublish + 2,
+  );
+  const laterUnpublish = await saveDisposableWorkingAggregate(
+    db,
+    await lifecycleRequest(sourceId, "UNPUBLISH"),
+    publicationActor,
+  );
+  expect(laterUnpublish.aggregate.release?.state).toBe("EXECUTED");
+}

@@ -292,8 +292,22 @@ export async function listTaxonomyPage(
       LIMIT ${limit} OFFSET ${offset}
     `;
 
-      const [{ total } = { total: 0 }] = unusedOnly
-        ? await tx.$queryRaw<{ total: number }[]>`
+      const total = await countTaxonomies(tx, where, unusedOnly);
+
+      return { items, total, page, limit, pages: Math.ceil(total / limit) };
+    },
+    { isolationLevel: "RepeatableRead" },
+  );
+}
+
+/** Counts the same rows the list filters: unused tags are those without any post link. */
+async function countTaxonomies(
+  tx: Prisma.TransactionClient,
+  where: Prisma.Sql,
+  unusedOnly: boolean,
+) {
+  const [{ total } = { total: 0 }] = unusedOnly
+    ? await tx.$queryRaw<{ total: number }[]>`
       SELECT count(*)::integer AS total
       FROM (
         SELECT t.id
@@ -305,12 +319,9 @@ export async function listTaxonomyPage(
         HAVING count(post.id) = 0
       ) AS unused_tags
     `
-        : await tx.$queryRaw<{ total: number }[]>`
+    : await tx.$queryRaw<{ total: number }[]>`
       SELECT count(*)::integer AS total FROM "Taxonomy" AS t WHERE ${where}
     `;
 
-      return { items, total, page, limit, pages: Math.ceil(total / limit) };
-    },
-    { isolationLevel: "RepeatableRead" },
-  );
+  return total;
 }

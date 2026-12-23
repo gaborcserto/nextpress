@@ -1,5 +1,3 @@
-"use client";
-
 import styles from "./SegmentedControl.module.css";
 import { useSegmentIndicator } from "./useSegmentIndicator";
 

@@ -81,3 +81,11 @@ export function fieldErrorsFromIssues(
 
   return errors;
 }
+
+// The translated validation message for one field, or undefined when the field is valid.
+export function fieldIssueMessage(
+  issue: AuthFieldIssue | undefined,
+  translate: (key: AdminMessageKey, values?: { minimum: number }) => string,
+) {
+  return issue && translate(issue.key, issue.values);
+}

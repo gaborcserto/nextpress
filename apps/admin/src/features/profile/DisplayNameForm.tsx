@@ -1,14 +1,9 @@
-"use client";
+import { MAX_DISPLAY_NAME_LENGTH } from "@nextpress/shared/auth-policy";
 
-import {
-  displayNameSchema,
-  MAX_DISPLAY_NAME_LENGTH,
-} from "@nextpress/shared/auth-policy";
-import { useState, type FormEvent } from "react";
-
-import { authClient } from "@/lib/auth/auth-client";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { Alert, Input } from "@/ui/primitives";
+
+import { useDisplayNameSave } from "./use-display-name-save";
 
 export function DisplayNameForm({
   initialName,
@@ -20,76 +15,35 @@ export function DisplayNameForm({
   onSavedAction?: (name: string) => void;
 }) {
   const translate = useTranslations();
-
-  const [name, setName] = useState(initialName);
-  const [saving, setSaving] = useState(false);
-  const [invalidName, setInvalidName] = useState(false);
-  const [saveError, setSaveError] = useState(false);
-  const [saved, setSaved] = useState(false);
-
-  async function saveProfile(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (saving) {
-      return;
-    }
-
-    setSaveError(false);
-    setSaved(false);
-    const parsed = displayNameSchema.safeParse(name);
-
-    if (!parsed.success) {
-      setInvalidName(true);
-
-      return;
-    }
-
-    setSaving(true);
-    onSavingChangeAction(true);
-
-    try {
-      const { error } = await authClient.updateUser({ name: parsed.data });
-
-      if (error) {
-        throw new Error("Profile update rejected");
-      }
-
-      setName(parsed.data);
-      setSaved(true);
-      onSavedAction?.(parsed.data);
-    } catch {
-      setSaveError(true);
-    } finally {
-      setSaving(false);
-      onSavingChangeAction(false);
-    }
-  }
+  const profile = useDisplayNameSave({
+    initialName,
+    onSavingChangeAction,
+    onSavedAction,
+  });
 
   return (
     <form
       id="admin-profile-form"
       className="w-full max-w-sm min-w-0 space-y-4"
-      onSubmit={(event) => void saveProfile(event)}
+      onSubmit={(event) => void profile.saveProfile(event)}
     >
       <Input
         autoComplete="nickname"
-        disabled={saving}
-        error={invalidName ? translate("profile.invalidName") : undefined}
+        disabled={profile.saving}
+        error={
+          profile.invalidName ? translate("profile.invalidName") : undefined
+        }
         label={translate("profile.displayName")}
         maxLength={MAX_DISPLAY_NAME_LENGTH}
-        onChange={(event) => {
-          setName(event.target.value);
-          setInvalidName(false);
-          setSaved(false);
-        }}
-        value={name}
+        onChange={(event) => profile.changeName(event.target.value)}
+        value={profile.name}
       />
       <Alert
         status="error"
-        message={saveError ? translate("profile.saveError") : null}
+        message={profile.saveError ? translate("profile.saveError") : null}
       />
       <p role="status" className="text-sm text-(--status-success-text)">
-        {saved ? translate("profile.saved") : ""}
+        {profile.saved ? translate("profile.saved") : ""}
       </p>
     </form>
   );

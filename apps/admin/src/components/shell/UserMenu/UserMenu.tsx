@@ -1,5 +1,3 @@
-"use client";
-
 import { useRouter } from "next/navigation";
 import { FaCircleUser, FaRightFromBracket } from "react-icons/fa6";
 

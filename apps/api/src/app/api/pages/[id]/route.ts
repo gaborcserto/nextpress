@@ -25,10 +25,6 @@ function mapPageToFormValues(
   tags: Awaited<ReturnType<typeof getTagsForPage>>,
   editable: boolean,
 ): EditorialPage {
-  const document = page.pageDocument
-    ? readPageDocument(page.pageDocument)
-    : null;
-
   return {
     workingVersion: page.workingVersion,
     type: page.layout,
@@ -36,11 +32,7 @@ function mapPageToFormValues(
     publishedAt: page.publishedAt?.toISOString() ?? null,
     slug: page.slug,
     title: page.title,
-    pageDocument: document?.supported
-      ? document.document
-      : document === null
-        ? null
-        : undefined,
+    pageDocument: formPageDocument(page.pageDocument),
     ...(editable
       ? {
           cover: page.cover,
@@ -64,14 +56,33 @@ function mapPageToFormValues(
     listingKind: page.listingKind,
     listingTaxonomyId: page.listingTaxonomyId,
     ...(page.listingTaxonomy ? { listingTag: page.listingTaxonomy } : {}),
+    ...eventFormFields(page),
+    createdAt: page.createdAt.toISOString(),
+    updatedAt: page.updatedAt.toISOString(),
+    authorName: page.author?.name ?? null,
+  };
+}
+
+/** A stored document is shown only when it is supported; an unsupported one is withheld, not guessed. */
+function formPageDocument(pageDocument: string | null) {
+  const document = pageDocument ? readPageDocument(pageDocument) : null;
+
+  if (document?.supported) {
+    return document.document;
+  }
+
+  return document === null ? null : undefined;
+}
+
+function eventFormFields(
+  page: NonNullable<Awaited<ReturnType<typeof getPageById>>>,
+) {
+  return {
     eventStart: page.eventStart?.toISOString() ?? null,
     eventEnd: page.eventEnd?.toISOString() ?? null,
     eventLocation: page.eventLocation,
     registrationUrl: page.registrationUrl,
     redirectTo: page.redirectTo,
-    createdAt: page.createdAt.toISOString(),
-    updatedAt: page.updatedAt.toISOString(),
-    authorName: page.author?.name ?? null,
   };
 }
 

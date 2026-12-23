@@ -33,6 +33,17 @@ export function subprocessFailureMetadata(error: unknown) {
   return metadata.success ? JSON.stringify(metadata.data) : "unavailable";
 }
 
+function redactUrlPassword(output: string, databaseUrl: string) {
+  try {
+    const password = new URL(databaseUrl).password;
+
+    return password ? output.replaceAll(password, "[redacted]") : output;
+  } catch {
+    // Invalid environment URLs must not prevent failure diagnostics.
+    return output;
+  }
+}
+
 export function redactVerificationOutput(
   value: string,
   environment: Record<string, string | undefined> = process.env,
@@ -47,15 +58,7 @@ export function redactVerificationOutput(
     output = output.replaceAll(secret, "[redacted]");
 
     if (/database_url/i.test(name)) {
-      try {
-        const password = new URL(secret).password;
-
-        if (password) {
-          output = output.replaceAll(password, "[redacted]");
-        }
-      } catch {
-        // Invalid environment URLs must not prevent failure diagnostics.
-      }
+      output = redactUrlPassword(output, secret);
     }
   }
 

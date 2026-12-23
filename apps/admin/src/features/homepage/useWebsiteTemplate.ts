@@ -1,5 +1,3 @@
-"use client";
-
 import { AppearanceSchema, type WebsiteTemplateId } from "@nextpress/shared";
 import { useEffect, useState } from "react";
 

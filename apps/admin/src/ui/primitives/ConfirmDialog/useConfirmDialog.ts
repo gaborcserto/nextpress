@@ -1,10 +1,11 @@
-"use client";
-
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
 
-/** Async actions must reject on failure. Selection is locked until they settle. */
+/**
+ * Async actions must reject on failure. Selection is locked until they settle.
+ * React 19 ignores state updates after unmount, so the hook needs no mounted guard.
+ */
 export function useConfirmDialog<TPayload = unknown>() {
   const translate = useTranslations("general");
   const [open, setOpen] = useState(false);
@@ -12,15 +13,6 @@ export function useConfirmDialog<TPayload = unknown>() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
-  const mounted = useRef(false);
-
-  useEffect(() => {
-    mounted.current = true;
-
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
 
   const show = useCallback((nextPayload: TPayload) => {
     if (busy.current) {
@@ -32,15 +24,17 @@ export function useConfirmDialog<TPayload = unknown>() {
     setOpen(true);
   }, []);
 
-  const hide = useCallback(() => {
-    if (busy.current) {
-      return;
-    }
-
+  const close = useCallback(() => {
     setOpen(false);
     setPayload(null);
     setError(null);
   }, []);
+
+  const hide = useCallback(() => {
+    if (!busy.current) {
+      close();
+    }
+  }, [close]);
 
   const run = async (action: (value: TPayload) => Promise<void>) => {
     if (busy.current || payload === null) {
@@ -53,23 +47,14 @@ export function useConfirmDialog<TPayload = unknown>() {
 
     try {
       await action(payload);
-
-      if (mounted.current) {
-        setOpen(false);
-        setPayload(null);
-      }
+      close();
     } catch (caught) {
-      if (mounted.current) {
-        setError(
-          caught instanceof Error ? caught.message : translate("deleteFailed"),
-        );
-      }
+      setError(
+        caught instanceof Error ? caught.message : translate("deleteFailed"),
+      );
     } finally {
       busy.current = false;
-
-      if (mounted.current) {
-        setPending(false);
-      }
+      setPending(false);
     }
   };
 

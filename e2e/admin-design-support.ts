@@ -3,8 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 import { adminPassword, currentAdminEmail } from "./admin-session";
 
-export const screenshotDirectory =
-  ".notes/admin-redesign/screenshots-post-ds-01j1";
+const screenshotDirectory = ".notes/admin-redesign/screenshots-post-ds-01j1";
 export const widths = [320, 390, 768, 1023, 1024, 1280, 1440, 1920];
 export const adminDesignMedia = {
   colorScheme: "dark",
