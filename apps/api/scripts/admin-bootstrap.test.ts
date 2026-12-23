@@ -7,6 +7,7 @@ const { prisma } = vi.hoisted(() => ({
     role: { upsert: vi.fn(), findUniqueOrThrow: vi.fn() },
     siteSettings: { upsert: vi.fn() },
     oAuthProvider: { upsert: vi.fn() },
+    page: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
     user: { findUnique: vi.fn(), upsert: vi.fn() },
     account: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
   },
@@ -27,6 +28,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   prisma.role.findUniqueOrThrow.mockResolvedValue({ id: "admin-role" });
   prisma.siteSettings.upsert.mockResolvedValue({ id: "default" });
+  prisma.page.findFirst.mockResolvedValue({ id: "existing-homepage" });
   prisma.user.upsert.mockResolvedValue({
     id: "admin-user",
     email: environment.ADMIN_EMAIL,
@@ -74,26 +76,22 @@ it("creates a user-keyed credential whose configured password passes the login v
   });
 });
 
-it("repairs legacy account identity on repeated runs while preserving the usable bcrypt password", async () => {
+it("keeps an existing credential password without rewriting the account on repeated runs", async () => {
   const hash = await bcrypt.hash("admin123", 4);
   prisma.user.findUnique.mockResolvedValue({ id: "admin-user" });
   prisma.account.findFirst.mockResolvedValue({
-    id: "legacy-account",
+    id: "account",
     password: hash,
   });
-  const legacyEnvironment = { ...environment, ADMIN_PASSWORD: "admin123" };
+  const repeatedEnvironment = { ...environment, ADMIN_PASSWORD: "admin123" };
 
   for (let run = 0; run < 2; run++) {
-    expect(await bootstrapAdmin(legacyEnvironment)).toEqual({
+    expect(await bootstrapAdmin(repeatedEnvironment)).toEqual({
       preservedPassword: true,
     });
   }
 
-  expect(prisma.account.update).toHaveBeenCalledTimes(2);
-  expect(prisma.account.update).toHaveBeenCalledWith({
-    where: { id: "legacy-account" },
-    data: { providerAccountId: "admin-user" },
-  });
+  expect(prisma.account.update).not.toHaveBeenCalled();
   expect(prisma.account.create).not.toHaveBeenCalled();
   expect(await verifyCredentialPassword({ hash, password: "admin123" })).toBe(
     true,
@@ -107,10 +105,7 @@ it("preserves a changed existing password instead of silently resetting it to AD
     password: "existing-hash",
   });
   await bootstrapAdmin(environment);
-  expect(prisma.account.update).toHaveBeenCalledWith({
-    where: { id: "account" },
-    data: { providerAccountId: "admin-user" },
-  });
+  expect(prisma.account.update).not.toHaveBeenCalled();
 });
 
 it("fills a missing password with a valid new credential", async () => {
@@ -119,8 +114,39 @@ it("fills a missing password with a valid new credential", async () => {
   await bootstrapAdmin(environment);
   expect(prisma.account.update).toHaveBeenCalledWith({
     where: { id: "account" },
-    data: { providerAccountId: "admin-user", password: expect.any(String) },
+    data: { password: expect.any(String) },
   });
+});
+
+it("creates a published, empty Homepage when the installation has none", async () => {
+  prisma.user.findUnique.mockResolvedValue(null);
+  prisma.page.findFirst.mockResolvedValue(null);
+  prisma.page.findUnique.mockResolvedValue(null);
+  await bootstrapAdmin(environment);
+  expect(prisma.page.create).toHaveBeenCalledWith({
+    data: expect.objectContaining({
+      type: "PAGE",
+      layout: "HOME",
+      status: "PUBLISHED",
+      slug: "home",
+      title: "Home",
+    }),
+  });
+});
+
+it("reuses the existing Homepage on repeated runs", async () => {
+  prisma.user.findUnique.mockResolvedValue({ id: "admin-user" });
+  prisma.account.findFirst.mockResolvedValue({ id: "account", password: "h" });
+  await bootstrapAdmin(environment);
+  expect(prisma.page.create).not.toHaveBeenCalled();
+});
+
+it("refuses to create a Homepage when the home slug belongs to another page", async () => {
+  prisma.user.findUnique.mockResolvedValue(null);
+  prisma.page.findFirst.mockResolvedValue(null);
+  prisma.page.findUnique.mockResolvedValue({ id: "about" });
+  await expect(bootstrapAdmin(environment)).rejects.toThrow(/slug home/);
+  expect(prisma.page.create).not.toHaveBeenCalled();
 });
 
 it.each([false, true])(

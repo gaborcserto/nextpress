@@ -21,15 +21,8 @@ const workingAggregateSuites = [
   "working-aggregate-persistence.scheduling",
   "working-aggregate-persistence.writers",
 ].map((name) => `src/lib/testing/${name}.integration.test.ts`);
-const legacyFenceSuites = [
-  "legacy-backfill-fence",
-  "legacy-backfill-fence.execution",
-  "legacy-backfill-fence.ownership",
-].map((name) => `src/lib/testing/${name}.integration.test.ts`);
 const privateDraftSuite =
   "src/lib/testing/private-draft-http.integration.test.ts";
-const legacyBackfillSuite =
-  "src/lib/testing/legacy-backfill.integration.test.ts";
 const securitySuites = [
   "src/lib/auth/live-postgres.integration.test.ts",
   "src/lib/auth/live-postgres.settings.integration.test.ts",
@@ -50,19 +43,6 @@ export async function runFamilySuites(context: SuiteContext) {
       "--",
       "src/lib/services/media-variant-reconciliation.integration.test.ts",
       "src/lib/services/media-variant-upload-delivery.integration.test.ts",
-      "--maxWorkers=1",
-      "--testTimeout=30000",
-    ]);
-  } else if (process.argv.includes("--media-variant-backfill-only")) {
-    npm([
-      "--workspace",
-      "api",
-      "test",
-      "--",
-      "src/lib/services/media-variant-lifecycle.integration.test.ts",
-      "src/lib/services/media-variant-reconciliation.integration.test.ts",
-      "src/lib/services/media-variant-upload-delivery.integration.test.ts",
-      "src/lib/services/media-variant-backfill.integration.test.ts",
       "--maxWorkers=1",
       "--testTimeout=30000",
     ]);
@@ -87,7 +67,7 @@ async function createMediaDetailsFixture(prisma: PrismaClient) {
       url: `/media/${mediaDetailsId}`,
       key: null,
       mime: "image/jpeg",
-      filename: "legacy-media-details.jpg",
+      filename: "media-details-fixture.jpg",
       title: null,
       originalMime: null,
       size: null,
@@ -156,14 +136,14 @@ function grantPrivateAppRole(context: SuiteContext) {
           GRANT EXECUTE ON FUNCTION pg_control_system() TO np_private_app;
           GRANT SELECT ON "User","Role","Account","Session","OAuthProvider","SiteSettings",
             "Page","PageRevision","PageOnTaxonomy","PageMedia","Taxonomy","Media",
-            "MediaVariant","MediaVariantLease","ContentRevision","ContentRevisionMedia",
+            "MediaVariant","MediaVariantLease",
             "NavigationMenu","NavigationItem","NavigationAssignment",
-            "ContentEditorialState","LegacyBackfillFence","NPContentFence","NPWorkingRevision",
+            "NPContentFence","NPWorkingRevision",
             "NPWorkingMedia","NPWorkingTaxonomy","NPWorkingPage" TO np_private_app;
           GRANT INSERT, DELETE ON "Session" TO np_private_app;
           GRANT INSERT ON "NPContentFence","NPWorkingRevision","NPWorkingMedia","NPWorkingTaxonomy","NPWorkingPage" TO np_private_app;
           GRANT UPDATE ON "NPContentFence" TO np_private_app;
-          GRANT UPDATE (id) ON "LegacyBackfillFence","Media","Taxonomy" TO np_private_app;
+          GRANT UPDATE (id) ON "Media","Taxonomy" TO np_private_app;
           -- Disposable cluster only, verified above and destroyed in finally.
           -- Narrow locked-read function avoids granting auth-table UPDATE.
           GRANT EXECUTE ON FUNCTION public.np_lock_publication_actor(text) TO np_private_app;
@@ -184,7 +164,6 @@ function grantPrivateAppRole(context: SuiteContext) {
 async function runSelectedContentSuites(context: SuiteContext) {
   const focusedSuites = {
     "--working-aggregate-only": workingAggregateSuites,
-    "--legacy-backfill-fence-only": legacyFenceSuites,
     "--private-draft-http-only": [privateDraftSuite],
     "--private-draft-preview-only": [
       privateDraftSuite,
@@ -199,23 +178,15 @@ async function runSelectedContentSuites(context: SuiteContext) {
     runContentTests(selection[1]);
   } else if (process.argv.includes("--private-draft-http-after-persistence")) {
     // Vitest sorts files independently of the order of its path filters.
-    runContentTests([
-      ...workingAggregateSuites,
-      legacyBackfillSuite,
-      ...legacyFenceSuites,
-    ]);
+    runContentTests(workingAggregateSuites);
     await context.interruption.checkpoint();
     runContentTests([privateDraftSuite]);
   } else {
     runContentTests([
       "src/lib/testing/postgres-feasibility.integration.test.ts",
       ...workingAggregateSuites,
-      "src/lib/testing/editorial-persistence.integration.test.ts",
-      legacyBackfillSuite,
-      ...legacyFenceSuites,
       privateDraftSuite,
       "src/lib/services/media-variant-reconciliation.integration.test.ts",
-      "src/lib/services/media-variant-backfill.integration.test.ts",
     ]);
   }
 }

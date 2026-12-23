@@ -307,27 +307,6 @@ describe.each(routes)(
       ).toBe("First");
     });
 
-    it.each(["P5501", "P5502", "P5503"])(
-      "returns a sanitized maintenance conflict for %s",
-      async (code) => {
-        state.role = "AUTHOR";
-        prisma.page.update.mockRejectedValueOnce({
-          meta: { driverAdapterError: { cause: { originalCode: code } } },
-        });
-        const response = await update(
-          request("PUT", { expectedVersion: 0, title: "Held edit" }),
-          context(`${prefix}-draft`),
-        );
-        expect(response.status).toBe(409);
-        expect(await response.json()).toEqual({
-          error: "Content maintenance conflict; retry after maintenance",
-        });
-        expect(
-          state.records.find((item) => item.id === `${prefix}-draft`)?.title,
-        ).not.toBe("Held edit");
-      },
-    );
-
     it("allows owner editing, publishing, and unpublishing without clearing omitted tags", async () => {
       state.role = "AUTHOR";
 

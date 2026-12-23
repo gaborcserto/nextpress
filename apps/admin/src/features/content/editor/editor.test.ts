@@ -23,7 +23,7 @@ describe("editor content helpers", () => {
     expect(getEntityId(null)).toBeUndefined();
   });
 
-  it("reads legacy strings as literal text and rejects malformed Slate", () => {
+  it("reads plain stored strings as literal text and rejects malformed Slate", () => {
     expect(normalizeSlateValue(null)).toEqual([
       { type: "paragraph", children: [{ text: "" }] },
     ]);

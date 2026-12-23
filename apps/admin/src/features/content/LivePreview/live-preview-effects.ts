@@ -3,11 +3,11 @@ import { useEffect } from "react";
 import { startPreviewBridge } from "./live-preview-bridge";
 import {
   useFullscreenKeys,
-  useLegacySavedRevision,
+  useAcknowledgedSaveRevision,
 } from "./live-preview-hooks";
 import { previewSnapshotFrom } from "./live-preview-snapshot";
 
-import type { LegacySaved, SavedContent } from "./live-preview-hooks";
+import type { AcknowledgedSave, SavedContent } from "./live-preview-hooks";
 import type { PreviewSnapshot, PreviewValues } from "./live-preview-snapshot";
 import type {
   LivePreviewDelivery,
@@ -109,7 +109,7 @@ export function useLivePreviewLifecycle({
   snapshot,
   privateSnapshot,
   savedContent,
-  setLegacySaved,
+  setAcknowledgedSave,
 }: {
   view: LivePreviewView;
   delivery: LivePreviewDelivery;
@@ -121,7 +121,7 @@ export function useLivePreviewLifecycle({
   snapshot: PreviewSnapshot | undefined;
   privateSnapshot: PreviewSnapshot | undefined;
   savedContent: SavedContent;
-  setLegacySaved: (saved: LegacySaved) => void;
+  setAcknowledgedSave: (saved: AcknowledgedSave) => void;
 }) {
   useFullscreenKeys(
     view.fullscreen,
@@ -129,14 +129,14 @@ export function useLivePreviewLifecycle({
     delivery.fullscreenTrigger,
   );
   useSnapshotSync(delivery.live, values, saved, delivery.currentSnapshot);
-  useLegacySavedRevision({
+  useAcknowledgedSaveRevision({
     open: view.open,
     id,
     snapshot,
     privateSnapshot,
     savedContent,
     retryKey: delivery.retryKey,
-    setLegacySaved,
+    setAcknowledgedSave,
     setSavedUnavailable: delivery.setSavedUnavailable,
   });
   usePreviewBridge({ open: view.open, delivery, origin, kind });

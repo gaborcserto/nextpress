@@ -43,7 +43,6 @@ async function startApp(workspace: "api" | "admin" | "web", port: number) {
     NODE_ENV: "development",
     NEXTPRESS_E2E: "1",
     DATABASE_URL: appUrl,
-    NEXTPRESS_BACKFILL_DATABASE_ROLE: "np_private_app",
     NEXTPRESS_PRIVATE_DRAFT_REHEARSAL: "enabled",
     BETTER_AUTH_URL: adminOrigin,
     NEXT_PUBLIC_BETTER_AUTH_URL: adminOrigin,

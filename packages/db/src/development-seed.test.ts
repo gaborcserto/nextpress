@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { ensureDemoMenuItems } from "./demo-content";
 import {
   developmentPages,
   developmentTaxonomies,
 } from "../prisma/development-content";
+
+import type { PrismaClient } from "../generated/prisma/client";
 
 const { prisma, assertDevelopmentSeedAllowed } = vi.hoisted(() => ({
   assertDevelopmentSeedAllowed: vi.fn(),
@@ -13,7 +16,8 @@ const { prisma, assertDevelopmentSeedAllowed } = vi.hoisted(() => ({
       findUniqueOrThrow: vi.fn(),
       upsert: vi.fn(),
     },
-    page: { findUnique: vi.fn(), upsert: vi.fn() },
+    page: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
+    navigationItem: { aggregate: vi.fn(), upsert: vi.fn() },
     pageOnTaxonomy: { upsert: vi.fn() },
     $disconnect: vi.fn(),
   },
@@ -36,6 +40,48 @@ vi.mock("dotenv", () => ({
 }));
 
 describe("development seed persistence", () => {
+  it("adds only demo pages flagged for a default menu, after the existing items", async () => {
+    prisma.page.findMany.mockImplementation(
+      async ({ where }: { where: { inHeaderMenu?: boolean } }) =>
+        where.inHeaderMenu
+          ? [{ id: "about" }, { id: "contact" }]
+          : [{ id: "imprint" }],
+    );
+    prisma.navigationItem.aggregate.mockImplementation(
+      async ({ where }: { where: { menuId: string } }) => ({
+        _max: { position: where.menuId === "initial-header" ? 1 : null },
+      }),
+    );
+
+    await ensureDemoMenuItems(prisma as unknown as PrismaClient);
+
+    expect(prisma.navigationItem.upsert).toHaveBeenCalledTimes(3);
+    expect(prisma.navigationItem.upsert).toHaveBeenCalledWith({
+      where: { menuId_id: { menuId: "initial-header", id: "about" } },
+      create: {
+        menuId: "initial-header",
+        id: "about",
+        position: 2,
+        kind: "content",
+        value: "about",
+        label: "",
+      },
+      update: {},
+    });
+    expect(prisma.navigationItem.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { menuId_id: { menuId: "initial-header", id: "contact" } },
+        create: expect.objectContaining({ position: 3 }),
+      }),
+    );
+    expect(prisma.navigationItem.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { menuId_id: { menuId: "initial-footer", id: "imprint" } },
+        create: expect.objectContaining({ position: 0 }),
+      }),
+    );
+  });
+
   it("fills missing tags and links on reruns without overwriting existing content or associations", async () => {
     const originalExitCode = process.exitCode;
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -43,6 +89,10 @@ describe("development seed persistence", () => {
     vi.stubEnv("ALLOW_DEVELOPMENT_CONTENT_SEED", undefined);
     prisma.taxonomy.findUnique.mockResolvedValue(null);
     prisma.page.findUnique.mockResolvedValue(null);
+    prisma.page.findMany.mockResolvedValue([]);
+    prisma.navigationItem.aggregate.mockResolvedValue({
+      _max: { position: null },
+    });
     prisma.taxonomy.findUniqueOrThrow.mockImplementation(
       async ({ where }: { where: { slug: string } }) => {
         const taxonomy = developmentTaxonomies.find(

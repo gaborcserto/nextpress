@@ -4,7 +4,6 @@ import {
 } from "@nextpress/shared/content";
 import { createHash } from "node:crypto";
 
-import type { Prisma } from "@nextpress/db/generated/prisma/client";
 import type { EditorialSnapshot } from "@nextpress/shared/editorial-contracts";
 import type { EditorialLabel } from "@nextpress/shared/editorial-label";
 
@@ -16,12 +15,28 @@ export type ReferenceTargets = {
 };
 
 type ReferenceEdges = {
-  media: Prisma.ContentRevisionMediaCreateManyInput[];
-  taxonomies: Prisma.ContentRevisionTaxonomyCreateManyInput[];
-  pages: Prisma.ContentRevisionPageReferenceCreateManyInput[];
+  media: {
+    revisionId: string;
+    mediaId: string;
+    usage: string;
+    path: string;
+    position: number;
+  }[];
+  taxonomies: {
+    revisionId: string;
+    taxonomyId: string;
+    usage: string;
+    position: number;
+  }[];
+  pages: {
+    revisionId: string;
+    targetPageId: string;
+    usage: string;
+    path: string;
+  }[];
 };
 
-/** Produces insert records only. Missing targets hold the plan; they are never silently detached. */
+/** Produces the references a private revision keeps. Missing targets hold the plan; they are never silently detached. */
 export function mapEditorialReferenceEdges(
   revisionId: string,
   snapshot: {
@@ -231,7 +246,7 @@ function collectBlockReferences(
   }
 }
 
-type LegacyPage = {
+type PageSource = {
   id: string;
   title: string;
   slug: string;
@@ -262,7 +277,7 @@ type LegacyPage = {
 };
 
 /** Current Page state is a baseline snapshot, never represented as historical editorial activity. */
-export function legacyPageMapping(page: LegacyPage) {
+export function pageSnapshotMapping(page: PageSource) {
   const snapshot = {
     schemaVersion: 1 as const,
     fields: snapshotFields(page),
@@ -277,7 +292,7 @@ export function legacyPageMapping(page: LegacyPage) {
   };
 }
 
-function snapshotFields(page: LegacyPage) {
+function snapshotFields(page: PageSource) {
   return {
     title: page.title,
     slug: page.slug,
@@ -299,7 +314,7 @@ function snapshotFields(page: LegacyPage) {
   };
 }
 
-function snapshotRelationships(page: LegacyPage) {
+function snapshotRelationships(page: PageSource) {
   return {
     coverId: page.coverId,
     tagIds: page.taxonomies

@@ -113,7 +113,7 @@ export async function isMediaReferenced(
 ) {
   return (
     (await hasDirectReference(id, db)) ||
-    (await hasLegacyRichReference(id, db)) ||
+    (await hasPageRichReference(id, db)) ||
     (await hasRetainedDocumentSnapshot(id, db))
   );
 }
@@ -129,20 +129,14 @@ async function hasDirectReference(id: string, db: Prisma.TransactionClient) {
   const retainedMedia = await db.media.count({
     where: {
       id,
-      OR: [
-        { back_ContentRevisionMedia_target: { some: {} } },
-        { privateWorkingReferences: { some: {} } },
-      ],
+      privateWorkingReferences: { some: {} },
     },
   });
 
   return pages > 0 || retainedMedia > 0;
 }
 
-async function hasLegacyRichReference(
-  id: string,
-  db: Prisma.TransactionClient,
-) {
+async function hasPageRichReference(id: string, db: Prisma.TransactionClient) {
   const query = {
     where: { OR: richMediaCandidates(id, "retention") },
     select: { content: true, excerpt: true, pageDocument: true },
@@ -158,21 +152,16 @@ async function hasLegacyRichReference(
   );
 }
 
-// Older immutable snapshots did not index references inside rich-text blocks.
+// Private working snapshots keep the page document inside their aggregate; scan it for media too.
 async function hasRetainedDocumentSnapshot(
   id: string,
   db: Prisma.TransactionClient,
 ) {
   const retainedDocuments = await db.$queryRaw<{ document: string }[]>`
-    SELECT document
-    FROM (
-      SELECT aggregate #>> '{snapshot,fields,pageDocument}' AS document
-      FROM "NPWorkingRevision"
-      UNION ALL
-      SELECT aggregate #>> '{fields,pageDocument}' AS document
-      FROM "ContentRevision"
-    ) AS snapshots
-    WHERE strpos(document, ${id}) > 0 OR strpos(document, '/media/') > 0
+    SELECT aggregate #>> '{snapshot,fields,pageDocument}' AS document
+    FROM "NPWorkingRevision"
+    WHERE strpos(aggregate #>> '{snapshot,fields,pageDocument}', ${id}) > 0
+      OR strpos(aggregate #>> '{snapshot,fields,pageDocument}', '/media/') > 0
   `;
 
   return retainedDocuments.some(({ document }) =>

@@ -4,9 +4,6 @@
   "globalEnv": [
     "NEXTPRESS_E2E",
     "NEXTPRESS_E2E_IDENTITIES",
-    "NEXTPRESS_BACKFILL_DATABASE_NAME",
-    "NEXTPRESS_BACKFILL_CLUSTER_ID",
-    "NEXTPRESS_BACKFILL_DATABASE_ROLE",
     "NEXTPRESS_PRIVATE_DRAFT_REHEARSAL",
     "NEXTPRESS_PRIVATE_TEST_DATABASE_URL",
     "MEDIA_STORAGE_ROOT",
@@ -108,7 +105,7 @@
       "cache": false,
       "env": ["DATABASE_URL", "NODE_ENV"]
     },
-    "@nextpress/db#seed": {
+    "@nextpress/db#seed:demo": {
       "cache": false,
       "env": ["ALLOW_DEVELOPMENT_CONTENT_SEED", "DATABASE_URL", "NODE_ENV"]
     }

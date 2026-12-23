@@ -1,5 +1,5 @@
 import { EMPTY_SLATE_VALUE } from "@/features/content/editor/editor";
-import { useLegacyEditor } from "@/features/content/editor/useLegacyEditor";
+import { useRecordEditor } from "@/features/content/editor/useRecordEditor";
 
 import { createPageApi, updatePageApi } from "../page.client";
 
@@ -21,7 +21,7 @@ const EMPTY_INITIAL: PageFormValues = {
 };
 
 export function usePageEditor(id?: string) {
-  return useLegacyEditor({
+  return useRecordEditor({
     id: id,
     endpoint: "/api/pages",
     listHref: "/admin/pages",

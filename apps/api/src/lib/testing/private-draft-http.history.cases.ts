@@ -110,11 +110,6 @@ async function restoreRecordedVersion(
     3,
   );
   expect(await db.page.findUnique({ where: { id: page.id } })).toEqual(page);
-  expect(
-    await db.contentEditorialState.findUnique({
-      where: { pageId: page.id },
-    }),
-  ).toBeNull();
 }
 
 async function restoreLegacyThroughSessions(

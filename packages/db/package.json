@@ -13,6 +13,7 @@
     "./api-environment": "./src/api-environment.ts",
     "./database-config": "./src/database-config.ts",
     "./src/client": "./src/client.ts",
+    "./src/demo-content": "./src/demo-content.ts",
     "./generated/prisma/client": "./generated/prisma/client.ts"
   },
   "keywords": [],
@@ -25,8 +26,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
-    "seed": "tsx prisma/seed.ts",
-    "backfill:reading-minutes": "tsx prisma/backfill-reading-minutes.ts",
+    "seed:demo": "tsx prisma/seed.ts",
     "target": "tsx prisma/target.ts",
     "test:coverage": "vitest run --coverage",
     "lint": "node ../../scripts/readability.mjs --verbose && eslint . --max-warnings 0",

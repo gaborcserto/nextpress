@@ -66,6 +66,9 @@ public/cache/
 history/
 .code-workspace
 
+# OpenIDEA
+.openidea/
+
 # ───────────────────────────────
 # Logs
 # ───────────────────────────────

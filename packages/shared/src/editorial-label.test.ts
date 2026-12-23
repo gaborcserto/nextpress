@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  DraftPatchSchema,
-  EditorialSnapshotSchema,
-} from "./editorial/editorial-snapshot";
+import { EditorialSnapshotSchema } from "./editorial/editorial-snapshot";
 import { EDITORIAL_LABELS, EditorialLabelSchema } from "./editorial-label";
 
 describe("editorial labels", () => {
@@ -18,16 +15,7 @@ describe("editorial labels", () => {
     expect(EditorialLabelSchema.safeParse("LIVE").success).toBe(true);
   });
 
-  it("does not clear the stored label when a draft patch omits it", () => {
-    expect(DraftPatchSchema.parse({ title: "Updated" })).not.toHaveProperty(
-      "editorialLabel",
-    );
-    expect(DraftPatchSchema.parse({ editorialLabel: null })).toEqual({
-      editorialLabel: null,
-    });
-  });
-
-  it("reads snapshots saved before labels existed as having no label", () => {
+  it("defaults an absent editorial label to none", () => {
     const legacy = EditorialSnapshotSchema.shape.fields.parse({
       title: "Old",
       slug: "old",

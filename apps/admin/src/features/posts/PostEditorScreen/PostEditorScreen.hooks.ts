@@ -1,5 +1,5 @@
 import { EMPTY_SLATE_VALUE } from "@/features/content/editor/editor";
-import { useLegacyEditor } from "@/features/content/editor/useLegacyEditor";
+import { useRecordEditor } from "@/features/content/editor/useRecordEditor";
 
 import { createPostApi, updatePostApi } from "../post.client";
 
@@ -18,7 +18,7 @@ const EMPTY_INITIAL: PostFormValues = {
 };
 
 export function usePostEditor(postId?: string) {
-  return useLegacyEditor({
+  return useRecordEditor({
     id: postId,
     endpoint: "/api/post",
     listHref: "/admin/posts",

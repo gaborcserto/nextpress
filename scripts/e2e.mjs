@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { cpSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { tsImport } from "tsx/esm/api";
 
@@ -364,50 +364,6 @@ try {
     throw new Error("Disposable E2E PostgreSQL never became ready");
   }
 
-  // Upgrade populated pre-composition data, rather than testing only empty databases.
-  const legacyRoot = path.resolve(".notes", "e2e-upgrades", name);
-  const legacyMigrations = path.join(legacyRoot, "migrations");
-  mkdirSync(legacyMigrations, { recursive: true });
-  const migrationRoot = path.resolve("packages/db/prisma/migrations");
-
-  for (const entry of readdirSync(migrationRoot, { withFileTypes: true })) {
-    if (
-      entry.isDirectory() &&
-      entry.name < "20261110220000_page_working_revisions"
-    ) {
-      cpSync(
-        path.join(migrationRoot, entry.name),
-        path.join(legacyMigrations, entry.name),
-        { recursive: true },
-      );
-    }
-  }
-
-  cpSync(
-    path.join(migrationRoot, "migration_lock.toml"),
-    path.join(legacyMigrations, "migration_lock.toml"),
-  );
-  const config = path.join(legacyRoot, "prisma.config.ts");
-  writeFileSync(
-    config,
-    `import { defineConfig, env } from "prisma/config";
-export default defineConfig({schema: ${JSON.stringify(path.resolve("packages/db/prisma/schema.prisma"))}, migrations: {path: ${JSON.stringify(legacyMigrations)}}, datasource: {url: env("DATABASE_URL")}});
-`,
-  );
-  await runTestStep(process.execPath, [
-    "node_modules/prisma/build/index.js",
-    "migrate",
-    "deploy",
-    "--config",
-    config,
-  ]);
-  const evidence = path.join(legacyRoot, "content-fingerprint.json");
-  await runTestStep(process.execPath, [
-    "node_modules/tsx/dist/cli.mjs",
-    "e2e/legacy-content-fixtures.ts",
-    "before",
-    evidence,
-  ]);
   run(
     process.execPath,
     ["../../node_modules/prisma/build/index.js", "migrate", "deploy"],
@@ -415,9 +371,7 @@ export default defineConfig({schema: ${JSON.stringify(path.resolve("packages/db/
   );
   await runTestStep(process.execPath, [
     "node_modules/tsx/dist/cli.mjs",
-    "e2e/legacy-content-fixtures.ts",
-    "after",
-    evidence,
+    "e2e/content-fixtures.ts",
   ]);
 
   // Guarded families own their independent clusters, roles, identity and cleanup.

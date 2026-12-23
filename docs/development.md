@@ -8,8 +8,8 @@ Use Node.js 24.x, npm 12.2.2 and Docker Compose for the standard local PostgreSQ
 2. Copy the relevant root and application `.env.example` files. Keep secrets in ignored local `.env` files. Set a strong `BETTER_AUTH_SECRET` and the local API `DATABASE_URL` in `apps/api/.env`.
 3. For a fresh isolated local database, set a new `POSTGRES_VOLUME_NAME` in root `.env`, create that Docker volume, then run `npm run db:up`. Preserve the existing volume when returning to an installation.
 4. Check the selected target with `npm run db:target` before database writes.
-5. Run `npm run prisma:generate` and apply the committed migrations with `npm run prisma:deploy`.
-6. Create the administrator and required settings with `npm run admin:bootstrap`.
+5. Run `npm run prisma:generate` and apply the committed migrations with `npm run prisma:deploy`. The history is a single V1 initial migration; a database created by earlier development migrations must be recreated (see [Existing databases and migration recovery](#existing-databases-and-migration-recovery)).
+6. Create the administrator, the required site settings, default roles and the Homepage with `npm run admin:bootstrap`. Repeating it is safe; an existing password is never replaced.
 7. Start the applications with `npm run dev`.
 
 Admin is at port 49101, Web at 49100 and API at 49102. Use `npm run dev:admin`, `npm run dev:web` or `npm run dev:api` for focused startup.
@@ -38,11 +38,11 @@ If Prisma reports denied access to `_prisma_migrations`, verify the runtime and 
 
 ### Existing databases and migration recovery
 
+Databases created by the earlier pre-release migrations (before the V1 initial migration) cannot take the consolidated history in place: their `_prisma_migrations` records name migrations that no longer exist, and they still contain the removed shadow tables. Recreate such a development database (a new volume or a dropped database) and run the steps above, or keep the old checkout for that database. Do not drop or reset a database that holds data you need without a verified backup.
+
 Keep the existing `.env` files and PostgreSQL volume when returning to an installation. Before database writes, inspect the runtime target with `npm run db:target`; before migrations, inspect both the runtime and migration targets with `npm run db:target` and `npm run db:migration-target`. Do not run setup or migration commands against data that must be preserved until you have a verified recovery plan.
 
 If migration reports an unexpected state or permission error, stop and inspect the target and migration status with `npm run db:migration-ready`. Confirm the intended migrator role and credentials, then follow the guarded recovery procedure in [AGENTS.md](../AGENTS.md). Do not reset the database, edit migration history, deploy as the local provisioner, or grant the runtime role access to `_prisma_migrations` to clear an error.
-
-Existing development databases need the reading-time backfill after pulling migrations that add `Page.readingMinutes`: run `npm --workspace @nextpress/db run backfill:reading-minutes` after `npm run prisma:migrate`. Without it, existing stories show no reading time. The script uses the API runtime configuration in `apps/api/.env`.
 
 ### Local Docker volume
 
@@ -50,7 +50,7 @@ The root `.env` selects the Compose database volume through `POSTGRES_VOLUME_NAM
 
 ### Optional sample content
 
-Copy `packages/db/.env.example` to `packages/db/.env`, set `ALLOW_DEVELOPMENT_CONTENT_SEED=true`, verify the target with `npm run db:target`, and run `npm run db:seed`. The seed command refuses production and targets that are not explicitly permitted. Sample content is optional; a fresh installation can instead create and publish content through Admin.
+Copy `packages/db/.env.example` to `packages/db/.env`, set `ALLOW_DEVELOPMENT_CONTENT_SEED=true`, verify the target with `npm run db:target`, and run `npm run db:seed:demo`. The seed command refuses production and targets that are not explicitly permitted. Sample content is optional; a fresh installation can instead create and publish content through Admin.
 
 ## Checks
 
@@ -65,7 +65,7 @@ npm run prisma:validate
 npm run openapi:validate
 ```
 
-Readability spacing is checked by `npm run lint:readability`, which also runs inside `npm run lint`; the conventions are in [engineering quality](engineering-quality.md#source-readability-conventions). Format a subset of files with `npx oxfmt --write path/to/file.md`. The pre-commit hook runs lint-staged, which formats, checks readability and lints staged files; it does not replace the checks above before a release.
+Readability spacing is checked by `npm run lint:readability`, which also runs inside `npm run lint`; the conventions are in the [readability reference](../.agents/skills/nextpress-readability/references/source-conventions.md). Format a subset of files with `npx oxfmt --write path/to/file.md`. The pre-commit hook runs lint-staged, which formats, checks readability and lints staged files; it does not replace the checks above before a release.
 
 Use workspace lint and tests for focused changes, for example `npm --workspace admin run lint` and `npm --workspace admin test`. `npm test` does not provision PostgreSQL. API database integration tests are opt-in and must use guarded disposable runners, never a shared or production database.
 
@@ -73,7 +73,7 @@ For database and browser integration suites, use the commands in the owning work
 
 ### End-to-end tests
 
-Playwright specs live in `e2e/`. Each run provisions a disposable PostgreSQL database (`nextpress_e2e`), applies migrations, verifies the legacy-data upgrade, and seeds one disposable administrator per spec file (`apps/api/scripts/e2e-identities.ts`). Specs share one API, Admin and Web server session per run, so the three servers start once for the shared session instead of once per spec file. Each spec file signs in as its own administrator (`e2e/admin-session.ts`), so per-user mutation budgets, which live in the API process, are not shared across files. The Media Library specs (`e2e/media-library.spec.ts`, `e2e/media-library-editing.spec.ts` and `e2e/media-library-lightbox.spec.ts`, with shared helpers in `e2e/media-library.support.ts`) still start a fresh session per test, as before, because they share one identity and their uploads draw on the 30-per-10-minutes creation budget.
+Playwright specs live in `e2e/`. Each run provisions a disposable PostgreSQL database (`nextpress_e2e`), applies migrations, seeds the demo and raw-format E2E content (`e2e/content-fixtures.ts`), and creates one disposable administrator per spec file (`apps/api/scripts/e2e-identities.ts`). Specs share one API, Admin and Web server session per run, so the three servers start once for the shared session instead of once per spec file. Each spec file signs in as its own administrator (`e2e/admin-session.ts`), so per-user mutation budgets, which live in the API process, are not shared across files. The Media Library specs (`e2e/media-library.spec.ts`, `e2e/media-library-editing.spec.ts` and `e2e/media-library-lightbox.spec.ts`, with shared helpers in `e2e/media-library.support.ts`) still start a fresh session per test, as before, because they share one identity and their uploads draw on the 30-per-10-minutes creation budget.
 
 | Command                          | Projects                  | Selection                        | PostgreSQL families |
 | -------------------------------- | ------------------------- | -------------------------------- | ------------------- |

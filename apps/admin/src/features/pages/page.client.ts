@@ -2,10 +2,10 @@ import { pageLayouts } from "@nextpress/shared/content";
 
 import { slateToString } from "@/features/content/editor/editor";
 import {
-  readLegacyCreateResponse,
-  readLegacyUpdateResponse,
-  type LegacyUpdate,
-} from "@/features/content/editor/legacy-editor";
+  readRecordCreateResponse,
+  readRecordUpdateResponse,
+  type RecordUpdate,
+} from "@/features/content/editor/record-save";
 import { apiFetch } from "@/lib/api";
 
 import type { PageSchema } from "@nextpress/shared/api-contracts";
@@ -41,7 +41,7 @@ export function pageWorkingPatch(values: PageFormValues): WorkingPatch {
 }
 
 function pageContentFields(
-  values: LegacyUpdate<PageFormValues>,
+  values: RecordUpdate<PageFormValues>,
 ): Omit<PageDto, "status"> {
   const tagIds =
     values.tags?.map((tag) => tag.id).filter((id): id is string => !!id) ?? [];
@@ -91,12 +91,12 @@ export async function createPageApi(
     body: JSON.stringify(body),
   });
 
-  return readLegacyCreateResponse(res);
+  return readRecordCreateResponse(res);
 }
 
 export async function updatePageApi(
   id: string,
-  values: LegacyUpdate<PageFormValues>,
+  values: RecordUpdate<PageFormValues>,
   expectedVersion: number,
 ) {
   const body = {
@@ -111,5 +111,5 @@ export async function updatePageApi(
     body: JSON.stringify(body),
   });
 
-  return readLegacyUpdateResponse(res);
+  return readRecordUpdateResponse(res);
 }

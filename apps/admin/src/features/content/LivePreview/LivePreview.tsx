@@ -7,7 +7,7 @@ import { AdminButton } from "@/ui/primitives";
 import { useLivePreviewLifecycle } from "./live-preview-effects";
 import {
   useFrontendAvailability,
-  type LegacySaved,
+  type AcknowledgedSave,
 } from "./live-preview-hooks";
 import {
   useLivePreviewActions,
@@ -40,13 +40,13 @@ export type LivePreviewProps = {
 function savedSnapshotOf({
   privateSnapshot,
   snapshot,
-  legacySaved,
+  acknowledgedSave,
   id,
   savedContent,
 }: {
   privateSnapshot: PreviewSnapshot | undefined;
   snapshot: PreviewSnapshot | undefined;
-  legacySaved: LegacySaved | null;
+  acknowledgedSave: AcknowledgedSave | null;
   id: string | undefined;
   savedContent: LivePreviewProps["savedContent"];
 }) {
@@ -54,8 +54,9 @@ function savedSnapshotOf({
     return privateSnapshot ?? snapshot ?? null;
   }
 
-  return legacySaved?.id === id && legacySaved?.source === savedContent
-    ? (legacySaved?.snapshot ?? null)
+  return acknowledgedSave?.id === id &&
+    acknowledgedSave?.source === savedContent
+    ? (acknowledgedSave?.snapshot ?? null)
     : null;
 }
 
@@ -70,11 +71,12 @@ function useLivePreviewModel({
   homepageDraft = null,
 }: LivePreviewProps) {
   const view = useLivePreviewView(Boolean(snapshot));
-  const [legacySaved, setLegacySaved] = useState<LegacySaved | null>(null);
+  const [acknowledgedSave, setAcknowledgedSave] =
+    useState<AcknowledgedSave | null>(null);
   const saved = savedSnapshotOf({
     privateSnapshot,
     snapshot,
-    legacySaved,
+    acknowledgedSave,
     id,
     savedContent,
   });
@@ -96,7 +98,7 @@ function useLivePreviewModel({
     snapshot,
     privateSnapshot,
     savedContent,
-    setLegacySaved,
+    setAcknowledgedSave,
   });
 
   return {
@@ -105,7 +107,7 @@ function useLivePreviewModel({
     actions,
     saved,
     url,
-    clearLegacySaved: () => setLegacySaved(null),
+    clearAcknowledgedSave: () => setAcknowledgedSave(null),
   };
 }
 
@@ -131,7 +133,7 @@ export default function LivePreview(props: LivePreviewProps) {
         <PreviewToggle
           view={model.view}
           delivery={model.delivery}
-          onClosedSaved={model.clearLegacySaved}
+          onClosedSaved={model.clearAcknowledgedSave}
         />
       }
       renderHeader={props.renderHeader}

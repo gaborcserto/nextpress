@@ -23,15 +23,15 @@ export async function lockSource(
 ) {
   const scope = contentWriteWhere(actor);
 
+  // Every protection the private writer relies on must be installed and enabled.
   const [policy] = await tx.$queryRaw<{ ready: boolean }[]>`
-    SELECT count(*) = 26 AS ready FROM pg_trigger t
+    SELECT count(*) = 15 AS ready FROM pg_trigger t
     JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'public' AND t.tgenabled = 'A' AND NOT t.tgisinternal AND (
       (c.relname IN ('Page','PageRevision','PageOnTaxonomy','PageMedia') AND t.tgname = 'private_source_mutation') OR
       (c.relname = 'Page' AND t.tgname = 'private_source_insert') OR
-      (c.relname IN ('NPWorkingRevision','NPWorkingMedia','NPWorkingTaxonomy','NPWorkingPage') AND t.tgname IN ('private_history_immutable','private_maintenance_guard')) OR
+      (c.relname IN ('NPWorkingRevision','NPWorkingMedia','NPWorkingTaxonomy','NPWorkingPage') AND t.tgname = 'private_history_immutable') OR
       (c.relname = 'Taxonomy' AND t.tgname = 'private_taxonomy_type') OR
-      (c.relname IN ('Page','PageRevision','PageOnTaxonomy','PageMedia','Media','Taxonomy','User') AND t.tgname = 'legacy_backfill_guard') OR
       (c.relname IN ('Page','PageRevision','PageOnTaxonomy','PageMedia') AND t.tgname = 'private_source_no_truncate') OR
       (c.relname = 'NPContentFence' AND t.tgname = 'private_fence_retained'))`;
 
@@ -39,17 +39,7 @@ export async function lockSource(
     throw new WorkingAggregateConflictError("WRITER_FENCE_UNAVAILABLE");
   }
 
-  // Same shared maintenance gate as the legacy statement guards; never take its exclusive side.
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(71520260503::bigint)`;
-  const maintenance = await tx.$queryRaw<{ available: boolean }[]>`
-    SELECT (owner IS NULL AND NOT EXISTS (
-      SELECT 1 FROM "ContentEditorialState" WHERE "enrollmentState" <> 'SHADOW'
-    )) AS available FROM "LegacyBackfillFence" WHERE id = 1 FOR SHARE`;
-
-  if (maintenance.length !== 1 || !maintenance[0]?.available) {
-    throw new WorkingAggregateConflictError("MAINTENANCE_CONFLICT");
-  }
-
+  // The per-page fence serialises writers; a concurrent writer fails fast with a conflict.
   const fences = await tx.$queryRaw<{ version: number }[]>`
     SELECT version FROM "NPContentFence" WHERE "pageId" = ${pageId} FOR UPDATE`;
 

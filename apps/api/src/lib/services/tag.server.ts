@@ -157,7 +157,6 @@ export async function deleteCategoryService(rawId: string): Promise<void> {
       type: "CATEGORY",
       pages: { none: {} },
       Page: { none: {} },
-      back_ContentRevisionTaxonomy_target: { none: {} },
       privateWorkingReferences: { none: {} },
     },
   });

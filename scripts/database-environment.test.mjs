@@ -194,7 +194,7 @@ test("Turbo forwards the database override to the API and uncached Prisma tasks"
       "prisma:generate",
       "prisma:deploy",
       "prisma:migrate",
-      "seed",
+      "seed:demo",
       "--dry=json",
     ],
     {
@@ -218,7 +218,7 @@ test("Turbo forwards the database override to the API and uncached Prisma tasks"
     "@nextpress/db#prisma:generate",
     "@nextpress/db#prisma:deploy",
     "@nextpress/db#prisma:migrate",
-    "@nextpress/db#seed",
+    "@nextpress/db#seed:demo",
   ]) {
     const task = tasks.get(id);
     assert.ok(
@@ -243,7 +243,7 @@ test("Turbo forwards the database override to the API and uncached Prisma tasks"
 
   assert.ok(
     tasks
-      .get("@nextpress/db#seed")
+      .get("@nextpress/db#seed:demo")
       .environmentVariables.specified.env.includes(
         "ALLOW_DEVELOPMENT_CONTENT_SEED",
       ),

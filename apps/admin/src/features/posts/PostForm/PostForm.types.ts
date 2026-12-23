@@ -1,5 +1,5 @@
 import type { PostFormValues } from "@/features/content/editor/contracts";
-import type { LegacySaveOutcome } from "@/features/content/editor/legacy-editor";
+import type { RecordSaveOutcome } from "@/features/content/editor/record-save";
 import type { PrivateEditing } from "@/features/content/private-drafts/usePrivateDraft";
 import type {
   TagCreateFn,
@@ -19,7 +19,7 @@ export type PostFormProps = {
   initial: PostFormValues;
   onSubmitAction: (
     values: PostFormValues,
-  ) => Promise<LegacySaveOutcome> | LegacySaveOutcome;
+  ) => Promise<RecordSaveOutcome> | RecordSaveOutcome;
   submitting?: boolean;
   submitLabel?: string;
 

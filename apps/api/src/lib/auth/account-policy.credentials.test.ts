@@ -34,105 +34,71 @@ vi.mock("next/headers", async () => ({
 registerAuthHarnessHooks();
 
 describe("credential hashing with the installed Better Auth", () => {
-  it.each(["fresh", "legacy"])(
-    "authenticates the %s bootstrap account through Better Auth after repeated bootstrap",
-    async (kind) => {
-      const email = "admin@example.com";
-      const configuredPassword =
-        kind === "legacy" ? "admin123" : "a known local admin passphrase";
-      let originalHash: string | undefined;
-
-      if (kind === "legacy") {
-        originalHash = await bcrypt.hash(configuredPassword, 4);
+  it("authenticates the bootstrap account through Better Auth after repeated bootstrap", async () => {
+    const email = "admin@example.com";
+    const configuredPassword = "a known local admin passphrase";
+    prisma.user.findUnique.mockImplementation(
+      async () => db.User.find((user) => user.email === email) ?? null,
+    );
+    prisma.account.findFirst.mockImplementation(
+      async () =>
+        db.Account.find(
+          (account) =>
+            account.userId === "bootstrap-admin" &&
+            account.provider === "credential",
+        ) ?? null,
+    );
+    prisma.siteSettings.upsert.mockResolvedValue({ id: "default" });
+    prisma.page.findFirst.mockResolvedValue({ id: "homepage" });
+    prisma.role.findUniqueOrThrow.mockResolvedValue({ id: "admin-role" });
+    prisma.user.upsert.mockImplementation(async () => {
+      if (!db.User.length) {
         db.User.push({
           id: "bootstrap-admin",
           name: "Admin",
           email,
           emailVerified: true,
         });
-        db.Account.push({
-          id: "bootstrap-account",
-          userId: "bootstrap-admin",
-          provider: "credential",
-          providerAccountId: email,
-          password: originalHash,
-        });
-        expect(
-          (
-            await call("/sign-in/email", {
-              email,
-              password: configuredPassword,
-            })
-          ).status,
-        ).toBe(401);
       }
 
-      prisma.user.findUnique.mockImplementation(
-        async () => db.User.find((user) => user.email === email) ?? null,
-      );
-      prisma.account.findFirst.mockImplementation(
-        async () =>
-          db.Account.find(
-            (account) =>
-              account.userId === "bootstrap-admin" &&
-              account.provider === "credential",
-          ) ?? null,
-      );
-      prisma.siteSettings.upsert.mockResolvedValue({ id: "default" });
-      prisma.role.findUniqueOrThrow.mockResolvedValue({ id: "admin-role" });
-      prisma.user.upsert.mockImplementation(async () => {
-        if (!db.User.length) {
-          db.User.push({
-            id: "bootstrap-admin",
-            name: "Admin",
-            email,
-            emailVerified: true,
-          });
-        }
+      return { id: "bootstrap-admin", email };
+    });
+    prisma.account.create.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => {
+        db.Account.push({ id: "bootstrap-account", ...data });
+      },
+    );
+    prisma.account.update.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => {
+        Object.assign(db.Account[0], data);
+      },
+    );
+    const environment = {
+      NODE_ENV: "development",
+      ADMIN_EMAIL: email,
+      ADMIN_PASSWORD: configuredPassword,
+    } satisfies NodeJS.ProcessEnv;
+    await bootstrapAdmin(environment);
+    const storedHash = db.Account[0]?.password;
+    await bootstrapAdmin(environment);
+    expect(db.Account[0]).toMatchObject({
+      providerAccountId: "bootstrap-admin",
+      password: storedHash,
+    });
 
-        return { id: "bootstrap-admin", email };
-      });
-      prisma.account.create.mockImplementation(
-        async ({ data }: { data: Record<string, unknown> }) => {
-          db.Account.push({ id: "bootstrap-account", ...data });
-        },
-      );
-      prisma.account.update.mockImplementation(
-        async ({ data }: { data: Record<string, unknown> }) => {
-          Object.assign(db.Account[0], data);
-        },
-      );
-      const environment = {
-        NODE_ENV: "development",
-        ADMIN_EMAIL: email,
-        ADMIN_PASSWORD: configuredPassword,
-      } satisfies NodeJS.ProcessEnv;
-      await bootstrapAdmin(environment);
-      const storedHash = db.Account[0]?.password;
-      await bootstrapAdmin(environment);
-      expect(db.Account[0]).toMatchObject({
-        providerAccountId: "bootstrap-admin",
-        password: storedHash,
-      });
-
-      if (originalHash) {
-        expect(storedHash).toBe(originalHash);
-      }
-
-      expect(
-        (await call("/sign-in/email", { email, password: configuredPassword }))
-          .status,
-      ).toBe(200);
-      expect(
-        (
-          await call("/sign-in/email", {
-            email,
-            password: "incorrect password",
-          })
-        ).status,
-      ).toBe(401);
-    },
-  );
+    expect(
+      (await call("/sign-in/email", { email, password: configuredPassword }))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await call("/sign-in/email", {
+          email,
+          password: "incorrect password",
+        })
+      ).status,
+    ).toBe(401);
+  });
 
   it("keeps bounded legacy bcrypt credentials usable without accepting truncated suffixes", async () => {
     const hash = await bcrypt.hash("legacy password", 4);
