@@ -4,9 +4,9 @@ name: E2E extended
 
 on:
   schedule:
-    # Nightly functional regression, including the smoke, critical, responsive and visual groups.
+    # Nightly functional regression: every Chromium spec, including the responsive and @visual tests.
     - cron: "0 2 * * *"
-    # Weekly full regression, every project (Chromium, Firefox, WebKit).
+    # Weekly full regression: every spec in Chromium, Firefox and WebKit, plus the content and security database suites.
     - cron: "17 2 * * 1"
   workflow_dispatch:
     inputs:
@@ -58,18 +58,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install PDF tooling used by upload fixtures
-        run: sudo apt-get update && sudo apt-get install --yes qpdf
-
       # Generation only needs a syntactically valid URL; the runner supplies its own disposable database.
       - name: Prepare generated Prisma client
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:1/cms?schema=public
         run: npm run prisma:generate
 
-      # Every group may use any project (full, cross-browser), so install all three engines with their system libraries.
-      - name: Install Playwright browsers with system dependencies
-        run: npx playwright install --with-deps chromium firefox webkit
+      # Only the full and cross-browser groups select Firefox and WebKit; every other group runs Chromium.
+      - name: Install Playwright browsers and PDF tooling
+        uses: ./.github/actions/install-e2e-dependencies
+        with:
+          browsers: ${{ (env.E2E_GROUP == 'full' || env.E2E_GROUP == 'cross-browser') && 'chromium firefox webkit' || 'chromium' }}
+          apt-packages: qpdf
 
       - name: Run selected E2E group
         run: npm run "test:e2e:$E2E_GROUP"
