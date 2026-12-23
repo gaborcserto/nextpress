@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import sharp from "sharp";
 
+import { expectSegmentedControlReady } from "./admin-design-support";
 import {
   bounds,
   expectCenteredIcon,
@@ -48,6 +49,8 @@ async function openMediaToolbar(page: Page): Promise<MediaToolbar> {
   const list = view.getByRole("button", { name: "List" });
   const grid = view.getByRole("button", { name: "Grid" });
 
+  // Server markup ignores clicks until React attaches the segment handlers, so wait for hydration first.
+  await expectSegmentedControlReady(view);
   await list.click();
   await expect(list).toHaveAttribute("aria-pressed", "true");
 
@@ -228,6 +231,45 @@ test("keeps Media Library toolbar groups aligned at available panel widths", asy
     expectDarkHungarianTouchToolbar(page, browser));
   await test.step("Shared filter searches stay compact and fill their mobile row", () =>
     expectSharedFilterSearches(page));
+});
+
+test("applies a Media Library view choice only after the toolbar hydrates", async ({
+  page,
+}) => {
+  await signIn(page);
+
+  let releaseScripts: () => void = () => undefined;
+  const scriptsReleased = new Promise<void>((resolve) => {
+    releaseScripts = resolve;
+  });
+  await page.route("**/_next/static/**", async (route) => {
+    if (route.request().resourceType() !== "script") {
+      await route.continue();
+
+      return;
+    }
+
+    await scriptsReleased;
+    await route.continue();
+  });
+
+  try {
+    await page.goto("/admin/media", { waitUntil: "domcontentloaded" });
+    const view = page
+      .locator("form.admin-filter-toolbar")
+      .getByRole("group", { name: "View" });
+    const list = view.getByRole("button", { name: "List" });
+
+    await expect(list).toBeVisible();
+    await expect(view).not.toHaveAttribute("data-indicator-ready", "true");
+
+    releaseScripts();
+    await expectSegmentedControlReady(view);
+    await list.click();
+    await expect(list).toHaveAttribute("aria-pressed", "true");
+  } finally {
+    releaseScripts();
+  }
 });
 
 test("recovers a failed library request and searches, sorts, filters, and paginates live results", async ({

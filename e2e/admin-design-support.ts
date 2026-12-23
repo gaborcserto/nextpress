@@ -18,6 +18,15 @@ export async function expectThemeControlReady(page: Page) {
   await expect(page.getByRole("button", { name: /^Theme:/ })).toBeEnabled();
 }
 
+/**
+ * A segmented control sets its indicator attribute in a layout effect, which runs in the hydration
+ * commit that attaches its segment handlers. Until then a click lands on server markup and is dropped,
+ * so the attribute is the point at which a click on the control can change its state.
+ */
+export async function expectSegmentedControlReady(control: Locator) {
+  await expect(control).toHaveAttribute("data-indicator-ready", "true");
+}
+
 export async function signIn(page: Page) {
   await expectThemeControlReady(page);
   await page.getByLabel("Email", { exact: true }).fill(currentAdminEmail());
