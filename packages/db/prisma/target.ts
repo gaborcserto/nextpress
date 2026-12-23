@@ -10,7 +10,7 @@ const migration = process.argv.includes("--migration");
 if (migration) {
   loadMigrationEnvironment();
 } else {
-  loadApiEnvironment(compose ? true : undefined);
+  loadApiEnvironment();
 }
 
 const { target } = resolveDatabase(process.env);

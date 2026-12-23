@@ -1,7 +1,11 @@
+import { loadApiEnvironment } from "@nextpress/db/api-environment";
 import path from "node:path";
 
 import type { NextConfig } from "next";
 const monorepoRoot = path.resolve(__dirname, "../..");
+
+// The API owns the database and authentication configuration, so it loads the whole local file.
+loadApiEnvironment();
 const nextConfig: NextConfig = {
   distDir: process.env.NEXTPRESS_E2E === "1" ? ".next-e2e" : ".next",
   agentRules: false,

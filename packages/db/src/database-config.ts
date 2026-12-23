@@ -3,7 +3,7 @@ export function resolveDatabase(environment: NodeJS.ProcessEnv) {
 
   if (!value) {
     throw new Error(
-      "DATABASE_URL is not set. Set it in apps/api/.env or supply it in the process environment.",
+      "DATABASE_URL is not set. Set it in the root .env or supply it in the process environment.",
     );
   }
 

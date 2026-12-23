@@ -29,13 +29,7 @@ vi.mock("./development-seed-policy", () => ({
 vi.mock("./api-environment", () => ({
   loadApiEnvironment() {
     vi.stubEnv("DATABASE_URL", "postgresql://fixture:fixture@localhost/cms");
-  },
-}));
-vi.mock("dotenv", () => ({
-  config({ processEnv }: { processEnv: NodeJS.ProcessEnv }) {
-    processEnv.DATABASE_URL =
-      "postgresql://fixture:fixture@localhost:55434/nextpress_dev_editorial";
-    processEnv.ALLOW_DEVELOPMENT_CONTENT_SEED = "true";
+    vi.stubEnv("ALLOW_DEVELOPMENT_CONTENT_SEED", "true");
   },
 }));
 

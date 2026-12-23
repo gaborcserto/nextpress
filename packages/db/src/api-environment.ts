@@ -1,27 +1,16 @@
-import { loadEnvConfig } from "@next/env";
+import { loadRootEnvironment } from "@nextpress/shared/root-environment";
 import { config } from "dotenv";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { resolveDatabase } from "./database-config";
 
-export function loadApiEnvironment(
-  development = process.env.NODE_ENV !== "production",
-) {
-  let failed = false;
+// The single local configuration file lives at the repository root. Shell and platform
+// variables still take precedence, as they do for every other process.
+const repositoryRoot = resolve(__dirname, "../../..");
 
-  loadEnvConfig(resolve(__dirname, "../../../apps/api"), development, {
-    info() {},
-    error() {
-      failed = true;
-    },
-  });
-
-  if (failed) {
-    throw new Error(
-      "Could not load the API environment. Check the syntax and permissions of apps/api/.env files.",
-    );
-  }
+export function loadApiEnvironment() {
+  loadRootEnvironment({ root: repositoryRoot });
 }
 
 export function loadMigrationEnvironment() {
@@ -34,6 +23,7 @@ export function loadMigrationEnvironment() {
     configuredTarget.port === "55434" &&
     configuredTarget.database === "nextpress_dev_editorial";
 
+  // The migration credential stays in its own file so the runtime environment never receives it.
   if (
     !explicitDatabaseUrl &&
     process.env.NODE_ENV !== "production" &&

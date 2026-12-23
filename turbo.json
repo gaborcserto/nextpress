@@ -21,23 +21,9 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "dist/**"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        ".env",
-        ".env.local",
-        ".env.production",
-        ".env.production.local"
-      ],
       "env": ["API_INTERNAL_ORIGIN"]
     },
     "lint": {
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/apps/admin/.env",
-        "$TURBO_ROOT$/apps/web/.env",
-        "$TURBO_ROOT$/packages/db/.env",
-        "$TURBO_ROOT$/apps/api/.env"
-      ],
       "env": [
         "NEXTPRESS_SECURITY_TEST_DATABASE_URL",
         "BETTER_AUTH_URL",
@@ -111,6 +97,7 @@
     }
   },
   "globalDependencies": [
+    ".env",
     "packages/eslint-config/**",
     "!packages/eslint-config/.turbo/**",
     "eslint.config.mjs",

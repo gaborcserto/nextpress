@@ -52,7 +52,6 @@ public/cache/
 # ───────────────────────────────
 .env*
 !.env.example
-!.env.migrator.example
 
 # ───────────────────────────────
 # IntelliJ / VSCode / IDE

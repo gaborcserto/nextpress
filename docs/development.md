@@ -5,7 +5,7 @@
 Use Node.js 24.x, npm 12.2.2 and Docker Compose for the standard local PostgreSQL setup.
 
 1. Run `npm ci`.
-2. Copy the relevant root and application `.env.example` files. Keep secrets in ignored local `.env` files. Set a strong `BETTER_AUTH_SECRET` and the local API `DATABASE_URL` in `apps/api/.env`.
+2. Copy the root `.env.example` to `.env` and fill in its values, as described in [Environment files](#environment-files). Set a strong `BETTER_AUTH_SECRET`, `ADMIN_EMAIL`, an `ADMIN_PASSWORD` of at least 15 characters and the local `DATABASE_URL`.
 3. For a fresh isolated local database, set a new `POSTGRES_VOLUME_NAME` in root `.env`, create that Docker volume, then run `npm run db:up`. Preserve the existing volume when returning to an installation.
 4. Check the selected target with `npm run db:target` before database writes.
 5. Run `npm run prisma:generate` and apply the committed migrations with `npm run prisma:deploy`. The history is a single V1 initial migration; a database created by earlier development migrations must be recreated (see [Existing databases and migration recovery](#existing-databases-and-migration-recovery)).
@@ -14,9 +14,38 @@ Use Node.js 24.x, npm 12.2.2 and Docker Compose for the standard local PostgreSQ
 
 Admin is at port 49101, Web at 49100 and API at 49102. Use `npm run dev:admin`, `npm run dev:web` or `npm run dev:api` for focused startup.
 
+## Environment files
+
+Local configuration lives in one ignored file, the root `.env`, created from the root `.env.example`. Values in the file are used only when the process has no value of its own, so shell variables, CI variables and test stubs always win.
+
+| File                        | Read by                             | Contents                                                         |
+| --------------------------- | ----------------------------------- | ---------------------------------------------------------------- |
+| `.env` (root)               | API, Prisma CLI, seed and bootstrap | Every local variable. Admin and Web receive only their own keys. |
+| `packages/db/.env.migrator` | Migration commands only             | `MIGRATION_DATABASE_URL`, the privileged migration credential.   |
+
+The separate migration file keeps the migration role out of every runtime process. It is loaded only when the migration target is selected, so the API, Admin and Web never receive it. Create it from the example line in the root `.env.example`, keep it private, and never commit it.
+
+Variables by responsibility:
+
+- **Database:** `DATABASE_URL` (runtime, read by the API and Prisma CLI), `ALLOW_DEVELOPMENT_CONTENT_SEED` (optional demo seed).
+- **Origins:** `BETTER_AUTH_URL` (browser-facing Admin origin), `SITE_URL` (Web canonical origin), `PREVIEW_ADMIN_ORIGIN` (Admin origin allowed to frame Web Live Preview), `NEXT_PUBLIC_PREVIEW_ORIGIN` (Web origin embedded by Admin, set at build time), `API_INTERNAL_ORIGIN` (server-only API origin for Admin and Web). `NEXT_PUBLIC_BETTER_AUTH_URL` and `NEXT_PUBLIC_ADMIN_URL` are compatibility aliases that also add trusted origins; fresh installations can leave them empty.
+- **Secrets:** `BETTER_AUTH_SECRET` (at least 32 characters, unique per installation), `NEXTPRESS_REQUEST_CORRELATION_SECRET` (optional; identical in API, Admin and Web).
+- **Administrator bootstrap:** `ADMIN_EMAIL` and `ADMIN_PASSWORD` (a new password must have at least 15 characters; an existing password is never replaced), `NEXT_PUBLIC_SITE_URL` (optional initial site URL), `ALLOW_PRODUCTION_ADMIN_SEED` (keep empty locally).
+- **Storage and uploads:** `MEDIA_STORAGE_ROOT` (private directory outside `public/`), `DOCUMENT_UPLOAD_MAX_BYTES` (optional cap).
+- **OAuth:** the `*_CLIENT_ID` and `*_CLIENT_SECRET` pairs. The API reads them, and a provider is enabled in Admin settings.
+- **Docker Compose:** `POSTGRES_VOLUME_NAME`, read by `docker-compose.yml` from the root file.
+
+Admin receives only `API_INTERNAL_ORIGIN`, `NEXT_PUBLIC_PREVIEW_ORIGIN` and `NEXTPRESS_REQUEST_CORRELATION_SECRET`. Web receives `SITE_URL`, `API_INTERNAL_ORIGIN`, `PREVIEW_ADMIN_ORIGIN` and `NEXTPRESS_REQUEST_CORRELATION_SECRET`. Database and authentication secrets therefore never enter their processes. Changing the root `.env` invalidates Turborepo task caches through `globalDependencies`.
+
+Production deployments do not use the root file. Each deployment (API, Admin and Web) sets its own variables in its platform, and `scripts/package-app.mjs` excludes `.env*` files from every standalone artifact. Next.js loads a local `.env` only when one is present, so a deployed process uses platform variables alone.
+
 ## Database workflow
 
-The API runtime uses `apps/api/.env` and the restricted `nextpress_dev_api` role. Local editorial migrations use the ignored `packages/db/.env.migrator` file and the dedicated `nextpress_dev_migrator` role. Start from [`packages/db/.env.migrator.example`](../packages/db/.env.migrator.example), set its migration URL to the intended database, and keep the credential private. Do not grant the runtime role schema ownership or access to `_prisma_migrations`.
+The API runtime reads `DATABASE_URL` from the root `.env` and uses the restricted `nextpress_dev_api` role. Local migrations use the ignored `packages/db/.env.migrator` file and the dedicated `nextpress_dev_migrator` role. Keep that credential private. Do not grant the runtime role schema ownership or access to `_prisma_migrations`.
+
+### Runtime and installation permissions
+
+The v1 migration seeds the default navigation (the header holds only the Homepage, the footer starts empty) and grants the runtime role only the media privileges listed below. Administrator bootstrap creates the roles, site settings, OAuth provider records, the administrator and the Homepage; it runs as the migration identity, because the runtime role must not gain write access to installation-only records. Sign-in and the core Admin screens need the runtime role to hold read and write privileges on the core tables (users, accounts, sessions, pages, roles and site settings). The migrations do not grant those, so they must be provisioned through the deployment's restricted provisioning workflow, not by widening the runtime role for installation.
 
 Before local migration work, verify both targets:
 
@@ -28,7 +57,7 @@ npm --workspace @nextpress/db run prisma:deploy
 npm run db:migration-ready
 ```
 
-Production and CI use their injected database URL. Never deploy migrations as the local provisioner. After changing `packages/db/prisma/schema.prisma`, run `npm run prisma:generate`; generation does not apply migrations. Do not run migration or bootstrap commands against data that must be preserved without an approved recovery plan.
+To run administrator bootstrap as the installation identity, pass the migration URL as an explicit process `DATABASE_URL` for that single command, after verifying the target with `npm run db:migration-target`. A process override takes precedence over `.env`, so the value never needs to be written to the runtime file. Production and CI use their injected database URL. Never deploy migrations as the local provisioner. After changing `packages/db/prisma/schema.prisma`, run `npm run prisma:generate`; generation does not apply migrations. Do not run migration or bootstrap commands against data that must be preserved without an approved recovery plan.
 
 The media migrations are incremental and apply through the normal `npm run prisma:deploy` workflow. They add folder metadata, a nullable media association and an optional editorial title; existing media rows remain at root with no title. Verify runtime and migrator targets before applying them to an existing database.
 
@@ -40,7 +69,7 @@ If Prisma reports denied access to `_prisma_migrations`, verify the runtime and 
 
 Databases created by the earlier pre-release migrations (before the V1 initial migration) cannot take the consolidated history in place: their `_prisma_migrations` records name migrations that no longer exist, and they still contain the removed shadow tables. Recreate such a development database (a new volume or a dropped database) and run the steps above, or keep the old checkout for that database. Do not drop or reset a database that holds data you need without a verified backup.
 
-Keep the existing `.env` files and PostgreSQL volume when returning to an installation. Before database writes, inspect the runtime target with `npm run db:target`; before migrations, inspect both the runtime and migration targets with `npm run db:target` and `npm run db:migration-target`. Do not run setup or migration commands against data that must be preserved until you have a verified recovery plan.
+Keep the existing root `.env`, `packages/db/.env.migrator` and PostgreSQL volume when returning to an installation. Before database writes, inspect the runtime target with `npm run db:target`; before migrations, inspect both the runtime and migration targets with `npm run db:target` and `npm run db:migration-target`. Do not run setup or migration commands against data that must be preserved until you have a verified recovery plan.
 
 If migration reports an unexpected state or permission error, stop and inspect the target and migration status with `npm run db:migration-ready`. Confirm the intended migrator role and credentials, then follow the guarded recovery procedure in [AGENTS.md](../AGENTS.md). Do not reset the database, edit migration history, deploy as the local provisioner, or grant the runtime role access to `_prisma_migrations` to clear an error.
 
@@ -50,7 +79,7 @@ The root `.env` selects the Compose database volume through `POSTGRES_VOLUME_NAM
 
 ### Optional sample content
 
-Copy `packages/db/.env.example` to `packages/db/.env`, set `ALLOW_DEVELOPMENT_CONTENT_SEED=true`, verify the target with `npm run db:target`, and run `npm run db:seed:demo`. The seed command refuses production and targets that are not explicitly permitted. Sample content is optional; a fresh installation can instead create and publish content through Admin.
+In the root `.env`, set `ALLOW_DEVELOPMENT_CONTENT_SEED=true`, verify the target with `npm run db:target`, and run `npm run db:seed:demo`. The seed refuses targets that are not permitted for development, so remove the flag when you are finished. The seed command refuses production and targets that are not explicitly permitted. Sample content is optional; a fresh installation can instead create and publish content through Admin.
 
 ## Checks
 
