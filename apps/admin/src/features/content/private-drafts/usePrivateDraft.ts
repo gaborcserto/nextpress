@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { PrivateDraftController } from "./private-draft-controller";
+import { homepagePublicationMessage } from "../editor/homepage-notice";
 
-import type { LivePreviewSnapshot } from "@nextpress/shared/revisions";
+import type {
+  HomepagePublicationNotice,
+  LivePreviewSnapshot,
+} from "@nextpress/shared/revisions";
 import type {
   WorkingAggregateEnvelope,
   WorkingPatch,
@@ -16,6 +20,7 @@ export type PrivateEditing = {
   reloadAction: (
     canApply: () => boolean,
     acceptedVersion?: number,
+    homepagePublication?: HomepagePublicationNotice | null,
   ) => Promise<void>;
   offerRecovery: boolean;
 };
@@ -51,6 +56,7 @@ export function usePrivateDraft<T extends FormValues>(
 
   return {
     ...saveState,
+    homepageNotice: homepagePublicationMessage(saveState.homepagePublication),
     contentKey,
     recovering,
     recover: () => setRecovering(false),
@@ -140,9 +146,12 @@ function reloadingCommands<T>(
   controller: PrivateDraftController<T>,
   editing: PrivateEditing,
 ) {
-  const reload = (acceptedVersion?: number) =>
+  const reload = (
+    acceptedVersion?: number,
+    homepagePublication?: HomepagePublicationNotice | null,
+  ) =>
     controller.reload((canApply) =>
-      editing.reloadAction(canApply, acceptedVersion),
+      editing.reloadAction(canApply, acceptedVersion, homepagePublication),
     );
 
   return {
@@ -228,7 +237,10 @@ function savedPreviewOf(
 /** Reloads the editor after an accepted command; a refused command throws so the caller can report it. */
 async function reloadAfterAcknowledgement<T>(
   controller: PrivateDraftController<T>,
-  reload: (acceptedVersion?: number) => Promise<void>,
+  reload: (
+    acceptedVersion?: number,
+    homepagePublication?: HomepagePublicationNotice | null,
+  ) => Promise<void>,
   save: Promise<boolean>,
   refusalMessage: string,
 ) {
@@ -237,7 +249,10 @@ async function reloadAfterAcknowledgement<T>(
   }
 
   if (!controller.hasLocalChanges()) {
-    await reload(controller.snapshot().version);
+    await reload(
+      controller.snapshot().version,
+      controller.lastPublicationNotice(),
+    );
   }
 }
 

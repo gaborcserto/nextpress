@@ -21,6 +21,12 @@ const workingAggregateSuites = [
   "working-aggregate-persistence.scheduling",
   "working-aggregate-persistence.writers",
 ].map((name) => `src/lib/testing/${name}.integration.test.ts`);
+// The Homepage suites create the singleton Homepage when the cluster has none. Suites that expect an
+// empty Homepage slot therefore run first, and these run as a separate batch afterwards.
+const homepageSuites = [
+  "src/lib/testing/working-aggregate-persistence.homepage.integration.test.ts",
+  "src/lib/services/homepage-protection.integration.test.ts",
+];
 const privateDraftSuite =
   "src/lib/testing/private-draft-http.integration.test.ts";
 const securitySuites = [
@@ -165,6 +171,7 @@ async function runSelectedContentSuites(context: SuiteContext) {
   const focusedSuites = {
     "--working-aggregate-only": workingAggregateSuites,
     "--private-draft-http-only": [privateDraftSuite],
+    "--homepage-protection-only": homepageSuites,
     "--private-draft-preview-only": [
       privateDraftSuite,
       "--testNamePattern=authorized thumbnail",
@@ -188,6 +195,8 @@ async function runSelectedContentSuites(context: SuiteContext) {
       privateDraftSuite,
       "src/lib/services/media-variant-reconciliation.integration.test.ts",
     ]);
+    await context.interruption.checkpoint();
+    runContentTests(homepageSuites);
   }
 }
 

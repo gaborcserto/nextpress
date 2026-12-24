@@ -1,15 +1,16 @@
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { AdminTimestamp } from "@/lib/settings/admin-date-time";
 import { ConfirmDialog } from "@/ui/primitives/ConfirmDialog";
+import { Section } from "@/ui/primitives/Section";
 
 import { usePrivateDraftActions } from "./private-draft-actions";
 import { recoveryConfirmation } from "./private-draft-confirmations";
 import {
   HistoryDisclosure,
   PublicationActions,
-  PublicationSummary,
+  PublicationFacts,
   ScheduleDisclosure,
 } from "./PrivateDraftSections";
+import styles from "./PrivateDraftStatus.module.css";
 
 import type { PrivateDraftActions } from "./private-draft-actions";
 import type { PrivateDraftControls } from "./usePrivateDraft";
@@ -23,46 +24,57 @@ export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
   const publicationDisabled = isPublicationLocked(draft, actions.busy);
 
   return (
-    <section
-      className="admin-private-draft"
-      id="private-publication"
-      aria-label={translate("drafts.title")}
-    >
-      <h2 className="font-semibold">{translate("drafts.title")}</h2>
-      <PublicationSummary draft={draft} />
-      <PublicationActions
-        draft={draft}
-        disabled={publicationDisabled}
-        onConfirm={actions.setConfirmation}
-      />
-      <ScheduleDisclosure
-        draft={draft}
-        schedule={actions.schedule}
-        disabled={publicationDisabled}
-        onConfirm={actions.setConfirmation}
-        onRequestSchedule={actions.requestSchedule}
-      />
-      {draft.savedAt && (
-        <p>
-          {translate("drafts.acknowledgedAt")}{" "}
-          <AdminTimestamp value={draft.savedAt} />
-        </p>
-      )}
-      {draft.pending && draft.phase === "error" && (
-        <p>{translate("drafts.retryHint")}</p>
-      )}
-      <HistoryDisclosure
-        draft={draft}
-        busy={actions.busy}
-        restoreVersion={actions.restoreVersion}
-        onRestoreVersionChange={actions.setRestoreVersion}
-        legacyRevisionId={actions.legacyRevisionId}
-        onLegacyRevisionChange={actions.setLegacyRevisionId}
-        onConfirm={actions.setConfirmation}
-      />
+    <div id="private-publication">
+      <Section title={translate("drafts.title")} className={styles.panel}>
+        <div className={styles.body}>
+          <PublicationFacts draft={draft} />
+          <PublicationMessage draft={draft} />
+          <PublicationActions
+            draft={draft}
+            disabled={publicationDisabled}
+            onConfirm={actions.setConfirmation}
+          />
+          <div className={styles.disclosures}>
+            <ScheduleDisclosure
+              draft={draft}
+              schedule={actions.schedule}
+              disabled={publicationDisabled}
+              onConfirm={actions.setConfirmation}
+              onRequestSchedule={actions.requestSchedule}
+            />
+            <HistoryDisclosure
+              draft={draft}
+              busy={actions.busy}
+              restoreVersion={actions.restoreVersion}
+              onRestoreVersionChange={actions.setRestoreVersion}
+              legacyRevisionId={actions.legacyRevisionId}
+              onLegacyRevisionChange={actions.setLegacyRevisionId}
+              onConfirm={actions.setConfirmation}
+            />
+          </div>
+        </div>
+      </Section>
       <PrivateDraftConfirmation actions={actions} />
-    </section>
+    </div>
   );
+}
+
+/**
+ * Contextual guidance only: a failed save needs a retry before anything else, and unsaved or
+ * pending edits explain why publication is unavailable. Otherwise the panel shows no prose.
+ */
+function PublicationMessage({ draft }: { draft: PrivateDraftControls }) {
+  const translate = useTranslations();
+
+  if (draft.pending && draft.phase === "error") {
+    return <p className={styles.message}>{translate("drafts.retryHint")}</p>;
+  }
+
+  if (isEditingLocked(draft)) {
+    return <p className={styles.message}>{translate("drafts.publishHint")}</p>;
+  }
+
+  return null;
 }
 
 /** Confirmation dialog for the action currently requested from the status panel. */
@@ -89,12 +101,16 @@ function PrivateDraftConfirmation({
   );
 }
 
-function isPublicationLocked(draft: PrivateDraftControls, busy: boolean) {
+// Unsaved, pending or not-yet-saved private content: publication waits for a saved draft.
+function isEditingLocked(draft: PrivateDraftControls) {
   return (
-    busy ||
     draft.pending ||
     draft.dirty ||
     draft.phase !== "saved" ||
     draft.version === 0
   );
+}
+
+function isPublicationLocked(draft: PrivateDraftControls, busy: boolean) {
+  return busy || isEditingLocked(draft);
 }

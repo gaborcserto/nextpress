@@ -12,15 +12,11 @@ import {
   type ValidationIssue,
 } from "@/lib/validation";
 
-/** The homepage and the Posts listing page are structural; their identity cannot be copied or moved to draft. */
-export function isProtectedSystemPage(
-  layout: string | null | undefined,
-  slug: string,
-) {
-  return (
-    layout === pageLayouts.home ||
-    (layout === pageLayouts.posts && slug === "posts")
-  );
+import { workingPersistenceFailure } from "./working-persistence-errors";
+
+/** The Homepage is structural: its identity cannot be copied, deleted or moved to draft. */
+export function isProtectedSystemPage(layout: string | null | undefined) {
+  return layout === pageLayouts.home;
 }
 
 export class PageValidationError extends Error {
@@ -85,6 +81,13 @@ export async function runWithContentConflictHandling<T>(
 
     if (isSlugConflictError(err)) {
       throw new PageConflictError();
+    }
+
+    // A concurrent Homepage creation or type change is caught by the partial unique index.
+    if (workingPersistenceFailure(err) === "HOMEPAGE_CONFLICT") {
+      throw new PageConflictError(
+        "A Homepage page already exists. Edit the existing Homepage instead.",
+      );
     }
 
     throw err;

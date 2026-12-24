@@ -31,15 +31,27 @@ export const FEATURED_LAYOUTS = ["lead", "balanced", "briefs"] as const;
 export type FeaturedLayout = (typeof FEATURED_LAYOUTS)[number];
 
 /**
- * Which public templates render each homepage section. Sections a template does not support are
- * never sent to that template, and their configuration is kept for when they are supported again.
+ * The optional sections, in the order an editor can arrange them. Each appears exactly once in
+ * `order`. The base content (latest stories or a selected page) is not an entry in this list.
+ */
+export const HOMEPAGE_SECTION_KEYS = [
+  "carousel",
+  "featured",
+  "categories",
+  "ticker",
+] as const;
+export type HomepageSectionKey = (typeof HOMEPAGE_SECTION_KEYS)[number];
+
+/**
+ * Which public templates render each homepage section or control. Sections a template does not
+ * support are never sent to that template, and their configuration is kept for when they are
+ * supported again.
  */
 export const HOMEPAGE_SECTION_SUPPORT = {
   carousel: ["minimal", "magazine"],
   featured: ["minimal", "magazine"],
   // Minimal V40 shows one featured story and ignores the layout choice.
   featuredLayout: ["magazine"],
-  latest: ["minimal", "magazine"],
   categories: ["magazine"],
   ticker: ["magazine"],
 } as const;
@@ -59,46 +71,76 @@ export function homepageSectionSupported(
   return supported.includes(template);
 }
 
+export const DEFAULT_HOMEPAGE_BASE_LATEST = {
+  limit: HOMEPAGE_LIMITS.latestStories.default,
+  excludeDisplayed: true,
+} as const;
+
 /**
- * Compositions saved before mixed content stored carousel picks as `postIds`. They are read as
- * `contentIds` in the same order, so saved Home pages, revisions and drafts keep their selection.
+ * The base content under the optional sections. `latest` lists published stories; `page` shows the
+ * body of one published standard page. A page is required in page mode and never set otherwise.
  */
-function upgradeCarouselPicks(value: unknown): unknown {
-  if (typeof value !== "object" || value === null || !("postIds" in value)) {
-    return value;
-  }
-
-  const { postIds, ...rest } = value as Record<string, unknown>;
-
-  return { ...rest, contentIds: rest.contentIds ?? postIds };
-}
-
-export const HomepageSettingsSchema = z.strictObject({
-  carousel: z
-    .preprocess(
-      upgradeCarouselPicks,
-      z.strictObject({
-        // Section switch. Per-template visibility below is kept separately so each template keeps its own choice.
-        enabled: z.boolean().default(true),
-        visibleOn: z
-          .strictObject({
-            minimal: z.boolean().default(false),
-            magazine: z.boolean().default(true),
-          })
-          .default({ minimal: false, magazine: true }),
-        mode: SelectionModeSchema.default("automatic"),
-        slides: z
+export const HomepageBaseSchema = z
+  .strictObject({
+    mode: z.enum(["latest", "page"]).default("latest"),
+    pageId: z.string().min(1).max(64).nullable().default(null),
+    latest: z
+      .strictObject({
+        limit: z
           .number()
           .int()
-          .min(HOMEPAGE_LIMITS.carouselSlides.min)
-          .max(HOMEPAGE_LIMITS.carouselSlides.max)
-          .default(HOMEPAGE_LIMITS.carouselSlides.default),
-        // Published posts and standard or gallery pages, in carousel order. Manual mode only.
-        contentIds: uniqueIds(HOMEPAGE_LIMITS.carouselPicks).default([]),
-      }),
-    )
+          .min(HOMEPAGE_LIMITS.latestStories.min)
+          .max(HOMEPAGE_LIMITS.latestStories.max)
+          .default(HOMEPAGE_LIMITS.latestStories.default),
+        // Stories already shown in an enabled section are skipped when possible.
+        excludeDisplayed: z.boolean().default(true),
+      })
+      .default({ ...DEFAULT_HOMEPAGE_BASE_LATEST }),
+  })
+  .refine((base) => (base.mode === "page") === (base.pageId !== null), {
+    message: "A selected page is required in page mode, and only in page mode",
+    path: ["pageId"],
+  });
+
+export const DEFAULT_HOMEPAGE_BASE = {
+  mode: "latest",
+  pageId: null,
+  latest: { ...DEFAULT_HOMEPAGE_BASE_LATEST },
+} as const;
+
+const SectionOrderSchema = z
+  .array(z.enum(HOMEPAGE_SECTION_KEYS))
+  .length(HOMEPAGE_SECTION_KEYS.length)
+  .refine((keys) => new Set(keys).size === keys.length, {
+    message: "Each section appears once in the order",
+  });
+
+export const HomepageSettingsSchema = z.strictObject({
+  base: HomepageBaseSchema.default(DEFAULT_HOMEPAGE_BASE),
+  // Display order of the enabled optional sections. Sections render above the base content.
+  order: SectionOrderSchema.default([...HOMEPAGE_SECTION_KEYS]),
+  carousel: z
+    .strictObject({
+      // Section switch. Per-template visibility below is kept separately so each template keeps its own choice.
+      enabled: z.boolean().default(false),
+      visibleOn: z
+        .strictObject({
+          minimal: z.boolean().default(false),
+          magazine: z.boolean().default(true),
+        })
+        .default({ minimal: false, magazine: true }),
+      mode: SelectionModeSchema.default("automatic"),
+      slides: z
+        .number()
+        .int()
+        .min(HOMEPAGE_LIMITS.carouselSlides.min)
+        .max(HOMEPAGE_LIMITS.carouselSlides.max)
+        .default(HOMEPAGE_LIMITS.carouselSlides.default),
+      // Published posts and standard or gallery pages, in carousel order. Manual mode only.
+      contentIds: uniqueIds(HOMEPAGE_LIMITS.carouselPicks).default([]),
+    })
     .default({
-      enabled: true,
+      enabled: false,
       visibleOn: { minimal: false, magazine: true },
       mode: "automatic",
       slides: HOMEPAGE_LIMITS.carouselSlides.default,
@@ -106,28 +148,16 @@ export const HomepageSettingsSchema = z.strictObject({
     }),
   featured: z
     .strictObject({
-      enabled: z.boolean().default(true),
+      enabled: z.boolean().default(false),
       mode: SelectionModeSchema.default("automatic"),
       postIds: uniqueIds(HOMEPAGE_LIMITS.featuredPicks).default([]),
       layout: z.enum(FEATURED_LAYOUTS).default("lead"),
     })
-    .default({ enabled: true, mode: "automatic", postIds: [], layout: "lead" }),
-  latest: z
-    .strictObject({
-      enabled: z.boolean().default(true),
-      limit: z
-        .number()
-        .int()
-        .min(HOMEPAGE_LIMITS.latestStories.min)
-        .max(HOMEPAGE_LIMITS.latestStories.max)
-        .default(HOMEPAGE_LIMITS.latestStories.default),
-      // Stories already shown in the carousel or featured area are skipped when possible.
-      excludeDisplayed: z.boolean().default(true),
-    })
     .default({
-      enabled: true,
-      limit: HOMEPAGE_LIMITS.latestStories.default,
-      excludeDisplayed: true,
+      enabled: false,
+      mode: "automatic",
+      postIds: [],
+      layout: "lead",
     }),
   categories: z
     .strictObject({
@@ -195,8 +225,8 @@ export const DEFAULT_ANNOUNCEMENT_SETTINGS: AnnouncementSettings = {
 };
 
 /**
- * Stored JSON is untrusted at read time. Invalid or partial data falls back to defaults
- * instead of breaking the public site.
+ * Stored JSON is untrusted at read time. Invalid or partial data, including composition saved in
+ * the earlier shape, falls back to defaults instead of breaking the public site.
  */
 export function readHomepageSettings(value: unknown): HomepageSettings {
   const parsed = HomepageSettingsSchema.safeParse(value ?? {});
@@ -211,37 +241,48 @@ export function readAnnouncementSettings(value: unknown): AnnouncementSettings {
 }
 
 /**
- * Admin response: the configuration plus labels for every referenced story and category.
- * `available` is false for a story that is no longer publicly visible, so the editor can show
- * it as unavailable instead of silently dropping it.
+ * Admin response: the configuration plus labels for every referenced story, page and category.
+ * `available` is false for a story or page that is no longer publicly visible, so the editor can
+ * show it as unavailable instead of silently dropping it.
  */
+export const AdminHomepageReferencesSchema = z.strictObject({
+  // Stories and carousel pages. Carousel entries may be pages; other sections accept posts only.
+  posts: z.array(
+    z.strictObject({
+      id: z.string(),
+      title: z.string(),
+      slug: z.string(),
+      available: z.boolean(),
+      contentType: z.enum(["POST", "STANDARD", "GALLERY"]),
+      cover: z
+        .object({
+          id: z.string(),
+          url: z.string(),
+          alt: z.string().nullable(),
+          mime: z.string(),
+          width: z.number().int().nullable(),
+          height: z.number().int().nullable(),
+        })
+        .nullable(),
+    }),
+  ),
+  categories: z.array(
+    z.strictObject({ id: z.string(), name: z.string(), slug: z.string() }),
+  ),
+  // The selected base page, when the base is a page; null otherwise or when it no longer exists.
+  basePage: z
+    .strictObject({
+      id: z.string(),
+      title: z.string(),
+      slug: z.string(),
+      available: z.boolean(),
+    })
+    .nullable(),
+});
+
 export const AdminHomepageSettingsSchema = z.strictObject({
   settings: HomepageSettingsSchema,
-  references: z.strictObject({
-    // Stories and carousel pages. Carousel entries may be pages; other sections accept posts only.
-    posts: z.array(
-      z.strictObject({
-        id: z.string(),
-        title: z.string(),
-        slug: z.string(),
-        available: z.boolean(),
-        contentType: z.enum(["POST", "STANDARD", "GALLERY"]),
-        cover: z
-          .object({
-            id: z.string(),
-            url: z.string(),
-            alt: z.string().nullable(),
-            mime: z.string(),
-            width: z.number().int().nullable(),
-            height: z.number().int().nullable(),
-          })
-          .nullable(),
-      }),
-    ),
-    categories: z.array(
-      z.strictObject({ id: z.string(), name: z.string(), slug: z.string() }),
-    ),
-  }),
+  references: AdminHomepageReferencesSchema,
 });
 
 export type AdminHomepageSettings = z.infer<typeof AdminHomepageSettingsSchema>;

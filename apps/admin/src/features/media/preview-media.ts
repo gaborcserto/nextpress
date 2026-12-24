@@ -8,6 +8,7 @@ import {
   readPageDocument,
 } from "@nextpress/shared/page-document";
 
+import type { PublicHomepage } from "@nextpress/shared/api-contracts";
 import type { ImageVariantId } from "@nextpress/shared/media";
 import type { LivePreviewSnapshot } from "@nextpress/shared/revisions";
 
@@ -23,6 +24,55 @@ export function previewMediaVariants(snapshot: LivePreviewSnapshot) {
   }
 
   return allowed;
+}
+
+/**
+ * The covers of the stories a Home page draft shows. The editor's preview loader serves them the way it
+ * serves the edited record's own images, so a selected story's cover renders in Live Preview.
+ */
+export function homepageMediaIds(homepage: PublicHomepage | undefined) {
+  const ids = new Set<string>();
+
+  for (const cover of homepageCovers(homepage)) {
+    const id = /^\/media\/([^/?#]+)/.exec(cover.url)?.[1];
+
+    if (id) {
+      ids.add(id);
+    }
+  }
+
+  return ids;
+}
+
+export function homepageMediaVariants(homepage: PublicHomepage | undefined) {
+  const allowed = new Set<string>();
+
+  for (const cover of homepageCovers(homepage)) {
+    const id = /^\/media\/([^/?#]+)/.exec(cover.url)?.[1];
+
+    for (const variant of cover.variants ?? []) {
+      if (id) {
+        allowed.add(`${id}:${variant.id}`);
+      }
+    }
+  }
+
+  return allowed;
+}
+
+function homepageCovers(homepage: PublicHomepage | undefined) {
+  if (!homepage) {
+    return [];
+  }
+
+  const stories = [
+    ...homepage.carousel,
+    ...homepage.featured,
+    ...homepage.latest,
+    ...homepage.categories.flatMap(({ posts }) => posts),
+  ];
+
+  return stories.flatMap(({ cover }) => (cover ? [cover] : []));
 }
 
 export function previewMediaIds(snapshot: LivePreviewSnapshot) {

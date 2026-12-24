@@ -31,17 +31,9 @@ function toContentListItems(
     authorName: p.authorName,
     typeLabel: labels[resolvePageType(p.layout ?? "STANDARD")],
     slug: p.slug,
-    publicPath:
-      resolvePagePath(p.id, pagePaths) ??
-      (p.layout === "HOME"
-        ? "/"
-        : p.layout === "POSTS" && p.slug === "posts"
-          ? "/posts"
-          : undefined),
-    systemPage: isSystemPage(p.layout, p.slug),
+    publicPath: resolvePagePath(p.id, pagePaths),
+    systemPage: isSystemPage(p.layout),
     status: p.status,
-    canDelete:
-      p.layout !== "HOME" && !(p.layout === "POSTS" && p.slug === "posts"),
     publishedAt: p.publishedAt,
     publicationState: p.publicationState,
     updatedAt: p.updatedAt,

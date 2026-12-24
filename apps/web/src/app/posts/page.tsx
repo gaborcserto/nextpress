@@ -2,10 +2,7 @@ import { redirect } from "next/navigation";
 
 import { PublicWebsiteShell } from "@/components/public-shell/PublicWebsiteShell";
 import { parsePostsPage } from "@/lib/content/post-archive";
-import {
-  getPagePosts,
-  getPublishedPage,
-} from "@/lib/content/public-content.server";
+import { getPagePosts } from "@/lib/content/public-content.server";
 import { messages } from "@/lib/i18n/messages";
 import { localizedHref } from "@/lib/i18n/routing";
 import { getLocale } from "@/lib/i18n/server";
@@ -41,11 +38,11 @@ type PostsPageProps = {
 export default async function PostsPage({ searchParams }: PostsPageProps) {
   const { page: pageParam } = await searchParams;
   const settings = await getPublicSiteSettings();
-  const listing = await getPublishedPage("posts");
   const page = parsePostsPage(pageParam, settings.postsPerPage);
 
+  // /posts is the built-in archive. Configured Posts list pages have their own URL and never change it.
   const batch = await getPagePosts(
-    listing?.pageType === "posts" ? listing : {},
+    {},
     settings.postsPerPage,
     (page - 1) * settings.postsPerPage,
   );
@@ -66,7 +63,6 @@ export default async function PostsPage({ searchParams }: PostsPageProps) {
   return (
     <PublicWebsiteShell>
       <Archive
-        pageSlug={listing?.pageType === "posts" ? listing.slug : undefined}
         posts={posts}
         page={page}
         hasMore={hasMore}

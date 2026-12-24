@@ -12,6 +12,8 @@ import type { MenuItemEdits } from "./use-menu-item-edits";
 type MenuItemHeaderProps = {
   item: NavigationItemInput;
   title: string;
+  /** Secondary text under the name, such as the path of the site root. */
+  detail?: string;
   edits: MenuItemEdits;
   translate: MenuTranslate;
 };
@@ -20,6 +22,7 @@ type MenuItemHeaderProps = {
 export function MenuItemHeader({
   item,
   title,
+  detail,
   edits,
   translate,
 }: MenuItemHeaderProps) {
@@ -37,6 +40,11 @@ export function MenuItemHeader({
       >
         <TruncatedText value={title} />
       </span>
+      {detail ? (
+        <span className="shrink-0 font-mono text-sm text-(--text-muted)">
+          {detail}
+        </span>
+      ) : null}
       <span
         className={`${styles.menuItemKind} shrink-0 text-sm text-(--text-muted)`}
       >

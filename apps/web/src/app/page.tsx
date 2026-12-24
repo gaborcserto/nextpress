@@ -7,6 +7,7 @@ import {
   getPublishedCategories,
   getPublishedHome,
   getPublishedHomepage,
+  getPublishedPage,
   getPublishedTags,
 } from "@/lib/content/public-content.server";
 import { getLocale } from "@/lib/i18n/server";
@@ -37,20 +38,23 @@ export default async function Home() {
   const settings = await getPublicSiteSettings();
   const appearance = resolveWebsiteAppearance(settings.appearance);
 
-  const [home, homepage, tagBatch, categoryBatch, navigation] =
-    await Promise.all([
-      getPublishedHome(),
-      getPublishedHomepage(appearance.websiteTemplate),
-      getPublishedTags({ limit: 12 }),
-      getPublishedCategories({ limit: 12 }),
-      getNavigationForShell(),
-    ]);
+  const [homepage, tagBatch, categoryBatch, navigation] = await Promise.all([
+    getPublishedHomepage(appearance.websiteTemplate),
+    getPublishedTags({ limit: 12 }),
+    getPublishedCategories({ limit: 12 }),
+    getNavigationForShell(),
+  ]);
+
+  // The base content is the selected page's body; with latest stories as the base there is no body.
+  const basePage = homepage.basePage
+    ? await getPublishedPage(homepage.basePage.slug)
+    : null;
 
   const { Home } = appearance.views;
 
   return (
     <PublicWebsiteShell>
-      <ContentMediaProvider media={home?.contentMedia}>
+      <ContentMediaProvider media={basePage?.contentMedia}>
         <Home
           siteName={settings.siteName}
           siteDescription={settings.siteDescription}
@@ -60,15 +64,16 @@ export default async function Home() {
           settings={appearance.settings}
           sidebarMenu={navigation.sidebar}
         >
-          {home && (
+          {basePage && (
             <>
-              <HomeEditorialContent content={home.content} />
-              {home.pageDocument && home.pageDocument.blocks.length > 0 && (
-                <PageDocument
-                  document={home.pageDocument}
-                  gifMediaIds={home.gifMediaIds}
-                />
-              )}
+              <HomeEditorialContent content={basePage.content} />
+              {basePage.pageDocument &&
+                basePage.pageDocument.blocks.length > 0 && (
+                  <PageDocument
+                    document={basePage.pageDocument}
+                    gifMediaIds={basePage.gifMediaIds}
+                  />
+                )}
             </>
           )}
         </Home>

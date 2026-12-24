@@ -6,6 +6,7 @@ import {
   requestPrivateDraft,
 } from "./private-draft.client";
 
+import type { HomepagePublicationNotice } from "@nextpress/shared/revisions";
 import type {
   WorkingAggregateEnvelope,
   WorkingAggregate,
@@ -23,6 +24,8 @@ export type PrivateDraftState = {
   version: number;
   savedAt: string | null;
   snapshot: WorkingAggregate;
+  // What the last acknowledged save removed from a Homepage composition; null when nothing was removed.
+  homepagePublication: HomepagePublicationNotice | null;
 };
 
 type SaveOperation =
@@ -135,6 +138,8 @@ export class PrivateDraftController<T> {
       version: draft.version,
       savedAt: draft.aggregate.savedAt ?? null,
       snapshot: draft.aggregate,
+      // A reload after a Homepage publish carries its notice, so the editor still explains what was removed.
+      homepagePublication: draft.homepagePublication ?? null,
     };
 
     if (
@@ -151,6 +156,11 @@ export class PrivateDraftController<T> {
         ),
       };
     }
+  }
+
+  /** The notice of the last acknowledged Homepage publish, or null when nothing was removed. */
+  lastPublicationNotice() {
+    return this.state.homepagePublication;
   }
 
   authorName() {
@@ -386,6 +396,7 @@ export class PrivateDraftController<T> {
       version: result.version,
       savedAt: result.aggregate.savedAt ?? null,
       snapshot: result.aggregate,
+      homepagePublication: result.homepagePublication ?? null,
       message: isPublicationOperation(operation)
         ? "drafts.publicationAcknowledged"
         : "drafts.recoveryAcknowledged",
@@ -408,6 +419,7 @@ export class PrivateDraftController<T> {
       version: result.version,
       savedAt: result.aggregate.savedAt ?? null,
       snapshot: result.aggregate,
+      homepagePublication: result.homepagePublication ?? null,
       message: "",
     });
 

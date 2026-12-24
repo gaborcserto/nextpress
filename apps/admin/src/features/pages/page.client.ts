@@ -30,7 +30,10 @@ export function pageWorkingPatch(values: PageFormValues): WorkingPatch {
     tagIds: dto.tagIds,
     layout: values.type,
     ...(values.type === pageLayouts.home
-      ? { homepageComposition: values.homepageComposition ?? null }
+      ? {
+          homepageComposition: values.homepageComposition ?? null,
+          excerpt: dto.excerpt,
+        }
       : {}),
     ...(dto.listingTaxonomyId !== undefined
       ? { listingTaxonomyId: dto.listingTaxonomyId }
@@ -58,9 +61,12 @@ function pageContentFields(
     ...(values.type === pageLayouts.posts
       ? { listingTaxonomyId: values.listingTaxonomyId }
       : {}),
-    // The Home page owns its composition; other layouts never send one.
+    // The Home page owns its composition and search description; other layouts never send them.
     ...(values.type === pageLayouts.home
-      ? { homepageComposition: values.homepageComposition ?? null }
+      ? {
+          homepageComposition: values.homepageComposition ?? null,
+          excerpt: slateToString(values.excerpt),
+        }
       : {}),
     ...(values.publishedAt !== undefined
       ? { publishedAt: values.publishedAt }

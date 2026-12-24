@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { describe, expect, it } from "vitest";
 
+import { withVacatedHomepageSlot } from "./homepage-slot";
 import {
   prefix,
   actor,
@@ -17,55 +18,56 @@ import {
 describe.skipIf(!url)("Private aggregate database writer coordination", () => {
   useWorkingAggregateDatabase();
 
-  it("reserves the Homepage slot across concurrent writes regardless of publication status", async () => {
-    const records = await Promise.all([seed(), seed()]);
-    const recordIds = records.map(({ id }) => id);
+  it("reserves the Homepage slot across concurrent writes regardless of publication status", () =>
+    withVacatedHomepageSlot(db, async () => {
+      const records = await Promise.all([seed(), seed()]);
+      const recordIds = records.map(({ id }) => id);
 
-    const assignHomepage = (id: string) =>
-      db.page.update({ where: { id }, data: { layout: "HOME" } });
+      const assignHomepage = (id: string) =>
+        db.page.update({ where: { id }, data: { layout: "HOME" } });
 
-    try {
-      const results = await Promise.allSettled(recordIds.map(assignHomepage));
+      try {
+        const results = await Promise.allSettled(recordIds.map(assignHomepage));
 
-      const selected = await db.page.findMany({
-        where: { id: { in: recordIds }, layout: "HOME" },
-      });
+        const selected = await db.page.findMany({
+          where: { id: { in: recordIds }, layout: "HOME" },
+        });
 
-      expect(results.map(({ status }) => status).sort()).toEqual([
-        "fulfilled",
-        "rejected",
-      ]);
-      expect(selected).toHaveLength(1);
-      const [active] = selected;
-      const replacement = records.find(({ id }) => id !== active?.id);
+        expect(results.map(({ status }) => status).sort()).toEqual([
+          "fulfilled",
+          "rejected",
+        ]);
+        expect(selected).toHaveLength(1);
+        const [active] = selected;
+        const replacement = records.find(({ id }) => id !== active?.id);
 
-      if (!active || !replacement) {
-        throw new Error("Expected one active homepage and one replacement");
+        if (!active || !replacement) {
+          throw new Error("Expected one active homepage and one replacement");
+        }
+
+        await db.page.update({
+          where: { id: active.id },
+          data: { status: "DRAFT" },
+        });
+        await expect(assignHomepage(replacement.id)).rejects.toBeDefined();
+      } finally {
+        // Restore the seeded records before the vacated Homepage slot is restored.
+        await Promise.all(
+          records.map(({ id, layout, status }) =>
+            db.page.update({ where: { id }, data: { layout, status } }),
+          ),
+        );
       }
 
-      await db.page.update({
-        where: { id: active.id },
-        data: { status: "DRAFT" },
-      });
-      await expect(assignHomepage(replacement.id)).rejects.toBeDefined();
-    } finally {
-      // The browser rehearsal shares this cluster and needs the Homepage slot.
-      await Promise.all(
-        records.map(({ id, layout, status }) =>
-          db.page.update({ where: { id }, data: { layout, status } }),
-        ),
-      );
-    }
-
-    for (const record of records) {
-      expect(
-        await db.page.findUniqueOrThrow({ where: { id: record.id } }),
-      ).toMatchObject({
-        layout: record.layout,
-        status: record.status,
-      });
-    }
-  });
+      for (const record of records) {
+        expect(
+          await db.page.findUniqueOrThrow({ where: { id: record.id } }),
+        ).toMatchObject({
+          layout: record.layout,
+          status: record.status,
+        });
+      }
+    }));
 
   it("fences old writers in another process without globally blocking other content", async () => {
     const page = await seed();

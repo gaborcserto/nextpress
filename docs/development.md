@@ -63,6 +63,41 @@ The media migrations are incremental and apply through the normal `npm run prism
 
 The media privilege migration grants the local `nextpress_dev_api` role only the operations required for folders, variants, attempt records and the `Media.folderId` and `Media.title` columns. It grants no sequence privileges because these records use text identifiers. If the role is not present at migration time, provision equivalent table and column privileges through the deployment's restricted provisioning workflow. The runtime role never owns the schema or accesses `_prisma_migrations`.
 
+### Local runtime role provisioning
+
+The v1 migration grants `nextpress_dev_api` only the media privileges above. Every other table the API uses must be granted explicitly, and the migrator role applies these grants once to the local development database. Re-running the block is safe, because `GRANT` is idempotent. The block covers all 24 application tables, the publication lock function and the private-draft tables required by the admission gate. It grants no schema ownership, no `CREATE` on the schema, no sequence privileges (every identifier is text or UUID), and no access to `_prisma_migrations`. The `Page` update grant is column-restricted: `authorId`, `createdAt`, the view and like counters and the event and redirect fields are not writable by the runtime role.
+
+```sql
+-- Identity, sessions and settings
+GRANT SELECT, INSERT, UPDATE, DELETE ON "User", "Account", "Session", "Verification" TO nextpress_dev_api;
+GRANT SELECT, INSERT, UPDATE ON "OAuthProvider", "SiteSettings" TO nextpress_dev_api;
+GRANT SELECT ON "Role" TO nextpress_dev_api;
+
+-- Pages: creation and deletion, with column-restricted updates
+GRANT SELECT, INSERT, DELETE ON "Page" TO nextpress_dev_api;
+GRANT UPDATE ("type", "title", "slug", "excerpt", "content", "readingMinutes", "editorialLabel", "homepageComposition", "pageDocument", "layout", "status", "coverId", "listingTaxonomyId", "inHeaderMenu", "inFooterMenu", "publishedAt", "workingVersion", "updatedAt", "parentId", "siblingOrder") ON "Page" TO nextpress_dev_api;
+GRANT SELECT, INSERT ON "PageRevision" TO nextpress_dev_api;
+GRANT SELECT, INSERT, DELETE ON "PageOnTaxonomy", "PageMedia" TO nextpress_dev_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "Taxonomy" TO nextpress_dev_api;
+
+-- Navigation
+GRANT SELECT, INSERT, UPDATE, DELETE ON "NavigationMenu", "NavigationItem" TO nextpress_dev_api;
+GRANT SELECT, INSERT, DELETE ON "NavigationAssignment" TO nextpress_dev_api;
+
+-- Media: the v1 media grants stay in place; these add the reads, uploads, deletions and metadata edits
+GRANT SELECT, INSERT, DELETE ON "Media" TO nextpress_dev_api;
+GRANT UPDATE ("alt", "caption", "description") ON "Media" TO nextpress_dev_api;
+
+-- Private working drafts (the admission gate requires these privileges)
+GRANT SELECT, INSERT ON "NPWorkingRevision", "NPWorkingMedia", "NPWorkingTaxonomy", "NPWorkingPage" TO nextpress_dev_api;
+GRANT SELECT, INSERT, UPDATE ON "NPContentFence" TO nextpress_dev_api;
+
+-- Publication lock used by lifecycle commands
+GRANT EXECUTE ON FUNCTION public.np_lock_publication_actor(text) TO nextpress_dev_api;
+```
+
+The administrator password in `.env` must satisfy the password policy (15 characters or more) before `bootstrap:admin` can create the administrator; the bootstrap refuses shorter values and does not replace an existing password. Verify after applying: for each table above, `has_table_privilege('nextpress_dev_api', 'public."<table>"', '<privilege>')` must match the block; `has_column_privilege` must be true for the listed `Page` and `Media` update columns and false for `Page.authorId`; `has_table_privilege` on `_prisma_migrations` must be false for every privilege; `has_schema_privilege('nextpress_dev_api', 'public', 'CREATE')` must be false.
+
 If Prisma reports denied access to `_prisma_migrations`, verify the runtime and migration targets; do not grant the runtime role access. For local migrator credential recovery, follow the guarded procedure in [AGENTS.md](../AGENTS.md).
 
 ### Existing databases and migration recovery
@@ -80,6 +115,8 @@ The root `.env` selects the Compose database volume through `POSTGRES_VOLUME_NAM
 ### Optional sample content
 
 In the root `.env`, set `ALLOW_DEVELOPMENT_CONTENT_SEED=true`, verify the target with `npm run db:target`, and run `npm run db:seed:demo`. The seed refuses targets that are not permitted for development, so remove the flag when you are finished. The seed command refuses production and targets that are not explicitly permitted. Sample content is optional; a fresh installation can instead create and publish content through Admin.
+
+The demo adds sample tags, standard pages and Posts, and switches on the Homepage carousel and featured stories. Reruns are safe: existing records are not overwritten, a demo page's menu item is added only when that page is created in the run (an item removed in Admin stays removed), and the demo Homepage composition is written only while the Homepage has no composition of its own.
 
 ## Checks
 

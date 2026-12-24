@@ -113,6 +113,8 @@ export function privatePageValues(
   return {
     ...commonValues(draft),
     type: fields.layout,
+    excerpt: normalizeSlateValue(fields.excerpt),
+    homepageComposition: fields.homepageComposition,
     cover: relationships.coverId
       ? { id: relationships.coverId, url: `/media/${relationships.coverId}` }
       : null,

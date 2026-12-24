@@ -3,6 +3,7 @@ import {
   FaCopy,
   FaHome,
   FaImages,
+  FaLayerGroup,
   FaNewspaper,
   FaStream,
   FaTags,
@@ -45,24 +46,54 @@ export function activeNavigationHref(
   }, undefined);
 }
 
-export function editorialNavigationItems(
+const mediaItem: NavConfig = {
+  href: "/admin/media",
+  label: "media.library",
+  icon: FaImages,
+};
+
+/** Dashboard stays standalone; Media belongs to the publishing work of editing roles. */
+export function publishingNavigationItems(
   role: string | null | undefined,
 ): readonly NavConfig[] {
   if (!role || role === "SUBSCRIBER") {
     return publishingItems;
   }
 
+  return [...publishingItems, mediaItem];
+}
+
+/** The Homepage is edited by administrators and editors only, because it has no author. */
+export function siteNavigationItems(
+  role: string | null | undefined,
+): readonly NavConfig[] {
+  if (!role || role === "SUBSCRIBER") {
+    return [];
+  }
+
+  const homepage: NavConfig[] =
+    role === "ADMIN" || role === "EDITOR"
+      ? [
+          {
+            href: "/admin/homepage",
+            label: "general.navigation.homepage",
+            icon: FaLayerGroup,
+          },
+        ]
+      : [];
+
   return [
-    ...publishingItems,
+    ...homepage,
     {
       href: "/admin/settings/menus",
       label: "general.navigation.menus",
       icon: FaStream,
     },
-    {
-      href: "/admin/media",
-      label: "media.library",
-      icon: FaImages,
-    },
   ];
+}
+
+export function editorialNavigationItems(
+  role: string | null | undefined,
+): readonly NavConfig[] {
+  return [...publishingNavigationItems(role), ...siteNavigationItems(role)];
 }

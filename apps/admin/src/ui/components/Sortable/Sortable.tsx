@@ -171,7 +171,7 @@ function SortableRowBody({
 }
 
 /** The drag handle: pressing starts a drag, and its click never reaches the disclosure. */
-function SortableHandleButton({
+export function SortableHandleButton({
   label,
   describedBy,
   title,

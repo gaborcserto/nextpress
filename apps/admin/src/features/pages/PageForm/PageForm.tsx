@@ -34,7 +34,6 @@ export default function PageForm({
       entityId={state.entityId}
       initial={initial}
       values={state.form}
-      homepageDraft={state.homepage.homepageDraft}
       submission={state.submission}
       privateEditing={editing}
       submitting={submitting}

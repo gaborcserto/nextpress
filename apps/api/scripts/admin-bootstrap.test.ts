@@ -8,6 +8,8 @@ const { prisma } = vi.hoisted(() => ({
     siteSettings: { upsert: vi.fn() },
     oAuthProvider: { upsert: vi.fn() },
     page: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
+    pageRevision: { create: vi.fn() },
+    $transaction: vi.fn(),
     user: { findUnique: vi.fn(), upsert: vi.fn() },
     account: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
   },
@@ -29,6 +31,14 @@ beforeEach(() => {
   prisma.role.findUniqueOrThrow.mockResolvedValue({ id: "admin-role" });
   prisma.siteSettings.upsert.mockResolvedValue({ id: "default" });
   prisma.page.findFirst.mockResolvedValue({ id: "existing-homepage" });
+  prisma.$transaction.mockImplementation(
+    async (callback: (tx: typeof prisma) => Promise<unknown>) =>
+      callback(prisma),
+  );
+  prisma.page.create.mockResolvedValue({
+    id: "new-homepage",
+    workingVersion: 0,
+  });
   prisma.user.upsert.mockResolvedValue({
     id: "admin-user",
     email: environment.ADMIN_EMAIL,
@@ -118,7 +128,7 @@ it("fills a missing password with a valid new credential", async () => {
   });
 });
 
-it("creates a published, empty Homepage when the installation has none", async () => {
+it("creates a published, empty Homepage with its first revision when the installation has none", async () => {
   prisma.user.findUnique.mockResolvedValue(null);
   prisma.page.findFirst.mockResolvedValue(null);
   prisma.page.findUnique.mockResolvedValue(null);
@@ -131,14 +141,25 @@ it("creates a published, empty Homepage when the installation has none", async (
       slug: "home",
       title: "Home",
     }),
+    select: { id: true, workingVersion: true },
+  });
+  expect(prisma.pageRevision.create).toHaveBeenCalledTimes(1);
+  expect(prisma.pageRevision.create).toHaveBeenCalledWith({
+    data: expect.objectContaining({
+      pageId: "new-homepage",
+      authorId: null,
+      layout: "HOME",
+      status: "PUBLISHED",
+    }),
   });
 });
 
-it("reuses the existing Homepage on repeated runs", async () => {
+it("reuses the existing Homepage on repeated runs without adding a revision", async () => {
   prisma.user.findUnique.mockResolvedValue({ id: "admin-user" });
   prisma.account.findFirst.mockResolvedValue({ id: "account", password: "h" });
   await bootstrapAdmin(environment);
   expect(prisma.page.create).not.toHaveBeenCalled();
+  expect(prisma.pageRevision.create).not.toHaveBeenCalled();
 });
 
 it("refuses to create a Homepage when the home slug belongs to another page", async () => {

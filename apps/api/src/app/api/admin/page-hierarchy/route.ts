@@ -128,11 +128,9 @@ async function moveRefusal(
   return null;
 }
 
-/** Home and the posts index keep their identity, so they stay at the root and cannot gain children. */
-function isProtectedRootPage(page: { layout: string; slug: string }) {
-  return (
-    page.layout === "HOME" || (page.layout === "POSTS" && page.slug === "posts")
-  );
+/** The Homepage keeps its identity, so it stays at the root and cannot gain children. */
+function isProtectedRootPage(page: { layout: string }) {
+  return page.layout === "HOME";
 }
 
 type Ancestry =

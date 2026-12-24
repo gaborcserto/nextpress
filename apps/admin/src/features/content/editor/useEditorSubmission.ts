@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
 
+import { homepagePublicationMessage } from "./homepage-notice";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 import { usePrivateDraft } from "../private-drafts/usePrivateDraft";
 
@@ -50,6 +51,7 @@ export function useEditorSubmission<T extends FormValues>({
   const [savedPublication, setSavedPublication] =
     useState<PublicationFields | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<AdminMessageKey | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const handleSubmit = useSubmitHandler({
@@ -62,6 +64,7 @@ export function useEditorSubmission<T extends FormValues>({
     setFieldErrors,
     setSaveFailed,
     setSavedPublication,
+    setSavedNotice,
   });
 
   const clearFieldError = (field: FieldErrorKey) => {
@@ -80,6 +83,7 @@ export function useEditorSubmission<T extends FormValues>({
       submitting,
       saveFailed,
       dirty: unsaved.dirty,
+      savedNotice,
     }),
     savedPublication,
   };
@@ -95,6 +99,7 @@ function useSubmitHandler<T extends FormValues>({
   setFieldErrors,
   setSaveFailed,
   setSavedPublication,
+  setSavedNotice,
 }: {
   form: T;
   setForm: Dispatch<SetStateAction<T>>;
@@ -105,6 +110,7 @@ function useSubmitHandler<T extends FormValues>({
   setFieldErrors: Dispatch<SetStateAction<FieldErrors>>;
   setSaveFailed: Dispatch<SetStateAction<boolean>>;
   setSavedPublication: Dispatch<SetStateAction<PublicationFields | null>>;
+  setSavedNotice: Dispatch<SetStateAction<AdminMessageKey | null>>;
 }) {
   return async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -121,6 +127,7 @@ function useSubmitHandler<T extends FormValues>({
     }
 
     setSaveFailed(false);
+    setSavedNotice(null);
 
     if (privateDraft) {
       await privateDraft.save();
@@ -138,6 +145,11 @@ function useSubmitHandler<T extends FormValues>({
 
     const saved = commitOutcome(form, setForm, outcome);
 
+    setSavedNotice(
+      outcome === true
+        ? null
+        : homepagePublicationMessage(outcome.homepagePublication),
+    );
     markSaved(saved);
     setSavedPublication({
       status: saved.status,
@@ -148,7 +160,9 @@ function useSubmitHandler<T extends FormValues>({
 
 /**
  * Applies the server's normalized values to the form and returns the saved state. A plain `true`
- * means the submitted values were stored as they are.
+ * means the submitted values were stored as they are. A Homepage publish that removed references
+ * returns the composition it stored; the editor adopts it only while the composition is still the one
+ * that was submitted, so a newer edit is never overwritten.
  */
 function commitOutcome<T extends FormValues>(
   form: T,
@@ -159,11 +173,33 @@ function commitOutcome<T extends FormValues>(
     return form;
   }
 
-  setForm((current) =>
-    keepNewerPublication(current, form, { ...form, ...outcome }),
-  );
+  const { homepageComposition, homepagePublication, ...publication } = outcome;
+  const storedComposition =
+    homepagePublicationMessage(homepagePublication) && homepageComposition
+      ? homepageComposition
+      : null;
 
-  return { ...form, ...outcome };
+  setForm((current) => {
+    const merged = keepNewerPublication(current, form, {
+      ...form,
+      ...publication,
+    });
+
+    return storedComposition && sameComposition(current, form)
+      ? { ...merged, homepageComposition: storedComposition }
+      : merged;
+  });
+
+  return storedComposition
+    ? { ...form, ...publication, homepageComposition: storedComposition }
+    : { ...form, ...publication };
+}
+
+function sameComposition(left: FormValues, right: FormValues) {
+  return (
+    JSON.stringify(left.homepageComposition ?? null) ===
+    JSON.stringify(right.homepageComposition ?? null)
+  );
 }
 
 function translateFieldErrors(
@@ -208,12 +244,14 @@ function editorSaveStatus({
   submitting,
   saveFailed,
   dirty,
+  savedNotice,
 }: {
   translate: (key: AdminMessageKey) => string;
   savedPublication: PublicationFields | null;
   submitting: boolean;
   saveFailed: boolean;
   dirty: boolean;
+  savedNotice: AdminMessageKey | null;
 }) {
   if (submitting) {
     return translate("content.saving");
@@ -225,6 +263,10 @@ function editorSaveStatus({
 
   if (dirty) {
     return translate("settings.unsaved");
+  }
+
+  if (savedNotice) {
+    return translate(savedNotice);
   }
 
   return savedPublication

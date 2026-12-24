@@ -34,6 +34,20 @@ export const RevisionActionSchema = z.strictObject({
   action: z.enum(["restore", "publish", "unpublish"]),
 });
 
+/** What publishing a Homepage revision removed because those references are no longer public. */
+export const HomepagePublicationNoticeSchema = z.strictObject({
+  removedReferences: z.number().int().min(0),
+  baseFellBack: z.boolean(),
+});
+export type HomepagePublicationNotice = z.infer<
+  typeof HomepagePublicationNoticeSchema
+>;
+
+/** The revision action response is the page with the Homepage notice; null for other pages and actions. */
+export const RevisionActionResponseSchema = z.object({
+  homepagePublication: HomepagePublicationNoticeSchema.nullable(),
+});
+
 export const RevisionSnapshotSchema = z.object({
   title: z.string(),
   slug: z.string(),

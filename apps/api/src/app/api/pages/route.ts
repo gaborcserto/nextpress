@@ -63,15 +63,24 @@ async function get(req: Request) {
 
     const page = await prisma.page.findFirst({
       where: { type: "PAGE", layout: "HOME" },
-      select: { id: true, title: true },
+      select: { id: true, title: true, status: true },
     });
 
-    return ok({ id: page?.id ?? null, title: page?.title ?? null });
+    return ok({
+      id: page?.id ?? null,
+      title: page?.title ?? null,
+      status: page?.status ?? null,
+    });
   }
 
   if (selectMode === "parent") {
     const pages = await prisma.page.findMany({
-      where: { type: "PAGE", ...contentReadWhere(actor) },
+      // The Homepage is the site root and cannot be a parent.
+      where: {
+        type: "PAGE",
+        layout: { not: "HOME" },
+        ...contentReadWhere(actor),
+      },
       orderBy: { title: "asc" },
       take: 500,
       select: { id: true, title: true, parentId: true },

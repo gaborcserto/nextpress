@@ -70,6 +70,7 @@ export function MenuItemRow({
       <MenuItemHeader
         item={item}
         title={context.title}
+        detail={context.rootLink ? item.value : undefined}
         edits={edits}
         translate={translate}
       />

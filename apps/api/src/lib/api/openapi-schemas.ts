@@ -39,6 +39,7 @@ import {
   RichDocumentSchema,
 } from "@nextpress/shared/content";
 import {
+  AdminHomepageReferencesSchema,
   AdminHomepageSettingsSchema,
   AnnouncementSettingsSchema,
   HomepageDraftPreviewSchema,
@@ -206,6 +207,7 @@ export const schemas: Record<string, OpenAPIV3.SchemaObject> = {
   PublicNavigation: schema(PublicNavigationSchema),
   PublicSiteSettings: schema(PublicSiteSettingsSchema),
   AdminHomepageSettings: schema(AdminHomepageSettingsSchema),
+  AdminHomepageReferences: schema(AdminHomepageReferencesSchema),
   AnnouncementSettings: schema(AnnouncementSettingsSchema),
   HomepageDraftPreview: schema(HomepageDraftPreviewSchema),
   PublicHomepage: schema(PublicHomepageSchema),

@@ -61,12 +61,15 @@ export function addHomepagePreviewPaths(paths: OpenAPIV3.PathsObject) {
       summary: "Resolve an unsaved Home page composition for Live Preview",
       result: {
         type: "object",
-        required: ["homepage"],
-        properties: { homepage: ref("PublicHomepage") },
+        required: ["homepage", "references"],
+        properties: {
+          homepage: ref("PublicHomepage"),
+          references: ref("AdminHomepageReferences"),
+        },
       },
       codes: [400, 401, 403, 500],
       description:
-        "Authenticated editors only. Resolves the Home page editor's draft composition for one public template using the same visibility rules as the public homepage. Draft selections of unpublished or scheduled stories are never returned. Nothing is stored.",
+        "Authenticated editors only. Resolves the Home page editor's draft composition for one public template using the same visibility rules as the public homepage. Draft selections of unpublished or scheduled stories are never returned; their references come back with available set to false. A reference the caller may not see is listed without title, slug or cover: editors and admins see every reference, authors see their own. Nothing is stored.",
       access: "protected",
       body: "HomepageDraftPreview",
     }),

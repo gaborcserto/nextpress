@@ -2,6 +2,7 @@ import { describe } from "vitest";
 
 import { registerBrowserPublication } from "./private-draft-http.browser-publication.cases";
 import { registerHistory } from "./private-draft-http.history.cases";
+import { registerPanelLayout } from "./private-draft-http.panel-layout.cases";
 import { registerPreview } from "./private-draft-http.preview.cases";
 import { registerPublication } from "./private-draft-http.publication.cases";
 import { registerRecovery } from "./private-draft-http.recovery.cases";
@@ -21,5 +22,6 @@ describe.skipIf(!ownerUrl || !appUrl)(
     registerPreview();
     registerRecovery();
     registerBrowserPublication();
+    registerPanelLayout();
   },
 );

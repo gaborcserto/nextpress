@@ -7,8 +7,8 @@ import { useMenuItemMoves } from "./use-menu-item-moves";
 
 import type { NavigationMenuInput } from "@nextpress/shared/api-contracts";
 
-import type { MenuDestinationData } from "./menu-destinations";
 import type { MenuTranslate } from "./menu-types";
+import type { MenuDestinations } from "./use-menu-destinations";
 import type { MenuFeedback } from "./use-menu-feedback";
 
 type MenuLocationPanelProps = {
@@ -16,7 +16,7 @@ type MenuLocationPanelProps = {
   setDraft: (draft: NavigationMenuInput) => void;
   busy: boolean;
   feedback: MenuFeedback;
-  destinations: MenuDestinationData;
+  destinations: MenuDestinations;
   search: string;
   onSearchChange: (search: string) => void;
   translate: MenuTranslate;
@@ -44,6 +44,8 @@ export function MenuLocationPanel({
         groups={destinations.groups}
         full={draft.items.length >= maxMenuItems}
         edits={edits}
+        onLoadMore={destinations.loadMore}
+        loadingMore={destinations.loadingMore}
         translate={translate}
       />
       <MenuStructure

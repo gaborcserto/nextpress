@@ -1,7 +1,7 @@
 import { HOMEPAGE_LIMITS } from "@nextpress/shared/homepage-settings";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { Input, Section } from "@/ui/primitives";
+import { Input } from "@/ui/primitives";
 
 import { clamp } from "./homepage-composition";
 import styles from "./HomepageCompositionFields.module.css";
@@ -20,45 +20,41 @@ export function HomepageCarouselSection({
   const { carousel } = value;
 
   return (
-    <Section
-      title={translate("homepage.carousel.title")}
-      desc={translate("homepage.carousel.description")}
-    >
-      <fieldset disabled={disabled} className="grid min-w-0 gap-4">
-        <div className="flex flex-wrap items-start gap-4">
-          <HomepageModeField
-            value={carousel.mode}
-            onChangeAction={(mode) =>
-              patch({ carousel: { ...carousel, mode } })
+    <fieldset disabled={disabled} className="grid min-w-0 gap-4">
+      <p className="text-(--text-muted)">
+        {translate("homepage.carousel.description")}
+      </p>
+      <div className="flex flex-wrap items-start gap-4">
+        <HomepageModeField
+          value={carousel.mode}
+          onChangeAction={(mode) => patch({ carousel: { ...carousel, mode } })}
+        />
+        {carousel.mode === "automatic" ? (
+          <CarouselSlidesField
+            value={carousel.slides}
+            onChangeAction={(slides) =>
+              patch({ carousel: { ...carousel, slides } })
             }
           />
-          {carousel.mode === "automatic" ? (
-            <CarouselSlidesField
-              value={carousel.slides}
-              onChangeAction={(slides) =>
-                patch({ carousel: { ...carousel, slides } })
-              }
-            />
-          ) : null}
-        </div>
-        {carousel.mode === "manual" ? (
-          <div className={styles.expand}>
-            <HomepageSelector
-              label={translate("homepage.carousel.stories")}
-              kind="content"
-              ids={carousel.contentIds}
-              selected={sources.storyLabels}
-              max={HOMEPAGE_LIMITS.carouselPicks}
-              search={sources.contentSearch}
-              disabled={disabled}
-              onChange={(contentIds) =>
-                patch({ carousel: { ...carousel, contentIds } })
-              }
-            />
-          </div>
         ) : null}
-      </fieldset>
-    </Section>
+      </div>
+      {carousel.mode === "manual" ? (
+        <div className={styles.expand}>
+          <HomepageSelector
+            label={translate("homepage.carousel.stories")}
+            kind="content"
+            ids={carousel.contentIds}
+            selected={sources.storyLabels}
+            max={HOMEPAGE_LIMITS.carouselPicks}
+            search={sources.contentSearch}
+            disabled={disabled}
+            onChange={(contentIds) =>
+              patch({ carousel: { ...carousel, contentIds } })
+            }
+          />
+        </div>
+      ) : null}
+    </fieldset>
   );
 }
 

@@ -108,6 +108,8 @@ export default function DashboardScreen({
   const text = useTranslations("dashboard");
   const greetingKey = useGreetingKey() ?? "greetingDefault";
   const canEdit = account.role !== null && account.role !== "SUBSCRIBER";
+  // Authors cannot edit the Homepage, because it has no author.
+  const canEditHomepage = account.role === "ADMIN" || account.role === "EDITOR";
   const { data, error, isValidating, mutate } = useSWR(
     canEdit
       ? (["/api/admin/dashboard", account.id, account.role] as const)
@@ -132,6 +134,7 @@ export default function DashboardScreen({
           isValidating={isValidating}
           onRetry={() => void mutate()}
           translate={text}
+          canEditHomepage={canEditHomepage}
         />
       )}
     </AdminPageLayout>

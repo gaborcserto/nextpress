@@ -8,7 +8,16 @@ import { getPreviewPosts } from "../actions";
 import { Preview } from "./Preview";
 import { PreviewPageContent } from "./PreviewPageContent";
 
+import type { PublicHomepage } from "@/lib/content/public-content.server";
+
 import type { PreviewAppearance } from "./PreviewPageContent";
+
+const defaultSectionOrder: PublicHomepage["order"] = [
+  "carousel",
+  "featured",
+  "categories",
+  "ticker",
+];
 
 vi.mock("../actions", () => ({
   getPreviewPosts: vi.fn(),
@@ -31,6 +40,8 @@ const appearance: PreviewAppearance = {
     categories: [],
     ticker: [],
     announcement: null,
+    order: defaultSectionOrder,
+    basePage: null,
     featuredLayout: "lead",
   },
   tagBatch: { tags: [], hasMore: false, total: 0 },
@@ -118,7 +129,7 @@ it("ignores a delayed listing response after switching the tag", async () => {
 });
 
 describe("preview boundary", () => {
-  it("renders HOME rich text without its title or publication date", () => {
+  it("does not render the old Homepage document body, title or publication date", () => {
     const { container } = render(
       <PreviewPageContent
         adminOrigin={origin}
@@ -138,7 +149,7 @@ describe("preview boundary", () => {
       />,
     );
 
-    expect(screen.getByText("Preview body")).toBeVisible();
+    expect(screen.queryByText("Preview body")).not.toBeInTheDocument();
     expect(screen.queryByText(message.snapshot.title)).not.toBeInTheDocument();
     expect(
       container.querySelector("time, article header"),
@@ -164,7 +175,7 @@ describe("preview boundary", () => {
     expect(container.querySelector("[data-home] h1")?.tagName).toBe("H1");
   });
   it.each(["en", "hu"] as const)(
-    "renders HOME editorial content in the homepage for %s",
+    "renders the Homepage without a body of its own for %s",
     (locale) => {
       vi.stubGlobal("opener", window);
       window.location.hash = session;
@@ -177,7 +188,9 @@ describe("preview boundary", () => {
       expect(container.querySelector("[data-home]")).not.toHaveTextContent(
         "Exact old revision",
       );
-      expect(screen.getByText("Structured page heading")).toBeVisible();
+      expect(
+        screen.queryByText("Structured page heading"),
+      ).not.toBeInTheDocument();
     },
   );
   it.each([

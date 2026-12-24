@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { FEATURED_LAYOUTS, HOMEPAGE_LIMITS } from "../homepage-settings";
+import {
+  FEATURED_LAYOUTS,
+  HOMEPAGE_LIMITS,
+  HOMEPAGE_SECTION_KEYS,
+} from "../homepage-settings";
 import {
   PublicCoverSchema,
   PublicPostSummarySchema,
@@ -26,6 +30,12 @@ export const PublicPageSlideSchema = z.strictObject({
 export type PublicPageSlide = z.infer<typeof PublicPageSlideSchema>;
 
 export const PublicHomepageSchema = z.strictObject({
+  // Display order of the optional sections. Each section renders above the base content.
+  order: z
+    .array(z.enum(HOMEPAGE_SECTION_KEYS))
+    .length(HOMEPAGE_SECTION_KEYS.length),
+  // The selected standard page that forms the base content, or null for the latest stories.
+  basePage: z.strictObject({ slug: z.string(), title: z.string() }).nullable(),
   // Layout of the featured group for the Magazine template; the other template ignores it.
   featuredLayout: z.enum(FEATURED_LAYOUTS),
   carousel: z

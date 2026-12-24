@@ -4,4 +4,6 @@ export type PageEditorScreenProps = {
    * When id is missing the screen works in create mode.
    */
   id?: string;
+  /** The dedicated Homepage editor opens the Homepage here; the Pages route forwards it to that editor. */
+  homepageEditor?: boolean;
 };

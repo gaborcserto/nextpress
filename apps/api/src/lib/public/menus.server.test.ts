@@ -272,7 +272,7 @@ it("resolves a Homepage menu reference to the root and uses its page title", asy
   ]);
 });
 
-it("resolves a Posts page reference to the archive route and uses its title", async () => {
+it("links a Posts list page to its own URL, never to the built-in /posts archive", async () => {
   assignmentFindMany.mockResolvedValue([
     {
       location: "header",
@@ -304,6 +304,11 @@ it("resolves a Posts page reference to the archive route and uses its title", as
   const menus = await getPublicMenus();
 
   expect(menus.header).toEqual([
-    { parent: null, href: "/posts", label: "News archive", newTab: false },
+    {
+      parent: null,
+      href: "/pages/news-archive",
+      label: "News archive",
+      newTab: false,
+    },
   ]);
 });

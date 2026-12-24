@@ -282,17 +282,10 @@ test("Posts and Pages adapt to the listing width and expose complete truncated v
     await saveEvidence(page, `${heading.toLowerCase()}-768-light`);
 
     if (heading === "Pages") {
-      const systems = table.getByRole("row").filter({ hasText: "System page" });
-      await expect(systems).toHaveCount(2);
-
-      for (const systemTitle of ["Home", "Posts"]) {
-        const actions = systems.getByRole("group", {
-          name: `Actions for ${systemTitle}`,
-        });
-        await expect(
-          actions.getByRole("button", { name: "Delete", exact: true }),
-        ).toBeDisabled();
-      }
+      // The Homepage is edited from Site > Homepage, so the Pages list has no system rows.
+      await expect(
+        table.getByRole("row").filter({ hasText: "System page" }),
+      ).toHaveCount(0);
     }
 
     for (const width of widths) {

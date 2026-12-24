@@ -34,6 +34,8 @@ export type EditorScaffoldProps<T extends FormValues> = {
   privateEditing: boolean;
   submitting: boolean;
   submitLabel: string;
+  /** Where the revisions action leads when the record has its own history route. */
+  revisionsHref?: string;
   main: ReactNode;
   aside: ReactNode;
 };
@@ -51,6 +53,7 @@ export function EditorScaffold<T extends FormValues>({
   submitLabel,
   main,
   aside,
+  revisionsHref,
 }: EditorScaffoldProps<T>) {
   const { privateDraft, unsaved, handleSubmit } = submission;
 
@@ -77,6 +80,7 @@ export function EditorScaffold<T extends FormValues>({
             <EditorHeaderActions
               kind={kind}
               entityId={entityId}
+              revisionsHref={revisionsHref}
               initial={initial}
               submission={submission}
               privateEditing={privateEditing}
@@ -99,6 +103,7 @@ export function EditorScaffold<T extends FormValues>({
 function EditorHeaderActions<T extends FormValues>({
   kind,
   entityId,
+  revisionsHref,
   initial,
   submission,
   privateEditing,
@@ -108,6 +113,7 @@ function EditorHeaderActions<T extends FormValues>({
 }: {
   kind: NonNullable<LivePreviewProps["kind"]>;
   entityId: string | undefined;
+  revisionsHref: string | undefined;
   initial: EditorInitial;
   submission: EditorSubmission<T>;
   privateEditing: boolean;
@@ -124,9 +130,10 @@ function EditorHeaderActions<T extends FormValues>({
       submitLabel={submitLabel}
       saving={privateDraft ? privateDraft.phase === "saving" : submitting}
       revisionsHref={
-        entityId && !privateEditing
+        revisionsHref ??
+        (entityId && !privateEditing
           ? `/admin/${kind}/${entityId}/revisions`
-          : undefined
+          : undefined)
       }
       privateDraft={privateDraft}
       preview={preview}

@@ -8,7 +8,7 @@ v1.0 is a production-ready, self-hosted CMS for a blog and general-purpose websi
 
 ### Optional and deferred
 
-- Optional for v1.0: social media embeds, global Admin search, and Vercel as an additional deployment target. The homepage carousel and editorial sections are implemented as part of the homepage management work.
+- Optional for v1.0: social media embeds, global Admin search, and Vercel as an additional deployment target. The homepage carousel and editorial sections are implemented, and the Homepage has a dedicated editor under Site with a base content choice (latest stories or one standard page) and a chosen section order (HOME-01).
 - Outside mandatory scope: standalone Galleries management, advanced image editing, general-purpose digital asset management, visual page builders, plugin systems, multisite, e-commerce, AI features, additional presets, secure PDF viewer, and production activation of private drafts, autosave and scheduled release.
 - A dedicated publishing calendar is deferred to a future milestone. Admin links the Dashboard Up next card to the Scheduled filter of the Posts and Pages lists until then.
 - Live Preview GIF playback in rich text and structured blocks remains deferred; those previews show a static first frame. Gallery and cover contexts retain their existing GIF behavior.

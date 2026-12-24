@@ -19,6 +19,7 @@ type DashboardBodyProps = {
   isValidating: boolean;
   onRetry: () => void;
   translate: DashboardText;
+  canEditHomepage: boolean;
 };
 
 // Loading, failure with a retry, or the dashboard cards once the summary has loaded.
@@ -28,6 +29,7 @@ export function DashboardBody({
   isValidating,
   onRetry,
   translate,
+  canEditHomepage,
 }: DashboardBodyProps) {
   if (error) {
     return (
@@ -60,9 +62,12 @@ export function DashboardBody({
           drafts={data.recentDrafts}
           draftCount={data.drafts}
         />
-        <RecentlyUpdatedCard items={data.recentContent} />
+        <RecentlyUpdatedCard
+          items={data.recentContent}
+          canEditHomepage={canEditHomepage}
+        />
       </div>
-      <div className={styles.split}>
+      <div className={`${styles.split} ${styles.splitStart}`}>
         <ContentHealthCard health={data.contentHealth} />
         <RecentMediaCard enabled />
       </div>

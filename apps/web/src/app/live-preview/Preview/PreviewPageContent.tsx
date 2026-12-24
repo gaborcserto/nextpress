@@ -6,7 +6,6 @@ import {
   DocumentListingItems,
   PageDocumentView,
 } from "@/components/PageDocument/PageDocumentView";
-import { HomeEditorialContent } from "@/components/public-content/HomeEditorialContent";
 import { MediaGallery } from "@/components/public-content/MediaGallery";
 import { PostCover } from "@/components/public-content/PostCover";
 import { RichContent } from "@/components/RichContent";
@@ -201,15 +200,10 @@ export function PreviewPageContent({
     );
   }
 
+  // The Homepage has no body of its own; its base content comes from the resolved sections.
   if (type === "home") {
     return (
-      <views.Home {...appearance} homepage={homepage ?? appearance.homepage}>
-        <HomeEditorialContent
-          content={snapshot.content}
-          mediaOrigin={adminOrigin}
-        />
-        {blocks}
-      </views.Home>
+      <views.Home {...appearance} homepage={homepage ?? appearance.homepage} />
     );
   }
 

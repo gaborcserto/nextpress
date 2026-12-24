@@ -113,12 +113,25 @@ export function content(
   };
 }
 
+// Equality, plus Prisma's `{ not }` filter that the list queries use to leave out the Homepage.
+function matchesField(actual: unknown, condition: unknown): boolean {
+  if (
+    condition !== null &&
+    typeof condition === "object" &&
+    "not" in condition
+  ) {
+    return actual !== condition.not;
+  }
+
+  return actual === condition;
+}
+
 function matches(item: Content, where: Filter): boolean {
   const { OR, publishedAt, ...fields } = where;
 
   return (
-    Object.entries(fields).every(
-      ([key, value]) => item[key as keyof Content] === value,
+    Object.entries(fields).every(([key, value]) =>
+      matchesField(item[key as keyof Content], value),
     ) &&
     (publishedAt === undefined ||
       (publishedAt === null

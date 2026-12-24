@@ -1,3 +1,4 @@
+import { homepageBaseInUseConflict } from "@nextpress/shared/api-contracts";
 import { pageLayouts } from "@nextpress/shared/content";
 
 import {
@@ -5,6 +6,7 @@ import {
   type ContentActor,
 } from "@/lib/auth/content-access";
 import { deletePage } from "@/lib/repos";
+import { isHomepageBaseSelected } from "@/lib/settings/homepage-settings.server";
 
 import { listAdministrativeContent } from "./content-list.server";
 import {
@@ -36,11 +38,15 @@ export async function deletePageService(
 ): Promise<void> {
   const page = await requireContentWrite(id, actor, "PAGE", true);
 
-  if (
-    page.layout === pageLayouts.home ||
-    (page.layout === pageLayouts.posts && page.slug === "posts")
-  ) {
+  if (page.layout === pageLayouts.home) {
     throw new PageConflictError("Protected system pages cannot be deleted.");
+  }
+
+  if (await isHomepageBaseSelected(id)) {
+    throw new PageConflictError(
+      "This page is the Homepage base. Choose another base before deleting it.",
+      homepageBaseInUseConflict,
+    );
   }
 
   await deletePage(id, "PAGE", actor);

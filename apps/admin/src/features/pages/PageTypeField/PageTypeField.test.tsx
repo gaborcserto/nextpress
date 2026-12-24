@@ -1,17 +1,9 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
-
-const { jsonFetcher } = vi.hoisted(() => ({ jsonFetcher: vi.fn() }));
-vi.mock("@/lib/api", () => ({ jsonFetcher }));
+import { render, screen, within } from "@testing-library/react";
+import { expect, it } from "vitest";
 
 import PageTypeField from "./PageTypeField";
 
-beforeEach(() => {
-  vi.resetAllMocks();
-});
-
-it("disables Homepage when another page owns it and names that page as the reason", async () => {
-  jsonFetcher.mockResolvedValue({ id: "existing-home", title: "Home" });
+it("never offers the Homepage type for an ordinary page", () => {
   render(
     <PageTypeField
       id="page-type"
@@ -22,21 +14,16 @@ it("disables Homepage when another page owns it and names that page as the reaso
 
   const selector = screen.getByRole("combobox");
 
-  const homepage = await within(selector).findByRole("option", {
-    name: "Home Page — used by Home",
-  });
-
-  expect(homepage).toBeDisabled();
   expect(
-    screen.queryByText(
-      "A Homepage already exists. Only one page can use this type.",
-    ),
+    within(selector).queryByRole("option", { name: /Homepage/ }),
   ).toBeNull();
+  expect(
+    within(selector).getByRole("option", { name: "Standard Page" }),
+  ).toBeVisible();
   expect(screen.getByText("Picks the template for this page")).toBeVisible();
 });
 
-it("keeps Homepage selectable when editing the existing page", async () => {
-  jsonFetcher.mockResolvedValue({ id: "existing-home", title: "Home" });
+it("shows the Homepage type only on the saved Homepage itself", () => {
   render(
     <PageTypeField
       id="page-type"
@@ -47,10 +34,11 @@ it("keeps Homepage selectable when editing the existing page", async () => {
   );
 
   const selector = screen.getByRole("combobox");
-  const homepage = within(selector).getByRole("option", {
-    name: "Homepage — default landing page",
-  });
 
-  await waitFor(() => expect(homepage).toBeEnabled());
   expect(selector).toHaveValue("HOME");
+  expect(
+    within(selector).getByRole("option", {
+      name: "Homepage — default landing page",
+    }),
+  ).toBeEnabled();
 });

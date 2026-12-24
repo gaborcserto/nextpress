@@ -99,6 +99,18 @@ function edit(
   };
 }
 
+it("keeps the stored Homepage composition in the working snapshot, so a publish or reset does not drop it", () => {
+  const composition = {
+    ...DEFAULT_HOMEPAGE_SETTINGS,
+    order: [...DEFAULT_HOMEPAGE_SETTINGS.order],
+  };
+  const aggregate = captureWorkingAggregate(
+    source({ layout: "HOME", homepageComposition: composition }),
+  );
+
+  expect(aggregate.snapshot.fields.homepageComposition).toEqual(composition);
+});
+
 describe("inactive working aggregate preparation", () => {
   it("restores only covered legacy fields, preserving raw bytes, private relationships and the current baseline", () => {
     const aggregate = captureWorkingAggregate(source());

@@ -1,4 +1,3 @@
-import { pageLayouts } from "@nextpress/shared/content";
 import { useState } from "react";
 
 import {
@@ -10,26 +9,10 @@ import { useTitleSlug } from "@/features/content/editor/use-title-slug";
 import { useEditorSubmission } from "@/features/content/editor/useEditorSubmission";
 
 import { pageWorkingPatch } from "../page.client";
-import { usePageHomepage } from "./use-page-homepage";
 
 import type { PageFormValues } from "@/features/content/editor/contracts";
 
 import type { PageFormProps } from "./PageForm.types";
-
-/** A system page keeps its type; the posts listing page also keeps its URL. */
-function pageProtection(
-  initial: PageFormProps["initial"],
-  entityId: string | undefined,
-) {
-  const saved = Boolean(entityId);
-  const postsListing =
-    initial.type === pageLayouts.posts && initial.slug === "posts";
-
-  return {
-    protectedSlug: saved && postsListing,
-    protectedType: saved && (initial.type === pageLayouts.home || postsListing),
-  };
-}
 
 /** The listing selector writes the kind or the taxonomy; each keeps its own field type. */
 function listingSelectionHandler(
@@ -70,6 +53,10 @@ export function usePageForm({
     return {
       ...built,
       content: normalizeSlateValue(built.content),
+      // Only records that carry a search description keep the key; other layouts never edit it.
+      ...(built.excerpt === undefined
+        ? {}
+        : { excerpt: normalizeSlateValue(built.excerpt) }),
     };
   });
 
@@ -95,8 +82,6 @@ export function usePageForm({
   const entityId = contentId ?? getEntityId(initial);
 
   const handleListingChange = listingSelectionHandler(setField);
-  const isHomePage = form.type === pageLayouts.home;
-  const homepage = usePageHomepage(form, isHomePage);
 
   return {
     form,
@@ -107,8 +92,5 @@ export function usePageForm({
     handleListingChange,
     entityId,
     initial,
-    isHomePage,
-    homepage,
-    ...pageProtection(initial, entityId),
   };
 }

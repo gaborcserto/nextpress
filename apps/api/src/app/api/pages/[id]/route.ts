@@ -112,7 +112,10 @@ async function get(_req: Request, { params }: GetContext) {
 
     const item = mapPageToFormValues(page, tags, editable);
     const homepageReferences = item.homepageComposition
-      ? await readHomepageReferenceLabels(item.homepageComposition)
+      ? await readHomepageReferenceLabels(
+          item.homepageComposition,
+          actor ?? null,
+        )
       : null;
 
     return ok({ item: { ...item, homepageReferences } });

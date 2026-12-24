@@ -3,18 +3,21 @@ import { ContentLayoutSchema, pageLayouts } from "@nextpress/shared/content";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { Select } from "@/ui/primitives";
 
-import { useHomepageSelection, type Homepage } from "./use-homepage-selection";
-
 import type { AdminTranslate } from "@/lib/i18n/messages";
 
 import type { PageTypeFieldProps } from "./PageTypeField.types";
 
-const SUPPORTED_PAGE_TYPES = [
+const ORDINARY_PAGE_TYPES = [
   { value: pageLayouts.standard, label: "pages.layout.standard" },
-  { value: pageLayouts.home, label: "pages.layout.homeDescription" },
   { value: pageLayouts.posts, label: "pages.layout.posts" },
   { value: pageLayouts.gallery, label: "pages.layout.gallery" },
 ] as const;
+
+// Ordinary pages never offer the Homepage type; only the saved Homepage shows it, and it is edited on its own screen.
+const HOMEPAGE_TYPE = {
+  value: pageLayouts.home,
+  label: "pages.layout.homeDescription",
+} as const;
 
 const LEGACY_PAGE_TYPES = [
   { value: "HOMEPAGE", label: "pages.layout.legacyHomepage" },
@@ -35,13 +38,8 @@ export default function PageTypeField({
   disabled,
   value,
   onChange,
-  pageId,
 }: PageTypeFieldProps) {
   const translate = useTranslations();
-  const homepage = useHomepageSelection();
-  // Only one page can be the homepage; another page holding that role blocks the option.
-  const homepageTakenBy =
-    homepage?.id && homepage.id !== pageId ? homepage : null;
 
   return (
     <Select
@@ -54,7 +52,7 @@ export default function PageTypeField({
           ? translate("pages.homepageHint")
           : translate("pages.templateHint")
       }
-      options={pageTypeOptions(value, homepageTakenBy, translate)}
+      options={pageTypeOptions(value, translate)}
       placeholder={translate("pages.selectType")}
       onChangeAction={(next) => {
         const parsed = ContentLayoutSchema.safeParse(next);
@@ -67,32 +65,19 @@ export default function PageTypeField({
   );
 }
 
-// Supported layouts, the homepage disabled while another page holds it, and a legacy layout
-// shown read-only only when the page already uses it.
-function pageTypeOptions(
-  value: string,
-  homepageTakenBy: Homepage | null,
-  translate: AdminTranslate,
-) {
+// Ordinary layouts, plus the Homepage type only when this page already is the Homepage, and a legacy
+// layout shown read-only only when the page already uses it.
+function pageTypeOptions(value: string, translate: AdminTranslate) {
+  const supported = [
+    ...ORDINARY_PAGE_TYPES,
+    ...(value === pageLayouts.home ? [HOMEPAGE_TYPE] : []),
+  ];
+
   return [
-    ...SUPPORTED_PAGE_TYPES.map((option) => {
-      if (option.value !== pageLayouts.home) {
-        return { ...option, label: translate(option.label) };
-      }
-
-      if (!homepageTakenBy) {
-        return { value: option.value, label: translate(option.label) };
-      }
-
-      return {
-        value: option.value,
-        disabled: true,
-        label: translate("pages.layout.homeTakenBy", {
-          layout: translate("pages.layout.homeLabel"),
-          page: homepageTakenBy.title ?? translate("pages.layout.homeLabel"),
-        }),
-      };
-    }),
+    ...supported.map((option) => ({
+      value: option.value,
+      label: translate(option.label),
+    })),
     ...LEGACY_PAGE_TYPES.filter((option) => option.value === value).map(
       (option) => ({
         value: option.value,

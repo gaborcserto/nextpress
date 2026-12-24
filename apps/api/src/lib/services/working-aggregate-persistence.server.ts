@@ -48,6 +48,7 @@ import type {
   Prisma,
   PrismaClient,
 } from "@nextpress/db/generated/prisma/client";
+import type { HomepagePublicationNotice } from "@nextpress/shared/revisions";
 
 import type { WorkingAggregateSaveCommand } from "./working-aggregate-lifecycle.server";
 
@@ -341,6 +342,10 @@ async function persistCommit(
     version,
     sourceVersion: settled.acceptedSourceVersion,
     aggregate: saved,
+    // Only a Homepage publish that removed references reports a notice; replays omit it too.
+    ...(settled.homepagePublication
+      ? { homepagePublication: settled.homepagePublication }
+      : {}),
   };
 }
 
@@ -393,29 +398,36 @@ async function settleCommit(
     current: DraftState;
     aggregate: WorkingAggregate;
   },
-): Promise<{ acceptedSourceVersion: number; aggregate: WorkingAggregate }> {
+): Promise<{
+  acceptedSourceVersion: number;
+  aggregate: WorkingAggregate;
+  homepagePublication: HomepagePublicationNotice | null;
+}> {
   const { command, actor, source, current } = input;
   let acceptedSourceVersion = input.sourceVersion;
   let aggregate = input.aggregate;
+  let homepagePublication: HomepagePublicationNotice | null = null;
 
   if (
     command.operation === "PUBLISH" ||
     command.operation === "UNPUBLISH" ||
     command.operation === "EXECUTE"
   ) {
-    ({ acceptedSourceVersion, aggregate } = await publishSourceAggregate(tx, {
-      operation: command.operation,
-      actorId: actor.id,
-      source,
-      currentAggregate: current.aggregate,
-      aggregate,
-    }));
+    ({ acceptedSourceVersion, aggregate, homepagePublication } =
+      await publishSourceAggregate(tx, {
+        operation: command.operation,
+        actorId: actor.id,
+        source,
+        currentAggregate: current.aggregate,
+        aggregate,
+      }));
   }
 
   if (input.lifecycle) {
     return {
       acceptedSourceVersion,
       aggregate: withCommandReceipt(aggregate, command, actor, current),
+      homepagePublication,
     };
   }
 
@@ -427,5 +439,6 @@ async function settleCommit(
       aggregate,
     }),
     aggregate,
+    homepagePublication,
   };
 }

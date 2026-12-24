@@ -1,5 +1,8 @@
-import { prisma } from "@nextpress/db";
-import { protectedSystemPageConflict } from "@nextpress/shared/api-contracts";
+import {
+  homepageBaseInUseConflict,
+  protectedHomepageStatusConflict,
+  protectedSystemPageConflict,
+} from "@nextpress/shared/api-contracts";
 import { pageLayouts } from "@nextpress/shared/content";
 
 import {
@@ -12,6 +15,7 @@ import {
   updatePageWithTags,
 } from "@/lib/repos/page-aggregate";
 import { validateTagIds } from "@/lib/repos/tagRepo";
+import { isHomepageBaseSelected } from "@/lib/settings/homepage-settings.server";
 
 import {
   validateCreateBody,
@@ -62,8 +66,8 @@ export async function createContentService(
     ]);
   }
 
+  assertHomepageLayoutAssignable(kind, undefined, parsed.layout);
   await validateListingFilter(kind, parsed.layout, parsed.listingTaxonomyId);
-  await ensureHomepageAvailable(kind, parsed.layout, undefined);
   validateGallery(kind, parsed.layout, parsed.galleryIds);
   await validateTagIds(parsed.tagIds);
   const { tagIds, ...pageData } = parsed;
@@ -103,16 +107,23 @@ export async function updateContentService(
 
   if (
     kind === "PAGE" &&
-    ((current.layout === pageLayouts.home &&
-      parsed.layout !== undefined &&
-      parsed.layout !== pageLayouts.home) ||
-      (current.layout === pageLayouts.posts &&
-        current.slug === "posts" &&
-        ((parsed.layout !== undefined && parsed.layout !== pageLayouts.posts) ||
-          (parsed.slug !== undefined && parsed.slug !== "posts"))))
+    current.layout === pageLayouts.home &&
+    parsed.status === "DRAFT"
   ) {
     throw new PageConflictError(
-      "Protected system pages cannot change their page type or canonical slug.",
+      "The Homepage cannot be moved to draft.",
+      protectedHomepageStatusConflict,
+    );
+  }
+
+  if (
+    kind === "PAGE" &&
+    current.layout === pageLayouts.home &&
+    parsed.layout !== undefined &&
+    parsed.layout !== pageLayouts.home
+  ) {
+    throw new PageConflictError(
+      "The Homepage cannot change its page type.",
       protectedSystemPageConflict,
     );
   }
@@ -124,12 +135,24 @@ export async function updateContentService(
     });
   }
 
+  if (
+    kind === "PAGE" &&
+    parsed.layout !== undefined &&
+    parsed.layout !== current.layout &&
+    (await isHomepageBaseSelected(id))
+  ) {
+    throw new PageConflictError(
+      "This page is the Homepage base. Choose another base before changing its type.",
+      homepageBaseInUseConflict,
+    );
+  }
+
+  assertHomepageLayoutAssignable(kind, current.layout, parsed.layout);
   await validateListingFilter(
     kind,
     parsed.layout ?? current.layout,
     parsed.listingTaxonomyId,
   );
-  await ensureHomepageAvailable(kind, parsed.layout ?? current.layout, id);
   validateGallery(kind, parsed.layout ?? current.layout, parsed.galleryIds);
 
   if (parsed.tagIds) {
@@ -145,29 +168,27 @@ export async function updateContentService(
   return updated;
 }
 
-async function ensureHomepageAvailable(
+/**
+ * The Homepage is a system record created during installation. No create or update may assign
+ * the Homepage layout to a page that does not already hold it, even when no Homepage exists yet.
+ */
+function assertHomepageLayoutAssignable(
   kind: "PAGE" | "POST",
-  layout: string | undefined,
-  excludeId: string | undefined,
+  currentLayout: string | undefined,
+  nextLayout: string | undefined,
 ) {
-  if (kind !== "PAGE" || layout !== pageLayouts.home) {
+  if (
+    kind !== "PAGE" ||
+    nextLayout !== pageLayouts.home ||
+    currentLayout === pageLayouts.home
+  ) {
     return;
   }
 
-  const existing = await prisma.page.findFirst({
-    where: {
-      type: "PAGE",
-      layout: pageLayouts.home,
-      ...(excludeId && { id: { not: excludeId } }),
-    },
-    select: { id: true },
-  });
-
-  if (existing) {
-    throw new PageConflictError(
-      "A Homepage page already exists. Edit the existing Homepage instead.",
-    );
-  }
+  throw new PageConflictError(
+    "The Homepage is created during installation and cannot be assigned to another page.",
+    protectedSystemPageConflict,
+  );
 }
 
 function validateGallery(

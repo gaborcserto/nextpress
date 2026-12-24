@@ -1,5 +1,4 @@
 import {
-  ContentRecordSchema,
   EditorialPageSchema,
   HomepageSelectionSchema,
 } from "@nextpress/shared/api-contracts";
@@ -81,22 +80,12 @@ async function setFeaturedLayout(page: Page, layout: "balanced" | "briefs") {
     "/api/pages?select=homepage",
   );
   expect(selectionResponse.status()).toBe(200);
-  let id = HomepageSelectionSchema.parse(await selectionResponse.json()).id;
+  const id = HomepageSelectionSchema.parse(await selectionResponse.json()).id;
 
   if (!id) {
-    const created = await page.request.post("/api/pages", {
-      headers,
-      data: {
-        type: "PAGE",
-        status: "DRAFT",
-        layout: "HOME",
-        slug: "acceptance-home",
-        title: "Home",
-        tagIds: [],
-      },
-    });
-    expect(created.status()).toBe(201);
-    id = ContentRecordSchema.parse(await created.json()).id;
+    throw new Error(
+      "The installation must create the Homepage before this test runs",
+    );
   }
 
   const detail = await page.request.get(`/api/pages/${id}`);

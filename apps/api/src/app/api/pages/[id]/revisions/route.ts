@@ -109,7 +109,7 @@ export const PATCH = withAuth(
     try {
       const action = RevisionActionSchema.parse(input);
 
-      const { result, audit } = await revisionAction(
+      const { result, audit, homepagePublication } = await revisionAction(
         ctx.params.id,
         action,
         session.user,
@@ -121,7 +121,7 @@ export const PATCH = withAuth(
         ...audit,
       });
 
-      return ok(result);
+      return ok({ ...result, homepagePublication });
     } catch (error) {
       return failure(error);
     }

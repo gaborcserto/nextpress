@@ -21,6 +21,8 @@ export type MenuItemRowContext = {
   hasDestination: boolean;
   title: string;
   titleStatus: TitleStatus;
+  /** The item links the site root ("/"), shown with its path as secondary text. */
+  rootLink: boolean;
 };
 
 // Everything a row needs to render, derived from the flat draft in one place.
@@ -49,6 +51,11 @@ export function menuItemRowContext({
   const referenceTitle = isReference
     ? choices.find(({ id }) => id === item.value)?.title
     : "";
+  const rootLink = item.kind === "internal" && item.value === "/";
+  // The root link has no label of its own by default; the Homepage title names it, as it does on the public menu.
+  const rootTitle = rootLink
+    ? destinations.find(({ href }) => href === "/")?.title
+    : undefined;
 
   return {
     index: siblings.findIndex((entry) => entry.id === item.id),
@@ -64,16 +71,18 @@ export function menuItemRowContext({
     defaultLabel:
       item.kind === "content"
         ? destinations.find(({ id }) => id === item.value)?.title
-        : undefined,
+        : rootTitle,
     hasDestination: isReference
       ? choices.some(({ id }) => id === item.value)
       : true,
     title:
       item.label ||
       referenceTitle ||
+      rootTitle ||
       item.value ||
       translate("menus.untitledItem"),
     titleStatus: titleStatusOf(destination),
+    rootLink,
   };
 }
 

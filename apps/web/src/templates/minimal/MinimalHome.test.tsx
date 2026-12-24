@@ -4,6 +4,15 @@ import { expect, it } from "vitest";
 
 import { MinimalHome } from "./MinimalHome";
 
+import type { PublicHomepage } from "@/lib/content/public-content.server";
+
+const defaultSectionOrder: PublicHomepage["order"] = [
+  "carousel",
+  "featured",
+  "categories",
+  "ticker",
+];
+
 const post = (slug: string) => ({
   slug,
   title: `Story ${slug}`,
@@ -21,6 +30,8 @@ const homepage = {
   categories: [],
   ticker: [],
   announcement: null,
+  order: defaultSectionOrder,
+  basePage: null,
   featuredLayout: "lead" as const,
 };
 const categoryBatch = {
@@ -115,6 +126,8 @@ it("renders no homepage section containers when nothing is published", () => {
         categories: [],
         ticker: [],
         announcement: null,
+        order: defaultSectionOrder,
+        basePage: null,
         featuredLayout: "lead" as const,
       }}
       settings={{ ...settings, showSidebar: false }}
@@ -207,4 +220,57 @@ it("names the latest section 'Latest posts'", () => {
   expect(
     screen.getByRole("heading", { name: "Latest posts" }),
   ).toBeInTheDocument();
+});
+
+it("renders the carousel and featured story in the chosen order, above the base content", () => {
+  const { container } = render(
+    <MinimalHome
+      siteName="Field Notes"
+      siteDescription=""
+      homepage={{
+        ...homepage,
+        order: ["featured", "carousel", "categories", "ticker"],
+      }}
+      settings={{ ...settings, showSidebar: false }}
+    />,
+  );
+
+  const carousel = screen.getByRole("region", { name: "Top stories" });
+  const featured = container.querySelector(
+    "section[aria-labelledby='featured-title']",
+  );
+  const latest = container.querySelector(
+    "section[aria-labelledby='latest-title']",
+  );
+
+  expect(featured).not.toBeNull();
+  expect(featured?.compareDocumentPosition(carousel) ?? 0).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(
+    carousel.compareDocumentPosition(latest as Node) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+it("renders the selected page body in the main column in place of the latest list", () => {
+  const { container } = render(
+    <MinimalHome
+      siteName="Field Notes"
+      siteDescription=""
+      homepage={{
+        ...homepage,
+        latest: [],
+        basePage: { slug: "about", title: "About" },
+      }}
+      settings={{ ...settings, showSidebar: false }}
+    >
+      <p>Selected page body</p>
+    </MinimalHome>,
+  );
+
+  expect(screen.getByText("Selected page body")).toBeVisible();
+  expect(
+    container.querySelector("section[aria-labelledby='latest-title']"),
+  ).toBeNull();
 });

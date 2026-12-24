@@ -60,6 +60,8 @@ export const PublicPostSummarySchema = z.strictObject({
 });
 export const PublicContentSchema = z.strictObject({
   canonicalPath: z.string().startsWith("/").optional(),
+  // Set while the page is the published Homepage base: its own URL redirects to the Homepage.
+  redirectTo: z.literal("/").optional(),
   editorialLabel: EditorialLabelSchema.nullable().optional(),
   pageType: PageTypeSchema.optional(),
   gallery: z.array(GalleryImageSchema).max(maxGalleryImages).optional(),

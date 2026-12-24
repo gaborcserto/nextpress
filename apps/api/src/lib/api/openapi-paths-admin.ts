@@ -55,7 +55,7 @@ function addRecordPaths(paths: OpenAPIV3.PathsObject) {
 
 function pageTypeGuidance(path: string) {
   return path === "pages"
-    ? " Use layout STANDARD, HOME, POSTS, or GALLERY for supported page behavior. HOME is the single site Homepage regardless of publication status; a competing write returns 409. POSTS accepts listingTaxonomyId for an existing tag; null clears it."
+    ? " Use layout STANDARD, HOME, POSTS, or GALLERY for supported page behavior. HOME is the single site Homepage and stays published; a competing write returns 409. POSTS accepts listingTaxonomyId for an existing tag; null clears it."
     : "";
 }
 
@@ -140,7 +140,7 @@ function addRecordItem(
       summary: `Update ${kind.toLowerCase()}`,
       result: ref("ContentRecord"),
       codes: [400, ...mutationCodes, 404, 409, 500],
-      description: `${writeScope} Partial update despite PUT; expectedVersion from editorial GET workingVersion is required. Missing versions return 400; stale versions return 409 without writing. Content type cannot change. Protected system page identity changes return 409 with code PROTECTED_SYSTEM_PAGE_IDENTITY. Explicit publication validates the merged title and slug. Omitted status/date preserve publication state and schedule. PUBLISHED with a future publishedAt is scheduled; public delivery starts at that instant without a worker. Provide publishedAt as an ISO 8601 instant with Z or an explicit offset. Explicit null publishedAt means now for PUBLISHED, null for DRAFT. Unpublishing retains the historical date unless explicitly cleared. Saving published content updates live content. Unknown fields are stripped.${pageTypeGuidance(path)}`,
+      description: `${writeScope} Partial update despite PUT; expectedVersion from editorial GET workingVersion is required. Missing versions return 400; stale versions return 409 without writing. Content type cannot change. Protected system page identity changes return 409 with code PROTECTED_SYSTEM_PAGE_IDENTITY. The Homepage cannot move to draft (409, PROTECTED_HOMEPAGE_STATUS). A page selected as the published Homepage base cannot change its layout (409, HOMEPAGE_BASE_IN_USE). Explicit publication validates the merged title and slug. Omitted status/date preserve publication state and schedule. PUBLISHED with a future publishedAt is scheduled; public delivery starts at that instant without a worker. Provide publishedAt as an ISO 8601 instant with Z or an explicit offset. Explicit null publishedAt means now for PUBLISHED, null for DRAFT. Unpublishing retains the historical date unless explicitly cleared. Saving published content updates live content. Unknown fields are stripped.${pageTypeGuidance(path)}`,
       access: "protected",
       body: `${kind}Update`,
     }),
@@ -151,7 +151,7 @@ function addRecordItem(
       result: ref("Success"),
       codes: [...mutationCodes, 404, 409, 500],
       description:
-        "ADMIN or EDITOR. Requires trusted Origin; bodyless DELETE needs no Content-Type.",
+        "ADMIN or EDITOR. Requires trusted Origin; bodyless DELETE needs no Content-Type. The Homepage and a page selected as the Homepage base return 409 (HOMEPAGE_BASE_IN_USE for the base).",
       access: "protected",
     }),
   };

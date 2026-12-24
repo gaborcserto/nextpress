@@ -1,0 +1,7 @@
+/*
+ * The switch sits beside its label instead of at the far edge of the full-width column. The shared
+ * ToggleRow keeps its end alignment for the Settings screens, so only this row is overridden.
+ */
+.toggleRow > div:first-child {
+  justify-content: flex-start;
+}

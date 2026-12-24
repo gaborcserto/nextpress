@@ -1,11 +1,13 @@
 import { readingMinutesFromContent } from "@nextpress/shared/content";
 
 import {
+  Prisma,
   PageLayout,
   PageType,
   PublishStatus,
 } from "../generated/prisma/client";
 import {
+  developmentHomepageComposition,
   developmentPages,
   developmentTaxonomies,
   serializeDevelopmentContent,
@@ -15,11 +17,15 @@ import type { PrismaClient } from "../generated/prisma/client";
 
 type DemoPage = (typeof developmentPages)[number];
 
-/** Creates the demo tags and pages without replacing records that were edited locally. */
+/**
+ * Creates the demo tags and pages without replacing records that were edited locally. Menu items
+ * are added only for demo pages this run creates, so an item an editor removed is never restored.
+ */
 export async function ensureDemoContent(prisma: PrismaClient) {
   await ensureTaxonomies(prisma);
-  await ensurePages(prisma);
-  await ensureDemoMenuItems(prisma);
+  const createdPageIds = await ensurePages(prisma);
+  await ensureDemoMenuItems(prisma, createdPageIds);
+  await ensureDemoHomepageComposition(prisma);
 }
 
 async function ensureTaxonomies(prisma: PrismaClient) {
@@ -50,7 +56,9 @@ async function ensureTaxonomies(prisma: PrismaClient) {
   }
 }
 
-async function ensurePages(prisma: PrismaClient) {
+async function ensurePages(prisma: PrismaClient): Promise<string[]> {
+  const createdPageIds: string[] = [];
+
   for (const page of developmentPages) {
     const idOwner = await prisma.page.findUnique({
       where: { id: page.id },
@@ -76,6 +84,10 @@ async function ensurePages(prisma: PrismaClient) {
       })),
     };
 
+    if (!idOwner) {
+      createdPageIds.push(page.id);
+    }
+
     await prisma.page.upsert({
       where: { id: page.id },
       create: { id: page.id, ...pageValues(page), taxonomies },
@@ -84,10 +96,34 @@ async function ensurePages(prisma: PrismaClient) {
 
     await ensurePageTaxonomies(prisma, page);
   }
+
+  return createdPageIds;
 }
 
-// Demo pages flagged for a default menu become content items after the existing items, ordered by title and slug.
-export async function ensureDemoMenuItems(prisma: PrismaClient) {
+/**
+ * The demo Homepage shows its sections only while its composition is still the default. A Homepage
+ * an editor has already configured keeps its composition on every rerun.
+ */
+async function ensureDemoHomepageComposition(prisma: PrismaClient) {
+  await prisma.page.updateMany({
+    where: {
+      type: PageType.PAGE,
+      layout: PageLayout.HOME,
+      homepageComposition: { equals: Prisma.DbNull },
+    },
+    data: { homepageComposition: developmentHomepageComposition },
+  });
+}
+
+// Demo pages created in this run and flagged for a default menu become content items after the existing items.
+export async function ensureDemoMenuItems(
+  prisma: PrismaClient,
+  pageIds: readonly string[],
+) {
+  if (pageIds.length === 0) {
+    return;
+  }
+
   const menus = [
     { menuId: "initial-header", flag: "inHeaderMenu" },
     { menuId: "initial-footer", flag: "inFooterMenu" },
@@ -95,7 +131,7 @@ export async function ensureDemoMenuItems(prisma: PrismaClient) {
 
   for (const { menuId, flag } of menus) {
     const pages = await prisma.page.findMany({
-      where: { type: PageType.PAGE, [flag]: true },
+      where: { type: PageType.PAGE, id: { in: [...pageIds] }, [flag]: true },
       orderBy: [{ title: "asc" }, { slug: "asc" }],
       select: { id: true },
     });

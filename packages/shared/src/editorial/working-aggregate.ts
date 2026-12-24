@@ -8,6 +8,7 @@ import {
   EditorialVersionSchema,
 } from "./editorial-contracts";
 import { readPageDocument } from "./page-document";
+import { HomepagePublicationNoticeSchema } from "./revisions";
 
 const publication = PageUpdateSchema.pick({
   status: true,
@@ -134,6 +135,8 @@ export const WorkingAggregateEnvelopeSchema = z.strictObject({
   version: z.number().int().nonnegative(),
   sourceVersion: z.number().int().nonnegative(),
   aggregate: WorkingAggregateSchema,
+  // Present on a Homepage publish: what it removed because those references are no longer public.
+  homepagePublication: HomepagePublicationNoticeSchema.nullable().optional(),
   currentSourceVersion: z.number().int().nonnegative().optional(),
   pendingPrivateChanges: z.boolean().optional(),
   tagLabels: z.array(TagSchema).optional(),

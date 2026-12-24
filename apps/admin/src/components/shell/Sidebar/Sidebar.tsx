@@ -12,7 +12,8 @@ import { NavItem } from "../NavItem";
 import {
   activeNavigationHref,
   administrationItems,
-  editorialNavigationItems,
+  publishingNavigationItems,
+  siteNavigationItems,
 } from "./Sidebar.navigation";
 
 import type { NavConfig, SidebarProps } from "./Sidebar.types";
@@ -31,20 +32,31 @@ export default function Sidebar({
 }: SidebarProps) {
   const translate = useTranslations();
   const pathname = usePathname();
-  const publishing = {
-    label: translate("general.navigation.publishing"),
-    items: editorialNavigationItems(role),
-  };
+  const sectionGroups: NavigationGroup[] = [
+    {
+      label: translate("general.navigation.publishing"),
+      items: publishingNavigationItems(role),
+    },
+  ];
+  const siteItems = siteNavigationItems(role);
+
+  if (siteItems.length) {
+    sectionGroups.push({
+      label: translate("general.navigation.site"),
+      items: siteItems,
+    });
+  }
+
   const groups: readonly NavigationGroup[] =
     role === "ADMIN"
       ? [
-          publishing,
+          ...sectionGroups,
           {
             label: translate("general.navigation.administration"),
             items: administrationItems,
           },
         ]
-      : [publishing];
+      : sectionGroups;
 
   const activeHref = activeNavigationHref(
     pathname,

@@ -27,7 +27,7 @@ export async function duplicateContentService(
 ) {
   const current = await requireContentWrite(id, actor, kind);
 
-  if (isProtectedSystemPage(current.layout, current.slug)) {
+  if (isProtectedSystemPage(current.layout)) {
     throw new PageConflictError(
       "Protected system pages cannot be duplicated.",
       "PROTECTED_SYSTEM_PAGE_IDENTITY",

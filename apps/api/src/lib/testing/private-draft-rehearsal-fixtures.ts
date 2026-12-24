@@ -196,33 +196,6 @@ async function withTemporaryAppearance<T>(run: () => Promise<T>) {
   }
 }
 
-async function withoutExistingHomepage<T>(run: () => Promise<T>) {
-  const homepages = await db.page.findMany({
-    where: { layout: "HOME" },
-    select: { id: true },
-  });
-
-  const pageIds = homepages.map(({ id }) => id);
-
-  try {
-    if (pageIds.length) {
-      await db.page.updateMany({
-        where: { id: { in: pageIds } },
-        data: { layout: "STANDARD" },
-      });
-    }
-
-    return await run();
-  } finally {
-    if (pageIds.length) {
-      await db.page.updateMany({
-        where: { id: { in: pageIds } },
-        data: { layout: "HOME" },
-      });
-    }
-  }
-}
-
 async function signIn(page: Page, rememberedEmail?: string) {
   if (rememberedEmail) {
     await page.addInitScript(
@@ -480,7 +453,6 @@ export {
   withUserRole,
   withPageAuthor,
   withTemporaryAppearance,
-  withoutExistingHomepage,
   signIn,
   configureBrowserPage,
   observePreviewSnapshots,

@@ -1,8 +1,6 @@
 import { pageLayouts } from "@nextpress/shared/content";
 
-export function isSystemPage(layout: string | undefined, slug: string) {
-  return (
-    layout === pageLayouts.home ||
-    (layout === pageLayouts.posts && slug === "posts")
-  );
+/** Only the Homepage is a system page; its identity is fixed. */
+export function isSystemPage(layout: string | undefined) {
+  return layout === pageLayouts.home;
 }

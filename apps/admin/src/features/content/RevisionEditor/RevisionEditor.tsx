@@ -2,6 +2,7 @@
 
 import { readRichContent } from "@nextpress/shared/content";
 import {
+  RevisionActionResponseSchema,
   RevisionInputSchema,
   RevisionListSchema,
   RevisionRecordSchema,
@@ -16,6 +17,7 @@ import { AdminPageLayout } from "@/ui/shell";
 
 import { revisionActions } from "./RevisionEditor.constants";
 import { RevisionTimeline, WorkingCopySection } from "./RevisionEditorSections";
+import { homepagePublicationMessage } from "../editor/homepage-notice";
 import LivePreview from "../LivePreview/LivePreview";
 
 import type { AdminMessageKey } from "@/lib/i18n/messages";
@@ -283,9 +285,14 @@ async function performRevisionAction({
       return;
     }
 
+    const homepageMessage =
+      action === "publish"
+        ? homepagePublicationMessage(await readHomepagePublication(response))
+        : null;
+
     ui.showRevisions(await loadRevisions(pageId));
     ui.setPreview(null);
-    ui.setMessage(feedback.success);
+    ui.setMessage(homepageMessage ?? feedback.success);
   } catch {
     ui.setMessage(feedback.error);
   } finally {
@@ -339,6 +346,14 @@ async function fetchPreview(
   }
 
   return RevisionRecordSchema.parse(await response.json());
+}
+
+/** The Homepage publication notice of a revision action response; null when the body does not carry one. */
+async function readHomepagePublication(response: Response) {
+  const body = await response.json().catch(() => null);
+  const parsed = RevisionActionResponseSchema.safeParse(body);
+
+  return parsed.success ? parsed.data.homepagePublication : null;
 }
 
 /** Saving copies the working copy into history; publish, unpublish and restore act on a chosen revision. */

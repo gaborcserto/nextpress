@@ -4,6 +4,7 @@ import { prisma } from "@nextpress/db";
 import { ContentSlugSchema, pageLayouts } from "@nextpress/shared/content";
 
 import { publishedPagePaths } from "@/lib/repos/page-hierarchy";
+import { isHomepageBaseSelected } from "@/lib/settings/homepage-settings.server";
 
 import { publicPublicationWhere } from "./eligibility";
 import {
@@ -72,12 +73,18 @@ export async function getPublishedPage(
     { isolationLevel: "RepeatableRead" },
   );
 
-  return match
-    ? {
-        ...(await projectPublicPage(match.row)),
-        canonicalPath: match.canonicalPath,
-      }
-    : null;
+  if (!match) {
+    return null;
+  }
+
+  // The selected Homepage base is shown on the Homepage only. Its own URL redirects there.
+  const isBase = await isHomepageBaseSelected(match.row.id, now);
+
+  return {
+    ...(await projectPublicPage(match.row)),
+    canonicalPath: match.canonicalPath,
+    ...(isBase ? { redirectTo: "/" as const } : {}),
+  };
 }
 
 export async function getPublishedHome(): Promise<PublicPublishedPage | null> {

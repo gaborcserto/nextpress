@@ -1,0 +1,77 @@
+/*
+ * Section rows match the Menus item rows: the same header height, padding, surface and radius. The
+ * row wraps on phone widths, so the summary and switch stay visible rather than being clipped.
+ */
+.row {
+  border-color: var(--surface-border);
+}
+
+.disclosure {
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--surface-elevated);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  min-block-size: 3.25rem;
+  min-inline-size: 0;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-rail);
+}
+
+.disclosure[open] > .header {
+  border-block-end: 1px solid var(--surface-border);
+}
+
+.lead {
+  display: grid;
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  gap: 0.125rem;
+}
+
+.title {
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+
+.controls {
+  display: flex;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-inline-start: auto;
+}
+
+.summary {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  padding: 0.75rem;
+  background: var(--surface-elevated);
+}

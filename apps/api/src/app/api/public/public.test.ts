@@ -17,6 +17,15 @@ const { count, findFirst, findMany, findUnique, authenticate } = vi.hoisted(
     authenticate: vi.fn(),
   }),
 );
+vi.mock("@/lib/settings/homepage-settings.server", async () => {
+  const { DEFAULT_HOMEPAGE_SETTINGS } =
+    await import("@nextpress/shared/homepage-settings");
+
+  return {
+    isHomepageBaseSelected: async () => false,
+    readPublishedHomepageComposition: async () => DEFAULT_HOMEPAGE_SETTINGS,
+  };
+});
 vi.mock("@nextpress/db", () => ({
   prisma: {
     page: { count, findFirst, findMany },

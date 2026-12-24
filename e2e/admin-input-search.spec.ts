@@ -115,9 +115,9 @@ test("@cross-browser keeps shared search inputs clear of their icons", async ({
   await signIn(page);
 
   await page.goto("/admin/settings/menus");
-  const menuSearch = page.getByRole("searchbox", { name: "Search pages" });
+  const menuSearch = page.getByRole("searchbox", { name: "Search Pages" });
   await expect(menuSearch).toBeVisible();
-  await expect(menuSearch).toHaveAttribute("placeholder", "Search pages");
+  await expect(menuSearch).toHaveAttribute("placeholder", "Search Pages");
   await expectLeadingIconClearance(menuSearch);
   await screenshot(page, `${test.info().project.name}-menus-light-desktop.png`);
 

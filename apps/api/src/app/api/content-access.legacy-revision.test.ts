@@ -102,8 +102,14 @@ describe("legacy revision audit", () => {
 
         const createsRevision = action === "save" || action === "restore";
         expect(response.status).toBe(action === "save" ? 201 : 200);
+        const transitionBody = createsRevision
+          ? persisted
+          : { id: revisionPageId };
+        // Only the transition route adds the Homepage publication notice, which is null for ordinary pages.
         expect(await response.json()).toEqual(
-          createsRevision ? persisted : { id: revisionPageId },
+          action === "save"
+            ? persisted
+            : { ...transitionBody, homepagePublication: null },
         );
         expect(info).toHaveBeenCalledTimes(1);
         const event = JSON.parse(info.mock.calls[0][0]);

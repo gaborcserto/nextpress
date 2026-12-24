@@ -15,10 +15,12 @@ type Row = {
 const {
   findPublishedPageSlides,
   findPublishedPostSummaries,
+  pageFindFirst,
   readHomepage,
   readAnnouncement,
   taxonomyFindMany,
 } = vi.hoisted(() => ({
+  pageFindFirst: vi.fn(),
   findPublishedPageSlides: vi.fn(
     async (_args: { ids: string[] }) =>
       [] as Array<{ id: string; slide: unknown }>,
@@ -30,7 +32,10 @@ const {
 }));
 
 vi.mock("@nextpress/db", () => ({
-  prisma: { taxonomy: { findMany: taxonomyFindMany } },
+  prisma: {
+    taxonomy: { findMany: taxonomyFindMany },
+    page: { findFirst: pageFindFirst },
+  },
 }));
 vi.mock("@/lib/settings/homepage-settings.server", () => ({
   readPublishedHomepageComposition: readHomepage,
@@ -96,8 +101,20 @@ function fakeQuery({
     .map((row) => ({ id: row.id, summary: summaryOf(row) }));
 }
 
+// Carousel and featured stay on in these cases unless a case switches them off; the schema default is off.
 function settings(overrides: Record<string, unknown> = {}) {
-  return HomepageSettingsSchema.parse(overrides);
+  const merged: Record<string, unknown> = { ...overrides };
+
+  for (const key of ["carousel", "featured"]) {
+    const value = overrides[key];
+
+    merged[key] = {
+      enabled: true,
+      ...(typeof value === "object" && value !== null ? value : {}),
+    };
+  }
+
+  return HomepageSettingsSchema.parse(merged);
 }
 
 beforeEach(() => {
@@ -117,6 +134,7 @@ beforeEach(() => {
     { id: "cat-design", slug: "design", name: "Design" },
     { id: "cat-news", slug: "news", name: "News" },
   ]);
+  pageFindFirst.mockResolvedValue(null);
 });
 
 describe("automatic selection", () => {
@@ -146,7 +164,7 @@ describe("automatic selection", () => {
   it("never repeats a displayed story when too few unique stories remain", async () => {
     readHomepage.mockResolvedValue(
       settings({
-        latest: { limit: 6, excludeDisplayed: true },
+        base: { latest: { limit: 6, excludeDisplayed: true } },
       }),
     );
     // Seven stories: the carousel (3) and featured (3) show six, leaving one eligible story.
@@ -183,7 +201,7 @@ describe("automatic selection", () => {
       settings({
         carousel: { mode: "manual", slides: 1, contentIds: ["page-1"] },
         featured: { enabled: false },
-        latest: { limit: 6, excludeDisplayed: true },
+        base: { latest: { limit: 6, excludeDisplayed: true } },
       }),
     );
 
@@ -195,7 +213,7 @@ describe("automatic selection", () => {
 
   it("keeps the latest list complete when exclusion is off, repeating what other sections show", async () => {
     readHomepage.mockResolvedValue(
-      settings({ latest: { limit: 6, excludeDisplayed: false } }),
+      settings({ base: { latest: { limit: 6, excludeDisplayed: false } } }),
     );
 
     const home = await getPublishedHomepage("magazine", new Date());
@@ -345,6 +363,7 @@ describe("per-template sections", () => {
       settings({
         carousel: {
           ...DEFAULT_HOMEPAGE_SETTINGS.carousel,
+          enabled: true,
           visibleOn: { minimal: false, magazine: true },
         },
       }),
@@ -367,14 +386,14 @@ describe("per-template sections", () => {
           mode: "manual",
           postIds: ["post-1"],
         },
-        latest: { ...DEFAULT_HOMEPAGE_SETTINGS.latest, enabled: false },
       }),
     );
     const home = await getPublishedHomepage("magazine", new Date());
 
     expect(home.carousel).toEqual([]);
     expect(home.featured).toEqual([]);
-    expect(home.latest).toEqual([]);
+    // The latest list is the base content, not a switchable section, so it still renders.
+    expect(home.latest).toHaveLength(6);
   });
 
   it("never sends Magazine-only sections to the Minimal template", async () => {
@@ -400,5 +419,57 @@ describe("per-template sections", () => {
     expect(
       (await getPublishedHomepage("magazine", new Date())).featuredLayout,
     ).toBe("briefs");
+  });
+});
+
+describe("base content and section order", () => {
+  it("uses the latest stories as base by default and exposes no selected page", async () => {
+    const home = await getPublishedHomepage("magazine", new Date());
+
+    expect(home.basePage).toBeNull();
+    expect(home.latest).toHaveLength(6);
+  });
+
+  it("replaces the latest list with a selected published standard page", async () => {
+    readHomepage.mockResolvedValue(
+      settings({ base: { mode: "page", pageId: "about-page" } }),
+    );
+    pageFindFirst.mockResolvedValue({ slug: "about", title: "About us" });
+
+    const home = await getPublishedHomepage("magazine", new Date());
+
+    expect(home.basePage).toEqual({ slug: "about", title: "About us" });
+    expect(home.latest).toEqual([]);
+    expect(pageFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: "about-page",
+          type: "PAGE",
+          layout: "STANDARD",
+          status: "PUBLISHED",
+        }),
+      }),
+    );
+  });
+
+  it("falls back to the latest stories when the selected page is no longer publishable", async () => {
+    readHomepage.mockResolvedValue(
+      settings({ base: { mode: "page", pageId: "unpublished-page" } }),
+    );
+    pageFindFirst.mockResolvedValue(null);
+
+    const home = await getPublishedHomepage("magazine", new Date());
+
+    expect(home.basePage).toBeNull();
+    expect(home.latest).toHaveLength(6);
+  });
+
+  it("passes the chosen section order through unchanged", async () => {
+    const order = ["ticker", "carousel", "featured", "categories"] as const;
+    readHomepage.mockResolvedValue(settings({ order: [...order] }));
+
+    const home = await getPublishedHomepage("magazine", new Date());
+
+    expect(home.order).toEqual(order);
   });
 });
