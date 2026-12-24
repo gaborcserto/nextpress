@@ -1,7 +1,16 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+const defaultSectionOrder: PublicHomepage["order"] = [
+  "carousel",
+  "featured",
+  "categories",
+  "ticker",
+];
+
 const emptyHomepage = {
+  order: defaultSectionOrder,
+  basePage: null,
   carousel: [],
   featured: [],
   latest: [],
@@ -14,9 +23,11 @@ const {
   getPublishedCategories,
   getPublishedHome,
   getPublishedHomepage,
+  getPublishedPage,
   getPublishedTags,
   getPublicSiteSettings,
 } = vi.hoisted(() => ({
+  getPublishedPage: vi.fn(),
   getPublishedCategories: vi
     .fn()
     .mockResolvedValue({ categories: [], hasMore: false, total: 0 }),
@@ -32,6 +43,7 @@ vi.mock("@/lib/content/public-content.server", () => ({
   getPublishedCategories,
   getPublishedHome,
   getPublishedHomepage,
+  getPublishedPage,
   getPublishedTags,
 }));
 vi.mock("@/lib/settings/public-site-settings.server", () => ({
@@ -55,43 +67,48 @@ import Home from "./page";
 
 import type { ReactNode } from "react";
 
+import type { PublicHomepage } from "@/lib/content/public-content.server";
+
 describe("Home", () => {
-  it("renders HOME editorial content without page metadata", async () => {
+  it("renders the selected base page body under the sections, without its title", async () => {
     getPublicSiteSettings.mockResolvedValueOnce({ siteName: "Field Notes" });
-    getPublishedHomepage.mockResolvedValueOnce(emptyHomepage);
-    getPublishedHome.mockResolvedValueOnce({
-      title: "Welcome to Field Notes",
+    getPublishedHomepage.mockResolvedValueOnce({
+      ...emptyHomepage,
+      basePage: { slug: "about", title: "About" },
+    });
+    getPublishedPage.mockResolvedValueOnce({
+      slug: "about",
+      title: "About us",
       content: {
         version: 1,
-        blocks: [{ type: "paragraph", children: [{ text: "Welcome body" }] }],
+        blocks: [{ type: "paragraph", children: [{ text: "About body" }] }],
       },
     });
 
     render(await Home());
 
-    expect(
-      screen.queryByText("Welcome to Field Notes"),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText("Welcome body")).toBeVisible();
-    expect(document.querySelector("article header")).not.toBeInTheDocument();
-    expect(getPublishedHomepage).toHaveBeenCalled();
+    expect(getPublishedPage).toHaveBeenCalledWith("about");
+    expect(screen.getByText("About body")).toBeVisible();
+    expect(screen.queryByText("About us")).not.toBeInTheDocument();
   });
 
-  it("adds no editorial wrapper for an empty HOME document", async () => {
+  it("renders no Homepage body of its own when the base is the latest stories", async () => {
+    getPublishedPage.mockClear();
     getPublicSiteSettings.mockResolvedValueOnce({ siteName: "Field Notes" });
     getPublishedHomepage.mockResolvedValueOnce(emptyHomepage);
     getPublishedHome.mockResolvedValueOnce({
       title: "Hidden title",
       content: {
         version: 1,
-        blocks: [{ type: "paragraph", children: [{ text: "" }] }],
+        blocks: [{ type: "paragraph", children: [{ text: "Old body" }] }],
       },
-      pageDocument: { version: 1, blocks: [] },
     });
 
     const { container } = render(await Home());
 
+    expect(screen.queryByText("Old body")).not.toBeInTheDocument();
     expect(screen.queryByText("Hidden title")).not.toBeInTheDocument();
+    expect(getPublishedPage).not.toHaveBeenCalled();
     expect(container.querySelector("[data-home] h1")?.tagName).toBe("H1");
   });
 

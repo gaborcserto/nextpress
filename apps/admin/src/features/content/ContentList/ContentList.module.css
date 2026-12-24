@@ -61,12 +61,27 @@
   --field-edge: var(--toolbar-control-border);
 }
 
+/* The table cells do not wrap, so the publication timing opts in: the localized date and the time may
+   break between each other, while each date span stays on one line and fits the Status column. */
+.table :global(.admin-publication-timing) {
+  white-space: normal;
+}
+
 @media (width >= 48rem) {
-  /* A fixed table takes its column widths from the header row. Size the row
-     action column from its three 2rem buttons, 0.25rem gaps and cell padding
-     so it does not receive an equal share of the table width; Title keeps the
-     remaining width. */
+  /* The table is fixed-layout, so every visible column needs an explicit width. Title declares the
+     remaining width (100%), which fills the table in populated and empty states alike; any column
+     left auto would receive none of it. Hidden columns
+     (display: none) take no space. Status, Author and the date column are sized to their content; the
+     actions column is sized from its three 2rem buttons, 0.25rem gaps and cell padding. */
+  .table thead th:nth-child(2) {
+    inline-size: 100%;
+  }
+
   .table thead th:nth-child(3) {
+    inline-size: 10.5rem;
+  }
+
+  .table thead th:nth-child(4) {
     inline-size: 9rem;
   }
 
@@ -76,5 +91,43 @@
 
   .table thead th:last-child {
     inline-size: calc(3 * 2rem + 2 * 0.25rem + 2 * var(--space-4));
+  }
+}
+
+/* Tablet listing width: Status keeps the width of the widest localized date line, so Title gets the rest;
+   the date column keeps its one-line header. The search and the sort control share the
+   first toolbar row, and the filters fill the rows below at equal widths, so the 40px controls align and
+   no row ends early. Labels keep their full width, so none is clipped. */
+@container listing (38rem <= inline-size < 66rem) {
+  .table thead th:nth-child(3) {
+    inline-size: 10.5rem;
+  }
+
+  .table thead th:nth-child(5) {
+    /* The longest one-line header, Hungarian "Utoljára módosítva" with its sort arrow, needs about 11.5rem. */
+    inline-size: 11.5rem;
+  }
+
+  .listSurface :global(.admin-filter-toolbar) > :global(.admin-toolbar-search) {
+    order: 0;
+    flex: 1 1 60%;
+  }
+
+  .listSurface :global(.admin-filter-toolbar) > :global(.admin-content-sort) {
+    order: 1;
+    flex: 0 0 15.5rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .listSurface
+    :global(.admin-filter-toolbar)
+    > :not(:global(.admin-toolbar-search)):not(:global(.admin-content-sort)) {
+    order: 2;
+    flex: 1 1 13rem;
+    min-inline-size: 0;
+  }
+
+  .listSurface :global(.admin-filter-toolbar) :global(.admin-select-trigger) {
+    inline-size: 100%;
   }
 }

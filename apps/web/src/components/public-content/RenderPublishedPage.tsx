@@ -68,6 +68,12 @@ export async function RenderPublishedPage(
     notFound();
   }
 
+  // A selected Homepage base is shown on the Homepage only. The temporary redirect keeps the
+  // page reachable at its own URL, and it ends as soon as the selection changes.
+  if (page.redirectTo) {
+    redirect(localizedHref(page.redirectTo, await getLocale()));
+  }
+
   const settings = await getPublicSiteSettings();
 
   if (page.pageType !== "posts") {

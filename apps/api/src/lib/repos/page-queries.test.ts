@@ -21,6 +21,11 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+/** Ordinary Pages exclude the Homepage; Posts have no Homepage scope. */
+function expectedScope(type: "PAGE" | "POST") {
+  return type === "PAGE" ? { type, layout: { not: "HOME" } } : { type };
+}
+
 describe.each([
   ["PAGE", "PAGE"],
   ["POST", "POST"],
@@ -89,14 +94,14 @@ describe.each([
     ]);
     expect(page.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { type: filter },
+        where: expectedScope(filter),
         select: expect.objectContaining({
           publishedAt: true,
           author: { select: { name: true } },
         }),
       }),
     );
-    expect(page.count).toHaveBeenCalledWith({ where: { type: filter } });
+    expect(page.count).toHaveBeenCalledWith({ where: expectedScope(filter) });
   });
 
   it("projects only the explicit author's display name and supports author ordering", async () => {
@@ -129,5 +134,24 @@ describe.each([
         orderBy: [{ author: { name: "asc" } }, { id: "asc" }],
       }),
     );
+  });
+});
+
+it("never lists or counts the Homepage among ordinary Pages, even for a Homepage-only result", async () => {
+  page.findMany.mockResolvedValue([]);
+  page.count.mockResolvedValue(0);
+
+  await listPages(0, 10, {
+    type: "PAGE",
+    actor: { id: "admin", role: "ADMIN" },
+    filters: { q: "home" },
+  });
+
+  const [{ where }] = page.findMany.mock.calls[0] as [
+    { where: { AND?: unknown[]; layout?: unknown } },
+  ];
+  expect(where.layout).toEqual({ not: "HOME" });
+  expect(page.count).toHaveBeenCalledWith({
+    where: expect.objectContaining({ layout: { not: "HOME" } }),
   });
 });

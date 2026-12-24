@@ -17,6 +17,8 @@ it("expires the schedule control and refuses confirmation after the selected tim
     version: 1,
     savedAt: null,
     contentKey: 0,
+    homepageNotice: null,
+    homepagePublication: null,
     recovering: false,
     recover: vi.fn(),
     savedPreview: {

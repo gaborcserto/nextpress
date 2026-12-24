@@ -1453,6 +1453,16 @@ html:has(.admin-settings-workspace) {
   .admin-editor-buttons > :not(.admin-editor-submit) {
     border: var(--border-width) solid var(--surface-border);
   }
+
+  .admin-editor-buttons > .admin-editor-submit {
+    grid-column: 1 / -1;
+  }
+
+  /* With an odd number of secondary actions the last one sits alone in its row, so it takes the full width;
+     an even number keeps the two-column pairs. Save is always last, so this is the action before it. */
+  .admin-editor-buttons > :nth-child(odd):nth-last-child(2) {
+    grid-column: 1 / -1;
+  }
 }
 
 @container (width < 18rem) {
@@ -1473,7 +1483,8 @@ html:has(.admin-settings-workspace) {
 @media (width >= 48rem) {
   .admin-editor-buttons {
     display: flex;
-    flex-flow: row nowrap;
+    flex-flow: row wrap;
+    justify-content: flex-end;
     inline-size: auto;
   }
 

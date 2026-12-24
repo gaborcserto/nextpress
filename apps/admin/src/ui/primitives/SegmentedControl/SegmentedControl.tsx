@@ -21,19 +21,26 @@ export function SegmentedControl<Value extends string>({
       role="group"
       aria-label={label}
     >
-      {options.map(({ value: optionValue, label: optionLabel, icon: Icon }) => (
-        <button
-          key={optionValue}
-          type="button"
-          className={styles.segment}
-          aria-pressed={optionValue === value}
-          disabled={disabled}
-          onClick={() => onChangeAction(optionValue)}
-        >
-          {Icon ? <Icon size={16} aria-hidden="true" /> : null}
-          {optionLabel}
-        </button>
-      ))}
+      {options.map(
+        ({
+          value: optionValue,
+          label: optionLabel,
+          icon: Icon,
+          disabled: optionDisabled,
+        }) => (
+          <button
+            key={optionValue}
+            type="button"
+            className={styles.segment}
+            aria-pressed={optionValue === value}
+            disabled={disabled || optionDisabled}
+            onClick={() => onChangeAction(optionValue)}
+          >
+            {Icon ? <Icon size={16} aria-hidden="true" /> : null}
+            {optionLabel}
+          </button>
+        ),
+      )}
     </div>
   );
 

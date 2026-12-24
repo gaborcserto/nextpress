@@ -7,11 +7,16 @@ import {
 
 import { PublicationFieldsSchema } from "@/lib/validation/page";
 
-import { homepageCompositionJson } from "./homepage-composition.server";
+import {
+  homepageCompositionJson,
+  publicHomepageComposition,
+} from "./homepage-composition.server";
 import { recordPageRevision } from "./page-revisions.server";
 import { captureWorkingAggregate } from "./working-aggregate";
 
 import type { Prisma } from "@nextpress/db/generated/prisma/client";
+import type { HomepageSettings } from "@nextpress/shared/homepage-settings";
+import type { HomepagePublicationNotice } from "@nextpress/shared/revisions";
 
 import type { WorkingAggregate } from "@/lib/validation/working-aggregate";
 
@@ -35,7 +40,11 @@ type PublicationInput = {
 export async function publishSourceAggregate(
   tx: Prisma.TransactionClient,
   input: PublicationInput,
-): Promise<{ acceptedSourceVersion: number; aggregate: WorkingAggregate }> {
+): Promise<{
+  acceptedSourceVersion: number;
+  aggregate: WorkingAggregate;
+  homepagePublication: HomepagePublicationNotice | null;
+}> {
   const { source, operation } = input;
   const unpublish = operation === "UNPUBLISH";
 
@@ -44,9 +53,12 @@ export async function publishSourceAggregate(
     PublicationFieldsSchema.parse(input.aggregate.snapshot.fields);
   }
 
+  const { homepageComposition, homepagePublication } =
+    await publishedHomepageComposition(tx, input);
+
   const updated = await tx.page.update({
     where: { id: source.id },
-    data: publishedPageData(input),
+    data: publishedPageData(input, homepageComposition),
   });
 
   if (!unpublish) {
@@ -76,12 +88,13 @@ export async function publishSourceAggregate(
     note: operation,
   });
 
-  return finalizePublication(tx, input);
+  return { ...(await finalizePublication(tx, input)), homepagePublication };
 }
 
 /** Only fields editable/restorable by this contract are assigned; specialized fields, categories, gallery and counters stay intact. */
 function publishedPageData(
   input: PublicationInput,
+  homepageComposition: HomepageSettings | null,
 ): Prisma.PageUncheckedUpdateInput {
   const { source, aggregate } = input;
   const fields = aggregate.snapshot.fields;
@@ -105,9 +118,7 @@ function publishedPageData(
           readingMinutes: readingMinutesFromContent(fields.content),
           excerpt: fields.excerpt,
           editorialLabel: fields.editorialLabel,
-          homepageComposition: homepageCompositionJson(
-            fields.homepageComposition,
-          ),
+          homepageComposition: homepageCompositionJson(homepageComposition),
           layout: fields.layout,
           ...(fields.layout === pageLayouts.posts
             ? { listingTaxonomyId: fields.listingTaxonomyId }
@@ -120,6 +131,39 @@ function publishedPageData(
     publishedAt,
     workingVersion: { increment: 1 },
   };
+}
+
+/**
+ * A published Homepage keeps only references that are still public. The draft keeps its own
+ * selection, so the editor still shows what was dropped.
+ */
+async function publishedHomepageComposition(
+  tx: Prisma.TransactionClient,
+  input: PublicationInput,
+): Promise<{
+  homepageComposition: HomepageSettings | null;
+  homepagePublication: HomepagePublicationNotice | null;
+}> {
+  const { fields } = input.aggregate.snapshot;
+
+  if (
+    input.operation === "UNPUBLISH" ||
+    fields.layout !== pageLayouts.home ||
+    !fields.homepageComposition
+  ) {
+    return {
+      homepageComposition: fields.homepageComposition,
+      homepagePublication: null,
+    };
+  }
+
+  const { composition, homepagePublication } = await publicHomepageComposition(
+    tx,
+    fields.homepageComposition,
+    new Date(),
+  );
+
+  return { homepageComposition: composition, homepagePublication };
 }
 
 async function replaceTagLinks(

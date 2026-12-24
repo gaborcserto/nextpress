@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@nextpress/db";
+import { pageLayouts } from "@nextpress/shared/content";
 import {
   HOMEPAGE_LIMITS,
   publicAnnouncementOf,
@@ -13,6 +14,7 @@ import {
   readStoredAnnouncementSettings,
 } from "@/lib/settings/homepage-settings.server";
 
+import { publicPublicationWhere } from "./eligibility";
 import {
   findPublishedPageSlides,
   findPublishedPostSummaries,
@@ -191,12 +193,9 @@ async function selectCategorySections(
 }
 
 /**
- * The editorial homepage. Carousel, featured, latest, category sections and ticker are resolved
- * here, so publication visibility, deduplication and empty-section rules are enforced once for
- * both templates.
- */
-/**
- * The homepage as one template renders it. A section is resolved only when its switch is on and
+ * The homepage as one template renders it. Carousel, featured, base list, category sections and
+ * ticker are resolved here, so publication visibility, deduplication and empty-section rules are
+ * enforced once for both templates. A section is resolved only when its switch is on and
  * the template supports it; carousel visibility is the template-specific part of the composition.
  * Configuration of disabled or unsupported sections is kept in the Home page, not sent here.
  */
@@ -236,18 +235,28 @@ async function resolveHomepage(
   now: Date,
 ): Promise<PublicHomepage> {
   const magazine = template === "magazine";
+  const basePage = await resolveBasePage(settings.base, now);
 
-  const { carousel, featured, latest, shownInMain } = await selectStorySections(
+  const { carousel, featured, shownInMain } = await selectStorySections(
     settings,
     template,
     now,
   );
 
+  // The latest list is the base only when no published page is selected, and it skips displayed stories.
+  const latest = basePage
+    ? []
+    : await selectLatest({
+        limit: settings.base.latest.limit,
+        excludeDisplayed: settings.base.latest.excludeDisplayed,
+        displayed: shownInMain,
+        now,
+      });
   const categories =
     magazine && settings.categories.enabled
       ? await selectCategorySections(
           settings.categories.categoryIds,
-          shownInMain,
+          new Set([...shownInMain, ...latest.map(({ id }) => id)]),
           now,
         )
       : [];
@@ -257,6 +266,8 @@ async function resolveHomepage(
       : [];
 
   return {
+    order: settings.order,
+    basePage,
     carousel: carousel.map(({ slide }) => slide),
     featured: featured.map(({ summary }) => summary),
     featuredLayout: settings.featured.layout,
@@ -268,8 +279,34 @@ async function resolveHomepage(
 }
 
 /**
- * Carousel, featured and latest stories, with automatic sections kept free of repeats. Returns the
- * ids shown in the main sections so magazine sections can avoid them too.
+ * The selected base page when it is still publishable. A page that is unpublished, scheduled or
+ * no longer a standard page falls back to the latest stories, so the public Home never goes empty
+ * because of a stale selection.
+ */
+async function resolveBasePage(
+  base: HomepageSettings["base"],
+  now: Date,
+): Promise<{ slug: string; title: string } | null> {
+  if (base.mode !== "page" || base.pageId === null) {
+    return null;
+  }
+
+  const page = await prisma.page.findFirst({
+    where: {
+      id: base.pageId,
+      type: "PAGE",
+      layout: pageLayouts.standard,
+      ...publicPublicationWhere(now),
+    },
+    select: { slug: true, title: true },
+  });
+
+  return page ? { slug: page.slug, title: page.title } : null;
+}
+
+/**
+ * Carousel, featured stories, with automatic sections kept free of repeats. Returns the ids shown
+ * in the main sections so the base list and magazine sections can avoid them too.
  */
 async function selectStorySections(
   settings: HomepageSettings,
@@ -305,23 +342,13 @@ async function selectStorySections(
         now,
       })
     : [];
-  // Stories shown by enabled sections; the latest list leaves them out when exclusion is on.
-  const displayed = new Set([
+  // Stories shown by enabled sections; the base list leaves them out when exclusion is on.
+  const shownInMain = new Set([
     ...carouselPostIds,
     ...featured.map(({ id }) => id),
   ]);
 
-  const latest = settings.latest.enabled
-    ? await selectLatest({
-        limit: settings.latest.limit,
-        excludeDisplayed: settings.latest.excludeDisplayed,
-        displayed,
-        now,
-      })
-    : [];
-  const shownInMain = new Set([...displayed, ...latest.map(({ id }) => id)]);
-
-  return { carousel, featured, latest, shownInMain };
+  return { carousel, featured, shownInMain };
 }
 
 async function selectTicker(postIds: string[], now: Date) {

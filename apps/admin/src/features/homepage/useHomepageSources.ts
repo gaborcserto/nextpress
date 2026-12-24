@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { useFormatter } from "@/lib/i18n/use-translations";
+import { useFormatter, useTranslations } from "@/lib/i18n/use-translations";
 
 import {
   searchCarouselContent,
@@ -21,12 +21,18 @@ export type HomepageReferences = AdminHomepageSettings["references"];
  */
 export function useHomepageSources(references: HomepageReferences) {
   const { date } = useFormatter();
+  const translate = useTranslations();
   const { pickedStories, remember } = usePickedStories();
 
   const storyLabels = useMemo<SelectorOption[]>(
     () =>
-      withPickedStories(references.posts.map(savedStoryOption), pickedStories),
-    [references.posts, pickedStories],
+      withPickedStories(
+        references.posts.map((post) =>
+          savedStoryOption(post, translate("homepage.unavailableStory")),
+        ),
+        pickedStories,
+      ),
+    [references.posts, pickedStories, translate],
   );
 
   const categoryLabels = useMemo<SelectorOption[]>(
@@ -99,10 +105,12 @@ export type HomepageSources = ReturnType<typeof useHomepageSources>;
 
 function savedStoryOption(
   post: HomepageReferences["posts"][number],
+  unavailableLabel: string,
 ): SelectorOption {
   return {
     id: post.id,
-    label: post.title,
+    // A reference the viewer may not see arrives without a title.
+    label: post.title || unavailableLabel,
     contentType: post.contentType,
     cover: post.cover,
     available: post.available,

@@ -71,7 +71,7 @@ function SelectorRowBody({
   return (
     <>
       {option?.cover ? (
-        <span className="w-12 shrink-0">
+        <span className="w-9 shrink-0">
           <MediaThumbnail asset={option.cover} />
         </span>
       ) : null}

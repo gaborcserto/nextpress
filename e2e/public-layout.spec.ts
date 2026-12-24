@@ -388,7 +388,8 @@ for (const width of [320, 390, 768, 1440]) {
       .click();
     await expect(page).toHaveURL(`${origin}/en/posts`);
     const navigation = await openPrimaryNavigation(page);
-    await navigation.getByRole("link", { name: "Home", exact: true }).click();
+    // The header can hold the Homepage twice (its installed item and a content item), both leading to the root.
+    await navigation.locator('a[href="/en/"]').first().click();
     await expect(page).toHaveURL(`${origin}/en/`);
     await (
       await openPrimaryNavigation(page)

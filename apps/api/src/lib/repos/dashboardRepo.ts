@@ -1,4 +1,5 @@
 import { prisma } from "@nextpress/db/src/client";
+import { pageLayouts } from "@nextpress/shared/content";
 
 import {
   contentWriteWhere,
@@ -49,7 +50,11 @@ export async function getDashboardSummary(
   actor: ContentActor,
   now = new Date(),
 ): Promise<DashboardSummary> {
-  const scope = contentWriteWhere(actor);
+  // The Homepage is edited on its own screen, so counts and content lists exclude it like the Pages list does.
+  const scope: Prisma.PageWhereInput = {
+    ...contentWriteWhere(actor),
+    layout: { not: pageLayouts.home },
+  };
   const [
     totals,
     live,

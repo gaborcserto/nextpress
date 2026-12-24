@@ -6,6 +6,8 @@ import {
 
 import {
   loadPreviewMedia,
+  homepageMediaIds,
+  homepageMediaVariants,
   previewMediaIds,
   previewMediaVariants,
 } from "@/features/media/preview-media";
@@ -86,8 +88,21 @@ function sendPreview(bridge: Bridge, target: Window | null) {
 
   target.postMessage(message.data, bridge.origin);
   bridge.sent.set(target, serialized);
-  bridge.media.set(target, previewMediaIds(message.data.snapshot));
-  bridge.variants.set(target, previewMediaVariants(message.data.snapshot));
+  const { homepage } = message.data;
+  bridge.media.set(
+    target,
+    new Set([
+      ...previewMediaIds(message.data.snapshot),
+      ...homepageMediaIds(homepage),
+    ]),
+  );
+  bridge.variants.set(
+    target,
+    new Set([
+      ...previewMediaVariants(message.data.snapshot),
+      ...homepageMediaVariants(homepage),
+    ]),
+  );
 }
 
 /** Answers a media request for media the window was sent, queuing loads so only a few run at once. */

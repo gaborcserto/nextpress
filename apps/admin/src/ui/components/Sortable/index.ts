@@ -1,6 +1,7 @@
 export {
   SortableDragPreview,
   SortableDropPlaceholder,
+  SortableHandleButton,
   SortableRemoveButton,
   SortableRow,
 } from "./Sortable";

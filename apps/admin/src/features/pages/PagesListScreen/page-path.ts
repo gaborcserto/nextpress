@@ -28,8 +28,9 @@ export function resolvePagePath(id: string, rows: PagePathRow[]) {
     return "/";
   }
 
-  if (page.layout === pageLayouts.posts && page.slug === "posts") {
-    return "/posts";
+  // Posts list pages keep their own URL; the built-in /posts archive is never a page path.
+  if (page.layout === pageLayouts.posts) {
+    return `/pages/${page.slug}`;
   }
 
   const segments: string[] = [];

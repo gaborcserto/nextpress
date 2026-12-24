@@ -2,6 +2,11 @@ import {
   PublicHomepageSchema,
   type PublicHomepage,
 } from "@nextpress/shared/api-contracts";
+import {
+  AdminHomepageReferencesSchema,
+  type AdminHomepageSettings,
+  type HomepageSettings,
+} from "@nextpress/shared/homepage-settings";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 
@@ -10,15 +15,17 @@ import { apiFetch } from "@/lib/api";
 import { useWebsiteTemplate } from "./useWebsiteTemplate";
 
 import type { WebsiteTemplateId } from "@nextpress/shared";
-import type { HomepageSettings } from "@nextpress/shared/homepage-settings";
 
 export type DraftHomepage = {
   template: WebsiteTemplateId;
   homepage: PublicHomepage;
+  // Labels for the draft's own selection, including items the editor's lists do not hold.
+  references: AdminHomepageSettings["references"];
 };
 
 const DraftHomepageResponseSchema = z.strictObject({
   homepage: PublicHomepageSchema,
+  references: AdminHomepageReferencesSchema,
 });
 
 const DRAFT_DEBOUNCE_MS = 400;
@@ -50,9 +57,9 @@ export function useDraftHomepage(
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       requestDraftHomepage(template, serialized, controller.signal)
-        .then((homepage) => {
+        .then((draftResponse) => {
           if (!controller.signal.aborted) {
-            setResolved({ key, draft: { template, homepage } });
+            setResolved({ key, draft: { template, ...draftResponse } });
           }
         })
         .catch(() => {
@@ -76,7 +83,7 @@ async function requestDraftHomepage(
   template: WebsiteTemplateId,
   serializedComposition: string,
   signal: AbortSignal,
-): Promise<PublicHomepage> {
+): Promise<z.infer<typeof DraftHomepageResponseSchema>> {
   const response = await apiFetch("/api/admin/homepage/preview", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -91,5 +98,5 @@ async function requestDraftHomepage(
     throw new Error(`Homepage preview failed with ${response.status}`);
   }
 
-  return DraftHomepageResponseSchema.parse(await response.json()).homepage;
+  return DraftHomepageResponseSchema.parse(await response.json());
 }

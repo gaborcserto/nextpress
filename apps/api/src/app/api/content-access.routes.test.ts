@@ -88,6 +88,7 @@ describe.each(routes)(
           items: [{ id: `${prefix}-live` }],
           total: 1,
         });
+        // Ordinary Pages never include the Homepage; Posts have no layout scope.
         const where = {
           type,
           status: "PUBLISHED",
@@ -95,6 +96,7 @@ describe.each(routes)(
             { publishedAt: null },
             { publishedAt: { lte: expect.any(Date) } },
           ],
+          ...(type === "PAGE" ? { layout: { not: "HOME" } } : {}),
         };
         expect(prisma.page.findMany).toHaveBeenCalledWith(
           expect.objectContaining({ where }),

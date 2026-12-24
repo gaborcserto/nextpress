@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { EditorialPageSchema } from "./contracts/editorial";
 import {
   AnnouncementSettingsSchema,
   DEFAULT_HOMEPAGE_SETTINGS,
@@ -11,22 +12,27 @@ import {
 } from "./homepage-settings";
 
 describe("homepage settings", () => {
-  it("defaults to automatic selection with no optional sections", () => {
+  it("defaults to the latest stories as base and to every optional section switched off", () => {
     expect(DEFAULT_HOMEPAGE_SETTINGS).toEqual({
+      base: {
+        mode: "latest",
+        pageId: null,
+        latest: { limit: 6, excludeDisplayed: true },
+      },
+      order: ["carousel", "featured", "categories", "ticker"],
       carousel: {
-        enabled: true,
+        enabled: false,
         visibleOn: { minimal: false, magazine: true },
         mode: "automatic",
         slides: 3,
         contentIds: [],
       },
       featured: {
-        enabled: true,
+        enabled: false,
         mode: "automatic",
         postIds: [],
         layout: "lead",
       },
-      latest: { enabled: true, limit: 6, excludeDisplayed: true },
       categories: { enabled: false, categoryIds: [] },
       ticker: { enabled: false, postIds: [] },
     });
@@ -70,6 +76,85 @@ describe("homepage settings", () => {
       DEFAULT_HOMEPAGE_SETTINGS,
     );
     expect(readHomepageSettings(null)).toEqual(DEFAULT_HOMEPAGE_SETTINGS);
+  });
+});
+
+describe("homepage base content", () => {
+  it("requires a selected page in page mode and forbids one in latest mode", () => {
+    expect(
+      HomepageSettingsSchema.safeParse({ base: { mode: "page" } }).success,
+    ).toBe(false);
+    expect(
+      HomepageSettingsSchema.safeParse({
+        base: { mode: "latest", pageId: "about" },
+      }).success,
+    ).toBe(false);
+    expect(
+      HomepageSettingsSchema.safeParse({
+        base: { mode: "page", pageId: "about" },
+      }).success,
+    ).toBe(true);
+  });
+
+  it("bounds the latest list that forms the base", () => {
+    expect(
+      HomepageSettingsSchema.safeParse({
+        base: { latest: { limit: HOMEPAGE_LIMITS.latestStories.max + 1 } },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("no longer accepts latest as a section, because it is the base", () => {
+    expect(
+      HomepageSettingsSchema.safeParse({
+        latest: { enabled: true, limit: 6, excludeDisplayed: true },
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("homepage section order", () => {
+  it("accepts each optional section exactly once in any order", () => {
+    expect(
+      HomepageSettingsSchema.safeParse({
+        order: ["ticker", "categories", "featured", "carousel"],
+      }).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    ["a section is missing", ["carousel", "featured", "categories"]],
+    ["a section is repeated", ["carousel", "carousel", "featured", "ticker"]],
+    [
+      "an unknown section is named",
+      ["carousel", "featured", "categories", "latest"],
+    ],
+  ])("rejects an order where %s", (_case, order) => {
+    expect(HomepageSettingsSchema.safeParse({ order }).success).toBe(false);
+  });
+});
+
+describe("earlier composition shape", () => {
+  it("is not read as the current shape, so it falls back to the defaults", () => {
+    expect(
+      readHomepageSettings({
+        carousel: { enabled: true, mode: "manual", postIds: ["post-a"] },
+        latest: { enabled: true, limit: 6, excludeDisplayed: true },
+      }),
+    ).toEqual(DEFAULT_HOMEPAGE_SETTINGS);
+  });
+});
+
+describe("editorial read of the earlier composition shape", () => {
+  it("reads a stored composition in the earlier shape as the defaults, while writes stay strict", () => {
+    const stored = {
+      latest: { enabled: true, limit: 6, excludeDisplayed: true },
+    };
+
+    expect(EditorialPageSchema.shape.homepageComposition.parse(stored)).toEqual(
+      DEFAULT_HOMEPAGE_SETTINGS,
+    );
+    expect(HomepageSettingsSchema.safeParse(stored).success).toBe(false);
   });
 });
 
@@ -126,29 +211,6 @@ describe("announcement settings", () => {
   });
 });
 
-describe("carousel content references", () => {
-  it("reads legacy carousel postIds as contentIds in the same order", () => {
-    const settings = readHomepageSettings({
-      carousel: { mode: "manual", slides: 3, postIds: ["post-b", "post-a"] },
-    });
-
-    expect(settings.carousel.contentIds).toEqual(["post-b", "post-a"]);
-  });
-
-  it("keeps contentIds when a composition has both keys", () => {
-    const settings = readHomepageSettings({
-      carousel: {
-        mode: "manual",
-        slides: 3,
-        contentIds: ["page-1"],
-        postIds: ["post-old"],
-      },
-    });
-
-    expect(settings.carousel.contentIds).toEqual(["page-1"]);
-  });
-});
-
 describe("homepage section support", () => {
   it("lists the Magazine-only sections and controls exactly once per template", () => {
     expect(homepageSectionSupported("categories", "minimal")).toBe(false);
@@ -163,7 +225,6 @@ describe("homepage section support", () => {
     for (const template of ["minimal", "magazine"] as const) {
       expect(homepageSectionSupported("carousel", template)).toBe(true);
       expect(homepageSectionSupported("featured", template)).toBe(true);
-      expect(homepageSectionSupported("latest", template)).toBe(true);
     }
   });
 });

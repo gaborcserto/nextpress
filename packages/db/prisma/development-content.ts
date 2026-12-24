@@ -3,6 +3,10 @@ import {
   textDocument,
   type RichBlock,
 } from "@nextpress/shared/content";
+import {
+  HomepageSettingsSchema,
+  type HomepageSettings,
+} from "@nextpress/shared/homepage-settings";
 
 type DevelopmentPage = {
   id: string;
@@ -378,6 +382,13 @@ export const developmentPages: DevelopmentPage[] = [
     taxonomies: ["accessibility"],
   },
 ];
+
+/** The demo Homepage: latest stories as the base, with the carousel and featured stories switched on. */
+export const developmentHomepageComposition: HomepageSettings =
+  HomepageSettingsSchema.parse({
+    carousel: { enabled: true },
+    featured: { enabled: true },
+  });
 
 export function serializeDevelopmentContent(page: DevelopmentPage): {
   content: string;

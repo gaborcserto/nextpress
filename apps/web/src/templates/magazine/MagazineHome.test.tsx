@@ -4,6 +4,15 @@ import { expect, it } from "vitest";
 
 import { MagazineHome } from "./MagazineHome";
 
+import type { PublicHomepage } from "@/lib/content/public-content.server";
+
+const defaultSectionOrder: PublicHomepage["order"] = [
+  "carousel",
+  "featured",
+  "categories",
+  "ticker",
+];
+
 const post = (slug: string) => ({
   slug,
   title: `Story ${slug}`,
@@ -21,6 +30,8 @@ const homepage = {
   categories: [],
   ticker: [] as Array<{ slug: string; title: string }>,
   announcement: null,
+  order: defaultSectionOrder,
+  basePage: null,
   featuredLayout: "lead" as const,
 };
 const settings = DEFAULT_APPEARANCE.templateSettings.magazine;
@@ -282,4 +293,26 @@ it("omits tags from article cards on the Magazine homepage", () => {
   ).toBeGreaterThan(0);
   expect(screen.queryByText("Architecture")).toBeNull();
   expect(screen.queryByText(/Tags/)).toBeNull();
+});
+
+it("renders the selected page body in the main column and no latest list", () => {
+  const { container } = render(
+    <MagazineHome
+      siteName="Field Notes"
+      siteDescription=""
+      homepage={{
+        ...homepage,
+        latest: [],
+        basePage: { slug: "about", title: "About" },
+      }}
+      settings={settings}
+    >
+      <p>Selected page body</p>
+    </MagazineHome>,
+  );
+
+  expect(screen.getByText("Selected page body")).toBeVisible();
+  expect(
+    container.querySelector("section[aria-labelledby='latest-title']"),
+  ).toBeNull();
 });

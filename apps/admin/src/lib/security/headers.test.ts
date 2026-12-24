@@ -1,9 +1,19 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { adminContentSecurityPolicy, adminSecurityHeaders } from "./headers";
 import nextConfig from "../../../next.config";
 
 describe("admin HTTP security policy", () => {
+  // Importing next.config loads the local root .env, which may define the preview origin.
+  // Each policy test controls that value explicitly so the result never depends on a developer's file.
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_PREVIEW_ORIGIN", "");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("protects every route, including assets, through Next configuration", async () => {
     expect(nextConfig.poweredByHeader).toBe(false);
     expect(await nextConfig.headers?.()).toEqual([
@@ -105,6 +115,14 @@ describe("admin HTTP security policy", () => {
     expect(policy).toContain("connect-src 'self' ws: wss:");
     expect(policy).not.toContain("upgrade-insecure-requests");
     expect(policy).toContain("frame-ancestors 'none'");
+  });
+
+  it("frames only the configured preview origin's live-preview path", () => {
+    vi.stubEnv("NEXT_PUBLIC_PREVIEW_ORIGIN", "http://localhost:49100");
+
+    expect(adminContentSecurityPolicy("test-nonce", false)).toContain(
+      "frame-src http://localhost:49100/live-preview;",
+    );
   });
 
   it("allows only the configured auth connection origin, without provider-wide grants", () => {

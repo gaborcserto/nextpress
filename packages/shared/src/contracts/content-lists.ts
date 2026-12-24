@@ -26,6 +26,8 @@ export const PageListFiltersSchema = ContentListFiltersSchema.extend({
 export const HomepageSelectionSchema = z.strictObject({
   id: z.string().nullable(),
   title: nullableString,
+  // Publication state of the Homepage, so the Menus picker can show it like any other page.
+  status: z.enum(["DRAFT", "PUBLISHED"]).nullable(),
 });
 export const TaxonomyListFiltersSchema = ContentListFiltersSchema.pick({
   q: true,

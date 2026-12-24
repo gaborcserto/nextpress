@@ -44,6 +44,8 @@ describe("Breadcrumbs", () => {
   it.each([
     ["/admin/taxonomy", "Taxonomy"],
     ["/admin/pages/123/revisions", "Revisions"],
+    ["/admin/homepage", "Homepage"],
+    ["/admin/homepage/revisions", "Revisions"],
   ])("labels the current route %s", (path, label) => {
     usePathname.mockReturnValue(path);
     render(<Breadcrumbs />);

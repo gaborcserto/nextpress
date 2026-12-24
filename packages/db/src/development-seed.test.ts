@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { ensureDemoMenuItems } from "./demo-content";
+import { ensureDemoContent, ensureDemoMenuItems } from "./demo-content";
+import { Prisma } from "../generated/prisma/client";
 import {
+  developmentHomepageComposition,
   developmentPages,
   developmentTaxonomies,
 } from "../prisma/development-content";
@@ -16,7 +18,12 @@ const { prisma, assertDevelopmentSeedAllowed } = vi.hoisted(() => ({
       findUniqueOrThrow: vi.fn(),
       upsert: vi.fn(),
     },
-    page: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
+    page: {
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      upsert: vi.fn(),
+      updateMany: vi.fn(),
+    },
     navigationItem: { aggregate: vi.fn(), upsert: vi.fn() },
     pageOnTaxonomy: { upsert: vi.fn() },
     $disconnect: vi.fn(),
@@ -33,6 +40,21 @@ vi.mock("./api-environment", () => ({
   },
 }));
 
+/** The owner lookups the seed uses: an ID returns its slug, a slug returns its ID, and unknown records return null. */
+function ownedBy(records: readonly { id: string; slug: string }[]) {
+  return async ({ where }: { where: { id?: string; slug?: string } }) => {
+    const record = records.find(
+      (item) => item.id === where.id || item.slug === where.slug,
+    );
+
+    if (!record) {
+      return null;
+    }
+
+    return where.id ? { slug: record.slug } : { id: record.id };
+  };
+}
+
 describe("development seed persistence", () => {
   it("adds only demo pages flagged for a default menu, after the existing items", async () => {
     prisma.page.findMany.mockImplementation(
@@ -47,7 +69,11 @@ describe("development seed persistence", () => {
       }),
     );
 
-    await ensureDemoMenuItems(prisma as unknown as PrismaClient);
+    await ensureDemoMenuItems(prisma as unknown as PrismaClient, [
+      "about",
+      "contact",
+      "imprint",
+    ]);
 
     expect(prisma.navigationItem.upsert).toHaveBeenCalledTimes(3);
     expect(prisma.navigationItem.upsert).toHaveBeenCalledWith({
@@ -74,6 +100,52 @@ describe("development seed persistence", () => {
         create: expect.objectContaining({ position: 0 }),
       }),
     );
+  });
+
+  it("never inserts menu items when no demo page was created in this run, so removed items stay removed", async () => {
+    prisma.page.findMany.mockClear();
+    prisma.navigationItem.upsert.mockClear();
+    prisma.page.findMany.mockResolvedValue([{ id: "about" }]);
+
+    await ensureDemoMenuItems(prisma as unknown as PrismaClient, []);
+
+    expect(prisma.page.findMany).not.toHaveBeenCalled();
+    expect(prisma.navigationItem.upsert).not.toHaveBeenCalled();
+  });
+
+  it("writes the demo Homepage composition only where the Homepage has none, so an edited Homepage survives reruns", async () => {
+    // Every demo record already exists under its own slug, so the rerun reuses it and creates nothing.
+    prisma.taxonomy.findUnique.mockImplementation(
+      ownedBy(developmentTaxonomies),
+    );
+    prisma.taxonomy.findUniqueOrThrow.mockImplementation(
+      async ({ where }: { where: { slug: string } }) => ({
+        id: developmentTaxonomies.find((item) => item.slug === where.slug)?.id,
+      }),
+    );
+    prisma.page.findUnique.mockImplementation(ownedBy(developmentPages));
+    vi.clearAllMocks();
+
+    try {
+      await ensureDemoContent(prisma as unknown as PrismaClient);
+
+      expect(prisma.page.updateMany).toHaveBeenCalledWith({
+        where: {
+          type: "PAGE",
+          layout: "HOME",
+          homepageComposition: { equals: Prisma.DbNull },
+        },
+        data: { homepageComposition: developmentHomepageComposition },
+      });
+      // The demo pages already exist, so no default menu item is inserted again.
+      expect(prisma.navigationItem.upsert).not.toHaveBeenCalled();
+    } finally {
+      // Later tests expect the owner lookups to answer as they do for a fresh installation.
+      prisma.taxonomy.findUnique.mockReset();
+      prisma.taxonomy.findUniqueOrThrow.mockReset();
+      prisma.page.findUnique.mockReset();
+      vi.clearAllMocks();
+    }
   });
 
   it("fills missing tags and links on reruns without overwriting existing content or associations", async () => {

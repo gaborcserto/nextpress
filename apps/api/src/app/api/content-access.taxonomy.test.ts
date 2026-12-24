@@ -156,6 +156,7 @@ describe("parent and taxonomy access boundaries", () => {
       expect.objectContaining({
         where: {
           type: "PAGE",
+          layout: { not: "HOME" },
           status: "PUBLISHED",
           OR: [
             { publishedAt: null },

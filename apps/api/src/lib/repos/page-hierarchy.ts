@@ -92,6 +92,11 @@ function rootPath(segments: string[], layout: string) {
     return "/";
   }
 
+  // Posts list pages keep one URL shape, so their canonical path and pagination base never depend on the slug.
+  if (layout === pageLayouts.posts) {
+    return `/pages/${segments.at(-1)}`;
+  }
+
   return isPagePath(segments)
     ? `/${segments.join("/")}`
     : `/pages/${segments.at(-1)}`;

@@ -6,7 +6,6 @@ import {
   maxMenuItems,
   NavigationHrefSchema,
 } from "@nextpress/shared/api-contracts";
-import { pageLayouts } from "@nextpress/shared/content";
 
 import { publishedPagePaths } from "@/lib/repos/page-hierarchy";
 
@@ -60,13 +59,10 @@ export async function getPublicMenus() {
         select: { id: true, type: true, slug: true, name: true },
       });
 
+      // Every published page resolves to its own canonical path, including Posts list pages.
       const paths = await publishedPagePaths(
         tx,
-        content
-          .filter(
-            (row) => row.type === "PAGE" && row.layout !== pageLayouts.posts,
-          )
-          .map(({ id }) => id),
+        content.filter((row) => row.type === "PAGE").map(({ id }) => id),
         now,
       );
 
@@ -109,12 +105,7 @@ function navigationDestinations(
   const destinations = new Map<string, Destination>();
 
   for (const row of content) {
-    const href =
-      row.type === "POST"
-        ? `/posts/${row.slug}`
-        : row.layout === pageLayouts.posts
-          ? "/posts"
-          : paths.get(row.id);
+    const href = row.type === "POST" ? `/posts/${row.slug}` : paths.get(row.id);
 
     if (href) {
       destinations.set(`content:${row.id}`, { href, label: row.title });

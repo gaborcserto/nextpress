@@ -3,6 +3,8 @@ import {
   protectedSystemPageConflict,
   ContentRecordSchema,
 } from "@nextpress/shared/api-contracts";
+import { HomepageSettingsSchema } from "@nextpress/shared/homepage-settings";
+import { HomepagePublicationNoticeSchema } from "@nextpress/shared/revisions";
 
 import { localizedValidationIssue } from "@/lib/i18n/errors";
 import { createAdminTranslations, type AdminLocale } from "@/lib/i18n/messages";
@@ -20,10 +22,14 @@ export const recordSaveRevalidation = {
   revalidateOnReconnect: false,
 };
 
+// A Homepage save returns its stored composition and what a publish removed from it, so the editor can show both.
 const publicationAcknowledgementSchema = ContentRecordSchema.pick({
   status: true,
   publishedAt: true,
   workingVersion: true,
+}).extend({
+  homepageComposition: HomepageSettingsSchema.nullable().optional(),
+  homepagePublication: HomepagePublicationNoticeSchema.nullable().optional(),
 });
 
 type PublicationAcknowledgement = ReturnType<

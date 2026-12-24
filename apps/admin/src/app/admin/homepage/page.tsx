@@ -1,5 +1,5 @@
-import { HomepageRedirect } from "@/features/homepage/HomepageRedirect";
+import { HomepageEditorScreen } from "@/features/homepage/HomepageEditorScreen";
 
 export default function HomepagePage() {
-  return <HomepageRedirect />;
+  return <HomepageEditorScreen />;
 }

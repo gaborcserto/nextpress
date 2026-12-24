@@ -164,6 +164,35 @@ describe("revision actions", () => {
     },
   );
 
+  it.each([
+    [
+      { removedReferences: 2, baseFellBack: false },
+      "Published. Homepage references that are no longer public were removed.",
+    ],
+    [
+      { removedReferences: 0, baseFellBack: true },
+      "Published. The selected base page is no longer public, so the Homepage shows the latest stories.",
+    ],
+    [
+      { removedReferences: 1, baseFellBack: true },
+      "Published. Homepage references that are no longer public were removed, and the selected base page is unavailable, so the Homepage shows the latest stories.",
+    ],
+  ])(
+    "explains a Homepage publish that dropped references: %j",
+    async (homepagePublication, message) => {
+      await openEditor();
+      fetchMock
+        .mockResolvedValueOnce(Response.json({ homepagePublication }))
+        .mockResolvedValueOnce(Response.json(revisions));
+
+      fireEvent.click(screen.getByRole("button", { name: "Publish revision" }));
+
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(message),
+      );
+    },
+  );
+
   it("restores from the selected saved timeline entry", async () => {
     await openEditor();
     fetchMock

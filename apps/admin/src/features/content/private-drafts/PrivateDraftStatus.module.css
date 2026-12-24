@@ -1,0 +1,159 @@
+/*
+ * The private draft panel uses the standard Admin panel header and divider from Section. Its facts
+ * are label-value rows that stack into one column when the sidebar is narrow.
+ */
+.panel {
+  container-type: inline-size;
+}
+
+.body {
+  display: grid;
+  gap: 0.875rem;
+  min-inline-size: 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem 0.875rem;
+  margin: 0;
+  font-size: var(--text-ui-size);
+}
+
+.facts dt {
+  color: var(--text-muted);
+}
+
+.facts dd {
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.release {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+@container (inline-size < 18rem) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.125rem;
+  }
+
+  .facts dt {
+    margin-block-start: 0.5rem;
+  }
+}
+
+/* The dot is inline, so when the sentence wraps it stays beside the first line. */
+.dot {
+  display: inline-block;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  margin-inline-end: 0.375rem;
+  border-radius: 50%;
+  background: var(--status-neutral-text);
+  vertical-align: middle;
+}
+
+.sync[data-sync="synced"] .dot {
+  background: var(--status-success-text);
+}
+
+.sync[data-sync="pending"] .dot {
+  background: var(--status-warning-text);
+}
+
+.facts [data-release="PENDING"] {
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+}
+
+.facts [data-release="EXECUTED"] {
+  background: var(--status-success-bg);
+  color: var(--status-success-text);
+}
+
+.facts [data-release="CANCELLED"] {
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-text);
+}
+
+.message {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-help-size);
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.icon {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--text-muted);
+}
+
+/*
+ * Disclosure rows span the panel edge to edge, like the Section header divider. The summary is the
+ * whole clickable row, so its hover and focus background covers the full width and height; the
+ * panel inset keeps the title and the expanded content on the same left edge as the rest of the panel.
+ */
+
+.disclosures {
+  --panel-inset: 1rem;
+
+  display: grid;
+  margin-inline: calc(-1 * var(--panel-inset));
+  border-block-start: 1px solid var(--surface-border);
+}
+
+@media (width >= 40rem) {
+  .disclosures {
+    --panel-inset: 1.5rem;
+  }
+}
+
+.disclosures > .disclosure {
+  border-block-start: 0;
+  border-block-end: 1px solid var(--surface-border);
+}
+
+.disclosures > .disclosure > summary {
+  display: flex;
+  min-block-size: 2.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem var(--panel-inset);
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+.disclosures > .disclosure > summary:hover,
+.disclosures > .disclosure > summary:focus-visible {
+  background: var(--surface-rail);
+}
+
+.disclosures > .disclosure > summary > span {
+  font-size: var(--text-ui-size);
+  line-height: 1.25rem;
+}
+
+.disclosures > .disclosure > div {
+  padding: 0.5rem var(--panel-inset) 0.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disclosures > .disclosure > summary {
+    transition: none;
+  }
+}

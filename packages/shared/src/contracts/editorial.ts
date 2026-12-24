@@ -5,7 +5,7 @@ import { PageDocumentSchema } from "../editorial/page-document";
 import { EditorialLabelSchema } from "../editorial-label";
 import {
   AdminHomepageSettingsSchema,
-  HomepageSettingsSchema,
+  readHomepageSettings,
 } from "../homepage-settings";
 import { EditorImageSchema } from "../media";
 import { date, listingKind, nullableString } from "./shared-fields";
@@ -41,7 +41,15 @@ export const EditorialPostSchema = z.object({
 export const EditorialPageSchema = z.object({
   ...editorialFields,
   // Present for the Home layout only; null for every other page.
-  homepageComposition: HomepageSettingsSchema.nullable().optional(),
+  // Read leniently: a composition stored in an earlier shape becomes the defaults instead of failing the editor.
+  homepageComposition: z
+    .unknown()
+    .transform((value) =>
+      value === null || value === undefined
+        ? null
+        : readHomepageSettings(value),
+    )
+    .optional(),
   homepageReferences: AdminHomepageSettingsSchema.shape.references
     .nullable()
     .optional(),

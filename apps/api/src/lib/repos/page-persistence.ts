@@ -15,6 +15,7 @@ import { PageConflictError } from "@/lib/services/content.shared";
 import {
   homepageCompositionJson,
   homepageCompositionReferencesMissing,
+  publicHomepageComposition,
 } from "@/lib/services/homepage-composition.server";
 import {
   recordPageRevision,
@@ -22,6 +23,7 @@ import {
 } from "@/lib/services/page-revisions.server";
 
 import type { Prisma } from "@nextpress/db/generated/prisma/client";
+import type { HomepagePublicationNotice } from "@nextpress/shared/revisions";
 
 import type { PageCreateInput, PageUpdateInput } from "@/lib/validation";
 
@@ -144,6 +146,22 @@ export async function updatePage(
     next.homepageComposition,
   );
 
+  // A saved Homepage is published at once, so it keeps only the references that are still public.
+  let homepagePublication: HomepagePublicationNotice | null = null;
+
+  if (
+    next.homepageComposition &&
+    (next.layout ?? current.layout) === pageLayouts.home
+  ) {
+    const published = await publicHomepageComposition(
+      db,
+      next.homepageComposition,
+      new Date(),
+    );
+    next.homepageComposition = published.composition;
+    homepagePublication = published.homepagePublication;
+  }
+
   const page = await db.page.update({
     where: {
       id,
@@ -169,7 +187,7 @@ export async function updatePage(
     note: "UPDATE",
   });
 
-  return page;
+  return { ...page, homepagePublication };
 }
 
 /**

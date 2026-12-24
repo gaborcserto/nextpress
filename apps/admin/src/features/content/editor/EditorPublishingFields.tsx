@@ -13,6 +13,7 @@ export function EditorPublishingFields<Status extends string>({
   publishedAt,
   onPublishedAtChangeAction,
   authorName,
+  showAuthor = true,
 }: {
   idPrefix: string;
   disabled: boolean;
@@ -23,6 +24,8 @@ export function EditorPublishingFields<Status extends string>({
   publishedAt: string | null | undefined;
   onPublishedAtChangeAction: (value: string | null) => void;
   authorName: string | null | undefined;
+  /** The Homepage has no author, so its panel leaves the author line out. */
+  showAuthor?: boolean;
 }) {
   const translate = useTranslations();
 
@@ -43,10 +46,12 @@ export function EditorPublishingFields<Status extends string>({
           onChangeAction={onPublishedAtChangeAction}
         />
       </FormGrid12>
-      <p className="mt-4 text-sm text-(--text-muted)">
-        {translate("content.author")} ·{" "}
-        {authorName ?? translate("content.unassigned")}
-      </p>
+      {showAuthor && (
+        <p className="mt-4 text-sm text-(--text-muted)">
+          {translate("content.author")} ·{" "}
+          {authorName ?? translate("content.unassigned")}
+        </p>
+      )}
     </Section>
   );
 }

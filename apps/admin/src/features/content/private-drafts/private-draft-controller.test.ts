@@ -19,6 +19,22 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe("private autosave controller", () => {
+  it("keeps the Homepage publication notice of a reloaded draft until the next save", () => {
+    const draft = privateDraftFixture("PAGE", 3);
+    draft.homepagePublication = { removedReferences: 0, baseFellBack: true };
+    const controller = new PrivateDraftController(
+      draft,
+      "Original",
+      { title: "Original" },
+      vi.fn(),
+    );
+
+    expect(controller.lastPublicationNotice()).toEqual({
+      removedReferences: 0,
+      baseFellBack: true,
+    });
+  });
+
   it("retains local edits typed while a publication command is in flight", async () => {
     const response = deferred();
     const controller = new PrivateDraftController(
@@ -37,6 +53,27 @@ describe("private autosave controller", () => {
     );
     controller.dispose();
   });
+  it("reports the references a working-draft publish removed from the Homepage", async () => {
+    const published = {
+      ...privateDraftFixture("PAGE", 2),
+      homepagePublication: { removedReferences: 1, baseFellBack: false },
+    };
+    const controller = new PrivateDraftController(
+      privateDraftFixture("PAGE", 1),
+      "Original",
+      { title: "Original" },
+      vi.fn().mockResolvedValueOnce(published),
+    );
+
+    expect(await controller.save("PUBLISH")).toBe(true);
+    expect(controller.snapshot().homepagePublication).toEqual({
+      removedReferences: 1,
+      baseFellBack: false,
+    });
+
+    controller.dispose();
+  });
+
   it("does not acknowledge publication using an autosave already in flight", async () => {
     const response = deferred();
     const transport = vi.fn().mockReturnValue(response.promise);

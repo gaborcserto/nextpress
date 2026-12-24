@@ -181,6 +181,8 @@ export async function editDraft(
     actor,
   );
 
+  assertHomepageProtections(source, command, edited);
+
   if (command.edit.patch.homepageComposition) {
     // Composition is a property of the Home page only; references are checked on every draft save.
     if (edited.snapshot.fields.layout !== pageLayouts.home) {
@@ -205,6 +207,38 @@ export async function editDraft(
   }
 
   return aggregate;
+}
+
+/**
+ * The Homepage keeps its layout and stays published. Its draft can still be edited,
+ * saved, previewed and restored, so only the identity and unpublish paths are refused.
+ */
+function assertHomepageProtections(
+  source: LockedSource,
+  command: WorkingAggregateSaveCommand,
+  edited: WorkingAggregate,
+) {
+  if (source.layout !== pageLayouts.home) {
+    // The Homepage is created during installation, so no ordinary draft may take its layout.
+    if (edited.snapshot.fields.layout === pageLayouts.home) {
+      throw new WorkingAggregateConflictError("IDENTITY_CONFLICT");
+    }
+
+    return;
+  }
+
+  if (edited.snapshot.fields.layout !== pageLayouts.home) {
+    throw new WorkingAggregateConflictError("IDENTITY_CONFLICT");
+  }
+
+  const intent = command.edit.publicationIntent;
+
+  if (
+    command.operation === "UNPUBLISH" ||
+    (intent?.action === "CHANGE" && intent.status === "DRAFT")
+  ) {
+    throw new WorkingAggregateConflictError("PROTECTED_HOMEPAGE_STATUS");
+  }
 }
 
 export function withCommandReceipt(

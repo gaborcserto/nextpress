@@ -55,18 +55,17 @@ beforeEach(() => {
 });
 
 describe("Posts archive", () => {
-  it("uses the published Posts page filter before requesting the requested page", async () => {
-    const listing = {
+  it("renders the built-in archive, ignoring any Posts page that uses the slug posts", async () => {
+    getPublishedPage.mockResolvedValue({
       slug: "posts",
       pageType: "posts",
       postsFilter: { type: "TAG" as const, slug: "next-js" },
-    };
-    getPublishedPage.mockResolvedValue(listing);
+    });
     getPagePosts.mockResolvedValue({ posts: [post], hasMore: true });
 
     render(await PostsPage({ searchParams: Promise.resolve({ page: "2" }) }));
 
-    expect(getPagePosts).toHaveBeenCalledWith(listing, 10, 10);
+    expect(getPagePosts).toHaveBeenCalledWith({}, 10, 10);
     expect(screen.getByRole("link", { name: "Previous page" })).toHaveAttribute(
       "href",
       "/en/posts",

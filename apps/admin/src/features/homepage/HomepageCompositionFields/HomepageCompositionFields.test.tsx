@@ -31,9 +31,13 @@ vi.mock("../homepage-search", () => ({
   searchCarouselContent: vi.fn(async () => []),
 }));
 
-const references: HomepageReferences = { posts: [], categories: [] };
+const references: HomepageReferences = {
+  posts: [],
+  categories: [],
+  basePage: null,
+};
 
-/** Builds the picker sources the Home page editor shares between its main panels and sidebar. */
+/** Builds the picker sources the Homepage editor shares between its section cards. */
 function Composition({
   references: source,
   ...props
@@ -54,16 +58,43 @@ const minimalSite: WebsiteTemplateState = {
   template: "minimal",
 };
 
+/** The disclosure of a section row: its title heading sits inside the row's summary. */
+function settingsSummary(section: string) {
+  const summary = screen
+    .getByRole("heading", { name: section, level: 3 })
+    .closest("summary");
+
+  if (!summary) {
+    throw new Error(`The ${section} row has no disclosure`);
+  }
+
+  return summary;
+}
+
+/** Expands a section row, so its settings are part of the accessibility tree as they are for users. */
+function openSettings(section: string) {
+  fireEvent.click(settingsSummary(section));
+}
+
+/** The section's visibility button: "Show … on the homepage" when hidden, "Hide … from the homepage" when shown. */
+function visibilityName(section: string) {
+  return new RegExp(`^(Show|Hide) ${section} (on|from) the homepage$`);
+}
+
+function visibilityButton(section: string) {
+  return screen.getByRole("button", { name: visibilityName(section) });
+}
+
 describe("HomepageCompositionFields", () => {
   it("shows the real title of a story picked from search before the page is saved", async () => {
     const featuredManual = {
       ...DEFAULT_HOMEPAGE_SETTINGS,
       carousel: { ...DEFAULT_HOMEPAGE_SETTINGS.carousel, enabled: false },
-      latest: { ...DEFAULT_HOMEPAGE_SETTINGS.latest, enabled: false },
       categories: { ...DEFAULT_HOMEPAGE_SETTINGS.categories, enabled: false },
       ticker: { ...DEFAULT_HOMEPAGE_SETTINGS.ticker, enabled: false },
       featured: {
         ...DEFAULT_HOMEPAGE_SETTINGS.featured,
+        enabled: true,
         mode: "manual" as const,
         postIds: [],
       },
@@ -77,6 +108,7 @@ describe("HomepageCompositionFields", () => {
         onChangeAction={onChange}
       />,
     );
+    openSettings("Featured stories");
 
     fireEvent.change(
       screen.getByRole("searchbox", { name: "Search published stories" }),
@@ -135,12 +167,12 @@ describe("HomepageCompositionFields", () => {
       ...DEFAULT_HOMEPAGE_SETTINGS,
       carousel: {
         ...DEFAULT_HOMEPAGE_SETTINGS.carousel,
+        enabled: true,
         mode: "manual" as const,
         visibleOn: { minimal: true, magazine: true },
         contentIds: [],
       },
       featured: { ...DEFAULT_HOMEPAGE_SETTINGS.featured, enabled: false },
-      latest: { ...DEFAULT_HOMEPAGE_SETTINGS.latest, enabled: false },
       categories: { ...DEFAULT_HOMEPAGE_SETTINGS.categories, enabled: false },
       ticker: { ...DEFAULT_HOMEPAGE_SETTINGS.ticker, enabled: false },
     };
@@ -153,6 +185,7 @@ describe("HomepageCompositionFields", () => {
         onChangeAction={onChange}
       />,
     );
+    openSettings("Featured carousel");
 
     fireEvent.change(
       screen.getByRole("searchbox", { name: "Search posts and pages" }),
@@ -196,11 +229,12 @@ describe("HomepageCompositionFields", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("hides Magazine-only controls on Minimal and restores the layout on Magazine", () => {
+  it("hides Magazine-only sections on Minimal and shows them again on Magazine with their settings", () => {
     const configured = {
       ...DEFAULT_HOMEPAGE_SETTINGS,
       featured: {
         ...DEFAULT_HOMEPAGE_SETTINGS.featured,
+        enabled: true,
         layout: "briefs" as const,
       },
       categories: { enabled: true, categoryIds: [] },
@@ -217,16 +251,18 @@ describe("HomepageCompositionFields", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Featured stories" }),
+      screen.getByRole("heading", { name: "Featured stories", level: 3 }),
     ).toBeVisible();
     expect(
+      screen.queryByRole("heading", { name: "Category sections", level: 3 }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Headlines ticker", level: 3 }),
+    ).toBeNull();
+    expect(screen.queryByText(/Not shown in/)).toBeNull();
+    openSettings("Featured stories");
+    expect(
       screen.queryByRole("combobox", { name: "Featured layout" }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole("heading", { name: "Category sections" }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole("heading", { name: "Headlines ticker" }),
     ).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
 
@@ -240,20 +276,44 @@ describe("HomepageCompositionFields", () => {
     );
 
     expect(
+      screen.getByRole("heading", { name: "Category sections", level: 3 }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Headlines ticker", level: 3 }),
+    ).toBeVisible();
+    expect(
       screen.getByRole("combobox", { name: "Featured layout" }),
     ).toHaveValue("briefs");
-    // Category sections and the Headlines ticker are configured in the sidebar, never in this panel.
-    expect(
-      screen.queryByRole("heading", { name: "Category sections" }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole("heading", { name: "Headlines ticker" }),
-    ).toBeNull();
-    expect(screen.queryByText("Magazine only")).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("hides every template-specific control while the public template is unknown", () => {
+  it("reorders only the sections the template shows, and leaves hidden sections where they were", () => {
+    const onChange = vi.fn();
+    render(
+      <Composition
+        value={{
+          ...DEFAULT_HOMEPAGE_SETTINGS,
+          order: ["categories", "carousel", "ticker", "featured"],
+        }}
+        references={references}
+        website={minimalSite}
+        onChangeAction={onChange}
+      />,
+    );
+
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: "Drag Featured stories to reorder" }),
+      { key: "ArrowUp" },
+    );
+
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        order: ["categories", "featured", "ticker", "carousel"],
+      }),
+    );
+  });
+
+  it("shows only the sections every template renders while the public template is unknown", () => {
     render(
       <Composition
         value={{
@@ -266,11 +326,121 @@ describe("HomepageCompositionFields", () => {
       />,
     );
 
+    expect(visibilityButton("Featured carousel")).toBeDisabled();
+    expect(
+      screen.queryByRole("button", {
+        name: visibilityName("Category sections"),
+      }),
+    ).toBeNull();
+    openSettings("Featured stories");
     expect(
       screen.queryByRole("combobox", { name: "Featured layout" }),
     ).toBeNull();
+  });
+
+  it("switches a section on from its card header without opening its settings", () => {
+    const onChange = vi.fn();
+
+    render(
+      <Composition
+        value={DEFAULT_HOMEPAGE_SETTINGS}
+        references={references}
+        website={magazineSite}
+        onChangeAction={onChange}
+      />,
+    );
+
+    fireEvent.click(visibilityButton("Featured stories"));
+
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_HOMEPAGE_SETTINGS,
+      featured: { ...DEFAULT_HOMEPAGE_SETTINGS.featured, enabled: true },
+    });
+  });
+
+  it("turns the carousel section off when its only visible template switches it off, and keeps the other template's choice", () => {
+    const onChange = vi.fn();
+    const carouselOnMinimal = {
+      ...DEFAULT_HOMEPAGE_SETTINGS,
+      carousel: {
+        ...DEFAULT_HOMEPAGE_SETTINGS.carousel,
+        enabled: true,
+        visibleOn: { minimal: true, magazine: false },
+      },
+    };
+
+    render(
+      <Composition
+        value={carouselOnMinimal}
+        references={references}
+        website={minimalSite}
+        onChangeAction={onChange}
+      />,
+    );
+    fireEvent.click(visibilityButton("Featured carousel"));
+
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...carouselOnMinimal,
+      carousel: {
+        ...carouselOnMinimal.carousel,
+        enabled: false,
+        visibleOn: { minimal: false, magazine: false },
+      },
+    });
+  });
+
+  it("turning the carousel on for Minimal does not show it on Magazine while the section was off", () => {
+    const onChange = vi.fn();
+
+    render(
+      <Composition
+        value={DEFAULT_HOMEPAGE_SETTINGS}
+        references={references}
+        website={minimalSite}
+        onChangeAction={onChange}
+      />,
+    );
+    fireEvent.click(visibilityButton("Featured carousel"));
+
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_HOMEPAGE_SETTINGS,
+      carousel: {
+        ...DEFAULT_HOMEPAGE_SETTINGS.carousel,
+        enabled: true,
+        visibleOn: { minimal: true, magazine: false },
+      },
+    });
+  });
+
+  it("keeps a collapsed section's settings in the form", () => {
+    render(
+      <Composition
+        value={{
+          ...DEFAULT_HOMEPAGE_SETTINGS,
+          featured: {
+            ...DEFAULT_HOMEPAGE_SETTINGS.featured,
+            enabled: true,
+            layout: "briefs" as const,
+          },
+        }}
+        references={references}
+        website={magazineSite}
+        onChangeAction={vi.fn()}
+      />,
+    );
+
+    openSettings("Featured stories");
     expect(
-      screen.queryByRole("heading", { name: "Category sections" }),
-    ).toBeNull();
+      screen.getByRole("combobox", { name: "Featured layout" }),
+    ).toHaveValue("briefs");
+
+    fireEvent.click(settingsSummary("Featured stories"));
+
+    expect(
+      screen.getByRole("combobox", { name: "Featured layout", hidden: true }),
+    ).toHaveValue("briefs");
+    expect(
+      settingsSummary("Featured stories").parentElement,
+    ).not.toHaveAttribute("open");
   });
 });

@@ -64,6 +64,39 @@ describe("homepage composition references", () => {
     ).resolves.toBe(true);
   });
 
+  it("accepts a selected base page only when it is a standard page", async () => {
+    pageCount.mockResolvedValue(1);
+
+    await expect(
+      homepageCompositionReferencesMissing(db, {
+        ...DEFAULT_HOMEPAGE_SETTINGS,
+        base: {
+          mode: "page",
+          pageId: "about",
+          latest: { limit: 6, excludeDisplayed: true },
+        },
+      }),
+    ).resolves.toBe(false);
+    expect(pageCount).toHaveBeenCalledWith({
+      where: { id: "about", type: "PAGE", layout: "STANDARD" },
+    });
+  });
+
+  it("refuses a selected base that is a gallery, Posts, Home or missing page", async () => {
+    pageCount.mockResolvedValue(0);
+
+    await expect(
+      homepageCompositionReferencesMissing(db, {
+        ...DEFAULT_HOMEPAGE_SETTINGS,
+        base: {
+          mode: "page",
+          pageId: "gallery-1",
+          latest: { limit: 6, excludeDisplayed: true },
+        },
+      }),
+    ).resolves.toBe(true);
+  });
+
   it("stores an absent composition as SQL NULL, not as JSON null", () => {
     expect(homepageCompositionJson(null)).toBe(Prisma.DbNull);
     expect(homepageCompositionJson(undefined)).toBe(Prisma.DbNull);

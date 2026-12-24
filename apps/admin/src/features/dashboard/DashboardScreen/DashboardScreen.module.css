@@ -31,6 +31,11 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Cards in this row keep their own height, so the shorter one does not stretch to match the other. */
+.splitStart {
+  align-items: start;
+}
+
 @media (width >= 56rem) {
   .split {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -309,15 +314,20 @@
   margin-block-start: 1rem;
 }
 
+/* Dashboard thumbnails are compact: at most 120 x 120px, square, and never stretched across the panel. */
 .mediaGrid {
   display: grid;
   gap: 0.625rem;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 7.5rem));
+  justify-content: start;
 }
 
 .mediaTile {
   overflow: hidden;
+  inline-size: 100%;
+  max-inline-size: 7.5rem;
   aspect-ratio: 1;
+  justify-self: start;
   border-radius: 10px;
   background: var(--surface-recessed);
 }
@@ -333,7 +343,10 @@
 
 .mediaPlaceholder {
   display: grid;
+  inline-size: 100%;
+  max-inline-size: 7.5rem;
   aspect-ratio: 1;
+  justify-self: start;
   place-items: center;
   border: 1px dashed var(--admin-border-input);
   border-radius: 10px;

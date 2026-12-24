@@ -1,5 +1,4 @@
 import {
-  ContentRecordSchema,
   EditorialPageSchema,
   HomepageSelectionSchema,
 } from "@nextpress/shared/api-contracts";
@@ -11,6 +10,11 @@ const adminHeaders = {
   origin: "http://localhost:49201",
   "content-type": "application/json",
 };
+
+// The picker shows one content type at a time, and Pages (with the Homepage as a system page) is the default.
+function addSelected(page: Page) {
+  return page.getByRole("button", { name: "Add selected", exact: true });
+}
 
 async function signIn(page: Page) {
   await page.goto("/auth/sign-in");
@@ -24,22 +28,12 @@ async function ensurePublishedHomepage(page: Page) {
   const existingResponse = await page.request.get("/api/pages?select=homepage");
   expect(existingResponse.status()).toBe(200);
   const existing = HomepageSelectionSchema.parse(await existingResponse.json());
-  let pageId = existing.id;
+  const pageId = existing.id;
 
   if (!pageId) {
-    const createdResponse = await page.request.post("/api/pages", {
-      headers: adminHeaders,
-      data: {
-        type: "PAGE",
-        status: "DRAFT",
-        slug: "homepage-fixture",
-        title: "Published Homepage fixture",
-        layout: "HOME",
-        tagIds: [],
-      },
-    });
-    expect(createdResponse.status()).toBe(201);
-    pageId = ContentRecordSchema.parse(await createdResponse.json()).id;
+    throw new Error(
+      "The installation must create the Homepage before this test runs",
+    );
   }
 
   const pageResponse = await page.request.get(`/api/pages/${pageId}`);
@@ -93,14 +87,17 @@ test("persists a nested Group relationship on the assigned Header", async ({
     homepageOption.getByText("Published", { exact: true }),
   ).toBeVisible();
   await homepageOption.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Add selected", exact: true }).click();
+  await addSelected(page).click();
 
-  const homepageRow = page.locator("li[data-sortable-id]").filter({
-    has: page.getByRole("heading", {
-      name: homepageTitle,
-      exact: true,
-    }),
-  });
+  // The seeded root link is also named by the Homepage title, so the row added here is the one outside it.
+  const homepageRow = page
+    .locator('li[data-sortable-id]:not([data-sortable-id="home"])')
+    .filter({
+      has: page.getByRole("heading", {
+        name: homepageTitle,
+        exact: true,
+      }),
+    });
   await expect(homepageRow).toContainText(homepageTitle);
 
   const addGroup = page.getByRole("button", { name: "Group", exact: true });
@@ -202,7 +199,7 @@ test("saves Header reordering, visibility, removal and replacement", async ({
 
   await expect(header).not.toHaveCount(0);
   const originalCount = await header.count();
-  const search = page.getByRole("searchbox", { name: "Search pages" });
+  const search = page.getByRole("searchbox", { name: "Search Pages" });
 
   await search.fill("Contact");
   await page
@@ -210,7 +207,7 @@ test("saves Header reordering, visibility, removal and replacement", async ({
     .filter({ hasText: "Contact" })
     .getByRole("checkbox")
     .check();
-  await page.getByRole("button", { name: "Add selected", exact: true }).click();
+  await addSelected(page).click();
   const contactRow = page.locator("li[data-sortable-id]").filter({
     has: page.getByRole("heading", { name: "Contact", exact: true }),
   });
@@ -294,7 +291,7 @@ test("saves Header reordering, visibility, removal and replacement", async ({
     .filter({ hasText: "Contact" })
     .getByRole("checkbox")
     .check();
-  await page.getByRole("button", { name: "Add selected", exact: true }).click();
+  await addSelected(page).click();
 
   await expect(page.locator("li[data-sortable-id]")).toHaveCount(originalCount);
   await save.click();

@@ -6,6 +6,7 @@ import {
   requestPrivateDraftAdmission,
 } from "./private-draft.client";
 
+import type { HomepagePublicationNotice } from "@nextpress/shared/revisions";
 import type { WorkingAggregateEnvelope } from "@nextpress/shared/working-aggregate";
 
 export type Admission =
@@ -58,8 +59,13 @@ export function usePrivateDraftAdmission(id: string, kind: DraftKind) {
   async function reloadDraft(
     canApply: () => boolean,
     acceptedVersion?: number,
+    homepagePublication?: HomepagePublicationNotice | null,
   ) {
-    const draft = await requestPrivateDraft(id);
+    const fetched = await requestPrivateDraft(id);
+
+    const draft = homepagePublication
+      ? { ...fetched, homepagePublication }
+      : fetched;
 
     if (draft.aggregate.kind !== kind || !canApply()) {
       throw new Error("Reload could not safely replace the current editor");

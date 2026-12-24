@@ -439,7 +439,7 @@ export const basePaths: OpenAPIV3.PathsObject = {
       result: { type: "object", additionalProperties: true },
       codes: [400, ...mutationCodes, 404, 409, 500],
       description:
-        "Requires exact revisionId and expectedVersion. Restore creates a new draft and never publishes. Publishing preserves the current publication date, including future schedules, and assigns now only when undated. Unpublishing sets DRAFT and retains the publication date. Author publishing rights remain scoped to owned content.",
+        "Requires exact revisionId and expectedVersion. Restore creates a new draft and never publishes. Publishing preserves the current publication date, including future schedules, and assigns now only when undated. Unpublishing an ordinary page sets DRAFT and retains the publication date. The Homepage cannot be unpublished (409, PROTECTED_HOMEPAGE_STATUS) and cannot take a revision of another page type (409, PROTECTED_SYSTEM_PAGE_IDENTITY). Publishing a Homepage revision keeps only references that are still public: unavailable stories, categories and a base page are removed, and an unavailable base page falls back to the latest stories. The response is the page with homepagePublication: null, or with removedReferences and baseFellBack after a Homepage publish. Author publishing rights remain scoped to owned content.",
       access: "protected",
       body: "RevisionAction",
     }),

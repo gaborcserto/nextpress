@@ -5,7 +5,7 @@ import {
 } from "@nextpress/shared/homepage-settings";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { Section, Select } from "@/ui/primitives";
+import { Select } from "@/ui/primitives";
 
 import { isSectionSupported } from "./homepage-composition";
 import styles from "./HomepageCompositionFields.module.css";
@@ -28,37 +28,33 @@ export function HomepageFeaturedSection({
   const { featured } = value;
 
   return (
-    <Section
-      title={translate("homepage.featured.title")}
-      desc={translate("homepage.featured.description")}
-    >
-      <fieldset disabled={disabled} className="grid min-w-0 gap-4">
-        <div className="flex flex-wrap items-start gap-4">
-          <HomepageModeField
-            value={featured.mode}
-            onChangeAction={(mode) =>
-              patch({ featured: { ...featured, mode } })
+    <fieldset disabled={disabled} className="grid min-w-0 gap-4">
+      <p className="text-(--text-muted)">
+        {translate("homepage.featured.description")}
+      </p>
+      <div className="flex flex-wrap items-start gap-4">
+        <HomepageModeField
+          value={featured.mode}
+          onChangeAction={(mode) => patch({ featured: { ...featured, mode } })}
+        />
+        {isSectionSupported("featuredLayout", website) && (
+          <FeaturedLayoutField
+            value={featured.layout}
+            onChangeAction={(layout) =>
+              patch({ featured: { ...featured, layout } })
             }
           />
-          {isSectionSupported("featuredLayout", website) && (
-            <FeaturedLayoutField
-              value={featured.layout}
-              onChangeAction={(layout) =>
-                patch({ featured: { ...featured, layout } })
-              }
-            />
-          )}
-        </div>
-        {featured.mode === "manual" ? (
-          <FeaturedStoryPicker
-            featured={featured}
-            sources={sources}
-            disabled={disabled}
-            patch={patch}
-          />
-        ) : null}
-      </fieldset>
-    </Section>
+        )}
+      </div>
+      {featured.mode === "manual" ? (
+        <FeaturedStoryPicker
+          featured={featured}
+          sources={sources}
+          disabled={disabled}
+          patch={patch}
+        />
+      ) : null}
+    </fieldset>
   );
 }
 
@@ -102,21 +98,19 @@ function FeaturedLayoutField({
   }));
 
   return (
-    <div className="w-56 max-w-full">
-      <Select
-        id="homepage-featured-layout"
-        label={translate("homepage.featured.layout")}
-        value={value}
-        options={layoutOptions}
-        fullWidth
-        onChangeAction={(layout) => {
-          const match = FEATURED_LAYOUTS.find((item) => item === layout);
+    <Select
+      id="homepage-featured-layout"
+      label={translate("homepage.featured.layout")}
+      value={value}
+      options={layoutOptions}
+      fullWidth
+      onChangeAction={(layout) => {
+        const match = FEATURED_LAYOUTS.find((item) => item === layout);
 
-          if (match) {
-            onChangeAction(match);
-          }
-        }}
-      />
-    </div>
+        if (match) {
+          onChangeAction(match);
+        }
+      }}
+    />
   );
 }

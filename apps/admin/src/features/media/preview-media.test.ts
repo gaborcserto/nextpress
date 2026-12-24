@@ -1,6 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import { loadPreviewMedia, previewMediaVariants } from "./preview-media";
+import {
+  homepageMediaIds,
+  homepageMediaVariants,
+  loadPreviewMedia,
+  previewMediaVariants,
+} from "./preview-media";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -84,4 +89,34 @@ it("requests the original for opt-in GIF playback because GIF thumbnails are sta
     "/api/media/media-id",
     expect.objectContaining({ cache: "no-store", redirect: "error" }),
   );
+});
+
+it("allows the covers of the stories a Home page draft shows, so Live Preview can draw them", () => {
+  const cover = {
+    url: "/media/cover-1",
+    alt: "",
+    decorative: true as const,
+    width: 640,
+    height: 360,
+    variants: [
+      {
+        id: "small" as const,
+        version: 1,
+        url: "/media/cover-1/variants/small",
+        width: 320,
+        height: 180,
+      },
+    ],
+  };
+  const homepage = {
+    carousel: [],
+    featured: [{ cover }],
+    latest: [],
+    categories: [],
+    ticker: [],
+  } as unknown as Parameters<typeof homepageMediaIds>[0];
+
+  expect([...homepageMediaIds(homepage)]).toEqual(["cover-1"]);
+  expect([...homepageMediaVariants(homepage)]).toEqual(["cover-1:small"]);
+  expect(homepageMediaIds(undefined).size).toBe(0);
 });

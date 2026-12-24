@@ -2,10 +2,16 @@ import "server-only";
 
 import { prisma } from "@nextpress/db/src/client";
 import {
+  protectedHomepageStatusConflict,
+  protectedSystemPageConflict,
+} from "@nextpress/shared/api-contracts";
+import {
+  pageLayouts,
   readingMinutesFromContent,
   richContentDocumentIds,
   richContentMediaIds,
 } from "@nextpress/shared/content";
+import { readHomepageSettings } from "@nextpress/shared/homepage-settings";
 import { documentMime } from "@nextpress/shared/media";
 import {
   pageDocumentIds,
@@ -30,7 +36,11 @@ import {
 } from "@/lib/repos/page-queries";
 import { PublicationFieldsSchema } from "@/lib/validation/page";
 
-import { homepageCompositionJson } from "./homepage-composition.server";
+import { PageConflictError } from "./content.shared";
+import {
+  homepageCompositionJson,
+  publicHomepageComposition,
+} from "./homepage-composition.server";
 import {
   recordPageRevision,
   revisionFieldsOf,
@@ -72,6 +82,7 @@ const currentPageStateSelect = {
   updatedAt: true,
   status: true,
   publishedAt: true,
+  layout: true,
 } satisfies Prisma.PageSelect;
 
 type RevisionPage = Prisma.PageGetPayload<{
@@ -307,6 +318,11 @@ export async function revisionAction(
       parsed.revisionId,
       parsed.action,
     );
+    assertHomepageRevisionAction(
+      current.layout,
+      parsed.action,
+      revision.layout,
+    );
 
     await advanceWorkingVersion(tx, {
       pageId,
@@ -332,6 +348,42 @@ export async function revisionAction(
       actorId: actor.id,
     });
   });
+}
+
+/** The Homepage stays published and keeps its page type, whichever revision an action applies. */
+function assertHomepageRevisionAction(
+  currentLayout: string,
+  action: "restore" | "publish" | "unpublish",
+  revisionLayout: string,
+) {
+  if (currentLayout !== pageLayouts.home) {
+    if (revisionLayout === pageLayouts.home) {
+      throw new PageConflictError(
+        "The Homepage is created during installation and cannot be assigned to another page.",
+        protectedSystemPageConflict,
+      );
+    }
+
+    return;
+  }
+
+  if (action === "restore") {
+    return;
+  }
+
+  if (action === "unpublish") {
+    throw new PageConflictError(
+      "The Homepage cannot be moved to draft.",
+      protectedHomepageStatusConflict,
+    );
+  }
+
+  if (revisionLayout !== pageLayouts.home) {
+    throw new PageConflictError(
+      "The Homepage cannot change its page type.",
+      protectedSystemPageConflict,
+    );
+  }
 }
 
 /** The revision an action applies to must exist and remain publishable in its stored form. */
@@ -387,6 +439,7 @@ async function restoreRevisionCopy(
 
   return {
     result: restored,
+    homepagePublication: null,
     audit: {
       action: "restore" as const,
       targetId: restored.pageId,
@@ -405,7 +458,10 @@ async function applyRevisionState(
     actorId: string;
   },
 ) {
-  const snapshot = revisionSnapshot(input.revision);
+  const { snapshot, homepagePublication } = await publishableSnapshot(
+    tx,
+    input,
+  );
 
   const page = await tx.page.update({
     where: { id: input.pageId },
@@ -435,11 +491,44 @@ async function applyRevisionState(
 
   return {
     result: page,
+    homepagePublication,
     audit: {
       action: input.action,
       targetId: page.id,
       sourceRevisionId: input.revision.id,
     },
+  };
+}
+
+/**
+ * A published Homepage keeps only the references that are still public, so a revision cannot put
+ * a missing or unpublished story, category or base page on the live homepage.
+ */
+async function publishableSnapshot(
+  tx: Prisma.TransactionClient,
+  input: { action: "publish" | "unpublish"; revision: PageRevision },
+) {
+  const snapshot = revisionSnapshot(input.revision);
+
+  if (
+    input.action !== "publish" ||
+    input.revision.layout !== pageLayouts.home
+  ) {
+    return { snapshot, homepagePublication: null };
+  }
+
+  const { composition, homepagePublication } = await publicHomepageComposition(
+    tx,
+    readHomepageSettings(input.revision.homepageComposition),
+    new Date(),
+  );
+
+  return {
+    snapshot: {
+      ...snapshot,
+      homepageComposition: homepageCompositionJson(composition),
+    },
+    homepagePublication,
   };
 }
 

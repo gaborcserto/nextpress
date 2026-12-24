@@ -112,21 +112,14 @@ function mockCalendarDialog() {
 
 describe("PageForm", () => {
   it.each([
-    ["HOME", "home", true, true],
-    ["POSTS", "posts", true, true],
-    ["STANDARD", "regular", false, false],
+    ["POSTS", "posts"],
+    ["STANDARD", "regular"],
   ] as const)(
-    "protects identity controls for %s",
-    (type, slug, typeDisabled, slugLocked) => {
+    "keeps the type and URL of %s pages editable; the Homepage has its own editor",
+    (type, slug) => {
       renderPageForm({ ...initial, type, slug }, { contentId: "page-id" });
-      expect(screen.getByLabelText("Page type")).toHaveProperty(
-        "disabled",
-        typeDisabled,
-      );
-      expect(screen.getByLabelText("URL")).toHaveProperty(
-        "readOnly",
-        slugLocked,
-      );
+      expect(screen.getByLabelText("Page type")).toBeEnabled();
+      expect(screen.getByLabelText("URL")).not.toHaveAttribute("readonly");
     },
   );
   it("keeps controls visually enabled and shows an in-button saving state", () => {
@@ -288,20 +281,21 @@ describe("PageForm", () => {
     ).toBe(publishedAt);
   });
 
-  it("offers four page types and reveals the tag filter only for Posts pages", () => {
+  it("offers the ordinary page types, never the Homepage, and reveals the tag filter only for Posts pages", () => {
     renderPageForm();
     const selector = screen.getByRole("combobox", { name: "Page type" });
 
     expect(selector).toHaveValue("STANDARD");
 
-    for (const name of [
-      "Standard Page",
-      "Homepage — default landing page",
-      "Posts Page",
-      "Gallery Page",
-    ]) {
+    for (const name of ["Standard Page", "Posts Page", "Gallery Page"]) {
       expect(within(selector).getByRole("option", { name })).toBeEnabled();
     }
+
+    expect(
+      within(selector).queryByRole("option", {
+        name: "Homepage — default landing page",
+      }),
+    ).not.toBeInTheDocument();
 
     expect(screen.queryByLabelText("Filter by tag")).not.toBeInTheDocument();
     fireEvent.change(selector, { target: { value: pageLayouts.posts } });

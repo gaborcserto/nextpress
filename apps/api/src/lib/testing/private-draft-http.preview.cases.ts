@@ -5,7 +5,6 @@ import {
   renderPresetPreview,
   type PresetPreviewCase,
 } from "./private-draft-http.preview-presets.cases";
-import { withoutExistingHomepage } from "./private-draft-rehearsal-fixtures";
 
 const presetCases: PresetPreviewCase[] = (
   ["minimal", "magazine"] as const
@@ -19,7 +18,7 @@ const presetCases: PresetPreviewCase[] = (
 export function registerPreview() {
   describe("Private draft browser previews", () => {
     it("renders private HOME preview content and its authorized thumbnail", async () => {
-      await withoutExistingHomepage(renderHomePreview);
+      await renderHomePreview();
     }, 60000);
 
     it.each(presetCases)(

@@ -22,13 +22,23 @@ type DraftResponses = {
 
 const draftEndpoint = "/api/private-drafts/page";
 const unexpectedRequests: string[] = [];
-const { fetchMock, jsonFetcher, push } = vi.hoisted(() => ({
-  fetchMock: vi.fn<typeof import("@/lib/api").apiFetch>(),
-  jsonFetcher: vi.fn(),
-  push: vi.fn(),
-}));
+const { fetchMock, jsonFetcher, push, replace, homepageEditorProps } =
+  vi.hoisted(() => ({
+    fetchMock: vi.fn<typeof import("@/lib/api").apiFetch>(),
+    jsonFetcher: vi.fn(),
+    push: vi.fn(),
+    replace: vi.fn(),
+    homepageEditorProps: vi.fn(),
+  }));
 vi.mock("@/lib/api", () => ({ apiFetch: fetchMock, jsonFetcher }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
+vi.mock("@/features/homepage/HomepageEditor/HomepageEditor", () => ({
+  HomepageEditor: (props: unknown) => {
+    homepageEditorProps(props);
+
+    return null;
+  },
+}));
 vi.mock("@/ui/components/SlateEditor", () => ({
   SlateEditor: () => null,
   EMPTY_SLATE_VALUE: [{ type: "paragraph", children: [{ text: "" }] }],
@@ -39,6 +49,8 @@ beforeEach(() => {
   fetchMock.mockReset();
   jsonFetcher.mockResolvedValue({ id: null });
   push.mockReset();
+  replace.mockReset();
+  homepageEditorProps.mockReset();
   unexpectedRequests.length = 0;
 });
 
@@ -221,7 +233,11 @@ describe.each<DraftKind>(["PAGE", "POST"])("%s private editor", (kind) => {
     const draftRegion = await openPrivateEditor(kind);
 
     expect(draftRegion).toBeVisible();
+    // A saved, unchanged draft shows its sync state; the guidance appears only when publication is locked.
     expect(draftRegion).toHaveTextContent(
+      "Private content matches the public source",
+    );
+    expect(draftRegion).not.toHaveTextContent(
       "require an explicit publication command",
     );
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue(
@@ -370,5 +386,47 @@ describe("private draft recovery", () => {
       operation: "RESET",
       edit: { patch: {} },
     });
+  });
+});
+
+describe("private Homepage draft", () => {
+  function homepageDraft() {
+    const draft = privateDraftFixture("PAGE", 2);
+    draft.aggregate.snapshot.fields.layout = "HOME";
+
+    return draft;
+  }
+
+  it("opens the Homepage editor with the private draft on the Homepage route", async () => {
+    mockDraftRequests({ get: () => Response.json(homepageDraft()) });
+    render(
+      <PrivateDraftBoundary id="page" kind="PAGE" homepageEditor>
+        <button>Legacy Save</button>
+      </PrivateDraftBoundary>,
+    );
+
+    await waitFor(() =>
+      expect(homepageEditorProps).toHaveBeenCalledWith(
+        expect.objectContaining({
+          contentId: "page",
+          privateEditing: expect.objectContaining({ draft: expect.anything() }),
+        }),
+      ),
+    );
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("forwards a private Homepage draft opened through the Pages route to the Homepage editor", async () => {
+    mockDraftRequests({ get: () => Response.json(homepageDraft()) });
+    render(
+      <PrivateDraftBoundary id="page" kind="PAGE">
+        <button>Legacy Save</button>
+      </PrivateDraftBoundary>,
+    );
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/admin/homepage"),
+    );
+    expect(homepageEditorProps).not.toHaveBeenCalled();
   });
 });

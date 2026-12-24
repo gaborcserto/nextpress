@@ -1,11 +1,16 @@
+import { FiCalendar, FiClock, FiEyeOff, FiUpload } from "react-icons/fi";
+
 import { useTranslations } from "@/lib/i18n/use-translations";
 import {
   useAdminTimestampFormatter,
   AdminTimestamp,
 } from "@/lib/settings/admin-date-time";
+import { Badge } from "@/ui/primitives/Badge";
 import { AdminButton } from "@/ui/primitives/Buttons";
+import { ExpandablePanel } from "@/ui/primitives/ExpandablePanel";
 import { Select } from "@/ui/primitives/Select";
 
+import styles from "./PrivateDraftStatus.module.css";
 import PublicationDatePicker from "../PublicationDatePicker/PublicationDatePicker";
 
 import type { ConfirmationKey } from "./private-draft-confirmations";
@@ -20,29 +25,42 @@ const releaseLabels = {
   EXECUTED: "drafts.release.executed",
 } as const;
 
-export function PublicationSummary({ draft }: { draft: PrivateDraftControls }) {
+/** Synchronisation, scheduled release and acknowledgement as aligned label-value rows. */
+export function PublicationFacts({ draft }: { draft: PrivateDraftControls }) {
   const translate = useTranslations();
+  const inSync = !draft.pendingPrivateChanges;
 
   return (
-    <>
-      <p>{translate("drafts.publishHint")}</p>
-      <p>
-        {draft.pendingPrivateChanges
-          ? translate("drafts.pendingChanges")
-          : translate("drafts.matchesSource")}
-      </p>
-      <p id="private-release-summary">
-        {translate("drafts.scheduledRelease")}{" "}
+    <dl className={styles.facts}>
+      <dt>{translate("drafts.syncStatus")}</dt>
+      <dd>
+        <span className={styles.sync} data-sync={inSync ? "synced" : "pending"}>
+          <span aria-hidden="true" className={styles.dot} />
+          {translate(inSync ? "drafts.matchesSource" : "drafts.pendingChanges")}
+        </span>
+      </dd>
+      <dt>{translate("drafts.scheduledRelease")}</dt>
+      <dd id="private-release-summary">
         {draft.release ? (
-          <>
-            <AdminTimestamp value={draft.release.scheduledFor} /> (
-            {translate(releaseLabels[draft.release.state])})
-          </>
+          <span className={styles.release}>
+            <AdminTimestamp value={draft.release.scheduledFor} />
+            <Badge data-release={draft.release.state}>
+              {translate(releaseLabels[draft.release.state])}
+            </Badge>
+          </span>
         ) : (
           translate("drafts.noneScheduled")
         )}
-      </p>
-    </>
+      </dd>
+      {draft.savedAt && (
+        <>
+          <dt>{translate("drafts.acknowledgedAt")}</dt>
+          <dd>
+            <AdminTimestamp value={draft.savedAt} />
+          </dd>
+        </>
+      )}
+    </dl>
   );
 }
 
@@ -58,9 +76,11 @@ export function PublicationActions({
   const translate = useTranslations();
 
   return (
-    <div className="flex flex-wrap items-center gap-2 mt-2">
+    <div className={styles.actions}>
       <AdminButton
         type="button"
+        color="primary"
+        icon={FiUpload}
         disabled={disabled}
         onClick={() => onConfirm("publish")}
       >
@@ -70,6 +90,8 @@ export function PublicationActions({
       </AdminButton>
       <AdminButton
         type="button"
+        variant="outline"
+        icon={FiEyeOff}
         disabled={disabled || draft.publicState.status !== "PUBLISHED"}
         onClick={() => onConfirm("unpublish")}
       >
@@ -96,9 +118,14 @@ export function ScheduleDisclosure({
   const pending = draft.release?.state === "PENDING";
 
   return (
-    <details className="admin-editor-disclosure" open={pending || undefined}>
-      <summary>{translate("drafts.schedule")}</summary>
-      <div className="space-y-2 pt-2">
+    <ExpandablePanel
+      variant="nested"
+      className={styles.disclosure}
+      title={translate("drafts.schedule")}
+      icon={<FiCalendar aria-hidden="true" className={styles.icon} />}
+      defaultOpen={pending}
+    >
+      <div className={styles.body}>
         <PublicationDatePicker
           id="private-schedule"
           value={schedule.scheduledFor}
@@ -106,26 +133,29 @@ export function ScheduleDisclosure({
           onValidityChange={schedule.setValidSchedule}
           disabled={disabled}
         />
-        <AdminButton
-          type="button"
-          disabled={
-            disabled || !schedule.validSchedule || !schedule.scheduleIsFuture
-          }
-          onClick={onRequestSchedule}
-        >
-          {pending
-            ? translate("drafts.reschedule")
-            : translate("drafts.scheduleAction")}
-        </AdminButton>
-        <AdminButton
-          type="button"
-          disabled={disabled || !pending}
-          onClick={() => onConfirm("cancelSchedule")}
-        >
-          {translate("drafts.cancelSchedule")}
-        </AdminButton>
+        <div className={styles.actions}>
+          <AdminButton
+            type="button"
+            disabled={
+              disabled || !schedule.validSchedule || !schedule.scheduleIsFuture
+            }
+            onClick={onRequestSchedule}
+          >
+            {pending
+              ? translate("drafts.reschedule")
+              : translate("drafts.scheduleAction")}
+          </AdminButton>
+          <AdminButton
+            type="button"
+            variant="outline"
+            disabled={disabled || !pending}
+            onClick={() => onConfirm("cancelSchedule")}
+          >
+            {translate("drafts.cancelSchedule")}
+          </AdminButton>
+        </div>
       </div>
-    </details>
+    </ExpandablePanel>
   );
 }
 
@@ -150,24 +180,31 @@ export function HistoryDisclosure({
   const open = draft.phase === "error" || draft.phase === "conflict";
 
   return (
-    <details className="admin-editor-disclosure" open={open || undefined}>
-      <summary>{translate("drafts.history")}</summary>
-      <HistoryActions draft={draft} busy={busy} onConfirm={onConfirm} />
-      <RestoreVersionRow
-        draft={draft}
-        busy={busy}
-        value={restoreVersion}
-        onChange={onRestoreVersionChange}
-        onConfirm={onConfirm}
-      />
-      <LegacyRestoreRow
-        draft={draft}
-        busy={busy}
-        value={legacyRevisionId}
-        onChange={onLegacyRevisionChange}
-        onConfirm={onConfirm}
-      />
-    </details>
+    <ExpandablePanel
+      variant="nested"
+      className={styles.disclosure}
+      title={translate("drafts.history")}
+      icon={<FiClock aria-hidden="true" className={styles.icon} />}
+      defaultOpen={open}
+    >
+      <div className={styles.body}>
+        <HistoryActions draft={draft} busy={busy} onConfirm={onConfirm} />
+        <RestoreVersionRow
+          draft={draft}
+          busy={busy}
+          value={restoreVersion}
+          onChange={onRestoreVersionChange}
+          onConfirm={onConfirm}
+        />
+        <LegacyRestoreRow
+          draft={draft}
+          busy={busy}
+          value={legacyRevisionId}
+          onChange={onLegacyRevisionChange}
+          onConfirm={onConfirm}
+        />
+      </div>
+    </ExpandablePanel>
   );
 }
 

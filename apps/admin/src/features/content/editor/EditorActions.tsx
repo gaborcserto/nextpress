@@ -43,6 +43,10 @@ function privateSaveStatus(draft: PrivateDraftControls, translate: Translate) {
     case "unsaved":
       return translate("drafts.unsaved");
     case "saved":
+      if (draft.homepageNotice) {
+        return translate(draft.homepageNotice);
+      }
+
       return draft.version
         ? translate("drafts.savedVersion", { version: draft.version })
         : translate("drafts.noSavedVersion");

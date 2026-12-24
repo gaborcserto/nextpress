@@ -1,6 +1,7 @@
 import { prisma } from "@nextpress/db/src/client";
 import {
   ContentLayoutSchema,
+  pageLayouts,
   resolvePageType,
 } from "@nextpress/shared/content";
 import { slugify } from "@nextpress/shared/slugify";
@@ -23,6 +24,14 @@ export type PageTypeLiteral = "PAGE" | "POST";
 
 export type ContentListFilters = z.infer<typeof PageListFiltersSchema> &
   z.infer<typeof PostListFiltersSchema>;
+
+/**
+ * The Homepage is edited on its own screen, so the ordinary Pages list, its counts,
+ * search and filters never include it. Posts are unaffected.
+ */
+function administrativeListScope(type: PageTypeLiteral): Prisma.PageWhereInput {
+  return type === "PAGE" ? { layout: { not: pageLayouts.home } } : {};
+}
 
 export const editorImageSelect = {
   id: true,
@@ -108,6 +117,7 @@ export async function countPagesByState(opts: {
   const now = new Date();
   const base: Prisma.PageWhereInput = {
     type: opts.type,
+    ...administrativeListScope(opts.type),
     ...contentReadWhere(opts.actor, now),
   };
 
@@ -147,8 +157,10 @@ export async function listPages(
   const now = new Date();
   const conditions = pageListConditions(filters, now);
 
+  const type = opts?.type ?? "PAGE";
   const where: Prisma.PageWhereInput = {
-    type: opts?.type ?? "PAGE",
+    type,
+    ...administrativeListScope(type),
     ...contentReadWhere(opts?.actor, now),
     ...(conditions.length && { AND: conditions }),
   };

@@ -1,4 +1,9 @@
 import { DEFAULT_APPEARANCE } from "@nextpress/shared";
+import {
+  EditorialPageSchema,
+  HomepageSelectionSchema,
+} from "@nextpress/shared/api-contracts";
+import { DEFAULT_HOMEPAGE_SETTINGS } from "@nextpress/shared/homepage-settings";
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -23,6 +28,31 @@ declare global {
       }>;
     };
   }
+}
+
+// Magazine shows its featured group only when the section is on; the default Homepage has it off.
+async function enableHomepageFeatured(page: Page) {
+  const selection = await page.request.get(
+    `${adminOrigin}/api/pages?select=homepage`,
+  );
+
+  const { id } = HomepageSelectionSchema.parse(await selection.json());
+  const detail = await page.request.get(`${adminOrigin}/api/pages/${id}`);
+  expect(detail.status()).toBe(200);
+  const current = EditorialPageSchema.parse((await detail.json()).item);
+  const composition = current.homepageComposition ?? DEFAULT_HOMEPAGE_SETTINGS;
+
+  const saved = await page.request.put(`${adminOrigin}/api/pages/${id}`, {
+    headers,
+    data: {
+      expectedVersion: current.workingVersion,
+      homepageComposition: {
+        ...composition,
+        featured: { ...composition.featured, enabled: true },
+      },
+    },
+  });
+  expect(saved.status()).toBe(200);
 }
 
 async function signIn(page: Page) {
@@ -139,6 +169,7 @@ test("@critical Public template home pages pass axe after hydration", async ({
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
+  await enableHomepageFeatured(page);
 
   for (const template of ["minimal", "magazine"] as const) {
     for (const colorMode of ["light", "dark"] as const) {

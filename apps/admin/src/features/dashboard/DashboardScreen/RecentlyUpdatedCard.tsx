@@ -11,15 +11,24 @@ import styles from "./DashboardScreen.module.css";
 
 export function RecentlyUpdatedCard({
   items,
+  canEditHomepage,
 }: {
   items: DashboardContentItem[];
+  canEditHomepage: boolean;
 }) {
   const text = useTranslations("dashboard");
 
   return (
     <Section title={text("recent")}>
       {items.length === 0 ? (
-        <p className={styles.empty}>{text("emptyRecent")}</p>
+        <>
+          <p className={styles.empty}>{text("emptyRecent")}</p>
+          {canEditHomepage && (
+            <p className={styles.empty}>
+              <Link href="/admin/homepage">{text("editHomepage")}</Link>
+            </p>
+          )}
+        </>
       ) : (
         <ul>
           {items.map((item) => {

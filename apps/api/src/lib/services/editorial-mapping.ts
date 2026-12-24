@@ -2,6 +2,7 @@ import {
   richContentDocumentIds,
   richContentMediaIds,
 } from "@nextpress/shared/content";
+import { HomepageSettingsSchema } from "@nextpress/shared/homepage-settings";
 import { createHash } from "node:crypto";
 
 import type { EditorialSnapshot } from "@nextpress/shared/editorial-contracts";
@@ -249,6 +250,7 @@ function collectBlockReferences(
 type PageSource = {
   id: string;
   title: string;
+  homepageComposition: unknown;
   slug: string;
   excerpt: string | null;
   editorialLabel: EditorialLabel | null;
@@ -292,6 +294,13 @@ export function pageSnapshotMapping(page: PageSource) {
   };
 }
 
+// The composition is stored as JSON. A value that no longer parses is read as absent, as the public site reads it.
+function storedHomepageComposition(value: unknown) {
+  const parsed = HomepageSettingsSchema.nullable().safeParse(value);
+
+  return parsed.success ? parsed.data : null;
+}
+
 function snapshotFields(page: PageSource) {
   return {
     title: page.title,
@@ -301,6 +310,7 @@ function snapshotFields(page: PageSource) {
     content: page.content,
     pageDocument: page.pageDocument ? JSON.parse(page.pageDocument) : null,
     layout: page.layout,
+    homepageComposition: storedHomepageComposition(page.homepageComposition),
     inHeaderMenu: page.inHeaderMenu,
     inFooterMenu: page.inFooterMenu,
     parentId: page.parentId,

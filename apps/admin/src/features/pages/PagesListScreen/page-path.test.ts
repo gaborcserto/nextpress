@@ -10,9 +10,9 @@ const rows = [
 ];
 
 describe("resolvePagePath", () => {
-  it("uses canonical root paths for the protected system pages", () => {
+  it("serves the Homepage at the root and every Posts list page at its own /pages URL", () => {
     expect(resolvePagePath("home", rows)).toBe("/");
-    expect(resolvePagePath("posts", rows)).toBe("/posts");
+    expect(resolvePagePath("posts", rows)).toBe("/pages/posts");
   });
 
   it("resolves nested paths from page hierarchy", () => {

@@ -113,7 +113,7 @@ async function runBulkItem(
   }
 
   if (command.action === "draft") {
-    if (isProtectedSystemPage(current.layout, current.slug)) {
+    if (isProtectedSystemPage(current.layout)) {
       throw new BulkItemFailure("protected");
     }
 

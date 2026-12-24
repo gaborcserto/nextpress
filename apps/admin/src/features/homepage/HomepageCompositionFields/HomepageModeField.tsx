@@ -21,16 +21,12 @@ export function HomepageModeField({
   ];
 
   return (
-    <div className="form-control grid min-w-0 justify-items-start">
-      <span className="label mb-1 leading-normal">
-        <span className="label-text">{translate("homepage.mode.label")}</span>
-      </span>
-      <SegmentedControl
-        label={translate("homepage.mode.label")}
-        value={value}
-        options={options}
-        onChangeAction={onChangeAction}
-      />
-    </div>
+    <SegmentedControl
+      caption={translate("homepage.mode.label")}
+      label={translate("homepage.mode.label")}
+      value={value}
+      options={options}
+      onChangeAction={onChangeAction}
+    />
   );
 }

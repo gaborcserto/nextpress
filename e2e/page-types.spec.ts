@@ -40,71 +40,45 @@ test("edits page types and routes only the eligible homepage", async ({
   const homepageSelection = HomepageSelectionSchema.parse(
     await homepageSelectionResponse.json(),
   );
-  let recordId = homepageSelection.id;
-  let workingVersion = 0;
-  let home: { type: "PAGE"; title: string; slug: string; layout: string };
-
-  if (recordId) {
-    const details = await page.request.get(`/api/pages/${recordId}`);
-    expect(details.status()).toBe(200);
-    const response = await details.json();
-
-    const existing =
-      typeof response === "object" && response !== null && "item" in response
-        ? EditorialPageSchema.parse(response.item)
-        : null;
-
-    if (!existing) {
-      throw new Error("Homepage details did not include a page");
-    }
-
-    home = {
-      type: "PAGE",
-      title: existing.title,
-      slug: existing.slug,
-      layout: existing.type,
-    };
-    workingVersion = existing.workingVersion;
-
-    if (existing.status !== "DRAFT") {
-      const withdrawn = await page.request.put(`/api/pages/${recordId}`, {
-        headers,
-        data: { status: "DRAFT", expectedVersion: workingVersion },
-      });
-      expect(withdrawn.status()).toBe(200);
-      workingVersion = ContentRecordSchema.parse(
-        await withdrawn.json(),
-      ).workingVersion;
-    }
-  } else {
-    home = {
-      type: "PAGE",
-      title: "Browser Home",
-      slug: `browser-home-${suffix}`,
-      layout: pageLayouts.home,
-    };
-    const create = await page.request.post("/api/pages", {
-      headers,
-      data: { ...home, status: "DRAFT" },
-    });
-    expect(create.status()).toBe(201);
-    const created = ContentRecordSchema.parse(await create.json());
-    recordId = created.id;
-    workingVersion = created.workingVersion;
-  }
+  // The installation creates the Homepage; ordinary page creation never does.
+  const recordId = homepageSelection.id;
 
   if (!recordId) {
-    throw new Error("Expected a homepage record ID");
+    throw new Error(
+      "The installation must create the Homepage before this test runs",
+    );
   }
 
-  expect((await request.get(`${api}/api/public/home`)).status()).toBe(404);
+  const details = await page.request.get(`/api/pages/${recordId}`);
+  expect(details.status()).toBe(200);
+  const response = await details.json();
+
+  const existing =
+    typeof response === "object" && response !== null && "item" in response
+      ? EditorialPageSchema.parse(response.item)
+      : null;
+
+  if (!existing) {
+    throw new Error("Homepage details did not include a page");
+  }
+
+  const home = {
+    type: "PAGE" as const,
+    title: existing.title,
+    slug: existing.slug,
+    layout: existing.type,
+  };
+  const workingVersion = existing.workingVersion;
+
+  expect((await request.get(`${api}/api/public/home`)).status()).toBe(200);
   await page.goto(`${web}/en`);
   await expect(
     page.getByRole("heading", { name: "Latest from the publication" }),
   ).toBeVisible();
 
   await page.goto(`/admin/pages/${recordId}`);
-  await expect(page.getByLabel("Page type")).toHaveValue(pageLayouts.home);
+  // The Pages route forwards the Homepage to its dedicated editor, which has no Page type field.
+  await expect(page).toHaveURL(/\/admin\/homepage$/);
   await page.getByRole("button", { name: "Live Preview", exact: true }).click();
   const preview = page.frameLocator('iframe[title="Public frontend preview"]');
   await expect(preview.locator("[data-home]")).toBeVisible();
@@ -157,16 +131,22 @@ test("edits page types and routes only the eligible homepage", async ({
   });
   expect(conflict.status()).toBe(409);
   expect(await conflict.json()).toEqual({
+    code: "PROTECTED_SYSTEM_PAGE_IDENTITY",
     error:
-      "A Homepage page already exists. Edit the existing Homepage instead.",
+      "The Homepage is created during installation and cannot be assigned to another page.",
   });
 
+  // The Homepage stays published, so moving it to draft is refused.
   const withdrawal = await page.request.put(`/api/pages/${recordId}`, {
     headers,
     data: { status: "DRAFT", expectedVersion: workingVersion + 1 },
   });
-  expect(withdrawal.status()).toBe(200);
-  expect((await request.get(`${api}/api/public/home`)).status()).toBe(404);
+  expect(withdrawal.status()).toBe(409);
+  expect(await withdrawal.json()).toEqual({
+    code: "PROTECTED_HOMEPAGE_STATUS",
+    error: "The Homepage cannot be moved to draft.",
+  });
+  expect((await request.get(`${api}/api/public/home`)).status()).toBe(200);
 
   const scheduled = await page.request.post("/api/pages", {
     headers,
@@ -178,9 +158,10 @@ test("edits page types and routes only the eligible homepage", async ({
     },
   });
   expect(scheduled.status()).toBe(409);
-  expect((await request.get(`${api}/api/public/home`)).status()).toBe(404);
+  expect((await request.get(`${api}/api/public/home`)).status()).toBe(200);
 
-  const withdrawn = ContentRecordSchema.parse(await withdrawal.json());
+  const currentHome = await page.request.get(`/api/pages/${recordId}`);
+  const withdrawn = EditorialPageSchema.parse((await currentHome.json()).item);
 
   const protectedConversion = await page.request.put(`/api/pages/${recordId}`, {
     headers,
@@ -192,8 +173,7 @@ test("edits page types and routes only the eligible homepage", async ({
   expect(protectedConversion.status()).toBe(409);
   expect(await protectedConversion.json()).toEqual({
     code: "PROTECTED_SYSTEM_PAGE_IDENTITY",
-    error:
-      "Protected system pages cannot change their page type or canonical slug.",
+    error: "The Homepage cannot change its page type.",
   });
 
   const regular = await page.request.post("/api/pages", {
@@ -208,6 +188,21 @@ test("edits page types and routes only the eligible homepage", async ({
   });
   expect(regular.status()).toBe(201);
   const regularPage = ContentRecordSchema.parse(await regular.json());
+
+  // An ordinary page cannot be converted into the Homepage, even when the Homepage slot is free.
+  const toHomepage = await page.request.put(`/api/pages/${regularPage.id}`, {
+    headers,
+    data: {
+      layout: pageLayouts.home,
+      expectedVersion: regularPage.workingVersion,
+    },
+  });
+  expect(toHomepage.status()).toBe(409);
+  expect(await toHomepage.json()).toEqual({
+    code: "PROTECTED_SYSTEM_PAGE_IDENTITY",
+    error:
+      "The Homepage is created during installation and cannot be assigned to another page.",
+  });
 
   await page.goto(`/admin/pages/${regularPage.id}`);
   await page.getByLabel("Page type").selectOption(pageLayouts.gallery);
@@ -314,7 +309,9 @@ test("saves a Posts page tag filter and paginates matching published posts", asy
     .getByRole("link", { name: /Matching entry/ })
     .getAttribute("href");
   await page.getByRole("link", { name: "Next page" }).click();
-  await expect(page).toHaveURL(new RegExp(`/en/${listingSlug}\\?page=2$`));
+  await expect(page).toHaveURL(
+    new RegExp(`/en/pages/${listingSlug}\\?page=2$`),
+  );
   await expect(page.getByRole("link", { name: /Matching entry/ })).toHaveCount(
     1,
   );

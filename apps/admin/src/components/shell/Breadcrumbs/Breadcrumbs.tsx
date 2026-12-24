@@ -49,6 +49,8 @@ function toLabel(
       return translate("media.documents");
     case "menus":
       return translate("general.navigation.menus");
+    case "homepage":
+      return translate("general.navigation.homepage");
     case "users":
       return translate("users.title");
     case "taxonomy":

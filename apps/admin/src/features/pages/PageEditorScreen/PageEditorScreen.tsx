@@ -1,10 +1,15 @@
 "use client";
 
+import { pageLayouts } from "@nextpress/shared/content";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+
 import {
   EditorStatus,
   editorStatusOf,
 } from "@/features/content/editor/EditorStatus";
 import { PrivateDraftBoundary } from "@/features/content/private-drafts/PrivateDraftBoundary";
+import { HomepageEditor } from "@/features/homepage/HomepageEditor/HomepageEditor";
 import {
   createTagAction,
   loadEntityTagsAction,
@@ -18,21 +23,41 @@ import { PageForm } from "../PageForm";
 
 import type { PageEditorScreenProps } from "./PageEditorScreen.types";
 
-export default function PageEditorScreen({ id }: PageEditorScreenProps) {
+export default function PageEditorScreen({
+  id,
+  homepageEditor,
+}: PageEditorScreenProps) {
   return id ? (
-    <PrivateDraftBoundary key={id} id={id} kind="PAGE">
-      <PageEditorContent id={id} />
+    <PrivateDraftBoundary
+      key={id}
+      id={id}
+      kind="PAGE"
+      homepageEditor={homepageEditor}
+    >
+      <PageEditorContent id={id} homepageEditor={homepageEditor} />
     </PrivateDraftBoundary>
   ) : (
     <PageEditorContent />
   );
 }
 
-function PageEditorContent({ id }: PageEditorScreenProps) {
+function PageEditorContent({
+  id,
+  homepageEditor = false,
+}: PageEditorScreenProps) {
   const translate = useTranslations();
 
   const { isEdit, item, isLoading, notFound, error, saving, handleSubmit } =
     usePageEditor(id);
+  const router = useRouter();
+  // The Homepage is edited on its own route; the Pages route forwards to it, so there is one editor.
+  const forwardToHomepage = !homepageEditor && item?.type === pageLayouts.home;
+
+  useEffect(() => {
+    if (forwardToHomepage) {
+      router.replace("/admin/homepage");
+    }
+  }, [forwardToHomepage, router]);
 
   const title = isEdit
     ? translate("pages.editTitle")
@@ -61,8 +86,21 @@ function PageEditorContent({ id }: PageEditorScreenProps) {
     return <EditorStatus {...status} title={title} subtitle={subtitle} />;
   }
 
-  if (!item) {
+  if (!item || forwardToHomepage) {
     return null;
+  }
+
+  if (homepageEditor) {
+    return (
+      <HomepageEditor
+        key={id}
+        contentId={id}
+        initial={item}
+        submitting={saving}
+        submitLabel={submitLabel}
+        onSubmitAction={handleSubmit}
+      />
+    );
   }
 
   return (

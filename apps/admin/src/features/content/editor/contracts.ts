@@ -31,6 +31,8 @@ export type PageFormValues = {
   status: PageStatus;
   slug: string;
   title: string;
+  /** The Homepage's search description; other page layouts do not edit it. */
+  excerpt?: Descendant[];
   content: Descendant[];
   tags: TagValue[];
   parentId: string | null;
