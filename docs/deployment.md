@@ -28,6 +28,33 @@ No further data step is needed before the public site is opened.
 
 The API requires patched qpdf 12.4.2 or a compatible later release on its process PATH. Configure the reverse proxy for PDF request bodies up to the API's 10 MiB per-file limit. Upload validation fails closed if qpdf is unavailable. PDFs are not rendered by the application; downloads use attachment headers, `nosniff` and `no-store`. Structural inspection is not malware scanning or comprehensive PDF sanitization.
 
+## Maintenance responses
+
+For planned maintenance, the edge proxy answers every request with HTTP 503, a `Retry-After` header and the static page for the active template in `apps/web/public`: `maintenance-magazine.html` (Magazine) or `maintenance-minimal.html` (Minimal). Use the template shown in the admin appearance settings. Use `maintenance-generic.html` (the Admin-style page) when the active template has no maintenance page of its own. Set `Retry-After` to the expected delay in seconds, or to an HTTP date.
+
+The pages need no application, API or network request, and they use inline CSS. Serve them from the proxy's own file root, as in the example below, and not through the Next.js application: the application's `style-src 'self'` policy blocks inline styles, so the page would appear unstyled. Edit the expected return time in the `expected-back` element of each file.
+
+```nginx
+server {
+    # TLS and the other settings of the public server block.
+
+    error_page 503 @maintenance;
+
+    location / {
+        return 503;
+    }
+
+    location @maintenance {
+        root /opt/nextpress/apps/web/public;
+        try_files /maintenance-magazine.html =503;
+        add_header Retry-After "3600" always;
+        add_header Cache-Control "no-store" always;
+    }
+}
+```
+
+Replace `/opt/nextpress` with the deployed path and `maintenance-magazine.html` with `maintenance-minimal.html` for a Minimal site. Keep the 503 status; do not redirect to the file, which would return a successful document status. This example has not been run against nginx in this repository; check it with `nginx -t` and a `curl -I` request before relying on it.
+
 ## Operations to verify
 
 - Shared ingress, request/body limits, rate limits, trusted origins, cookies, security headers and OAuth origin validation.

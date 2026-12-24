@@ -11,6 +11,7 @@ import {
   serviceUnavailableDigest,
 } from "@nextpress/shared/service-unavailable";
 import { headers } from "next/headers";
+import { notFound } from "next/navigation";
 
 import type { z } from "zod";
 
@@ -99,6 +100,10 @@ export async function fetchPublic<T>(
 
     return parsed.data;
   } catch (error) {
+    if (error instanceof PublicApiError && error.status === 403) {
+      notFound();
+    }
+
     const failure =
       error instanceof PublicApiError
         ? error

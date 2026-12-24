@@ -6,6 +6,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { getPublicSiteSettingsForLayout } from "@/lib/settings/public-site-settings.server";
 import { siteOrigin } from "@/lib/settings/seo";
 import { resolveWebsiteAppearance } from "@/lib/website-appearance";
+import { WebsiteTemplateProvider } from "@/lib/website-template-context";
 
 import { publicFontClassNames } from "./public-fonts";
 
@@ -56,7 +57,11 @@ export default async function RootLayout({
     >
       <body>
         <LocaleProvider locale={locale}>
-          <PreferenceProvider mode={preference}>{children}</PreferenceProvider>
+          <WebsiteTemplateProvider template={appearance.websiteTemplate}>
+            <PreferenceProvider mode={preference}>
+              {children}
+            </PreferenceProvider>
+          </WebsiteTemplateProvider>
         </LocaleProvider>
       </body>
     </html>

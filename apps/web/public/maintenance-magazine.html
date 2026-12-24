@@ -1,0 +1,98 @@
+<!doctype html>
+<!--
+  Maintenance page for the Magazine template. Serve it from the edge proxy with HTTP 503 and a
+  Retry-After header (see docs/deployment.md). It needs no app, API or network request: the
+  styles and the colour-scheme script are inline and the fonts fall back to system faces.
+  Edit the expected return time in the <strong id="expected-back"> element below.
+-->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>We’ll be right back</title>
+<script>
+  (function () {
+    try {
+      var match = document.cookie.match(/(?:^|; )np-color-mode=(light|dark|system)/);
+      var mode = match ? match[1] : "system";
+      var dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    } catch (error) {
+      document.documentElement.dataset.theme = "light";
+    }
+  })();
+</script>
+<style>
+  /* Theme tokens: the Magazine values, light and dark. */
+  :root {
+    color-scheme: light;
+    --accent: #285e80;
+    --on-accent: #fff;
+    --bg: #fafafa;
+    --ink: #222;
+    --muted: #606060;
+    --soft: #eee;
+    --edge: #222;
+    --font-condensed: "Archivo", "Arial Narrow", "Helvetica Neue Condensed", "Roboto Condensed", "Liberation Sans Narrow", sans-serif;
+    --font-headline: "Bricolage Grotesque", "Archivo", system-ui, sans-serif;
+    --font-display: "Newsreader", Georgia, "Times New Roman", serif;
+    --font-ui: "Archivo", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --accent: #8abad6;
+    --on-accent: #172026;
+    --bg: #181818;
+    --ink: #f1f1f1;
+    --muted: #bdbdbd;
+    --soft: #242424;
+    --edge: color-mix(in oklab, var(--ink) 62%, var(--bg));
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; display: flex; background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--font-ui); -webkit-font-smoothing: antialiased; }
+  h1, p { margin: 0; }
+  a { color: inherit; text-decoration: none; }
+  :where(a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  main { flex: 1; display: flex; align-items: center; padding: 0 clamp(16px, 4vw, 32px); }
+  .err { width: min(100%, 1120px); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 72px); align-items: center; padding-block: clamp(40px, 7vw, 96px); }
+  .err-code { font: 850 clamp(130px, 21vw, 300px) / 0.78 var(--font-condensed); font-stretch: 72%; letter-spacing: -0.02em; color: var(--ink); text-shadow: 0.035em 0.035em 0 var(--accent); user-select: none; }
+  .err-kicker { display: inline-block; margin-bottom: 18px; padding: 6px 10px 5px; background: var(--ink); color: var(--bg); font: 850 13px / 1 var(--font-condensed); font-stretch: 72%; letter-spacing: 0.07em; text-transform: uppercase; }
+  .err-title { font: 750 clamp(34px, 4.6vw, 60px) / 1.22 var(--font-headline); letter-spacing: -0.035em; text-wrap: balance; }
+  .err-title span { padding: 0.02em 0.14em; background: var(--accent); color: var(--on-accent); box-shadow: 0.08em 0.08em 0 var(--edge); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .err-text { max-width: 46ch; margin-top: 22px; font: 400 clamp(18px, 1.6vw, 21px) / 1.55 var(--font-display); color: var(--muted); }
+  .err-meta { margin-top: 18px; font-size: 13px; color: var(--muted); }
+  .err-meta strong { color: var(--ink); }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 14px 16px; margin-top: 30px; padding: 0 6px 6px 0; }
+  .btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border: 2px solid var(--edge); background: var(--accent); color: var(--on-accent); font: 800 15px / 1 var(--font-ui); box-shadow: 4px 4px 0 var(--edge); transition: transform 0.15s, box-shadow 0.15s; }
+  .btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--edge); }
+  @media (hover: hover) { .btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--edge); } }
+
+  @media (max-width: 860px) {
+    .err { grid-template-columns: 1fr; gap: 8px; padding-top: 40px; }
+    .err-code { font-size: clamp(120px, 38vw, 220px); }
+  }
+  @media (prefers-reduced-motion: reduce) { .btn { transition: none; } .btn:is(:hover, :active) { transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="err" aria-labelledby="maintenance-title">
+    <p class="err-code" aria-hidden="true">503</p>
+    <div>
+      <p class="err-kicker">Scheduled maintenance</p>
+      <h1 class="err-title" id="maintenance-title"><span>We’ll be right back</span></h1>
+      <p class="err-text">We’re updating the site. Everything should be back within the hour. Thanks for your patience.</p>
+      <div class="actions">
+        <!-- A plain link to the current address: it works without JavaScript. -->
+        <a class="btn" href="">Check again</a>
+      </div>
+      <p class="err-meta">Expected back: <strong id="expected-back">15:00 CET</strong></p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

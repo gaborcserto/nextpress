@@ -1,0 +1,86 @@
+<!doctype html>
+<!--
+  Maintenance page for the Minimal template. Serve it from the edge proxy with HTTP 503 and a
+  Retry-After header (see docs/deployment.md). It needs no app, API or network request: the
+  styles and the colour-scheme script are inline and the fonts fall back to system faces.
+  Edit the expected return time in the <strong id="expected-back"> element below.
+-->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Back soon</title>
+<script>
+  (function () {
+    try {
+      var match = document.cookie.match(/(?:^|; )np-color-mode=(light|dark|system)/);
+      var mode = match ? match[1] : "system";
+      var dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    } catch (error) {
+      document.documentElement.dataset.theme = "light";
+    }
+  })();
+</script>
+<style>
+  /* Theme tokens: the Minimal values, light and dark. */
+  :root {
+    color-scheme: light;
+    --accent: #c47740;
+    --accent-text: #85451d;
+    --bg: #eeede9;
+    --ink: #303030;
+    --muted: #5c5c5c;
+    --soft: #e3e1dd;
+    --line: #d1cfca;
+    --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    --font-prose: "Source Serif 4", Georgia, "Times New Roman", serif;
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --accent: #e89550;
+    --accent-text: #e89550;
+    --bg: #141517;
+    --ink: #f4f4f5;
+    --muted: #b4b6bd;
+    --soft: #202226;
+    --line: #34363a;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; display: flex; background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--font-ui); -webkit-font-smoothing: antialiased; }
+  h1, p { margin: 0; }
+  a { color: inherit; text-decoration: none; }
+  :where(a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  main { flex: 1; display: flex; align-items: center; padding: 0 clamp(16px, 4vw, 32px); }
+  .err { width: min(100%, 760px); margin-inline: auto; padding-block: clamp(48px, 8vw, 104px); }
+  .label { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .label::before { content: ""; width: 11px; height: 11px; background: var(--accent); }
+  .label b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .err h1 { margin-top: 20px; font: 700 clamp(40px, 6.4vw, 72px) / 1.04 var(--font-ui); letter-spacing: -0.04em; text-wrap: balance; }
+  .err-text { max-width: 46ch; margin-top: 22px; font: 400 clamp(18px, 1.8vw, 21px) / 1.6 var(--font-prose); color: var(--muted); }
+  .err-meta { margin-top: 20px; font-size: 14px; color: var(--muted); }
+  .err-meta strong { color: var(--ink); font-weight: 600; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 28px; }
+  .text-link { font-size: 15px; font-weight: 600; color: var(--accent-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .text-link:hover { text-decoration-thickness: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <section class="err" aria-labelledby="maintenance-title">
+    <p class="label"><b>503</b> Maintenance</p>
+    <h1 id="maintenance-title">Tidying up. Back shortly.</h1>
+    <p class="err-text">The blog is being updated and will be back within the hour. Thanks for waiting.</p>
+    <div class="actions">
+      <!-- A plain link to the current address: it works without JavaScript. -->
+      <a class="text-link" href="">Check again</a>
+    </div>
+    <p class="err-meta">Expected back: <strong id="expected-back">15:00 CET</strong></p>
+  </section>
+</main>
+</body>
+</html>
