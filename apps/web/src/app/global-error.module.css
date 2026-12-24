@@ -1,0 +1,4 @@
+/* The standalone document has no app stylesheet, so only the body needs a reset. */
+.body {
+  margin: 0;
+}

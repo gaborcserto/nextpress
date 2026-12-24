@@ -1,0 +1,98 @@
+<!doctype html>
+<!--
+  Generic maintenance page (503), for sites whose template has no maintenance page of its own or
+  for the Admin-style fallback. Serve it from the edge proxy with HTTP 503 and a Retry-After
+  header (see docs/deployment.md). It needs no app, API or network request: the styles and the
+  colour-scheme script are inline and the font falls back to the system stack.
+  Colours are copied from apps/admin/src/ui/theme/tokens.css; keep them in step by hand.
+  Edit the expected return time in the <strong id="expected-back"> element below.
+-->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>We’ll be back soon</title>
+<script>
+  (function () {
+    try {
+      var match = document.cookie.match(/(?:^|; )np-color-mode=(light|dark)(?:;|$)/);
+
+      if (match) {
+        document.documentElement.dataset.theme = match[1];
+      } else {
+        delete document.documentElement.dataset.theme;
+      }
+    } catch (error) {
+      delete document.documentElement.dataset.theme;
+    }
+  })();
+</script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
+    --admin-bg: light-dark(#f5f6f8, #171a20);
+    --admin-surface: light-dark(#ffffff, #20242c);
+    --admin-border: light-dark(#e3e6eb, #3b414c);
+    --admin-border-input: light-dark(#d8dce3, #4a515e);
+    --admin-text: light-dark(#1a1d23, #f1f3f6);
+    --admin-text-muted: light-dark(#5b6270, #b0b8c5);
+    --admin-accent: light-dark(#1a66c4, #75adf2);
+    --admin-accent-foreground: light-dark(#ffffff, oklch(14% 0.005 285.823));
+    --admin-attention: light-dark(#d97a2b, #f0a45f);
+    --brand-foreground: light-dark(#171717, #f5f5f5);
+    --brand-orange: #e87524;
+    --radius-control: 0.5625rem;
+    --radius-surface: 0.875rem;
+  }
+  html[data-theme="light"] { color-scheme: light; }
+  html[data-theme="dark"] { color-scheme: dark; }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-block-size: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 2.5rem 1.25rem;
+    background: var(--admin-bg);
+    color: var(--admin-text);
+    font: 400 1rem / 1.55 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  .shell { inline-size: min(100%, 26.25rem); }
+  .mark { margin: 0 0 2rem; color: var(--brand-foreground); font: 750 1.875rem / 1 var(--font-sans); letter-spacing: -0.05em; }
+  .mark span { color: var(--brand-orange); }
+  .status { display: flex; align-items: center; gap: 0.875rem; margin-block-end: 1.375rem; padding: 0.75rem 1rem; border-radius: var(--radius-control); background: var(--admin-surface); }
+  .status-code { font: 700 1.875rem / 1 var(--font-sans); font-variant-numeric: tabular-nums; }
+  .status-label { font-size: 0.8125rem; color: var(--admin-text-muted); }
+  .status-dot { flex: none; inline-size: 0.5625rem; block-size: 0.5625rem; margin-inline-start: auto; border-radius: 0.125rem; background: var(--admin-attention); }
+  h1 { margin: 0; font: 700 1.75rem / 1.2 var(--font-sans); letter-spacing: -0.02em; text-wrap: balance; }
+  .text { margin: 0.5rem 0 0; color: var(--admin-text-muted); }
+  .actions { display: grid; gap: 0.625rem; margin-block-start: 1.375rem; }
+  .button { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-block-size: 2.875rem; padding: 0 1.125rem; border: 1px solid transparent; border-radius: var(--radius-control); background: var(--admin-accent); color: var(--admin-accent-foreground); font: 600 0.9375rem / 1 var(--font-sans); text-decoration: none; }
+  .button:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
+  .icon { inline-size: 1rem; block-size: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .meta { margin: 1.125rem 0 0; font-size: 0.8125rem; color: var(--admin-text-muted); }
+  .meta strong { color: var(--admin-text); }
+  .foot { margin-block-start: 2rem; font-size: 0.8125rem; color: var(--admin-text-muted); }
+</style>
+</head>
+<body>
+<div class="shell">
+  <p class="mark">nextpress<span>.</span></p>
+  <section>
+    <div class="status"><span class="status-code">503</span><span class="status-label">Maintenance</span><span class="status-dot" aria-hidden="true"></span></div>
+    <h1>We’ll be back soon</h1>
+    <p class="text">The site is being updated. It should be available again within the hour.</p>
+    <div class="actions">
+      <!-- A plain link to the current address: it works without JavaScript. -->
+      <a class="button" href=""><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1M13.5 1.5v3h-3"/></svg>Check again</a>
+    </div>
+    <p class="meta">Expected back: <strong id="expected-back">15:00 CET</strong></p>
+  </section>
+  <p class="foot">Powered by NextPress</p>
+</div>
+</body>
+</html>

@@ -335,9 +335,14 @@ test("@critical disposable editorial publication, public rendering and session l
     )?.status(),
   ).toBe(404);
   await expect(
-    page.getByRole("heading", { name: "404", exact: true }),
+    page.getByRole("heading", {
+      level: 1,
+    }),
   ).toBeVisible();
-  await expect(page.getByText("Page not found", { exact: true })).toBeVisible();
+  await expect(page.getByRole("search")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Posts", exact: true }),
+  ).toHaveAttribute("href", /\/posts$/);
   expect(
     (
       await page.request.delete(

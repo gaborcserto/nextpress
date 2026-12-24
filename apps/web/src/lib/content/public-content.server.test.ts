@@ -17,6 +17,13 @@ import {
   normalizePublicListPagination,
 } from "./public-content.server";
 
+const { notFound } = vi.hoisted(() => ({
+  notFound: vi.fn(() => {
+    throw new Error("NOT_FOUND");
+  }),
+}));
+vi.mock("next/navigation", () => ({ notFound }));
+
 const request = vi.fn();
 
 describe("normalizePublicListPagination", () => {
@@ -134,17 +141,21 @@ describe("public HTTP content", () => {
     expect(await getPublishedPage("missing")).toBeNull();
     await expect(getPublishedPosts()).rejects.toMatchObject({ status: 404 });
   });
-  it.each([401, 403, 500, 503])(
-    "preserves upstream failure %i",
-    async (status) => {
-      request.mockResolvedValue(new Response(null, { status }));
-      await expect(getPublishedPost("hello")).rejects.toMatchObject({
-        status,
-        code: "upstream",
-      });
-      expect(request).toHaveBeenCalledTimes(1);
-    },
-  );
+  it.each([401, 500, 503])("preserves upstream failure %i", async (status) => {
+    request.mockResolvedValue(new Response(null, { status }));
+    await expect(getPublishedPost("hello")).rejects.toMatchObject({
+      status,
+      code: "upstream",
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+  it("answers a private or draft upstream 403 with not-found, never a 403", async () => {
+    notFound.mockClear();
+    request.mockResolvedValue(new Response(null, { status: 403 }));
+    await expect(getPublishedPost("hello")).rejects.toThrow("NOT_FOUND");
+    expect(notFound).toHaveBeenCalledOnce();
+    expect(request).toHaveBeenCalledTimes(1);
+  });
   it("rejects private fields and malformed rich documents", async () => {
     for (const body of [
       { ...post, author: { name: "Author", email: "private" } },

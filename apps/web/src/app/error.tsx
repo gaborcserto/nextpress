@@ -1,50 +1,21 @@
 "use client";
 
-import { NextPressWordmark } from "@nextpress/shared/brand";
-import { isServiceUnavailable } from "@nextpress/shared/service-unavailable";
+import { useWebsiteTemplate } from "@/lib/website-template-context";
+import { errorViewsFor } from "@/templates/error-views";
 
-import styles from "@/components/public-status/PublicStatus.module.css";
-import { ActionButton } from "@/components/public-ui/ActionButton";
-import { LocaleLink, UiText } from "@/lib/i18n/client";
-
+/**
+ * Route-level 500 in the active template's design, or the generic design when the template
+ * provides none. The layout supplies the template and nothing here fetches data, so the page
+ * renders even when the API is down.
+ */
 export default function PublicError({
   error,
-  retry,
+  reset,
 }: {
-  error: unknown;
-  retry: () => void;
+  error: Error & { digest?: string };
+  reset: () => void;
 }) {
-  const unavailable = isServiceUnavailable(error);
+  const { ServerError } = errorViewsFor(useWebsiteTemplate());
 
-  return (
-    <main className={styles.page}>
-      <section className={styles.content} aria-labelledby="error-title">
-        <p className={styles.brand}>
-          <NextPressWordmark tone="page" />
-        </p>
-        <p className={styles.code}>{unavailable ? "503" : "500"}</p>
-        <h1 id="error-title" className={styles.message}>
-          <UiText
-            id={unavailable ? "errors.unavailableTitle" : "errors.loadTitle"}
-          />
-        </h1>
-        <p className={styles.description}>
-          <UiText
-            id={unavailable ? "errors.unavailableHelp" : "errors.loadHelp"}
-          />
-        </p>
-        <div className={styles.navigation}>
-          <ActionButton type="button" onClick={retry}>
-            <UiText id="errors.retry" />
-          </ActionButton>
-          <LocaleLink href="/" prefetch={false}>
-            <UiText id="navigation.home" />
-          </LocaleLink>
-          <LocaleLink href="/posts" prefetch={false}>
-            <UiText id="navigation.posts" />
-          </LocaleLink>
-        </div>
-      </section>
-    </main>
-  );
+  return <ServerError digest={error.digest} onRetry={reset} />;
 }
