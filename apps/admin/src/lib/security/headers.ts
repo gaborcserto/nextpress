@@ -1,4 +1,5 @@
 import { embedFrameOrigins } from "@nextpress/shared/embeds";
+import { parseExactOrigin } from "@nextpress/shared/exact-origin";
 
 export function adminSecurityHeaders(production: boolean) {
   return [
@@ -57,7 +58,7 @@ export function adminContentSecurityPolicy(
     `img-src 'self' https:${production ? "" : " http:"}${allowDataImages ? " data:" : ""}`,
     "font-src 'self'",
     `connect-src 'self'${authOrigin}${production ? "" : " ws: wss:"}`,
-    frameSourcePolicy(),
+    frameSourcePolicy(production),
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'none'",
@@ -67,12 +68,27 @@ export function adminContentSecurityPolicy(
   ].join("; ");
 }
 
-/** Live Preview and the provider origins that the editor previews may be framed; nothing else. */
-function frameSourcePolicy() {
-  const previewOrigin = process.env.NEXT_PUBLIC_PREVIEW_ORIGIN
-    ? [`${new URL(process.env.NEXT_PUBLIC_PREVIEW_ORIGIN).origin}/live-preview`]
-    : [];
+/**
+ * Live Preview and the provider origins that the editor previews may be framed; nothing else. A
+ * malformed preview origin is dropped rather than widening the policy or failing every Admin request.
+ */
+function frameSourcePolicy(production: boolean) {
+  const previewOrigin = previewOriginSource(production);
   const sources = [...previewOrigin, ...embedFrameOrigins];
 
   return `frame-src ${sources.length > 0 ? sources.join(" ") : "'none'"}`;
+}
+
+function previewOriginSource(production: boolean) {
+  const configured = process.env.NEXT_PUBLIC_PREVIEW_ORIGIN;
+
+  if (!configured) {
+    return [];
+  }
+
+  try {
+    return [`${parseExactOrigin(configured, { production })}/live-preview`];
+  } catch {
+    return [];
+  }
 }

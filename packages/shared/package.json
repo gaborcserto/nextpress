@@ -10,6 +10,7 @@
     "./slugify": "./src/utils/slugify.ts",
     "./content": "./src/editorial/content.ts",
     "./embeds": "./src/embeds/embed-providers.ts",
+    "./exact-origin": "./src/exact-origin.ts",
     "./page-document": "./src/editorial/page-document.ts",
     "./revisions": "./src/editorial/revisions.ts",
     "./media": "./src/media.ts",

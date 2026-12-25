@@ -29,29 +29,10 @@ const nextConfig: NextConfig = {
   // Media authorization is checked on every delivery, including after unpublishing.
   images: { localPatterns: [], remotePatterns: [] },
   async headers() {
-    const adminOrigin = previewAdminOrigin();
+    // Validated here so a malformed Admin origin fails the build; proxy.ts applies the Live Preview framing at run time.
+    previewAdminOrigin();
 
     return [
-      {
-        source: "/live-preview",
-        headers: webSecurityHeaders(process.env.NODE_ENV === "production")
-          .filter((header) => header.key !== "X-Frame-Options")
-          .map((header) =>
-            header.key === "Content-Security-Policy"
-              ? {
-                  ...header,
-                  value: header.value
-                    .replace("img-src 'self'", "img-src 'self' blob:")
-                    .replace(
-                      "frame-ancestors 'none'",
-                      adminOrigin
-                        ? `frame-ancestors ${adminOrigin}`
-                        : "frame-ancestors 'none'",
-                    ),
-                }
-              : header,
-          ),
-      },
       {
         source: "/((?!live-preview$).*)",
         headers: webSecurityHeaders(process.env.NODE_ENV === "production"),

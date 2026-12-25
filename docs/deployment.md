@@ -8,6 +8,17 @@ Provide the API with a production PostgreSQL URL, a unique strong Better Auth se
 
 Use the root [`.env.example`](../.env.example) as the reference for required variables. Each deployed application (API, Admin and Web) receives only its own variables from its platform, as described in [Environment files](development.md#environment-files). Set `MEDIA_STORAGE_ROOT` to a private, writable, durable location outside public directories. Preserve it with PostgreSQL backups. All API instances sharing media must use the same private storage and database until an alternative storage adapter is selected.
 
+### Live Preview framing
+
+Admin and Web are separate deployments, so Admin frames Web Live Preview across origins. Two variables make that work, and each is set on the application that reads it:
+
+- `NEXT_PUBLIC_PREVIEW_ORIGIN` (Admin): the exact Web origin Admin embeds. Next.js inlines it into the Admin client bundle, so set it before `next build` and redeploy after changing it. Admin's Content-Security-Policy `frame-src` admits only that origin's `/live-preview` path.
+- `PREVIEW_ADMIN_ORIGIN` (Web): the exact Admin origin allowed to frame `/live-preview`. Web reads it on each request in `apps/web/src/proxy.ts`, so changing it takes effect at the next deployment's start without a rebuild. The response carries `frame-ancestors <that origin>` only on `/live-preview`. Ordinary public pages keep `frame-ancestors 'none'` and `X-Frame-Options: DENY`.
+
+Both values are exact origins: scheme, host and optional port, with no path, credentials or wildcard. A value that is not an exact origin is rejected. In production, plain HTTP is accepted only for `localhost`, `127.0.0.1` or `[::1]`. A malformed `PREVIEW_ADMIN_ORIGIN` fails the Web build when it is set during `next build`, because `next.config.ts` validates it. At run time, a missing or rejected value denies framing, so the preview shows as unavailable rather than widening the policy. A malformed `NEXT_PUBLIC_PREVIEW_ORIGIN` is dropped from Admin's `frame-src`, so Live Preview is unavailable until the value is corrected and Admin is rebuilt. Local development falls back to `http://localhost:49101` for `PREVIEW_ADMIN_ORIGIN`.
+
+Preview framing does not change authentication, the preview session handshake, draft isolation or the `no-store` caching of preview responses.
+
 ### Search indexing, sitemap and feed
 
 Set `NEXTPRESS_SEARCH_INDEXING=disabled` on a deployment that must not be indexed, such as a demo instance. The API, Admin and Web all read it, and any value other than `enabled` or an empty value restricts indexing, so a mistyped value fails closed. While restricted, every public page is `noindex` (meta robots, and `X-Robots-Tag: noindex, nofollow` from the Web proxy), `/sitemap.xml` is withdrawn, and Admin Settings shows the restriction and cannot override it.
