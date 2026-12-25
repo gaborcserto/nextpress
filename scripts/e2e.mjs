@@ -18,6 +18,7 @@ const responsiveSpecs = [
   "admin-tablet-toolbar.spec.ts",
   "menus-style-check.spec.ts",
   "public-embed-layout.spec.ts",
+  "slate-focus.spec.ts",
   "public-layout.spec.ts",
 ];
 

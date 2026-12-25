@@ -24,7 +24,7 @@ export function SlateContent({
       placeholder={translate("editor.placeholder")}
       renderElement={renderSlateElement}
       renderLeaf={renderSlateLeaf}
-      className={`${styles.content} ${compact ? styles.compact : ""} p-4 focus-visible:outline-2 focus-visible:outline-(--focus-color)`}
+      className={`${styles.content} ${compact ? styles.compact : ""} p-4`}
       style={{
         minHeight: compact ? "5rem" : "clamp(13rem, 34dvh, 24rem)",
       }}
