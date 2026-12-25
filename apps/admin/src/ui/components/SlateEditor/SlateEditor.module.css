@@ -1,8 +1,43 @@
+/*
+ * The toolbar and the editable area form one control. Its focus indication is drawn by an overlay
+ * over the whole control, so the sticky toolbar cannot cover the ring and the ring follows the
+ * control corners. Fields use the same colour, 1px inset outline and 3px halo (form-controls.css).
+ */
 .editor {
+  position: relative;
   min-inline-size: 0;
   border: var(--border-width) solid var(--control-border);
   border-radius: var(--radius-control);
   background: var(--surface-bg);
+}
+
+.editor::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.editor:focus-within:not(:has(dialog[open])) {
+  border-color: var(--focus-color);
+}
+
+/*
+ * The control has no border of its own when embedded, so its outline carries the focus colour that
+ * fields show as a border; the halo matches the field halo. A modal dialog opened from the toolbar
+ * takes focus, and the control behind it is not focused, so it shows no indication.
+ */
+.editor:focus-within:not(:has(dialog[open]))::after {
+  outline: 1px solid var(--focus-color);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-color) 16%, transparent);
+}
+
+.content {
+  outline: none;
+  overflow-wrap: anywhere;
 }
 
 .content {
@@ -77,4 +112,18 @@
   border: 0;
   border-radius: 0;
   background: transparent;
+}
+
+/* Inside a card, the editor fills the card body; only its bottom corners coincide with the card corners. */
+.embedded::after {
+  border-radius: 0 0 calc(var(--radius-surface) - var(--border-width))
+    calc(var(--radius-surface) - var(--border-width));
+}
+
+@media (forced-colors: active) {
+  .editor:focus-within:not(:has(dialog[open]))::after {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+    box-shadow: none;
+  }
 }
