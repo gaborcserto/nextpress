@@ -1,3 +1,5 @@
+import { embedFrameOrigins } from "@nextpress/shared/embeds";
+
 export function previewAdminOrigin() {
   const configured = process.env.PREVIEW_ADMIN_ORIGIN;
   const candidate =
@@ -35,7 +37,7 @@ export function webSecurityHeaders(production: boolean) {
     "img-src 'self'",
     "font-src 'self'",
     `connect-src 'self'${production ? "" : " ws: wss:"}`,
-    "frame-src 'none'",
+    `frame-src ${embedFrameOrigins.join(" ")}`,
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'none'",

@@ -6,6 +6,7 @@ import { Slate, withReact } from "slate-react";
 import { useTranslations } from "@/lib/i18n/use-translations";
 
 import { DEFAULT_SLATE_TOOLS, EMPTY_SLATE_VALUE } from "./slate.constants";
+import { withVoidEmbeds } from "./slate.embed";
 import { SlateCodeView } from "./SlateCodeView";
 import { SlateContent } from "./SlateContent";
 import styles from "./SlateEditor.module.css";
@@ -28,7 +29,10 @@ export default function SlateEditor({
   const translate = useTranslations();
   const label = providedLabel ?? translate("content.body");
   const codeId = useId();
-  const editor = useMemo(() => withHistory(withReact(createEditor())), []);
+  const editor = useMemo(
+    () => withHistory(withReact(withVoidEmbeds(createEditor()))),
+    [],
+  );
   const codeView = useCodeView(editor);
   const safeValue: Descendant[] = value?.length ? value : EMPTY_SLATE_VALUE;
 

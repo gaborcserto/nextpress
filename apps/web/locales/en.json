@@ -150,5 +150,19 @@
   "editorialLabel.analysis": "Analysis",
   "editorialLabel.live": "Live",
   "taxonomy.storyCountOne": "{count} story",
-  "taxonomy.storyCountMany": "{count} stories"
+  "taxonomy.storyCountMany": "{count} stories",
+  "embed.loadAction": "Load {provider} content",
+  "embed.loadNotice": "Loading this embed connects your browser to {provider}. Nothing is loaded until you choose to.",
+  "embed.openOriginal": "Open on {provider}",
+  "embed.frameTitle": "{provider}: {kind}",
+  "embed.loaded": "{provider} content loaded.",
+  "embed.linkNotice": "{provider} content opens on the provider’s site.",
+  "embed.kind.video": "Video",
+  "embed.kind.short": "Short video",
+  "embed.kind.track": "Track",
+  "embed.kind.playlist": "Playlist",
+  "embed.kind.album": "Album",
+  "embed.kind.episode": "Episode",
+  "embed.kind.post": "Post",
+  "embed.kind.reel": "Reel"
 }

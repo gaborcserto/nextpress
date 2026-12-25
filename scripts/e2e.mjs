@@ -17,6 +17,7 @@ const responsiveSpecs = [
   "admin-tab-spacing.spec.ts",
   "admin-tablet-toolbar.spec.ts",
   "menus-style-check.spec.ts",
+  "public-embed-layout.spec.ts",
   "public-layout.spec.ts",
 ];
 

@@ -74,4 +74,18 @@ Replace `/opt/nextpress` with the deployed path and `maintenance-magazine.html` 
 - Resource limits, database connection capacity and representative Web performance before making capacity claims.
 - Public caching only after invalidation preserves publication revocation and preview isolation; current API delivery is `no-store`.
 
+### Embed and Live Preview deployment checks
+
+Automated tests use deterministic provider fixtures, and no CI test contacts a live provider. Mocked frames do not prove that a provider renders. Complete these checks on the real public origins before relying on embeds. Feature acceptance and these deployment checks are separate: the features are accepted when the automated suite passes; the provider behaviour below is accepted only when observed on the deployment.
+
+- **YouTube playback on the real public domain (required first).** YouTube refuses playback to some embedding referrers, and a localhost origin cannot show whether it works. On the public Web origin, publish a Post with a YouTube video, open it, choose "Load YouTube content", and confirm the video plays with no "unavailable" or error 153 message. Also confirm that the article does not overflow at 320 px.
+- **Vimeo playback.** Confirm playback on the public origin. The Vimeo embed documentation could not be retrieved while preparing this release, so its player behaviour is confirmed by observation only.
+- **Spotify.** Track (152 px) and album (352 px) players render without clipping at 320 px, and the column keeps its width.
+- **SoundCloud.** Track (166 px) renders. The 450 px set height and the 300 px minimum width are conservative choices that the public documentation does not state; confirm both look right.
+- **TikTok.** Confirm that the consent prompt appears inside the frame and that the player continues after consent. Rate-limit errors (code 2005) are expected under load; the link remains available.
+- **Bluesky.** Confirm a DID-addressed post renders at its fixed 480 px height. Handle-addressed links must stay link cards. The embed sends no height message, so the height is fixed.
+- **Link-only providers.** LinkedIn, Facebook, Instagram, X and Threads show a link card, never a frame. Confirm each link opens the original post. LinkedIn embedding remains unverified; it is link-only until its embedding is verified on a live public post.
+- **No third-party requests before activation.** With the network panel open, a page containing embeds sends no request to any provider host until a reader chooses Load.
+- **Live Preview across origins.** With `PREVIEW_ADMIN_ORIGIN` set to the Admin origin and `NEXT_PUBLIC_PREVIEW_ORIGIN` set to the Web origin used in the production build, confirm that `/live-preview` returns `frame-ancestors` for exactly that Admin origin, that the Admin Live Preview shows the article, and that an unrelated origin cannot frame it.
+
 Private-draft functionality remains disabled outside development/test. Do not enable it from an environment flag alone. No unattended scheduler is installed. Operational security and release readiness include deployed verification and release runbooks. See [Development](development.md) for local database targets and [Architecture](architecture.md) for ownership boundaries.

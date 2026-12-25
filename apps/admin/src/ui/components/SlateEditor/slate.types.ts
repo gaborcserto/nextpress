@@ -11,6 +11,7 @@ export type SlateToolName =
   | "bulletedList"
   | "quote"
   | "image"
+  | "embed"
   | "underline"
   | "strikethrough"
   | "numberedList"

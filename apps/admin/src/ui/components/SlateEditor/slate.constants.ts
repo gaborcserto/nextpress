@@ -13,6 +13,7 @@ export const DEFAULT_SLATE_TOOLS: readonly SlateToolName[] = [
   "bulletedList",
   "quote",
   "image",
+  "embed",
   "underline",
   "strikethrough",
   "align",

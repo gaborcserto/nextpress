@@ -1,0 +1,136 @@
+/*
+ * Embeds sit in the prose column and never size themselves from the viewport. The wrapper is a
+ * size container: its width is the column's width, and every frame, placeholder and fallback
+ * fills it. Provider content can therefore not widen the article, push the sidebar or overlap
+ * neighbouring blocks.
+ */
+.embed,
+.fallback {
+  container-type: inline-size;
+  position: relative;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  margin-block: 1.75rem;
+}
+
+.landscape {
+  aspect-ratio: 16 / 9;
+}
+
+/* Portrait media (Shorts, TikTok) keep their shape and stop at a sensible width. */
+.portrait {
+  aspect-ratio: 9 / 16;
+  max-inline-size: min(100%, 22.5rem);
+}
+
+.embed[data-align="left"] {
+  margin-inline-end: auto;
+}
+
+.embed[data-align="center"] {
+  margin-inline: auto;
+}
+
+.embed[data-align="right"] {
+  margin-inline-start: auto;
+}
+
+.placeholder,
+.frame {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+}
+
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: var(--space-6, 1.5rem);
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+
+.fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: var(--space-6, 1.5rem);
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-control);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.notice,
+.loadNotice {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.loadAction {
+  min-block-size: 2.75rem;
+  padding-inline: 1.25rem;
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-on-action);
+  background: var(--color-action);
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.loadAction:hover {
+  background: var(--color-action-hover);
+}
+
+.loadAction:focus-visible,
+.openLink:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.openLink {
+  min-block-size: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-link);
+  text-underline-offset: 0.2em;
+}
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/*
+ * Providers render at a minimum width (Spotify 280px; SoundCloud and Bluesky use a conservative 300px).
+ * Below that width the frame is withheld and the reader gets the original link instead of a clipped player.
+ */
+@container (width < 280px) {
+  .narrowable[data-min-width="280"] :is(.frame, .loadAction, .loadNotice) {
+    display: none;
+  }
+}
+
+@container (width < 300px) {
+  .narrowable[data-min-width="300"] :is(.frame, .loadAction, .loadNotice) {
+    display: none;
+  }
+}

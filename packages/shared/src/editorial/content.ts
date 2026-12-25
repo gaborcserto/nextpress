@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+import {
+  embedAlignments,
+  embedKinds,
+  embedProviderIds,
+  parseEmbedUrl,
+} from "../embeds/embed-providers";
+
 export const PageDestinationSchema = z
   .string()
   .max(2048)
@@ -96,6 +103,36 @@ export const RichListItemSchema = z.strictObject({
   type: z.literal("list-item"),
   ...blockFields,
 });
+// Only the identifying fields are stored. The URL must be the provider's canonical form, so a
+// tampered reference cannot name a different provider or identifier than the one it claims.
+const EmbedBlockSchema = z
+  .strictObject({
+    type: z.literal("embed"),
+    provider: z.enum(embedProviderIds),
+    kind: z.enum(embedKinds),
+    url: z.string().max(2048),
+    contentId: z.string().min(1).max(300),
+    align: z.enum(embedAlignments).optional(),
+    children: z.tuple([z.strictObject({ text: z.literal("") })]),
+  })
+  .superRefine((block, context) => {
+    const parsed = parseEmbedUrl(block.url);
+    const matches =
+      parsed.ok &&
+      parsed.embed.url === block.url &&
+      parsed.embed.provider === block.provider &&
+      parsed.embed.kind === block.kind &&
+      parsed.embed.contentId === block.contentId;
+
+    if (!matches) {
+      context.addIssue({
+        code: "custom",
+        message: "Use a supported canonical embed URL",
+        path: ["url"],
+      });
+    }
+  });
+
 export const RichBlockSchema = z.union([
   z.strictObject({
     type: z.literal("image"),
@@ -105,6 +142,7 @@ export const RichBlockSchema = z.union([
     height: z.number().int().positive().nullable().optional(),
     children: z.tuple([z.strictObject({ text: z.literal("") })]),
   }),
+  EmbedBlockSchema,
   z.strictObject({ type: z.literal("paragraph"), ...blockFields }),
   z.strictObject({ type: z.literal("heading"), ...blockFields, level }),
   z.strictObject({ type: z.literal("blockquote"), ...blockFields }),
@@ -182,7 +220,7 @@ export function readRichContent(value: string | null): RichDocument {
 
 export function richContentText(document: RichDocument): string {
   return document.blocks
-    .filter((block) => block.type !== "image")
+    .filter((block) => block.type !== "image" && block.type !== "embed")
     .map((block) => {
       if (block.type === "bulleted-list" || block.type === "numbered-list") {
         return block.children
