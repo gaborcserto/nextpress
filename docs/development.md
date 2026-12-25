@@ -178,3 +178,4 @@ Each run creates its own disposable database and network, and cleans up only wha
 - If a local database matters, stop before creating or removing volumes or resetting data; confirm the selected volume and arrange a backup or restore plan first.
 - PDF upload failures can indicate missing/unsupported qpdf; see [Deployment](deployment.md#pdf-requirements).
 - For API integration details, use the [API workspace README](../apps/api/README.md).
+- Known intermittent E2E failures under default-group load: `site-date-time.spec.ts` ("Settings saved." not visible within 5 s) and `media-library-editing.spec.ts` (canvas pixel check timeout). Both passed when rerun alone. The development server also logs intermittent `admin.upstream.failed` 503 responses during group runs. Do not raise timeouts or add retries to hide these; record the output and investigate separately.
