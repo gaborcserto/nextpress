@@ -34,7 +34,7 @@ export default function Section({
           className={
             plain
               ? "mb-3.5 flex items-center justify-between gap-3"
-              : `flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 ${hasBody ? "pb-3 border-b border-(--admin-border-subtle)" : "pb-4"}`
+              : `flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 pt-4 ${hasBody ? "pb-3 border-b border-(--admin-border-subtle)" : "pb-4"}`
           }
         >
           <div className="min-w-0">
