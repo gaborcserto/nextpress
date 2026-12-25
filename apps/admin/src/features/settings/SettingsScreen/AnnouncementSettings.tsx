@@ -23,8 +23,8 @@ export function AnnouncementSettings({
       desc={translate("announcement.description")}
       headerAside={
         draft ? (
-          // The header's title shrinks first; the switch keeps its label on one line instead of breaking mid-word.
-          <div className="shrink-0">
+          // The header wraps the switch below the title when they do not fit side by side; max-w-full keeps a long label inside the card.
+          <div className="max-w-full">
             <ToggleRow
               id="announcement-enabled"
               label={translate("announcement.enabled")}
