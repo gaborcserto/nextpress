@@ -40,7 +40,8 @@ Narrow checks: `npm --workspace <api|admin|web|db|shared|media-ui> run <lint|tes
 - Inspect the repository before changing it: `git status`, the relevant diff, owning files, callers, scripts and configuration. Search for an existing component, schema, service or type before adding one. Do not invent APIs, routes, fields, environment variables or results.
 - Preserve existing staged, unstaged and untracked work. Do not reset, restore, stash, overwrite or stage it. Build on it.
 - Keep changes in scope. Fix confirmed defects the task introduces or touches. Report larger opportunities separately.
-- Do not commit or push unless the user asks.
+- Do not commit or push unless the user asks. Do not push without explicit user approval, and do not rewrite Git history without explicit user approval. When an authorized history rewrite requires a force push, use `git push --force-with-lease`, never `--force`.
+- Git commit messages are a concise, single-line Conventional Commit subject, preferably 50–60 characters and never longer than 72. Add no commit body unless the user explicitly asks for one. Never add `Co-authored-by` trailers or AI attribution.
 - Diagnose failures from their output. Do not suppress checks, weaken assertions, add retries or sleeps to hide a defect, or lower compiler and lint settings.
 - Verify with fresh, proportionate checks after the final edit. Report the exact commands, the observed results and any check that was not run, with the reason.
 - Never print, log or commit secrets. Keep real `.env` files out of Git and update only the `.env.example` templates when a variable is documented.
