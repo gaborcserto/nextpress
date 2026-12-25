@@ -1,66 +1,105 @@
 import { embedFrameOrigins } from "@nextpress/shared/embeds";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { previewAdminOrigin, webSecurityHeaders } from "./headers";
+import {
+  livePreviewFrameAncestors,
+  livePreviewSecurityHeaders,
+  previewAdminOrigin,
+  webSecurityHeaders,
+} from "./headers";
 import nextConfig from "../../../next.config";
+
+function headerValues(headers: { key: string; value: string }[]) {
+  return Object.fromEntries(headers.map(({ key, value }) => [key, value]));
+}
 
 describe("public web HTTP security policy", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("limits the framing exception to the configured preview origin and route", async () => {
-    vi.stubEnv("PREVIEW_ADMIN_ORIGIN", "https://admin.example.test");
+  it("keeps the static configuration off the Live Preview route", async () => {
     const routes = await nextConfig.headers?.();
-    const preview = routes?.find((route) => route.source === "/live-preview");
-    expect(
-      preview?.headers.find(
-        (header) => header.key === "Content-Security-Policy",
-      )?.value,
-    ).toContain("frame-ancestors https://admin.example.test");
-    expect(
-      preview?.headers.find((header) => header.key === "X-Frame-Options"),
-    ).toBeUndefined();
-    expect(
-      routes?.find((route) => route.source !== "/live-preview")?.headers,
-    ).toEqual(webSecurityHeaders(false));
+
+    expect(routes?.map((route) => route.source)).toEqual([
+      "/((?!live-preview$).*)",
+    ]);
+    expect(routes?.[0]?.headers).toEqual(webSecurityHeaders(false));
     expect(nextConfig.poweredByHeader).toBe(false);
   });
 
-  it("denies preview framing when no admin origin is configured", async () => {
-    vi.stubEnv("NODE_ENV", "test");
-    vi.stubEnv("PREVIEW_ADMIN_ORIGIN", "");
-    const routes = await nextConfig.headers?.();
+  it("frames Live Preview only from the configured Admin origin", () => {
+    const headers = headerValues(
+      livePreviewSecurityHeaders(true, {
+        NODE_ENV: "production",
+        PREVIEW_ADMIN_ORIGIN: "https://admin.example.test/path",
+      }),
+    );
+    const policy = headers["Content-Security-Policy"];
+
+    expect(policy.split("; ")).toContain(
+      "frame-ancestors https://admin.example.test",
+    );
+    expect(policy).toContain("img-src 'self' blob:");
+    expect(headers["X-Frame-Options"]).toBeUndefined();
+    expect(headers["Strict-Transport-Security"]).toBe("max-age=31536000");
+  });
+
+  it("denies Live Preview framing when no Admin origin is configured", () => {
     expect(
-      routes
-        ?.find((route) => route.source === "/live-preview")
-        ?.headers.find((header) => header.key === "Content-Security-Policy")
-        ?.value,
-    ).toContain("frame-ancestors 'none'");
+      livePreviewFrameAncestors({
+        NODE_ENV: "production",
+        PREVIEW_ADMIN_ORIGIN: "",
+      }),
+    ).toBe("frame-ancestors 'none'");
+    expect(livePreviewFrameAncestors({ NODE_ENV: "test" })).toBe(
+      "frame-ancestors 'none'",
+    );
   });
 
-  it("uses only the local Admin origin as the development preview fallback", async () => {
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("PREVIEW_ADMIN_ORIGIN", "");
-    const routes = await nextConfig.headers?.();
-    const policy = routes
-      ?.find((route) => route.source === "/live-preview")
-      ?.headers.find(
-        (header) => header.key === "Content-Security-Policy",
-      )?.value;
-
-    expect(policy).toContain("frame-ancestors http://localhost:49101");
-    expect(previewAdminOrigin()).toBe("http://localhost:49101");
+  it.each([
+    "*",
+    "https://*.example.test",
+    "ftp://admin.example.test",
+    "https://user:secret@admin.example.test",
+    "not a url",
+    "http://admin.example.test",
+  ])("denies framing for invalid or insecure production origin %s", (value) => {
+    expect(
+      livePreviewFrameAncestors({
+        NODE_ENV: "production",
+        PREVIEW_ADMIN_ORIGIN: value,
+      }),
+    ).toBe("frame-ancestors 'none'");
   });
 
-  it("uses the configured Admin origin for the preview session handshake", () => {
-    vi.stubEnv("PREVIEW_ADMIN_ORIGIN", "https://admin.example.test/path");
+  it("rejects an invalid origin when validated", () => {
+    expect(() =>
+      previewAdminOrigin({
+        NODE_ENV: "production",
+        PREVIEW_ADMIN_ORIGIN: "https://user:secret@admin.example.test",
+      }),
+    ).toThrow("Invalid Live Preview Admin origin");
+  });
 
-    expect(previewAdminOrigin()).toBe("https://admin.example.test");
+  it("allows plain HTTP for loopback Admin origins in production builds", () => {
+    expect(
+      previewAdminOrigin({
+        NODE_ENV: "production",
+        PREVIEW_ADMIN_ORIGIN: "http://localhost:49201",
+      }),
+    ).toBe("http://localhost:49201");
+  });
+
+  it("uses only the local Admin origin as the development fallback", () => {
+    expect(previewAdminOrigin({ NODE_ENV: "development" })).toBe(
+      "http://localhost:49101",
+    );
+    expect(livePreviewFrameAncestors({ NODE_ENV: "development" })).toBe(
+      "frame-ancestors http://localhost:49101",
+    );
   });
 
   it("limits sources to the current static frontend and denies framing", () => {
-    const headers = Object.fromEntries(
-      webSecurityHeaders(true).map(({ key, value }) => [key, value]),
-    );
+    const headers = headerValues(webSecurityHeaders(true));
     const policy = headers["Content-Security-Policy"];
 
     for (const directive of [
@@ -81,6 +120,7 @@ describe("public web HTTP security policy", () => {
       expect(policy.split("; ")).toContain(directive);
     }
 
+    // A bare https: scheme source would allow every HTTPS host; exact provider origins are allowed.
     expect(policy).not.toMatch(/unsafe-eval|\*|https:(?!\/\/)|data:|blob:/);
     expect(headers["X-Frame-Options"]).toBe("DENY");
     expect(headers["X-Content-Type-Options"]).toBe("nosniff");
@@ -92,9 +132,7 @@ describe("public web HTTP security policy", () => {
   });
 
   it("permits local development without HTTPS upgrades or HSTS", () => {
-    const headers = Object.fromEntries(
-      webSecurityHeaders(false).map(({ key, value }) => [key, value]),
-    );
+    const headers = headerValues(webSecurityHeaders(false));
     expect(headers["Strict-Transport-Security"]).toBeUndefined();
     expect(headers["Content-Security-Policy"]).toContain("'unsafe-eval'");
     expect(headers["Content-Security-Policy"]).toContain("ws: wss:");

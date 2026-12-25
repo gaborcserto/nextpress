@@ -14,6 +14,7 @@ import {
   pathLocale,
   stripLocalePrefix,
 } from "./lib/i18n/routing";
+import { livePreviewSecurityHeaders } from "./lib/security/headers";
 
 import type { NextRequest } from "next/server";
 
@@ -24,6 +25,16 @@ export const config = {
 
 export function proxy(request: NextRequest) {
   const response = routeRequest(request);
+
+  // Framing for Live Preview depends on the deployment's Admin origin, so it is read per request
+  // rather than baked into the build; the static headers in next.config exclude this path.
+  if (request.nextUrl.pathname === "/live-preview") {
+    for (const header of livePreviewSecurityHeaders(
+      process.env.NODE_ENV === "production",
+    )) {
+      response.headers.set(header.key, header.value);
+    }
+  }
 
   // A restricted deployment is non-indexable on every response, including ones that bypass page metadata.
   if (!searchEngineIndexingPermitted(process.env)) {

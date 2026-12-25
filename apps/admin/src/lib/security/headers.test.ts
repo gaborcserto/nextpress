@@ -126,6 +126,23 @@ describe("admin HTTP security policy", () => {
     );
   });
 
+  it.each([
+    "https://*.example.test",
+    "http://preview.example.test",
+    "not a url",
+  ])(
+    "drops a malformed or insecure production preview origin %s from frame-src",
+    (value) => {
+      vi.stubEnv("NEXT_PUBLIC_PREVIEW_ORIGIN", value);
+
+      const policy = adminContentSecurityPolicy("test-nonce", true);
+
+      expect(policy).not.toContain("/live-preview");
+      expect(policy).not.toContain("*");
+      expect(policy).toContain(`frame-src ${embedFrameOrigins.join(" ")}`);
+    },
+  );
+
   it("allows only the configured auth connection origin, without provider-wide grants", () => {
     expect(
       adminContentSecurityPolicy(

@@ -138,3 +138,25 @@ describe("deployment indexing restriction on responses", () => {
     expect(response.headers.get("x-robots-tag")).toBeNull();
   });
 });
+
+describe("Live Preview framing at request time", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("frames the preview only from the Admin origin configured for this deployment", () => {
+    vi.stubEnv("PREVIEW_ADMIN_ORIGIN", "https://admin.example.test");
+    const policy = proxy(
+      new NextRequest("https://publication.example/live-preview?locale=en"),
+    ).headers.get("content-security-policy");
+
+    expect(policy).toContain("frame-ancestors https://admin.example.test");
+    expect(policy).not.toContain("frame-ancestors 'none'");
+    expect(policy).toContain("img-src 'self' blob:");
+  });
+
+  it("adds no framing exception to other public pages", () => {
+    vi.stubEnv("PREVIEW_ADMIN_ORIGIN", "https://admin.example.test");
+    const response = proxy(new NextRequest("https://publication.example/en/"));
+
+    expect(response.headers.get("content-security-policy")).toBeNull();
+  });
+});
