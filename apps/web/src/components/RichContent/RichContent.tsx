@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from "react";
 import { ContentMediaImage } from "@/components/public-content/ContentMediaImage";
 import { parsePublicRichContent } from "@/lib/content/rich-content";
 
+import { EmbedBlock } from "./EmbedBlock";
 import styles from "./RichContent.module.css";
 
 import type {
@@ -95,6 +96,10 @@ function renderBlock(
         viewer
       />
     );
+  }
+
+  if (block.type === "embed") {
+    return <EmbedBlock embed={block} align={block.align} />;
   }
 
   if (block.type === "bulleted-list" || block.type === "numbered-list") {

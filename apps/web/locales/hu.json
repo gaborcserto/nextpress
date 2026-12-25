@@ -150,5 +150,19 @@
   "editorialLabel.analysis": "Elemzés",
   "editorialLabel.live": "Élő",
   "taxonomy.storyCountOne": "{count} bejegyzés",
-  "taxonomy.storyCountMany": "{count} bejegyzés"
+  "taxonomy.storyCountMany": "{count} bejegyzés",
+  "embed.loadAction": "{provider} tartalom betöltése",
+  "embed.loadNotice": "A beágyazás betöltése kapcsolatot létesít a böngészővel: {provider}. Addig semmi sem töltődik be, amíg nem kéri.",
+  "embed.openOriginal": "Megnyitás itt: {provider}",
+  "embed.frameTitle": "{provider}: {kind}",
+  "embed.loaded": "A(z) {provider} tartalom betöltődött.",
+  "embed.linkNotice": "A(z) {provider} tartalma a szolgáltató oldalán nyílik meg.",
+  "embed.kind.video": "Videó",
+  "embed.kind.short": "Rövid videó",
+  "embed.kind.track": "Szám",
+  "embed.kind.playlist": "Lejátszási lista",
+  "embed.kind.album": "Album",
+  "embed.kind.episode": "Epizód",
+  "embed.kind.post": "Bejegyzés",
+  "embed.kind.reel": "Reel"
 }

@@ -33,7 +33,16 @@ function blockHtml(block: RichBlock, origin: URL): string {
       return `<ul>${listItemsHtml([block], origin)}</ul>`;
     case "image":
       return imageHtml(block, origin);
+    case "embed":
+      return embedHtml(block);
   }
+}
+
+/** Feeds never carry provider markup; an embed is its canonical HTTPS address as a link. */
+function embedHtml(block: Extract<RichBlock, { type: "embed" }>): string {
+  const href = xmlText(block.url);
+
+  return `<p><a href="${href}" rel="noopener noreferrer">${href}</a></p>`;
 }
 
 function listItemsHtml(

@@ -1,3 +1,5 @@
+import { embedFrameOrigins } from "@nextpress/shared/embeds";
+
 export function adminSecurityHeaders(production: boolean) {
   return [
     { key: "X-Content-Type-Options", value: "nosniff" },
@@ -55,9 +57,7 @@ export function adminContentSecurityPolicy(
     `img-src 'self' https:${production ? "" : " http:"}${allowDataImages ? " data:" : ""}`,
     "font-src 'self'",
     `connect-src 'self'${authOrigin}${production ? "" : " ws: wss:"}`,
-    process.env.NEXT_PUBLIC_PREVIEW_ORIGIN
-      ? `frame-src ${new URL(process.env.NEXT_PUBLIC_PREVIEW_ORIGIN).origin}/live-preview`
-      : "frame-src 'none'",
+    frameSourcePolicy(),
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'none'",
@@ -65,4 +65,14 @@ export function adminContentSecurityPolicy(
     "form-action 'self'",
     ...(production ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
+}
+
+/** Live Preview and the provider origins that the editor previews may be framed; nothing else. */
+function frameSourcePolicy() {
+  const previewOrigin = process.env.NEXT_PUBLIC_PREVIEW_ORIGIN
+    ? [`${new URL(process.env.NEXT_PUBLIC_PREVIEW_ORIGIN).origin}/live-preview`]
+    : [];
+  const sources = [...previewOrigin, ...embedFrameOrigins];
+
+  return `frame-src ${sources.length > 0 ? sources.join(" ") : "'none'"}`;
 }

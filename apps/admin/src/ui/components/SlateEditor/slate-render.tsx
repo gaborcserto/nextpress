@@ -1,5 +1,8 @@
+import { embedProviderName } from "@nextpress/shared/embeds";
 import Image from "next/image";
 import { createElement, type CSSProperties } from "react";
+
+import { useTranslations } from "@/lib/i18n/use-translations";
 
 import type { RenderElementProps, RenderLeafProps } from "slate-react";
 
@@ -24,6 +27,35 @@ function ImageBlock({
         sizes="100vw"
         className="max-h-160 max-w-full rounded-(--radius-control) object-contain"
       />
+      {children}
+    </div>
+  );
+}
+
+/** A stored embed in the editor: its provider and address, without loading the provider. */
+function EmbedCard({
+  attributes,
+  element,
+  children,
+}: {
+  attributes: RenderElementProps["attributes"];
+  element: Extract<RenderElementProps["element"], { type: "embed" }>;
+  children: RenderElementProps["children"];
+}) {
+  const translate = useTranslations("embed");
+  const provider = embedProviderName(element.provider);
+  const kind = translate(`kind.${element.kind}`);
+
+  return (
+    <div
+      {...attributes}
+      contentEditable={false}
+      className="my-4 rounded-(--radius-control) bg-(--surface-subtle) p-3"
+    >
+      <p className="font-semibold">
+        {translate("blockLabel", { provider, kind })}
+      </p>
+      <p className="break-all text-(--text-muted)">{element.url}</p>
       {children}
     </div>
   );
@@ -94,6 +126,14 @@ function structuralBlock(props: RenderElementProps) {
 /** Images render through their own component; other blocks are text structure or plain paragraphs. */
 function renderBlock(props: RenderElementProps) {
   const { attributes, children, element } = props;
+
+  if (element.type === "embed") {
+    return (
+      <EmbedCard attributes={attributes} element={element}>
+        {children}
+      </EmbedCard>
+    );
+  }
 
   if (element.type === "image") {
     return (

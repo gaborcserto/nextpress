@@ -1,3 +1,4 @@
+import { embedFrameOrigins } from "@nextpress/shared/embeds";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { previewAdminOrigin, webSecurityHeaders } from "./headers";
@@ -71,7 +72,7 @@ describe("public web HTTP security policy", () => {
       "img-src 'self'",
       "font-src 'self'",
       "connect-src 'self'",
-      "frame-src 'none'",
+      `frame-src ${embedFrameOrigins.join(" ")}`,
       "frame-ancestors 'none'",
       "object-src 'none'",
       "base-uri 'none'",
@@ -80,7 +81,7 @@ describe("public web HTTP security policy", () => {
       expect(policy.split("; ")).toContain(directive);
     }
 
-    expect(policy).not.toMatch(/unsafe-eval|\*|https:|data:|blob:/);
+    expect(policy).not.toMatch(/unsafe-eval|\*|https:(?!\/\/)|data:|blob:/);
     expect(headers["X-Frame-Options"]).toBe("DENY");
     expect(headers["X-Content-Type-Options"]).toBe("nosniff");
     expect(headers["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");

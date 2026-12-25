@@ -1,14 +1,22 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   BsCode,
   BsCodeSlash,
   BsImage,
   BsListUl,
+  BsPlayBtn,
   BsQuote,
   BsTypeBold,
   BsTypeItalic,
 } from "react-icons/bs";
-import { Editor, Transforms, type RangeRef } from "slate";
+import {
+  Editor,
+  Transforms,
+  type PathRef,
+  type Range,
+  type RangeRef,
+} from "slate";
 import { ReactEditor, useSlate } from "slate-react";
 
 import { MediaPicker } from "@/features/media/MediaPicker/MediaPicker";
@@ -19,6 +27,14 @@ import { Select } from "@/ui/primitives/Select";
 import { insertRichAsset } from "./slate.assets";
 import { ICON_SIZE, OVERFLOW_SLATE_TOOLS } from "./slate.constants";
 import {
+  embedElement,
+  insertEmbed,
+  removeEmbed,
+  replaceEmbed,
+  selectedEmbed,
+  type EmbedElement,
+} from "./slate.embed";
+import {
   getBlockTypeChoice,
   isBlockActive,
   isMarkActive,
@@ -27,6 +43,7 @@ import {
   toggleBlock,
   toggleMark,
 } from "./slate.utils";
+import { SlateEmbedDialog, type EmbedDialogValue } from "./SlateEmbedDialog";
 import { OverflowFormatMenu } from "./SlateOverflowMenu";
 import styles from "./SlateToolbar.module.css";
 
@@ -183,6 +200,7 @@ function BlockTools({
       )}
 
       {has("image") && <SlateInsertFileAction />}
+      {has("embed") && <SlateEmbedAction />}
       {assetActions}
 
       {overflowTools.length > 0 && (
@@ -217,9 +235,10 @@ export default function SlateToolbar({
 
         <InlineTools tools={tools}>{children}</InlineTools>
 
-        {(has("bulletedList") || has("quote") || has("image")) && (
-          <ToolbarDivider />
-        )}
+        {(has("bulletedList") ||
+          has("quote") ||
+          has("image") ||
+          has("embed")) && <ToolbarDivider />}
 
         <BlockTools tools={tools} assetActions={assetActions} />
       </div>
@@ -310,6 +329,114 @@ function SlateInsertFileAction() {
           }}
         />
       )}
+    </>
+  );
+}
+
+type EmbedTarget =
+  | { mode: "insert"; range: RangeRef }
+  | { mode: "edit"; path: PathRef; element: EmbedElement };
+
+/** Opens the embed dialog for a new embed at the selection, or for the embed that holds the selection. */
+function SlateEmbedAction() {
+  const editor = useSlate();
+  const translate = useTranslations("embed");
+  const [target, setTarget] = useState<EmbedTarget | null>(null);
+
+  function openDialog() {
+    const selected = selectedEmbed(editor);
+
+    if (selected) {
+      setTarget({
+        mode: "edit",
+        path: Editor.pathRef(editor, selected.path),
+        element: selected.element,
+      });
+
+      return;
+    }
+
+    const range =
+      editor.selection ?? Editor.range(editor, Editor.end(editor, []));
+    setTarget({
+      mode: "insert",
+      range: Editor.rangeRef(editor, range, { affinity: "inward" }),
+    });
+  }
+
+  function finish() {
+    setTarget(null);
+    requestAnimationFrame(() => ReactEditor.focus(editor));
+  }
+
+  function confirm({ embed, align }: EmbedDialogValue) {
+    if (!target) {
+      return;
+    }
+
+    const element = embedElement(embed, align);
+
+    if (target.mode === "edit") {
+      const path = target.path.unref();
+
+      if (path) {
+        replaceEmbed(editor, path, element);
+      }
+    } else {
+      insertEmbed(editor, target.range.unref(), element);
+    }
+
+    finish();
+  }
+
+  function remove() {
+    if (target?.mode !== "edit") {
+      return;
+    }
+
+    const path = target.path.unref();
+
+    if (path) {
+      removeEmbed(editor, path);
+    }
+
+    finish();
+  }
+
+  function cancel() {
+    if (!target) {
+      return;
+    }
+
+    if (target.mode === "edit") {
+      target.path.unref();
+    } else {
+      const range: Range | null = target.range.unref();
+
+      if (range && Editor.hasPath(editor, range.anchor.path)) {
+        Transforms.select(editor, range);
+      }
+    }
+
+    finish();
+  }
+
+  return (
+    <>
+      <SlateToolbarButton title={translate("action")} onClick={openDialog}>
+        <BsPlayBtn size={ICON_SIZE} aria-hidden="true" />
+      </SlateToolbarButton>
+      {/* The editor's own form wraps the toolbar. The dialog's form must not be nested in it, so it is portalled to the body. */}
+      {target &&
+        createPortal(
+          <SlateEmbedDialog
+            current={target.mode === "edit" ? target.element : null}
+            onCancel={cancel}
+            onConfirm={confirm}
+            onRemove={target.mode === "edit" ? remove : undefined}
+          />,
+          document.body,
+        )}
     </>
   );
 }

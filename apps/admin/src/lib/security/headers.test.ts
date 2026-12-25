@@ -1,3 +1,4 @@
+import { embedFrameOrigins } from "@nextpress/shared/embeds";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { adminContentSecurityPolicy, adminSecurityHeaders } from "./headers";
@@ -68,7 +69,7 @@ describe("admin HTTP security policy", () => {
       "img-src 'self' https:",
       "font-src 'self'",
       "connect-src 'self'",
-      "frame-src 'none'",
+      `frame-src ${embedFrameOrigins.join(" ")}`,
       "frame-ancestors 'none'",
       "object-src 'none'",
       "base-uri 'none'",
@@ -99,7 +100,7 @@ describe("admin HTTP security policy", () => {
     for (const directive of [
       "script-src 'self' 'nonce-test-nonce' 'strict-dynamic'",
       "connect-src 'self'",
-      "frame-src 'none'",
+      `frame-src ${embedFrameOrigins.join(" ")}`,
       "frame-ancestors 'none'",
     ]) {
       expect(docsPolicy.split("; ")).toContain(directive);
@@ -121,7 +122,7 @@ describe("admin HTTP security policy", () => {
     vi.stubEnv("NEXT_PUBLIC_PREVIEW_ORIGIN", "http://localhost:49100");
 
     expect(adminContentSecurityPolicy("test-nonce", false)).toContain(
-      "frame-src http://localhost:49100/live-preview;",
+      `frame-src http://localhost:49100/live-preview ${embedFrameOrigins.join(" ")};`,
     );
   });
 
