@@ -9,10 +9,12 @@ import SettingsScreen from "./SettingsScreen";
 
 import type { SettingsScreenState } from "./SettingsScreen.types";
 
-const { useSettingsScreen, jsonFetcher } = vi.hoisted(() => ({
+const { useSettingsScreen, jsonFetcher, panels } = vi.hoisted(() => ({
   useSettingsScreen:
     vi.fn<typeof import("./SettingsScreen.hooks").useSettingsScreen>(),
   jsonFetcher: vi.fn(),
+  // Whether the announcement and discovery drafts have loaded; tests switch it to simulate a pending load.
+  panels: { loaded: true },
 }));
 vi.mock("./SettingsScreen.hooks", () => ({ useSettingsScreen }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -21,7 +23,15 @@ vi.mock("@/lib/api", () => ({ jsonFetcher }));
 vi.mock("./AnnouncementSettings", () => ({ AnnouncementSettings: () => null }));
 vi.mock("./useAnnouncementSettings", () => ({
   useAnnouncementSettings: () => ({
-    draft: null,
+    draft: panels.loaded
+      ? {
+          enabled: false,
+          text: "",
+          linkLabel: "",
+          linkUrl: "",
+          dismissible: true,
+        }
+      : null,
     dirty: false,
     pending: false,
     loadFailed: false,
@@ -34,7 +44,15 @@ vi.mock("./useAnnouncementSettings", () => ({
 // The discovery settings load through their own endpoint; SeoDiscoverySettings.test.tsx covers them.
 vi.mock("./useDiscoverySettings", () => ({
   useDiscoverySettings: () => ({
-    draft: null,
+    draft: panels.loaded
+      ? {
+          searchEngineIndexing: true,
+          rssEnabled: true,
+          rssPostLimit: 20,
+          rssContentMode: "summary",
+          rssFooterIcon: false,
+        }
+      : null,
     view: null,
     dirty: false,
     pending: false,
@@ -70,6 +88,7 @@ describe("SettingsScreen", () => {
   beforeEach(() => {
     useSettingsScreen.mockReset();
     jsonFetcher.mockReset();
+    panels.loaded = true;
     document.cookie = "admin-locale=en; Path=/";
   });
 
@@ -398,5 +417,14 @@ describe("SettingsScreen", () => {
       {},
       expect.objectContaining({ websiteTemplate: "minimal" }),
     );
+  });
+
+  it("keeps Save changes disabled until the discovery and announcement settings load", () => {
+    panels.loaded = false;
+    mockLoadedSettings();
+
+    render(<SettingsScreen />);
+
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 });

@@ -50,6 +50,7 @@ test("@critical renders and schedules in the configured site timezone", async ({
   await dateFormat.selectOption("iso");
   await timeFormat.selectOption("24h-seconds");
   await expect(page.getByText("Unsaved date and time changes")).toBeVisible();
+  await expect(saveSettings).toBeEnabled();
   await saveSettings.click();
   await expect(page.getByText("Settings saved.")).toBeVisible();
   await page.reload();
@@ -184,6 +185,7 @@ test("@critical renders and schedules in the configured site timezone", async ({
 
   await page.goto("/admin/settings");
   await timezone.fill("Asia/Tokyo");
+  await expect(saveSettings).toBeEnabled();
   await saveSettings.click();
   await expect(page.getByText("Settings saved.")).toBeVisible();
   await page.goto("/admin/posts");

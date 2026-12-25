@@ -18,6 +18,8 @@ export default function SettingsScreen({
 }) {
   const page = useSettingsPage();
   const { text, settings } = page;
+  // A save before these drafts load would store the main form and skip their panels without any notice.
+  const panelsLoaded = Boolean(page.announcement.draft && page.discovery.draft);
 
   if (!settings.loaded) {
     return (
@@ -41,7 +43,7 @@ export default function SettingsScreen({
           form="admin-settings-form"
           color="primary"
           loading={settings.saving}
-          disabled={settings.loading || !!settings.loadError}
+          disabled={settings.loading || !!settings.loadError || !panelsLoaded}
           icon={FaSave}
         >
           <span className="min-w-0">{text("save")}</span>
