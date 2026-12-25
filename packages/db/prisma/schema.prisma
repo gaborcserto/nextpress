@@ -148,6 +148,8 @@ model SiteSettings {
   homepageSettings     Json            @default("{}")
   // Site-wide announcement bar; disabled unless configured.
   announcementSettings Json            @default("{}")
+  // Search indexing and RSS preferences; the deployment restriction is applied on read.
+  discoverySettings    Json            @default("{}")
   colorMode            String          @default("light")
   timeZone             String          @default("UTC")
   dateFormat           String          @default("localized")

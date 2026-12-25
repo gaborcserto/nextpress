@@ -26,6 +26,12 @@ export async function getPublicSiteSettingsForLayout(): Promise<PublicSiteSettin
         postListingMode: "PAGINATION",
         postsPerPage: 10,
         announcement: null,
+        // Fail closed: while settings are unknown, the site is not indexed and no feed link is shown.
+        discovery: {
+          searchEngineIndexing: false,
+          rssFeed: false,
+          rssFooterLink: false,
+        },
       };
     }
 

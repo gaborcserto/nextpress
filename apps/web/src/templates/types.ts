@@ -32,6 +32,11 @@ export type ShellProps = {
   siteName: string;
   menus?: PublicMenus;
   announcement?: PublicAnnouncement | null;
+  /**
+   * Localized label of the footer RSS icon, resolved on the server. Null hides the icon, which the
+   * shell does unless the feed is enabled and the footer option is on.
+   */
+  rssFooterLabel?: string | null;
 };
 
 export type HomeProps = {

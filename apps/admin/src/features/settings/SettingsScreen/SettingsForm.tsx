@@ -8,12 +8,14 @@ import type { RefObject, FormEvent } from "react";
 import type { SettingsScreenState, SettingsText } from "./SettingsScreen.types";
 import type { SettingsDirtyState } from "./use-settings-dirty";
 import type { AnnouncementState } from "./useAnnouncementSettings";
+import type { DiscoveryState } from "./useDiscoverySettings";
 
 type SettingsFormProps = {
   formRef: RefObject<HTMLFormElement | null>;
   settings: SettingsScreenState;
   dirty: SettingsDirtyState;
   announcement: AnnouncementState;
+  discovery: DiscoveryState;
   dateTime: SiteDateTime;
   dateTimeDirty: boolean;
   timeZones: readonly string[];
@@ -28,6 +30,7 @@ export function SettingsForm({
   settings,
   dirty,
   announcement,
+  discovery,
   dateTime,
   dateTimeDirty,
   timeZones,
@@ -58,6 +61,7 @@ export function SettingsForm({
             settings={settings}
             dirty={dirty}
             announcement={announcement}
+            discovery={discovery}
             dateTime={dateTime}
             dateTimeDirty={dateTimeDirty}
             timeZones={timeZones}

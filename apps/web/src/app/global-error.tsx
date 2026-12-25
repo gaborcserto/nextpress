@@ -28,7 +28,7 @@ const englishCopy: GenericServerErrorCopy = {
   reference: "Reference",
   copy: "Copy",
   copied: "Copied",
-  footer: "Powered by NextPress",
+  footer: "Powered by",
 };
 
 /** Mirrors the app's colour-mode cookie. "system", or no cookie, leaves the media query in charge. */

@@ -17,6 +17,11 @@ vi.mock("@/lib/content/public-content.server", () => ({
 vi.mock("next/navigation", () => ({ notFound, redirect }));
 vi.mock("@/lib/settings/public-site-settings.server", () => ({
   getPublicSiteSettings: async () => ({
+    discovery: {
+      searchEngineIndexing: true,
+      rssFeed: true,
+      rssFooterLink: false,
+    },
     postsPerPage: 2,
     postListingMode: "LOAD_MORE",
     appearance: {

@@ -34,6 +34,11 @@ it("consumes validated public settings with API-owned defaults", async () => {
   const settings = {
     siteName: "NextPress",
     siteDescription: "A publication powered by NextPress.",
+    discovery: {
+      searchEngineIndexing: true,
+      rssFeed: true,
+      rssFooterLink: false,
+    },
     postListingMode: "PAGINATION",
     postsPerPage: 10,
   };
@@ -65,6 +70,12 @@ it("uses local layout defaults only when the API is unavailable", async () => {
     postListingMode: "PAGINATION",
     postsPerPage: 10,
     announcement: null,
+    // The fail-closed fallback: indexing is off and no feed link is shown while settings are unknown.
+    discovery: {
+      searchEngineIndexing: false,
+      rssFeed: false,
+      rssFooterLink: false,
+    },
   });
 });
 
@@ -72,6 +83,11 @@ it("preserves obsolete identifiers for safe canonical resolution", async () => {
   const settings = {
     siteName: "Saved",
     siteDescription: "",
+    discovery: {
+      searchEngineIndexing: true,
+      rssFeed: true,
+      rssFooterLink: false,
+    },
     postListingMode: "PAGINATION",
     postsPerPage: 10,
     appearance: {
@@ -90,6 +106,11 @@ it("rejects malformed appearance instead of returning successful defaults", asyn
       Response.json({
         siteName: "Saved",
         siteDescription: "",
+        discovery: {
+          searchEngineIndexing: true,
+          rssFeed: true,
+          rssFooterLink: false,
+        },
         postListingMode: "PAGINATION",
         postsPerPage: 10,
         appearance: { websiteTemplate: 5 },

@@ -32,6 +32,11 @@ beforeEach(() => {
   vi.resetAllMocks();
   request.savedMode = undefined;
   getPublicSiteSettingsForLayout.mockResolvedValue({
+    discovery: {
+      searchEngineIndexing: true,
+      rssFeed: true,
+      rssFooterLink: false,
+    },
     siteName: "Example Publication",
     siteDescription: "Independent reporting.",
   });
@@ -86,6 +91,11 @@ it.each(["light", "dark", "system"])(
   "SSR applies saved %s with validated template/preset selectors",
   async (colorMode) => {
     getPublicSiteSettingsForLayout.mockResolvedValue({
+      discovery: {
+        searchEngineIndexing: true,
+        rssFeed: true,
+        rssFooterLink: false,
+      },
       siteName: "Saved",
       appearance: {
         websiteTemplate: "magazine",
@@ -105,6 +115,11 @@ it.each(["light", "dark", "system"])(
   async (mode) => {
     request.savedMode = mode;
     getPublicSiteSettingsForLayout.mockResolvedValue({
+      discovery: {
+        searchEngineIndexing: true,
+        rssFeed: true,
+        rssFooterLink: false,
+      },
       siteName: "Saved",
       appearance: {
         websiteTemplate: "magazine",
@@ -120,6 +135,11 @@ it.each(["light", "dark", "system"])(
 it("rejects invalid visitor preferences and falls back to the saved site mode", async () => {
   request.savedMode = "invalid";
   getPublicSiteSettingsForLayout.mockResolvedValue({
+    discovery: {
+      searchEngineIndexing: true,
+      rssFeed: true,
+      rssFooterLink: false,
+    },
     siteName: "Saved",
     appearance: {
       websiteTemplate: "magazine",
@@ -133,6 +153,11 @@ it("rejects invalid visitor preferences and falls back to the saved site mode", 
 
 it("uses System for an invalid site color mode without mutating site settings", async () => {
   getPublicSiteSettingsForLayout.mockResolvedValue({
+    discovery: {
+      searchEngineIndexing: true,
+      rssFeed: true,
+      rssFooterLink: false,
+    },
     siteName: "Saved",
     appearance: {
       websiteTemplate: "magazine",
@@ -142,4 +167,38 @@ it("uses System for an invalid site color mode without mutating site settings", 
   expect(
     renderToStaticMarkup(await RootLayout({ children: <p>Content</p> })),
   ).toContain('data-color-mode="system"');
+});
+
+describe("public discovery metadata", () => {
+  it("allows indexing when the effective discovery state permits it", async () => {
+    getPublicSiteSettingsForLayout.mockResolvedValueOnce({
+      siteName: "Example Publication",
+      siteDescription: "Independent reporting.",
+      discovery: {
+        searchEngineIndexing: true,
+        rssFeed: true,
+        rssFooterLink: false,
+      },
+    });
+
+    expect(await generateMetadata()).toMatchObject({
+      robots: { index: true, follow: true },
+    });
+  });
+
+  it("marks every page noindex when the effective discovery state forbids indexing", async () => {
+    getPublicSiteSettingsForLayout.mockResolvedValueOnce({
+      siteName: "Example Publication",
+      siteDescription: "Independent reporting.",
+      discovery: {
+        searchEngineIndexing: false,
+        rssFeed: true,
+        rssFooterLink: false,
+      },
+    });
+
+    expect(await generateMetadata()).toMatchObject({
+      robots: { index: false, follow: true },
+    });
+  });
 });

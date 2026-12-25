@@ -28,6 +28,7 @@ export async function generateMetadata({
     page > 1 ? `/posts?page=${page}` : "/posts",
     undefined,
     locale,
+    { rssFeed: settings.discovery.rssFeed },
   );
 }
 

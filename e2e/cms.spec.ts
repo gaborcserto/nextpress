@@ -6,6 +6,7 @@ import { RevisionListSchema } from "@nextpress/shared/revisions";
 import { expect, test } from "@playwright/test";
 
 import { adminPassword, currentAdminEmail } from "./admin-session";
+import { expectNoAxeViolations } from "./axe-support";
 
 test("post Live Preview keeps unsaved edits through language and fullscreen changes", async ({
   page,
@@ -339,10 +340,12 @@ test("@critical disposable editorial publication, public rendering and session l
       level: 1,
     }),
   ).toBeVisible();
+  // The 404 is standalone by design: it has its own heading and search, and no site navigation.
   await expect(page.getByRole("search")).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Posts", exact: true }),
-  ).toHaveAttribute("href", /\/posts$/);
+  await expectNoAxeViolations(page, "standalone 404 at 390px");
+  await page.getByRole("link", { name: /front page/i }).click();
+  await expect(page).toHaveURL("http://localhost:49200/en/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(
     (
       await page.request.delete(

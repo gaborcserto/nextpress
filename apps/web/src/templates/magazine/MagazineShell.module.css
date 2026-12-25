@@ -255,6 +255,24 @@
   margin: 0;
 }
 
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.feedLink {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-text-inverse-muted);
+  text-decoration: none;
+}
+
+.feedLink:hover {
+  color: var(--color-text-inverse);
+}
+
 .poweredBy {
   display: inline-flex;
   align-items: baseline;

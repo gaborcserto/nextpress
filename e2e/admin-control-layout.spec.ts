@@ -332,6 +332,13 @@ test("Settings General uses two independent columns and Authentication an asymme
   expect(left.x).toBeLessThan(right.x);
   expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
 
+  // Date and time sits with the site panels; SEO & Discovery opens the right column.
+  const dateTime = await boxOf(page.locator('[data-slot="date-time"]'));
+  const seo = await boxOf(page.locator('[data-slot="seo-discovery"]'));
+  expect(dateTime.x).toBeLessThan(right.x);
+  expect(seo.x).toBeGreaterThanOrEqual(right.x - 1);
+  expect(seo.y).toBeLessThanOrEqual(right.y + 1);
+
   const accountDefaults = await boxOf(page.locator('[data-slot="account"]'));
   const oauth = await boxOf(page.locator('[data-slot="oauth"]'));
 

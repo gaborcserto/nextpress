@@ -22,6 +22,7 @@ import {
   NavigationMenuListSchema,
   NavigationMenuMutationSchema,
   PublicSiteSettingsSchema,
+  PublicFeedSchema,
   SessionDiscoverySchema,
   ProviderDiscoverySchema,
   PublicContentIndexSchema,
@@ -38,6 +39,10 @@ import {
   RichBlocksSchema,
   RichDocumentSchema,
 } from "@nextpress/shared/content";
+import {
+  AdminDiscoveryResponseSchema,
+  DiscoverySettingsSchema,
+} from "@nextpress/shared/discovery-settings";
 import {
   AdminHomepageReferencesSchema,
   AdminHomepageSettingsSchema,
@@ -209,6 +214,9 @@ export const schemas: Record<string, OpenAPIV3.SchemaObject> = {
   AdminHomepageSettings: schema(AdminHomepageSettingsSchema),
   AdminHomepageReferences: schema(AdminHomepageReferencesSchema),
   AnnouncementSettings: schema(AnnouncementSettingsSchema),
+  DiscoverySettings: schema(DiscoverySettingsSchema),
+  AdminDiscoverySettings: schema(AdminDiscoveryResponseSchema),
+  PublicFeed: schema(PublicFeedSchema),
   HomepageDraftPreview: schema(HomepageDraftPreviewSchema),
   PublicHomepage: schema(PublicHomepageSchema),
   Appearance: schema(AppearanceSchema),

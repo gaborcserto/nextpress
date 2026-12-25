@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { RSS_POST_LIMITS, RssContentModeSchema } from "../discovery-settings";
 import {
   ContentSlugSchema,
   PageTypeSchema,
@@ -136,4 +137,17 @@ export const PublicCategoryBatchSchema = z.strictObject({
     .max(MAX_POSTS_PER_PAGE),
   hasMore: z.boolean(),
   total: z.number().int().nonnegative(),
+});
+
+/**
+ * A post in the RSS feed. The immutable record id identifies the item across slug changes; full content
+ * is present only in full-content mode.
+ */
+export const PublicFeedItemSchema = PublicPostSummarySchema.extend({
+  id: z.string().min(1).max(128),
+  content: RichDocumentSchema.optional(),
+});
+export const PublicFeedSchema = z.strictObject({
+  contentMode: RssContentModeSchema,
+  items: z.array(PublicFeedItemSchema).max(RSS_POST_LIMITS.max),
 });

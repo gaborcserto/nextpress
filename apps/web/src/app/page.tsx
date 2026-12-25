@@ -19,18 +19,25 @@ import type { Metadata } from "next";
 
 export async function generateMetadata(): Promise<Metadata> {
   const home = await getPublishedHome();
+  const settings = await getPublicSiteSettings();
+  const options = { rssFeed: settings.discovery.rssFeed };
 
   if (home) {
-    return contentMetadata(home.title, "/", home.summary, await getLocale());
+    return contentMetadata(
+      home.title,
+      "/",
+      home.summary,
+      await getLocale(),
+      options,
+    );
   }
-
-  const settings = await getPublicSiteSettings();
 
   return contentMetadata(
     settings.siteName,
     "/",
     settings.siteDescription,
     await getLocale(),
+    options,
   );
 }
 

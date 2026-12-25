@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { PublicAppearanceSchema } from "../appearance";
+import { PublicDiscoverySchema } from "../discovery-settings";
 import { ContentSlugSchema } from "../editorial/content";
 import {
   PostListingModeSchema,
@@ -36,6 +37,7 @@ export const PublicSiteSettingsSchema = z.strictObject({
   postsPerPage: z.number().int().min(1).max(MAX_POSTS_PER_PAGE),
   // Optional so payloads from before announcements still parse.
   announcement: PublicAnnouncementSchema.nullable().optional(),
+  discovery: PublicDiscoverySchema,
 });
 export const PublicPaginationSchema = z.object({
   limit: z.coerce

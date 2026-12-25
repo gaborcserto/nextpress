@@ -23,13 +23,16 @@ export function AnnouncementSettings({
       desc={translate("announcement.description")}
       headerAside={
         draft ? (
-          <ToggleRow
-            id="announcement-enabled"
-            label={translate("announcement.enabled")}
-            checked={draft.enabled}
-            disabled={pending}
-            onChangeAction={(checked) => patch({ enabled: checked })}
-          />
+          // The header's title shrinks first; the switch keeps its label on one line instead of breaking mid-word.
+          <div className="shrink-0">
+            <ToggleRow
+              id="announcement-enabled"
+              label={translate("announcement.enabled")}
+              checked={draft.enabled}
+              disabled={pending}
+              onChangeAction={(checked) => patch({ enabled: checked })}
+            />
+          </div>
         ) : null
       }
     >

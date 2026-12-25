@@ -21,6 +21,7 @@ import type {
 } from "./SettingsScreen.types";
 import type { SettingsDirtyState } from "./use-settings-dirty";
 import type { AnnouncementState } from "./useAnnouncementSettings";
+import type { DiscoveryState } from "./useDiscoverySettings";
 
 // The first mounted input that fails native validation, including inputs in collapsed panels.
 function findInvalidInput(form: HTMLFormElement) {
@@ -57,11 +58,12 @@ type SubmitOptions = {
   save: SettingsScreenState["save"];
   dirty: SettingsDirtyState;
   announcement: AnnouncementState;
+  discovery: DiscoveryState;
   text: SettingsText;
 };
 
-// Saves the main form, the credentials and the announcement in that order. The first
-// failing step stops the sequence, so a partially saved page keeps its unsaved markers.
+// Saves the main form, the credentials, the appearance, the announcement and the discovery settings in
+// that order. The first failing step stops the sequence, so a partially saved page keeps its unsaved markers.
 export function useSettingsSubmit({
   formRef,
   form,
@@ -70,6 +72,7 @@ export function useSettingsSubmit({
   save,
   dirty,
   announcement,
+  discovery,
   text,
 }: SubmitOptions) {
   const router = useRouter();
@@ -112,6 +115,10 @@ export function useSettingsSubmit({
     dirty.setAppearanceDirty(false);
 
     if (!(await announcement.save())) {
+      return;
+    }
+
+    if (!(await discovery.save())) {
       return;
     }
 

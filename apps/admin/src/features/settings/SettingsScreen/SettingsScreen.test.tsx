@@ -31,6 +31,20 @@ vi.mock("./useAnnouncementSettings", () => ({
   }),
 }));
 
+// The discovery settings load through their own endpoint; SeoDiscoverySettings.test.tsx covers them.
+vi.mock("./useDiscoverySettings", () => ({
+  useDiscoverySettings: () => ({
+    draft: null,
+    view: null,
+    dirty: false,
+    pending: false,
+    loadFailed: false,
+    patch: vi.fn(),
+    retry: vi.fn(),
+    save: vi.fn(async () => true),
+  }),
+}));
+
 function openOAuthPanel() {
   fireEvent.click(screen.getByText("OAuth providers", { selector: "span" }));
 }

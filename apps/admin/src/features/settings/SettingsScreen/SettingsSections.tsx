@@ -1,5 +1,6 @@
 import { AnnouncementSettings } from "./AnnouncementSettings";
 import AppearanceSettings from "./AppearanceSettings";
+import { SeoDiscoverySettings } from "./SeoDiscoverySettings";
 import { SettingsAccountSection } from "./SettingsAccountSection";
 import { SettingsDateTimeSection } from "./SettingsDateTimeSection";
 import { SettingsOAuthSection } from "./SettingsOAuthSection";
@@ -11,11 +12,13 @@ import type { SiteDateTime } from "@nextpress/shared/site-date-time";
 import type { SettingsScreenState, SettingsText } from "./SettingsScreen.types";
 import type { SettingsDirtyState } from "./use-settings-dirty";
 import type { AnnouncementState } from "./useAnnouncementSettings";
+import type { DiscoveryState } from "./useDiscoverySettings";
 
 type SettingsSectionsProps = {
   settings: SettingsScreenState;
   dirty: SettingsDirtyState;
   announcement: AnnouncementState;
+  discovery: DiscoveryState;
   dateTime: SiteDateTime;
   dateTimeDirty: boolean;
   timeZones: readonly string[];
@@ -28,6 +31,7 @@ export function SettingsSections({
   settings,
   dirty,
   announcement,
+  discovery,
   dateTime,
   dateTimeDirty,
   timeZones,
@@ -48,11 +52,6 @@ export function SettingsSections({
           >
             <AppearanceSettings onChangeAction={dirty.updateAppearance} />
           </div>
-          <div data-slot="announcement" className="admin-settings-slot">
-            <AnnouncementSettings announcement={announcement} />
-          </div>
-        </div>
-        <div className="admin-settings-column">
           <SettingsDateTimeSection
             dateTime={dateTime}
             savedDateTime={savedDateTime}
@@ -60,6 +59,12 @@ export function SettingsSections({
             timeZones={timeZones}
             setForm={setForm}
           />
+          <div data-slot="announcement" className="admin-settings-slot">
+            <AnnouncementSettings announcement={announcement} />
+          </div>
+        </div>
+        <div className="admin-settings-column">
+          <SeoDiscoverySettings discovery={discovery} />
           <SettingsPublishingSection {...sections} />
           <SettingsAccountSection {...sections} />
           <SettingsOAuthSection {...sections} />

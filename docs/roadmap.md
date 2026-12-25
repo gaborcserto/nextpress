@@ -58,6 +58,8 @@ Minimal and Magazine are implemented as the public templates. Acceptance is part
 
 ## Completed work
 
+SEO and discovery is implemented: XML sitemap, RSS 2.0 feed, robots.txt, autodiscovery, the footer feed icon and the Admin SEO & Discovery settings, with the deployment indexing restriction. A sitemap index and category or tag feeds are deliberately not implemented.
+
 The Admin interface redesign is implemented across the application, including its shell, dashboard, editorial workflows, media library, menus, taxonomy, users, settings, localization and shared controls. Related API, persistence and shared media work is implemented. Focused Admin unit tests and the production build pass; visual and browser acceptance coverage is not fully established by those checks, and outstanding acceptance requirements remain release work. Settings segmented navigation unification is deferred; the current Settings TabStrip and Taxonomy navigation remain. The Admin UI foundation was reviewed, daisyUI was removed, and project-owned controls were consolidated. Protected image variants, the shared image viewer and thumbnail behavior are integrated across Admin and public content. Known limits include static-first-frame GIFs in rich-text and structured-block Live Preview.
 
 Historical reviews and verification records remain in Git history or ignored `.notes/`; this summary does not change their findings or status.

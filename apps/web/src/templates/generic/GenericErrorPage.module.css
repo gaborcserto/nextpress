@@ -29,8 +29,6 @@
   --admin-attention: light-dark(#d97a2b, #f0a45f);
   --admin-danger: light-dark(#b42318, #ff8178);
   --admin-draft-mark: light-dark(#c5cbd3, #5b6371);
-  --brand-foreground: light-dark(#171717, #f5f5f5);
-  --brand-orange: #e87524;
   --radius-control: 0.5625rem;
   --radius-surface: 0.875rem;
 
@@ -58,18 +56,6 @@
 
 .shell {
   inline-size: min(100%, 26.25rem);
-}
-
-.mark {
-  inline-size: max-content;
-  margin: 0 0 2rem;
-  color: var(--brand-foreground);
-  font: 750 1.875rem / 1 var(--font-sans);
-  letter-spacing: -0.05em;
-}
-
-.markDot {
-  color: var(--brand-orange);
 }
 
 .status {
@@ -223,9 +209,21 @@
 }
 
 .foot {
-  margin-block-start: 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.375rem;
+  margin: 2rem 0 0;
   font-size: 0.8125rem;
+  line-height: 1.2;
   color: var(--admin-text-muted);
+}
+
+/* Compact product mark beside the credit: the same wordmark as the public footers, sized to the text. */
+.wordmark {
+  font: 750 0.9375rem / 1 var(--font-sans);
+  letter-spacing: -0.04em;
 }
 
 .button:focus-visible,

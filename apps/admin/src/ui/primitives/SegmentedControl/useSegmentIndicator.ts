@@ -19,9 +19,14 @@ export function useSegmentIndicator(active: string, enabled = true) {
         return;
       }
 
+      // Measured from the viewport: offsetLeft depends on the offset parent, which is not yet the
+      // container on the first measurement, and a later positioning change never triggers a re-measure.
+      const origin = container.getBoundingClientRect();
+      const segment = selected.getBoundingClientRect();
+
       container.style.setProperty(
         "--indicator-left",
-        `${selected.offsetLeft}px`,
+        `${segment.left - origin.left - container.clientLeft}px`,
       );
       container.style.setProperty(
         "--indicator-width",

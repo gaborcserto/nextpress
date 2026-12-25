@@ -1,5 +1,7 @@
 "use client";
 
+import { NextPressWordmark } from "@nextpress/shared/brand";
+import "@nextpress/shared/brand/brand.css";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -110,11 +112,11 @@ function GenericShell({
   return (
     <main className={styles.page}>
       <div className={styles.shell}>
-        <p className={styles.mark}>
-          nextpress<span className={styles.markDot}>.</span>
-        </p>
         <section>{children}</section>
-        <p className={styles.foot}>{footer}</p>
+        <p className={styles.foot}>
+          <span>{footer}</span>
+          <NextPressWordmark tone="page" className={styles.wordmark} />
+        </p>
       </div>
     </main>
   );

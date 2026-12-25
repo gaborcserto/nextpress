@@ -49,6 +49,11 @@ beforeEach(() => {
   getPublishedPage.mockResolvedValue(null);
   getPagePosts.mockResolvedValue({ posts: [post], hasMore: false });
   getPublicSiteSettings.mockResolvedValue({
+    discovery: {
+      searchEngineIndexing: true,
+      rssFeed: true,
+      rssFooterLink: false,
+    },
     postListingMode: "PAGINATION",
     postsPerPage: 10,
   });
@@ -129,6 +134,11 @@ describe("Posts archive", () => {
 
   it("uses configured batch size for URL-addressable pagination", async () => {
     getPublicSiteSettings.mockResolvedValue({
+      discovery: {
+        searchEngineIndexing: true,
+        rssFeed: true,
+        rssFooterLink: false,
+      },
       postListingMode: "PAGINATION",
       postsPerPage: 3,
     });
@@ -140,6 +150,11 @@ describe("Posts archive", () => {
 
   it("selects the Load more enhancement when configured", async () => {
     getPublicSiteSettings.mockResolvedValue({
+      discovery: {
+        searchEngineIndexing: true,
+        rssFeed: true,
+        rssFooterLink: false,
+      },
       postListingMode: "LOAD_MORE",
       postsPerPage: 2,
     });
@@ -175,6 +190,11 @@ describe("Posts archive", () => {
 
   it("replaces Load more state when server navigation changes the archive page", async () => {
     getPublicSiteSettings.mockResolvedValue({
+      discovery: {
+        searchEngineIndexing: true,
+        rssFeed: true,
+        rssFooterLink: false,
+      },
       postListingMode: "LOAD_MORE",
       postsPerPage: 2,
     });

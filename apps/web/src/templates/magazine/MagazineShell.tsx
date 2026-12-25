@@ -19,6 +19,7 @@ export function MagazineShell({
   siteName,
   menus = emptyMenus,
   announcement = null,
+  rssFooterLabel = null,
 }: ShellProps) {
   return (
     <div className={styles.shell}>
@@ -36,7 +37,11 @@ export function MagazineShell({
       <main id="main-content" className={styles.main} tabIndex={-1}>
         {children}
       </main>
-      <MagazineShellFooter siteName={siteName} menus={menus} />
+      <MagazineShellFooter
+        siteName={siteName}
+        menus={menus}
+        rssLabel={rssFooterLabel}
+      />
     </div>
   );
 }

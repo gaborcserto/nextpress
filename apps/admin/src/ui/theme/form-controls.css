@@ -259,6 +259,8 @@ input.checkbox-lg {
   block-size: 1.5rem;
 }
 
+/* The track is 1px border plus 3px padding around the thumb, so the thumb sits 4px from the
+   top and bottom edges and 4px from the ends, and travels the same distance in every state. */
 .admin-toggle {
   appearance: none;
   display: inline-grid;
@@ -266,11 +268,11 @@ input.checkbox-lg {
   inline-size: 2.5rem;
   block-size: 1.5rem;
   flex: none;
-  padding: 0.125rem;
-  border: var(--border-width) solid var(--control-border);
+  padding: 0.1875rem;
+  border: var(--border-width) solid var(--control-track);
   border-radius: 100vw;
-  background: var(--surface-rail);
-  color: var(--text-secondary);
+  background: var(--control-track);
+  color: var(--control-thumb);
 }
 
 .admin-toggle::before {
@@ -278,18 +280,33 @@ input.checkbox-lg {
   block-size: 1rem;
   border-radius: 50%;
   background: currentColor;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
   content: "";
+}
+
+/* The shared .toggle rule in foundation.css sets the border to the field border with a higher
+   specificity, so the track's own border colour is restated here for enabled switches. */
+.admin-toggle:not(:disabled) {
+  border-color: var(--control-track);
 }
 
 .admin-toggle:checked {
   justify-items: end;
   background: var(--accent-solid);
-  color: var(--accent-foreground);
+}
+
+.admin-toggle:not(:disabled):checked {
+  border-color: var(--accent-solid);
 }
 
 .admin-toggle.toggle-sm {
   inline-size: 2.25rem;
   block-size: 1.375rem;
+}
+
+.admin-toggle.toggle-sm::before {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
 }
 
 :is(.admin-toggle, input.checkbox):disabled {
@@ -298,10 +315,23 @@ input.checkbox-lg {
 }
 
 @media (forced-colors: active) {
+  .admin-toggle {
+    forced-color-adjust: none;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .admin-toggle:not(:disabled) {
+    border-color: CanvasText;
+  }
+
   .admin-toggle:checked {
     background: Highlight;
     color: HighlightText;
-    forced-color-adjust: none;
+  }
+
+  .admin-toggle:not(:disabled):checked {
+    border-color: Highlight;
   }
 }
 

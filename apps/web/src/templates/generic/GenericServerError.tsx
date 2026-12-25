@@ -30,7 +30,7 @@ export function GenericServerError({
         reference: t("errors.reference"),
         copy: t("errors.copyReference"),
         copied: t("errors.copiedReference"),
-        footer: t("errors.poweredBy"),
+        footer: t("footer.poweredBy"),
       }}
     />
   );

@@ -45,6 +45,11 @@ describe("public site settings boundary", () => {
       postsPerPage: 25,
       appearance: DEFAULT_APPEARANCE,
       announcement: null,
+      discovery: {
+        searchEngineIndexing: true,
+        rssFeed: true,
+        rssFooterLink: false,
+      },
     });
     expect(findUnique).toHaveBeenCalledWith({
       where: { id: "default" },
@@ -60,6 +65,7 @@ describe("public site settings boundary", () => {
         dateFormat: true,
         timeFormat: true,
         announcementSettings: true,
+        discoverySettings: true,
       },
     });
   });
@@ -97,6 +103,11 @@ describe("public site settings boundary", () => {
         postsPerPage: 10,
         appearance: DEFAULT_APPEARANCE,
         announcement: null,
+        discovery: {
+          searchEngineIndexing: true,
+          rssFeed: true,
+          rssFooterLink: false,
+        },
       });
     },
   );
@@ -117,6 +128,11 @@ describe("public site settings boundary", () => {
       postsPerPage: 10,
       appearance: DEFAULT_APPEARANCE,
       announcement: null,
+      discovery: {
+        searchEngineIndexing: true,
+        rssFeed: true,
+        rssFooterLink: false,
+      },
     });
   });
 
@@ -134,6 +150,11 @@ describe("public site settings boundary", () => {
       postsPerPage: 10,
       appearance: DEFAULT_APPEARANCE,
       announcement: null,
+      discovery: {
+        searchEngineIndexing: true,
+        rssFeed: true,
+        rssFooterLink: false,
+      },
     });
   });
 

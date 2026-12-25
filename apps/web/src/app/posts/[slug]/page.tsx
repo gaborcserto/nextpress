@@ -29,6 +29,7 @@ export async function generateMetadata({
         `/posts/${post.slug}`,
         post.summary,
         await getLocale(),
+        { rssFeed: (await getPublicSiteSettings()).discovery.rssFeed },
       )
     : {};
 }

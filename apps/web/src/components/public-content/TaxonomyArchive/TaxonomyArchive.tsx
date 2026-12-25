@@ -59,13 +59,14 @@ async function readArchive({
 }
 
 export async function taxonomyArchiveMetadata(props: TaxonomyArchiveProps) {
-  const { title, page, basePath } = await readArchive(props);
+  const { title, page, basePath, settings } = await readArchive(props);
 
   return contentMetadata(
     title,
     page > 1 ? `${basePath}?page=${page}` : basePath,
     undefined,
     await getLocale(),
+    { rssFeed: settings.discovery.rssFeed },
   );
 }
 

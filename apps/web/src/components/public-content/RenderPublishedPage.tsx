@@ -51,6 +51,7 @@ export async function PageMetadata(
         canonicalPath,
         page.summary,
         await getLocale(),
+        { rssFeed: (await getPublicSiteSettings()).discovery.rssFeed },
       )
     : {};
 }

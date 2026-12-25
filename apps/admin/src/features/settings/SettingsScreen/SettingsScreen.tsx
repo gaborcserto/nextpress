@@ -53,6 +53,7 @@ export default function SettingsScreen({
         settings={settings}
         dirty={page.dirty}
         announcement={page.announcement}
+        discovery={page.discovery}
         dateTime={page.dateTime}
         dateTimeDirty={page.dateTimeDirty}
         timeZones={timeZones}

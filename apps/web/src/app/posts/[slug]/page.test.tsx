@@ -23,6 +23,11 @@ vi.mock("@/lib/content/public-content.server", () => ({
 }));
 vi.mock("@/lib/settings/public-site-settings.server", () => ({
   getPublicSiteSettings: vi.fn().mockResolvedValue({
+    discovery: {
+      searchEngineIndexing: true,
+      rssFeed: true,
+      rssFooterLink: false,
+    },
     appearance: {
       websiteTemplate: "blog",
       colorMode: "dark",
@@ -122,6 +127,9 @@ describe("Public post detail", () => {
       description: "A useful introduction.",
       alternates: {
         canonical: new URL("http://localhost:49100/en/posts/first-story"),
+        types: {
+          "application/rss+xml": new URL("http://localhost:49100/rss.xml"),
+        },
       },
       openGraph: {
         title: "A first story",
