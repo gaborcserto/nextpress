@@ -29,7 +29,7 @@ Set `NEXTPRESS_SEARCH_INDEXING=disabled` on a deployment that must not be indexe
 
 ## Database and release sequence
 
-The migration `20261225100000_site_discovery_settings` adds `SiteSettings.discoverySettings`, a JSON column with a default. Deployments that provision the runtime role with column-level privileges must also grant `SELECT` and `UPDATE` on `"SiteSettings" ("discoverySettings")` to that role. The migrations add no column grant, so a table-level grant covers the column automatically.
+The V1 initial migration creates `SiteSettings.discoverySettings`, a non-null JSON column defaulting to `{}`. Deployments that provision the runtime role with column-level privileges must also grant `SELECT` and `UPDATE` on `"SiteSettings" ("discoverySettings")` to that role. The migration adds no column grant, so a table-level grant covers the column automatically.
 
 Use the supported Prisma migration history. Verify a clean install and supported upgrade before release; back up and restore the database and media as a pair. Run migrations as a controlled release step with the migration identity, never the restricted runtime identity. Preserve custom PostgreSQL objects and retained editorial data. The database baseline work may propose a cutover but does not authorize destructive schema changes; see the [Roadmap](roadmap.md#remaining-work).
 
@@ -37,7 +37,7 @@ Provision runtime permissions for the operations used by the API. In particular,
 
 ### Fresh installation
 
-The V1 schema is a single initial migration. Pre-release development databases cannot be upgraded in place. For a new installation:
+The V1 schema is a single initial migration. Pre-release development databases, including those created from earlier pre-release migration histories, cannot be upgraded in place and must be recreated. For a new installation:
 
 1. Deploy the schema with the migrator role: `npm run prisma:deploy`.
 2. Create the administrator and required system records with the API runtime configuration: `npm --workspace api run bootstrap:admin`. This creates the roles, site settings, the configured administrator, and the Homepage. It is safe to repeat; an existing password is never replaced.

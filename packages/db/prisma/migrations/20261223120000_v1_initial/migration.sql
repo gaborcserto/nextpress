@@ -111,6 +111,7 @@ CREATE TABLE "SiteSettings" (
     "templateSettings" JSONB NOT NULL DEFAULT '{}',
     "homepageSettings" JSONB NOT NULL DEFAULT '{}',
     "announcementSettings" JSONB NOT NULL DEFAULT '{}',
+    "discoverySettings" JSONB NOT NULL DEFAULT '{}',
     "colorMode" TEXT NOT NULL DEFAULT 'light',
     "timeZone" TEXT NOT NULL DEFAULT 'UTC',
     "dateFormat" TEXT NOT NULL DEFAULT 'localized',
