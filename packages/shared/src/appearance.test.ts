@@ -17,6 +17,11 @@ const oldResponse = {
   siteDescription: "Description",
   postListingMode: "PAGINATION",
   postsPerPage: 10,
+  discovery: {
+    searchEngineIndexing: true,
+    rssFeed: true,
+    rssFooterLink: false,
+  },
 };
 const newResponse = { ...oldResponse, appearance: DEFAULT_APPEARANCE };
 

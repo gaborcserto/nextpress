@@ -1,4 +1,6 @@
 import { NextPressWordmark } from "@nextpress/shared/brand";
+import { DISCOVERY_PATHS } from "@nextpress/shared/discovery-settings";
+import { FaRss } from "react-icons/fa";
 
 import { MenuTree } from "@/components/public-shell/navigation/MenuTree";
 import { SiteWordmark } from "@/components/public-shell/SiteWordmark";
@@ -14,9 +16,11 @@ type Menus = NonNullable<ShellProps["menus"]>;
 export function MagazineShellFooter({
   siteName,
   menus,
+  rssLabel,
 }: {
   siteName: string;
   menus: Menus;
+  rssLabel: string | null;
 }) {
   // Categories are the category entries of the real menus; the rest of the footer menu is navigation.
   const categories = [...menus.footer, ...menus.header].filter(({ href }) =>
@@ -55,9 +59,19 @@ export function MagazineShellFooter({
           </Link>
         </div>
         <div className={styles.footerBottom}>
-          <p>
-            © {new Date().getFullYear()} {siteName}
-          </p>
+          <div className={styles.legal}>
+            <p>© {new Date().getFullYear()}</p>
+            {rssLabel ? (
+              <a
+                className={styles.feedLink}
+                href={DISCOVERY_PATHS.rss}
+                title={rssLabel}
+              >
+                <FaRss aria-hidden="true" focusable="false" />
+                <span className="visually-hidden">{rssLabel}</span>
+              </a>
+            ) : null}
+          </div>
           <p className={styles.poweredBy}>
             <UiText id="footer.poweredBy" />{" "}
             <NextPressWordmark tone="inverse" className={styles.product} />

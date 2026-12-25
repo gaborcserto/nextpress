@@ -16,6 +16,11 @@ vi.mock("@/lib/content/public-content.server", () => ({
 }));
 vi.mock("@/lib/settings/public-site-settings.server", () => ({
   getPublicSiteSettings: vi.fn().mockResolvedValue({
+    discovery: {
+      searchEngineIndexing: true,
+      rssFeed: true,
+      rssFooterLink: false,
+    },
     postsPerPage: 2,
     postListingMode: "PAGINATION",
     appearance: {
@@ -120,6 +125,9 @@ describe("Public static page", () => {
       description: "A short introduction.",
       alternates: {
         canonical: new URL("http://localhost:49100/en/pages/about"),
+        types: {
+          "application/rss+xml": new URL("http://localhost:49100/rss.xml"),
+        },
       },
       openGraph: {
         title: "About us",
@@ -135,6 +143,9 @@ describe("Public static page", () => {
       title: "About us",
       alternates: {
         canonical: new URL("http://localhost:49100/en/pages/about"),
+        types: {
+          "application/rss+xml": new URL("http://localhost:49100/rss.xml"),
+        },
       },
       openGraph: {
         title: "About us",

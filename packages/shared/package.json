@@ -19,6 +19,7 @@
     "./site-date-time": "./src/site-date-time.ts",
     "./settings-contracts": "./src/settings-contracts.ts",
     "./homepage-settings": "./src/homepage-settings.ts",
+    "./discovery-settings": "./src/discovery-settings.ts",
     "./editorial-label": "./src/editorial-label.ts",
     "./editorial-contracts": "./src/editorial/editorial-contracts.ts",
     "./working-aggregate": "./src/editorial/working-aggregate.ts",

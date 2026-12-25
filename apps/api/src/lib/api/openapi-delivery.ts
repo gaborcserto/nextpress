@@ -25,6 +25,7 @@ for (const [path, result, operationId] of [
   ["public/menus", "PublicMenus", "publicMenus"],
   ["public/navigation", "PublicNavigation", "publicNavigation"],
   ["public/settings", "PublicSiteSettings", "publicSettings"],
+  ["public/feed", "PublicFeed", "publicFeed"],
   ["discovery/session", "SessionDiscovery", "sessionDiscovery"],
   ["discovery/providers", "ProviderDiscovery", "providerDiscovery"],
 ]) {
@@ -34,7 +35,9 @@ for (const [path, result, operationId] of [
     summary: operationId,
     result: ref(result),
     codes:
-      path.includes("{slug}") || path === "public/home"
+      path.includes("{slug}") ||
+      path === "public/home" ||
+      path === "public/feed"
         ? [404, 500]
         : path === "public/posts"
           ? [400, 500]

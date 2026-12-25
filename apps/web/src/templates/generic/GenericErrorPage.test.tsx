@@ -15,7 +15,7 @@ const copy = {
   reference: "Reference",
   copy: "Copy",
   copied: "Copied",
-  footer: "Powered by NextPress",
+  footer: "Powered by",
 };
 
 describe("Generic error pages", () => {
@@ -28,7 +28,7 @@ describe("Generic error pages", () => {
           title: "Page not found",
           text: "The page you’re looking for doesn’t exist.",
           frontPage: "Go to the front page",
-          footer: "Powered by NextPress",
+          footer: "Powered by",
         }}
       />,
     );
@@ -43,6 +43,43 @@ describe("Generic error pages", () => {
     expect(screen.queryByRole("search")).not.toBeInTheDocument();
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
     expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
+  });
+
+  it("omits the text mark above the panel and ends the footer with the shared wordmark after the credit", () => {
+    const { container } = render(
+      <GenericNotFoundPage
+        homeHref="/en/"
+        copy={{
+          label: "Not found",
+          title: "Page not found",
+          text: "The page you’re looking for doesn’t exist.",
+          frontPage: "Go to the front page",
+          footer: "Powered by",
+        }}
+      />,
+    );
+    const panel = container.querySelector("section");
+    const footer = container.querySelector("section + p");
+
+    expect(panel?.parentElement?.firstElementChild).toBe(panel);
+    expect(footer).toHaveTextContent("Powered by");
+    expect(footer?.querySelector(".nextpress-wordmark")).toHaveTextContent(
+      "nextpress",
+    );
+    expect(footer?.lastElementChild).toHaveClass("nextpress-wordmark");
+  });
+
+  it("brands the 500 footer with the same wordmark", () => {
+    const { container } = render(
+      <GenericServerErrorPage copy={copy} homeHref="/" onRetry={vi.fn()} />,
+    );
+
+    expect(
+      container.querySelector("section + p .nextpress-wordmark"),
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector("section")?.parentElement?.firstElementChild,
+    ).toBe(container.querySelector("section"));
   });
 
   it("retries through the reset callback and shows the digest as the reference", () => {

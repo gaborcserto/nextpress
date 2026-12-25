@@ -144,29 +144,26 @@
   border-block-start: 1px solid var(--color-border);
 }
 
-/* Branding stays at the left edge; the navigation sits at the right edge. The row grows beside the
-   bottom line, which keeps its place on desktop. */
-.footerTop {
+/* The site name and copyright stay on the left; the navigation, RSS icon and credit share the right. Both
+   groups wrap, so the row stays compact on desktop and reflows without widening the page. */
+.footerInner > .legal {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.footerEnd {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  flex: 1 1 0;
-  min-inline-size: 0;
   align-items: center;
-  gap: 14px 32px;
-}
-
-.footerTop nav {
-  margin-inline-start: 0;
-}
-
-.footerTop .brand {
+  justify-content: flex-end;
+  gap: 14px 24px;
   margin-inline-start: auto;
-  font-size: 20px;
-  color: var(--color-text);
+  font-size: 13px;
+  color: var(--color-text-muted);
 }
 
-.footerTop nav ul {
+.footerEnd nav ul {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -176,27 +173,25 @@
   list-style: none;
 }
 
-.footerTop nav a {
+.footerEnd nav a {
   font-size: 14px;
   color: var(--color-text-muted);
   text-decoration: none;
 }
 
-.footerTop nav a:hover {
+.footerEnd nav a:hover {
   color: var(--color-text);
 }
 
-.footerBottom {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 20px;
-  margin-inline-start: auto;
-  font-size: 13px;
+.feedLink {
+  display: inline-flex;
+  align-items: center;
   color: var(--color-text-muted);
+  text-decoration: none;
 }
 
-.footerBottom p {
-  margin: 0;
+.feedLink:hover {
+  color: var(--color-text);
 }
 
 .poweredBy {
@@ -353,28 +348,17 @@
   .footerInner {
     width: calc(100% - 32px);
   }
-
-  /* Phones: the navigation links stack vertically, left-aligned. */
-  .footerTop nav ul {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-  }
 }
 
-/* Tablet and below: navigation above branding; the bottom line keeps its own row. */
+/* Tablet and below: the right-hand group moves beneath the site name and starts at the left edge. */
 @media (max-width: 650px) {
-  .footerTop {
-    flex-direction: column;
-    align-items: flex-start;
+  .footerEnd {
     flex-basis: 100%;
-  }
-
-  .footerTop nav {
+    justify-content: flex-start;
     margin-inline-start: 0;
   }
 
-  .footerTop nav ul {
+  .footerEnd nav ul {
     justify-content: flex-start;
   }
 }

@@ -19,6 +19,7 @@ export function MinimalShell({
   siteName,
   menus = emptyMenus,
   announcement = null,
+  rssFooterLabel = null,
 }: ShellProps) {
   return (
     <div className={styles.shell}>
@@ -36,7 +37,11 @@ export function MinimalShell({
       <main id="main-content" className={styles.main} tabIndex={-1}>
         {children}
       </main>
-      <MinimalShellFooter siteName={siteName} footerMenu={menus.footer} />
+      <MinimalShellFooter
+        siteName={siteName}
+        footerMenu={menus.footer}
+        rssLabel={rssFooterLabel}
+      />
     </div>
   );
 }

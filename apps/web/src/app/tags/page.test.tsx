@@ -13,6 +13,11 @@ vi.mock("@/lib/content/public-content.server", () => ({
 }));
 vi.mock("@/lib/settings/public-site-settings.server", () => ({
   getPublicSiteSettings: async () => ({
+    discovery: {
+      searchEngineIndexing: true,
+      rssFeed: true,
+      rssFooterLink: false,
+    },
     appearance: {
       websiteTemplate: "blog",
       colorMode: "light",

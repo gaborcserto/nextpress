@@ -9,14 +9,16 @@ import type { OAuthProviderName } from "@/lib/auth/oauth-providers";
 type DirtyOptions = {
   formDirty: boolean;
   announcementDirty: boolean;
+  discoveryDirty: boolean;
   providers: readonly OAuthProviderName[];
 };
 
-// Unsaved changes come from four places: the main form, client secrets typed into the
-// provider fields, the appearance selection, and the announcement.
+// Unsaved changes come from five places: the main form, client secrets typed into the
+// provider fields, the appearance selection, the announcement and the discovery settings.
 export function useSettingsDirtyState({
   formDirty,
   announcementDirty,
+  discoveryDirty,
   providers,
 }: DirtyOptions) {
   const [credentialsDirty, setCredentialsDirty] = useState(false);
@@ -51,7 +53,11 @@ export function useSettingsDirtyState({
     updateAppearance,
     updateCredentialsDirty,
     unsavedChanges:
-      formDirty || credentialsDirty || appearanceDirty || announcementDirty,
+      formDirty ||
+      credentialsDirty ||
+      appearanceDirty ||
+      announcementDirty ||
+      discoveryDirty,
   };
 }
 

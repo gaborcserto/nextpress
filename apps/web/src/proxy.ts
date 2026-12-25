@@ -1,3 +1,4 @@
+import { searchEngineIndexingPermitted } from "@nextpress/shared/discovery-settings";
 import {
   newRequestId,
   renderRequestIdHeader,
@@ -22,6 +23,17 @@ export const config = {
 };
 
 export function proxy(request: NextRequest) {
+  const response = routeRequest(request);
+
+  // A restricted deployment is non-indexable on every response, including ones that bypass page metadata.
+  if (!searchEngineIndexingPermitted(process.env)) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+
+  return response;
+}
+
+function routeRequest(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const locale = pathLocale(pathname);
   const publicPath = stripLocalePrefix(pathname);

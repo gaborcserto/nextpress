@@ -51,6 +51,30 @@ export function addSettingsPaths(paths: OpenAPIV3.PathsObject) {
       body: "AnnouncementSettings",
     }),
   };
+
+  paths["/api/admin/settings/discovery"] = {
+    get: operation({
+      operationId: "readDiscoverySettings",
+      tag: "Settings",
+      summary: "Read search indexing and RSS settings",
+      result: ref("AdminDiscoverySettings"),
+      codes: [401, 403, 500],
+      description:
+        "ADMIN only. Returns the stored preferences, whether the deployment permits indexing, the effective public state and the canonical origin used for full sitemap and feed URLs. The deployment restriction always overrides the stored indexing preference.",
+      access: "protected",
+    }),
+    put: operation({
+      operationId: "updateDiscoverySettings",
+      tag: "Settings",
+      summary: "Update search indexing and RSS settings",
+      result: ref("AdminDiscoverySettings"),
+      codes: [400, ...mutationCodes, 500],
+      description:
+        "ADMIN only. The post limit is an integer from 1 to 100. Content mode is summary or full. Unknown fields are rejected. Requires trusted Origin and application/json; settings mutation rate limit applies.",
+      access: "protected",
+      body: "DiscoverySettings",
+    }),
+  };
 }
 
 export function addHomepagePreviewPaths(paths: OpenAPIV3.PathsObject) {

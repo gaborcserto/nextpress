@@ -122,6 +122,7 @@ async function runContentSuites(context: SuiteContext) {
     "src/lib/repos/content-transaction.integration.test.ts",
     "src/app/api/admin/navigation.integration.test.ts",
     "src/lib/services/content-editorial-actions.integration.test.ts",
+    "src/lib/public/settings.integration.test.ts",
     "--maxWorkers=1",
     "--testTimeout=30000",
   ]);

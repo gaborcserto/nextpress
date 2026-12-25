@@ -18,7 +18,7 @@ export function GenericNotFound() {
         title: t("errors.notFound"),
         text: t("errors.genericNotFoundText"),
         frontPage: t("errors.genericFrontPage"),
-        footer: t("errors.poweredBy"),
+        footer: t("footer.poweredBy"),
       }}
     />
   );

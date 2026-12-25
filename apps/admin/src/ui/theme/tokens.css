@@ -66,6 +66,9 @@
   --field-background-readonly: var(--surface-rail);
   --field-placeholder: var(--text-muted);
   --control-border: var(--field-border);
+  /* Switch track when off and the light thumb in both states; the track stays at 3:1 against its surface. */
+  --control-track: light-dark(#8a929e, #6b7483);
+  --control-thumb: light-dark(var(--palette-white), #f1f3f6);
   --surface-hover: color-mix(in srgb, var(--accent-soft), transparent 45%);
   --overlay-backdrop: rgb(17 24 39 / 55%);
   --status-success-bg: light-dark(#e6f4ec, #20382b);

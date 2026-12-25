@@ -8,10 +8,16 @@ import {
   normalizePostsPerPage,
 } from "@nextpress/shared";
 import {
+  effectiveDiscovery,
+  readDiscoverySettings,
+} from "@nextpress/shared/discovery-settings";
+import {
   publicAnnouncementOf,
   readAnnouncementSettings,
 } from "@nextpress/shared/homepage-settings";
 import { readSiteDateTime } from "@nextpress/shared/site-date-time";
+
+import { indexingPermittedByDeployment } from "../settings/discovery-settings.server";
 
 import type { PublicSiteSettingsSchema } from "@nextpress/shared/api-contracts";
 import type { z } from "zod";
@@ -30,6 +36,7 @@ const publicSiteSettingsSelect = {
   dateFormat: true,
   timeFormat: true,
   announcementSettings: true,
+  discoverySettings: true,
 } satisfies Prisma.SiteSettingsSelect;
 
 export async function getPublicSiteSettings(): Promise<PublicSiteSettings> {
@@ -62,6 +69,10 @@ export async function getPublicSiteSettings(): Promise<PublicSiteSettings> {
     // Shown on every page, so the settings payload carries the public view only.
     announcement: publicAnnouncementOf(
       readAnnouncementSettings(settings?.announcementSettings),
+    ),
+    discovery: effectiveDiscovery(
+      readDiscoverySettings(settings?.discoverySettings),
+      indexingPermittedByDeployment(),
     ),
   };
 }

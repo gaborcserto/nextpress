@@ -25,6 +25,7 @@ export async function generateMetadata({
     page > 1 ? `/tags?page=${page}` : "/tags",
     undefined,
     await getLocale(),
+    { rssFeed: (await getPublicSiteSettings()).discovery.rssFeed },
   );
 }
 

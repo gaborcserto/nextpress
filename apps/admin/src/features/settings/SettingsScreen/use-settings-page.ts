@@ -11,19 +11,22 @@ import {
 } from "./use-settings-navigation";
 import { useSettingsSubmit } from "./use-settings-submit";
 import { useAnnouncementSettings } from "./useAnnouncementSettings";
+import { useDiscoverySettings } from "./useDiscoverySettings";
 
 // Everything the settings page needs: load state, the dirty tracking across all panels,
-// the announcement, and the submit flow bound to the form element.
+// the announcement, the discovery settings, and the submit flow bound to the form element.
 export function useSettingsPage() {
   const text = useTranslations("settings");
   const formRef = useRef<HTMLFormElement>(null);
   const announcement = useAnnouncementSettings();
+  const discovery = useDiscoverySettings();
   const settings = useSettingsScreen("SUBSCRIBER");
   const { form, loaded, savedDateTime } = settings;
   const dateTime = form.dateTime ?? DEFAULT_SITE_DATE_TIME;
   const dirty = useSettingsDirtyState({
     formDirty: settings.dirty,
     announcementDirty: announcement.dirty,
+    discoveryDirty: discovery.dirty,
     providers: form.oauthProviders.map(({ provider }) => provider),
   });
   const saveSettings = useSettingsSubmit({
@@ -34,6 +37,7 @@ export function useSettingsPage() {
     save: settings.save,
     dirty,
     announcement,
+    discovery,
     text,
   });
 
@@ -45,6 +49,7 @@ export function useSettingsPage() {
     formRef,
     settings,
     announcement,
+    discovery,
     dirty,
     dateTime,
     dateTimeDirty: JSON.stringify(dateTime) !== JSON.stringify(savedDateTime),

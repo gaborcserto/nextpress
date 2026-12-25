@@ -53,3 +53,20 @@ it.each(["en", "hu"] as const)(
     });
   },
 );
+
+describe("RSS autodiscovery on content pages", () => {
+  it("links the feed only when the feed is enabled", () => {
+    vi.stubEnv("SITE_URL", "https://publication.example");
+    const enabled = contentMetadata("About", "/pages/about", "", "en", {
+      rssFeed: true,
+    });
+    const disabled = contentMetadata("About", "/pages/about", "", "en", {
+      rssFeed: false,
+    });
+
+    expect(enabled.alternates?.types).toEqual({
+      "application/rss+xml": new URL("https://publication.example/rss.xml"),
+    });
+    expect(disabled.alternates?.types).toBeUndefined();
+  });
+});

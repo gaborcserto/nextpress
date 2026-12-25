@@ -7,7 +7,7 @@ import {
 } from "@nextpress/shared/request-correlation";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { config, proxy } from "./proxy";
 describe("public locale proxy", () => {
@@ -115,4 +115,26 @@ it("outage probe reaches rendering only at the canonical homepage", () => {
   expect(probe.headers.get("x-middleware-rewrite")).toBe(
     "http://localhost:49200/",
   );
+});
+
+describe("deployment indexing restriction on responses", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("marks every response noindex while the deployment restricts indexing", () => {
+    vi.stubEnv("NEXTPRESS_SEARCH_INDEXING", "disabled");
+    const response = proxy(
+      new NextRequest("https://publication.example/pages/about"),
+    );
+
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  });
+
+  it("adds no robots header when the deployment permits indexing", () => {
+    vi.stubEnv("NEXTPRESS_SEARCH_INDEXING", "");
+    const response = proxy(
+      new NextRequest("https://publication.example/pages/about"),
+    );
+
+    expect(response.headers.get("x-robots-tag")).toBeNull();
+  });
 });

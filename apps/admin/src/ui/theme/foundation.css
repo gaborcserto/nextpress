@@ -839,20 +839,24 @@ dialog::backdrop {
   order: 3;
 }
 
-[data-slot="publishing"] {
+[data-slot="announcement"] {
   order: 4;
 }
 
-[data-slot="announcement"] {
+[data-slot="seo-discovery"] {
   order: 5;
 }
 
-[data-slot="account"] {
+[data-slot="publishing"] {
   order: 6;
 }
 
-[data-slot="oauth"] {
+[data-slot="account"] {
   order: 7;
+}
+
+[data-slot="oauth"] {
+  order: 8;
 }
 
 @container (width >= 52rem) {
@@ -868,6 +872,11 @@ dialog::backdrop {
     gap: var(--space-6);
     min-inline-size: 0;
   }
+}
+
+/* The Announcement switch sits in its header; on phones it wraps below the title instead of squeezing it. */
+[data-slot="announcement"] > section > header {
+  flex-wrap: wrap;
 }
 
 /* Paired fields share a row when the panel is wide enough; long fields span it. */

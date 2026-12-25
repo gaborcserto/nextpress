@@ -35,15 +35,15 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/",
   useRouter: () => ({ push: vi.fn() }),
 }));
+let requestHeaders = new Headers();
+
 vi.mock("next/headers", () => ({
-  headers: async () =>
-    new Headers({
-      "x-nextpress-render-id": "9a6f2be8-7b14-4a92-a434-e4f5c452d472",
-    }),
+  headers: async () => requestHeaders,
 }));
 vi.mock("@nextpress/shared/server-logging", () => ({ writeServerLog }));
 
 import { PublicApiError } from "@/lib/content/public-api.server";
+import { localeHeader } from "@/lib/i18n/routing";
 
 import { PublicWebsiteShell } from "./PublicWebsiteShell";
 
@@ -51,6 +51,9 @@ import type { PublicMenuItem } from "@nextpress/shared/api-contracts";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  requestHeaders = new Headers({
+    "x-nextpress-render-id": "9a6f2be8-7b14-4a92-a434-e4f5c452d472",
+  });
   fetchPublic.mockResolvedValue({
     header: [{ href: "/about", label: "About", parent: null, newTab: false }],
     footer: [
@@ -59,6 +62,11 @@ beforeEach(() => {
     sidebar: [{ href: "/help", label: "Help", parent: null, newTab: false }],
   });
   getPublicSiteSettings.mockResolvedValue({
+    discovery: {
+      searchEngineIndexing: true,
+      rssFeed: true,
+      rssFooterLink: false,
+    },
     siteName: "Example Publication",
     appearance: { websiteTemplate: "minimal", colorMode: "light" },
   });
@@ -89,6 +97,35 @@ it("keeps the configured header and footer around normal page content", async ()
   expect(screen.getByText("Normal page")).toBeInTheDocument();
 });
 
+it("labels the footer RSS icon in the request locale while the footer option is on", async () => {
+  getPublicSiteSettings.mockResolvedValue({
+    discovery: {
+      searchEngineIndexing: true,
+      rssFeed: true,
+      rssFooterLink: true,
+    },
+    siteName: "Example Publication",
+    appearance: { websiteTemplate: "minimal", colorMode: "light" },
+  });
+  requestHeaders.set(localeHeader, "hu");
+
+  render(await PublicWebsiteShell({ children: <p>Normal page</p> }));
+
+  expect(
+    within(screen.getByRole("contentinfo")).getByRole("link", {
+      name: "RSS-hírcsatorna",
+    }),
+  ).toHaveAttribute("href", "/rss.xml");
+});
+
+it("shows no footer RSS icon while the footer option is off", async () => {
+  render(await PublicWebsiteShell({ children: <p>Normal page</p> }));
+
+  expect(
+    screen.queryByRole("link", { name: "RSS feed" }),
+  ).not.toBeInTheDocument();
+});
+
 it("leaves the sidebar to the template home view rather than the shell", async () => {
   render(await PublicWebsiteShell({ children: <p>Normal page</p> }));
 
@@ -98,6 +135,11 @@ it("leaves the sidebar to the template home view rather than the shell", async (
 it("omits the sidebar and footer landmarks when their menus are empty", async () => {
   fetchPublic.mockResolvedValue({ header: [], footer: [], sidebar: [] });
   getPublicSiteSettings.mockResolvedValue({
+    discovery: {
+      searchEngineIndexing: true,
+      rssFeed: true,
+      rssFooterLink: false,
+    },
     siteName: "Example Publication",
     appearance: { websiteTemplate: "minimal", colorMode: "light" },
   });

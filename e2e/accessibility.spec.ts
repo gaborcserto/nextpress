@@ -9,6 +9,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
 import { adminPassword, currentAdminEmail } from "./admin-session";
+import { expectNoAxeViolations } from "./axe-support";
 
 const adminOrigin = "http://localhost:49201";
 const publicOrigin = "http://localhost:49200";
@@ -80,28 +81,6 @@ async function capture(page: Page, name: string) {
     animations: "disabled",
     style: "nextjs-portal { display: none; }",
   });
-}
-
-async function expectNoAxeViolations(page: Page, name: string) {
-  await page.addScriptTag({
-    path: path.resolve("node_modules/axe-core/axe.min.js"),
-  });
-
-  const violations = await page.evaluate(async () => {
-    const results = await window.axe.run();
-
-    return results.violations.map(({ id, impact, help, nodes }) => ({
-      id,
-      impact,
-      help,
-      nodes: nodes.map(({ target, failureSummary }) => ({
-        target,
-        failureSummary,
-      })),
-    }));
-  });
-
-  expect(violations, `${name}: ${JSON.stringify(violations)}`).toEqual([]);
 }
 
 test("@critical representative Admin dashboard and create-user dialog pass axe", async ({

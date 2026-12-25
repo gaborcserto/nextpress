@@ -4,7 +4,7 @@ import { LocaleProvider, PreferenceProvider } from "@/lib/i18n/client";
 import { isColorMode } from "@/lib/i18n/messages";
 import { getLocale } from "@/lib/i18n/server";
 import { getPublicSiteSettingsForLayout } from "@/lib/settings/public-site-settings.server";
-import { siteOrigin } from "@/lib/settings/seo";
+import { searchEngineIndexingAllowed, siteOrigin } from "@/lib/settings/seo";
 import { resolveWebsiteAppearance } from "@/lib/website-appearance";
 import { WebsiteTemplateProvider } from "@/lib/website-template-context";
 
@@ -25,7 +25,10 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: siteOrigin(),
     title: settings.siteName,
     description: settings.siteDescription,
-    robots: { index: true, follow: true },
+    robots: {
+      index: searchEngineIndexingAllowed(settings.discovery),
+      follow: true,
+    },
     openGraph: { siteName: settings.siteName, type: "website" },
   };
 }
