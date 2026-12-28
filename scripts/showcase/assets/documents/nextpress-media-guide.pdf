@@ -1,0 +1,42 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 975 >>
+stream
+BT /F1 18 Tf 72 760 Td (NextPress media guide) Tj ET
+BT /F1 12 Tf 72 710 Td (Images: JPEG, PNG, still WebP and AVIF, and static or animated GIF.) Tj ET
+BT /F1 12 Tf 72 688 Td (Upload limit: 2 MiB per file before processing, and 8 MiB once stored.) Tj ET
+BT /F1 12 Tf 72 666 Td (Dimensions: up to 8,192 pixels per side and 16 million decoded pixels.) Tj ET
+BT /F1 12 Tf 72 644 Td (Animated GIF: up to 100 frames and a cycle of up to 60 seconds.) Tj ET
+BT /F1 12 Tf 72 622 Td (Variants: eligible images get WebP widths of 160, 320, 640, 1280 and 1920 pixels.) Tj ET
+BT /F1 12 Tf 72 600 Td (Documents: PDF files are checked for structure with qpdf.) Tj ET
+BT /F1 12 Tf 72 578 Td (Encrypted files, forms, actions, embedded files and external references are rejected.) Tj ET
+BT /F1 12 Tf 72 556 Td (Downloads are attachments. The check is not malware scanning.) Tj ET
+BT /F1 12 Tf 72 512 Td (This sample was written for the NextPress showcase. No third-party rights apply.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000247 00000 n 
+0000001272 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1342
+%%EOF

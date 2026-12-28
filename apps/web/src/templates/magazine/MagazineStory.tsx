@@ -12,21 +12,23 @@ import type { PublicPageSlide } from "@nextpress/shared/api-contracts";
 
 import type { PublicPostSummary } from "@/lib/content/public-content.server";
 
-/** Author, publication date and reading time, as the reference shows them under a story. */
+/**
+ * Author, publication date and reading time, as the reference shows them under a story.
+ * Each present item is its own element, so the separator is drawn only between items.
+ */
 function Byline({ post }: { post: PublicPostSummary }) {
   return (
     <p className={styles.meta}>
       {post.author ? (
-        <span className={styles.byline}>
+        <span>
           <UiText id="posts.by" /> {post.author.name}
         </span>
       ) : null}
       <LocalizedDate value={post.publishedAt} />
       {post.readingMinutes ? (
-        <>
-          {" · "}
+        <span>
           {post.readingMinutes} <UiText id="posts.minutesRead" />
-        </>
+        </span>
       ) : null}
     </p>
   );

@@ -118,6 +118,39 @@ In the root `.env`, set `ALLOW_DEVELOPMENT_CONTENT_SEED=true`, verify the target
 
 The demo adds sample tags, standard pages and Posts, and switches on the Homepage carousel and featured stories. Reruns are safe: existing records are not overwritten, a demo page's menu item is added only when that page is created in the run (an item removed in Admin stays removed), and the demo Homepage composition is written only while the Homepage has no composition of its own.
 
+### Product showcase
+
+The showcase is the content of NextPress's own demo website: eight pages (one of them a gallery), fourteen articles and the demo post that are public, two scheduled articles and three drafts. Seventeen articles carry the published status: fifteen are visible now and two become visible on their dates. It is separate from the development demo above. Its sources are in `scripts/showcase/`, and the seed writes through the Admin API, so every record passes the same validation, revision history and media processing as an editor's work.
+
+Requirements: a migrated local database with the administrator created, `npm run dev:admin` running (Admin on 49101 with the API on 49102), `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the root `.env`, and `qpdf` on `PATH` for the sample PDF. Screenshots also need `npm run dev:web` and Playwright's Chromium (`npx playwright install chromium`). Set `ALLOW_SHOWCASE_SEED=true` for each seed run. The seed and the capture refuse `NODE_ENV=production` and any Admin origin that is not localhost. Both accept `--admin-origin` (default `http://localhost:49101`); the capture also accepts `--web-origin` and `--screenshot-dir`, and the seed accepts `--screenshot-dir`. These are command-line options, because the Turborepo configuration does not declare environment variables for them.
+
+Generate the showcase in this order:
+
+1. `ALLOW_SHOWCASE_SEED=true npm run showcase:seed` creates the tags, the categories (Template Guides, Editing, Media and Site Building), the supplementary media (licensed photographs and a sample PDF), the posts and pages, the Homepage composition, the site description and the menu items.
+2. `ADMIN_EMAIL=... ADMIN_PASSWORD=... npm run showcase:capture -- --web-origin=http://localhost:49100 --admin-origin=http://localhost:49101` captures the public and Admin screens into `.notes/showcase-screenshots/`. It switches the Appearance template only while it captures the public pages, then restores it, even when a capture fails. Each capture that fails is listed at the end, and the command exits with an error. `--only name1,name2` refreshes a subset of the captures and leaves the other files unchanged; an unknown name fails the command.
+3. `ALLOW_SHOWCASE_SEED=true npm run showcase:seed -- --screenshots` imports the captures into the media library and attaches them: cover images for eight articles, and inline screenshots for nine articles. Six Admin screens illustrate the articles that describe the Admin (the post editor, the Posts list, the working revisions, the Media Library, the Homepage editor and the SEO and Discovery settings). Only the Admin captures that the dataset places are imported; the others stay in the capture folder.
+
+To install into a database an editor already uses, pass `--skip-settings` to leave the site description and the Homepage composition unchanged. `--replace-homepage` saves the demo composition over an edited Homepage: it is saved as a draft, published, and every earlier revision is kept. Use it only once, deliberately.
+
+Reruns are safe. Records are matched by slug, file name, tag name, folder path and menu target, and a match is left as it is, so editorial changes survive. The site description is replaced only while it still holds the installation placeholder. The Homepage composition is written only while the Homepage has its installation revision and no later one. A cover is replaced only while it still holds a seeded photograph, and each inline screenshot is inserted once. The showcase creates no further accounts, so every post is credited to the administrator.
+
+The API limits record creation to 30 per user every ten minutes, and the seed waits for the `Retry-After` period and continues. A first run therefore takes about twenty minutes. The limit is not changed for the seed.
+
+Licences and attribution for the photographs are listed in `scripts/showcase/assets/SOURCES.md`. Each photograph's caption carries its creator and licence.
+
+If a media metadata edit fails with a database error under the restricted runtime role, check that the media metadata migration has been applied. Its column grants are part of the migration history, so a database provisioned from migrations receives them automatically. Verify with `has_column_privilege('nextpress_dev_api', 'public."Media"', 'updatedAt', 'UPDATE')`, which must be true. Do not apply the grant by hand as a substitute for the migration.
+
+Known limits of the showcase:
+
+- The showcase categories are assigned by the seeder through the same update the editor uses. Revisions written before taxonomy history was recorded carry no tag or category record, so restoring them keeps the current assignments.
+- Two providers are embedded, YouTube and Vimeo. Spotify, SoundCloud and Bluesky are described in the articles but not embedded, because no suitable public reference was verified.
+- The screenshots are captured at the desktop, tablet and mobile widths named in the capture script, in light mode only.
+- An inline screenshot is replaced when the dataset changes its screen, and the seeder removes the earlier showcase screenshot from that article. Other editorial images are left alone.
+- The seeder keeps an existing media file with the same name, so a recaptured screenshot does not replace the file already in the library. To replace one, use `--refresh-screenshots` as described below. A changed capture is installed with `ALLOW_SHOWCASE_SEED=true npm run showcase:seed -- --refresh-screenshots=name1,name2`, after `showcase:capture -- --only` has rewritten it. The new file is uploaded under the same name, every cover and inline image that used the old record moves to it, and the old record is deleted only when nothing uses it. A revision that still records the old file keeps it, and its title then starts with "Superseded". The Magazine homepage captures were refreshed this way after the byline fix and the category sections.
+- The Admin gallery editor and the post editor's author line show raw media identifiers and "Unassigned" for the private-draft view. This is a product defect in the private-draft mapping, not a screenshot choice; the gallery screenshot is therefore not used in an article.
+- The Users screen is not captured or imported.
+- Scheduled articles become public when their time arrives. The seed sets them 14 and 35 days after the seed runs.
+
 ## Checks
 
 ```sh

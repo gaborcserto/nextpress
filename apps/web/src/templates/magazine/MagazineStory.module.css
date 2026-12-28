@@ -7,16 +7,16 @@
   color: var(--accent-text);
 }
 
-.byline::before {
-  content: "·";
-  margin-inline: 6px;
-}
-
 .meta {
   margin: 12px 0 0;
   font-size: 12px;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.meta > * + *::before {
+  content: "·";
+  margin-inline: 6px;
 }
 
 .empty {

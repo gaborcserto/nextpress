@@ -1,0 +1,2 @@
+# The sample PDF has fixed-width cross-reference entries with trailing spaces; treat it as binary.
+scripts/showcase/assets/documents/*.pdf binary
