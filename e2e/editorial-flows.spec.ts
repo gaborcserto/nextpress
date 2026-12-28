@@ -111,12 +111,13 @@ test("@critical existing page and post forms create and edit content with Slate 
       })
       .click();
     expect((await editedResponse).status()).toBe(200);
+    // A successful save makes the saved values the baseline, so Save is disabled until the next change.
     await expect(
       page.getByRole("button", {
         name: kind === "pages" ? "Save" : "Save changes",
         exact: true,
       }),
-    ).toBeEnabled();
+    ).toBeDisabled();
     // A post-save GET could pair a newer remote version with our older Slate form.
     expect(detailReads).toHaveLength(0);
     page.off("request", trackDetailReads);

@@ -293,6 +293,10 @@ export async function recordDraftRevision(
       editorialLabel: aggregate.snapshot.fields.editorialLabel,
       homepageComposition: aggregate.snapshot.fields.homepageComposition,
       pageDocument: aggregate.rawPageDocument,
+      taxonomies: {
+        tagIds: aggregate.snapshot.relationships.tagIds,
+        categoryIds: aggregate.snapshot.relationships.categoryIds,
+      },
     },
     status: "DRAFT",
     publishedAt: null,

@@ -238,6 +238,9 @@ describe("HomepageEditor", () => {
     }));
     renderEditor(initial, save);
 
+    // Save stays disabled until the composition changes, so the test makes a real change first.
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.click(visibilityButton("Featured stories"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(

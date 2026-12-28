@@ -130,9 +130,10 @@ describe("inactive working aggregate preparation", () => {
       editorialLabel: null,
       homepageComposition: null,
       note: null,
+      taxonomies: null,
       createdAt: instant,
     };
-    const restored = restoreLegacyWorkingAggregate(aggregate, historical);
+    const restored = restoreLegacyWorkingAggregate(aggregate, historical, null);
     expect(restored.snapshot.fields).toEqual({
       ...aggregate.snapshot.fields,
       title: historical.title,
@@ -151,26 +152,38 @@ describe("inactive working aggregate preparation", () => {
     expect(restored.ownerId).toBe(aggregate.ownerId);
     expect(restored.publicationIntent).toEqual({ action: "PRESERVE" });
     expect(() =>
-      restoreLegacyWorkingAggregate(aggregate, {
-        ...historical,
-        pageId: "other",
-      }),
+      restoreLegacyWorkingAggregate(
+        aggregate,
+        {
+          ...historical,
+          pageId: "other",
+        },
+        null,
+      ),
     ).toThrow("IDENTITY_CONFLICT");
 
     for (const pageDocument of ["", "not-json", '{"version":99,"blocks":[]}']) {
       expect(() =>
-        restoreLegacyWorkingAggregate(aggregate, {
-          ...historical,
-          pageDocument,
-        }),
+        restoreLegacyWorkingAggregate(
+          aggregate,
+          {
+            ...historical,
+            pageDocument,
+          },
+          null,
+        ),
       ).toThrow("UNSUPPORTED_LEGACY_REVISION");
     }
 
     expect(
-      restoreLegacyWorkingAggregate(aggregate, {
-        ...historical,
-        pageDocument: null,
-      }).rawPageDocument,
+      restoreLegacyWorkingAggregate(
+        aggregate,
+        {
+          ...historical,
+          pageDocument: null,
+        },
+        null,
+      ).rawPageDocument,
     ).toBeNull();
   });
   it("rejects inconsistent raw documents and empty publication commands", () => {
@@ -421,6 +434,39 @@ describe("inactive working aggregate preparation", () => {
       ]),
     );
   });
+
+  it("applies the tags and categories a revision recorded, and leaves the rest of the draft relationships", () => {
+    const aggregate = captureWorkingAggregate(source());
+    const historical = {
+      id: "history",
+      pageId: "page",
+      authorId: "different-revision-actor",
+      title: "Historical",
+      slug: "historical",
+      content: "Legacy bytes",
+      excerpt: null,
+      layout: "STANDARD" as const,
+      pageDocument: null,
+      workingVersion: 1,
+      status: "DRAFT" as const,
+      publishedAt: null,
+      editorialLabel: null,
+      homepageComposition: null,
+      note: null,
+      taxonomies: null,
+      createdAt: instant,
+    };
+    const restored = restoreLegacyWorkingAggregate(aggregate, historical, {
+      tagIds: ["tag-recorded"],
+      categoryIds: [],
+    });
+
+    expect(restored.snapshot.relationships).toEqual({
+      ...aggregate.snapshot.relationships,
+      tagIds: ["tag-recorded"],
+      categoryIds: [],
+    });
+  });
 });
 
 describe("legacy restore of the Home page", () => {
@@ -434,34 +480,9 @@ describe("legacy restore of the Home page", () => {
         contentIds: ["page-2", "post-3"],
       },
     };
-    const restored = restoreLegacyWorkingAggregate(aggregate, {
-      id: "history",
-      pageId: "page",
-      authorId: "editor",
-      title: "Home",
-      slug: "home",
-      content: "",
-      excerpt: null,
-      layout: "HOME" as const,
-      pageDocument: null,
-      workingVersion: 2,
-      status: "PUBLISHED" as const,
-      publishedAt: instant,
-      editorialLabel: "LIVE" as const,
-      homepageComposition: composition,
-      note: null,
-      createdAt: instant,
-    });
-
-    expect(restored.snapshot.fields.editorialLabel).toBe("LIVE");
-    expect(restored.snapshot.fields.homepageComposition).toEqual(composition);
-  });
-
-  it("refuses a revision whose stored composition no longer parses", () => {
-    const aggregate = captureWorkingAggregate(source());
-
-    expect(() =>
-      restoreLegacyWorkingAggregate(aggregate, {
+    const restored = restoreLegacyWorkingAggregate(
+      aggregate,
+      {
         id: "history",
         pageId: "page",
         authorId: "editor",
@@ -472,13 +493,48 @@ describe("legacy restore of the Home page", () => {
         layout: "HOME" as const,
         pageDocument: null,
         workingVersion: 2,
-        status: "DRAFT" as const,
-        publishedAt: null,
-        editorialLabel: null,
-        homepageComposition: { carousel: { mode: "sideways" } },
+        status: "PUBLISHED" as const,
+        publishedAt: instant,
+        editorialLabel: "LIVE" as const,
+        homepageComposition: composition,
         note: null,
+        taxonomies: null,
         createdAt: instant,
-      }),
+      },
+      null,
+    );
+
+    expect(restored.snapshot.fields.editorialLabel).toBe("LIVE");
+    expect(restored.snapshot.fields.homepageComposition).toEqual(composition);
+  });
+
+  it("refuses a revision whose stored composition no longer parses", () => {
+    const aggregate = captureWorkingAggregate(source());
+
+    expect(() =>
+      restoreLegacyWorkingAggregate(
+        aggregate,
+        {
+          id: "history",
+          pageId: "page",
+          authorId: "editor",
+          title: "Home",
+          slug: "home",
+          content: "",
+          excerpt: null,
+          layout: "HOME" as const,
+          pageDocument: null,
+          workingVersion: 2,
+          status: "DRAFT" as const,
+          publishedAt: null,
+          editorialLabel: null,
+          homepageComposition: { carousel: { mode: "sideways" } },
+          note: null,
+          taxonomies: null,
+          createdAt: instant,
+        },
+        null,
+      ),
     ).toThrow("UNSUPPORTED_LEGACY_REVISION");
   });
 });

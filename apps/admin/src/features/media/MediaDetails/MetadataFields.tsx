@@ -2,6 +2,7 @@ import { useTranslations } from "@/lib/i18n/use-translations";
 
 import styles from "./MediaDetails.module.css";
 import {
+  metadataDirty,
   type MetadataState,
   type useMetadataActions,
 } from "./use-metadata-form";
@@ -27,6 +28,11 @@ export function MetadataFields({
     <form
       id={formId}
       className={styles.form}
+      onChange={(event) =>
+        state.setDirty(
+          metadataDirty(event.currentTarget, state.asset, documents),
+        )
+      }
       onSubmit={(event) => {
         event.preventDefault();
         void actions.save(new FormData(event.currentTarget));

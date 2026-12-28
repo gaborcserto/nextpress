@@ -1,11 +1,11 @@
-// Extend the default user type locally with an optional role field
-export type UserWithRole = {
+import type { RoleName } from "@/lib/auth/roles";
+
+// The signed-in account as the server renders it. The header reads it from the layout, so a saved profile
+// appears after router.refresh, without waiting for the client session to refetch.
+export type ShellAccount = {
   id: string;
-  createdAt: Date;
-  updatedAt: Date;
-  email: string;
-  emailVerified: boolean;
-  name: string;
-  image?: string | null;
-  role?: string | null;
+  name: string | null;
+  email: string | null;
+  image: string | null;
+  role: RoleName | null;
 };

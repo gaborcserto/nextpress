@@ -28,6 +28,8 @@ import type {
 
 import type { ContentActor } from "@/lib/auth/content-access";
 
+import type { RevisionTaxonomies } from "./page-revisions.server";
+
 export type LegacyAggregateSource = Prisma.PageGetPayload<{
   include: { taxonomies: { include: { taxonomy: true } }; gallery: true };
 }>;
@@ -60,6 +62,7 @@ function legacyHomepageComposition(revision: PageRevision) {
 export function restoreLegacyWorkingAggregate(
   current: WorkingAggregate,
   revision: PageRevision,
+  taxonomies: RevisionTaxonomies | null,
 ): WorkingAggregate {
   if (revision.pageId !== current.pageId) {
     throw new WorkingAggregateConflictError("IDENTITY_CONFLICT");
@@ -96,6 +99,10 @@ export function restoreLegacyWorkingAggregate(
         homepageComposition: legacyHomepageComposition(revision),
         pageDocument,
       },
+      // A revision without a record keeps the draft's current tags and categories.
+      relationships: taxonomies
+        ? { ...current.snapshot.relationships, ...taxonomies }
+        : current.snapshot.relationships,
     },
     rawPageDocument: revision.pageDocument,
     publicationIntent: { action: "PRESERVE" },
@@ -156,7 +163,7 @@ export function prepareWorkingAggregateEdit(
     throw new WorkingAggregateConflictError();
   }
 
-  const { tagIds, ...fields } = edit.patch;
+  const { tagIds, categoryIds, ...fields } = edit.patch;
 
   if (
     fields.listingTaxonomyId !== undefined &&
@@ -174,6 +181,7 @@ export function prepareWorkingAggregateEdit(
       relationships: {
         ...current.snapshot.relationships,
         ...(tagIds === undefined ? {} : { tagIds }),
+        ...(categoryIds === undefined ? {} : { categoryIds }),
       },
     },
     publicationIntent: edit.publicationIntent ?? current.publicationIntent,

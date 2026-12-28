@@ -21,6 +21,7 @@ it("expires the schedule control and refuses confirmation after the selected tim
     homepagePublication: null,
     recovering: false,
     recover: vi.fn(),
+    sourceChanged: false,
     savedPreview: {
       title: "Test",
       slug: "test",

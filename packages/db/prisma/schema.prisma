@@ -76,6 +76,15 @@ model User {
   roleId        String?
   role          Role?   @relation(fields: [roleId], references: [id])
 
+  // Personal profile fields. The display name stays in `name`; it is never split automatically.
+  firstName     String? @db.VarChar(100)
+  lastName      String? @db.VarChar(100)
+  website       String? @db.VarChar(2048)
+  biography     String? @db.VarChar(2000)
+  // A local avatar chosen from the Media Library. Null keeps the provider image, then the initials.
+  avatarMediaId String?
+  avatarMedia   Media?  @relation("UserAvatar", fields: [avatarMediaId], references: [id], onDelete: SetNull)
+
   accounts  Account[]
   sessions  Session[]
   Page      Page[]
@@ -282,6 +291,7 @@ model Media {
 
   privateWorkingReferences NPWorkingMedia[]
   variants                 MediaVariant[]
+  avatarOf                 User[]           @relation("UserAvatar")
 
   @@index([folderId, createdAt, id])
 }
@@ -384,6 +394,8 @@ model PageRevision {
   publishedAt         DateTime?
   editorialLabel      EditorialLabel?
   homepageComposition Json?
+  // Tag and category IDs at revision time. Null means the revision predates taxonomy history: restoring it keeps the current assignments.
+  taxonomies          Json?
 
   note String?
 

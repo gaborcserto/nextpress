@@ -12,6 +12,7 @@ const EMPTY_INITIAL: PostFormValues = {
   excerpt: EMPTY_SLATE_VALUE,
   content: EMPTY_SLATE_VALUE,
   tags: [],
+  categories: [],
   cover: null,
   pageDocument: null,
   publishedAt: null,

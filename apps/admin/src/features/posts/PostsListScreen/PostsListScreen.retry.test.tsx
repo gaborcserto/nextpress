@@ -31,7 +31,15 @@ vi.mock("@/lib/api", async (importOriginal) => {
     ...api,
     jsonFetcher: (url: string, init?: RequestInit) =>
       url === "/api/discovery/session"
-        ? Promise.resolve({ user: { id: "user", name: "User", role: "ADMIN" } })
+        ? Promise.resolve({
+            user: {
+              id: "user",
+              name: "User",
+              email: null,
+              image: null,
+              role: "ADMIN",
+            },
+          })
         : api.jsonFetcher(url, init),
   };
 });

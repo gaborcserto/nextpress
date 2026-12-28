@@ -13,7 +13,11 @@ const { editorState, listState } = vi.hoisted(() => ({
   listState: vi.fn(),
 }));
 // Exercise the direct record editor after the server explicitly declines private admission.
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/admin/pages",
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
   apiFetch: vi.fn(

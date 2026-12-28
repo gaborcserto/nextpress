@@ -21,6 +21,8 @@ import {
   observePreviewSnapshots,
   captureBrowserErrors,
   browserDiagnostics,
+  recoveryOffer,
+  restoreRecoveredDraft,
 } from "./private-draft-rehearsal-fixtures";
 
 import type {
@@ -339,19 +341,19 @@ async function saveHomepageComposition(
 
 async function openCoverPreview(page: Page, mediaId: string) {
   await page.goto(`${adminOrigin}/admin/homepage`);
-  const recover = page.getByRole("button", {
-    name: "Recover private draft",
-  });
+  const offer = recoveryOffer(page);
   const livePreview = page.getByRole("button", {
     name: "Live Preview",
     exact: true,
   });
 
   // A saved private draft opens with a recovery offer; wait for the offer or the ready editor first.
-  await recover.or(livePreview).first().waitFor();
+  await offer.or(livePreview).first().waitFor();
 
-  if (await recover.isVisible()) {
-    await recover.click();
+  if (await offer.isVisible()) {
+    await restoreRecoveredDraft(page);
+    // The editor is usable again only after the offer closes; Live Preview is clicked after that.
+    await browserExpect(offer).toBeHidden();
   }
 
   const thumbnailResponse: Promise<PlaywrightResponse> = page.waitForResponse(

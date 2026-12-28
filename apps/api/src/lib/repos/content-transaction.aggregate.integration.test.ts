@@ -13,15 +13,15 @@ import {
 const identity = createContentTestIdentity();
 const { suffix, slug, actor } = identity;
 let db: ContentTestDatabase;
-let create: typeof import("./page-aggregate").createPageWithTags;
-let update: typeof import("./page-aggregate").updatePageWithTags;
+let create: typeof import("./page-aggregate").createPageWithTaxonomies;
+let update: typeof import("./page-aggregate").updatePageWithTaxonomies;
 
 describe.skipIf(!contentTestUrl)(
   "isolated content transactions: aggregate saves",
   () => {
     beforeAll(async () => {
       db = await openContentTestDatabase(identity);
-      ({ createPageWithTags: create, updatePageWithTags: update } =
+      ({ createPageWithTaxonomies: create, updatePageWithTaxonomies: update } =
         await import("./page-aggregate"));
     });
     afterAll(async () => {
@@ -98,7 +98,7 @@ describe.skipIf(!contentTestUrl)(
               excerpt: "",
               authorId: user.id,
             },
-            [],
+            { tagIds: [], categoryIds: [] },
             { id: user.id, role: "ADMIN" },
           );
           expect(page.publishedAt).toBeNull();
@@ -222,7 +222,11 @@ describe.skipIf(!contentTestUrl)(
         );
 
         try {
-          const page = await create(input, [tag.id], actor);
+          const page = await create(
+            input,
+            { tagIds: [tag.id], categoryIds: [] },
+            actor,
+          );
           expect(
             ContentRecordSchema.safeParse(JSON.parse(JSON.stringify(page)))
               .success,
@@ -233,7 +237,7 @@ describe.skipIf(!contentTestUrl)(
           await update(
             { id: page.id, type, actor },
             { title: "Committed", expectedVersion: 0 },
-            [],
+            { tagIds: [] },
           );
           expect(
             await db.pageOnTaxonomy.findMany({ where: { pageId: page.id } }),
@@ -242,22 +246,30 @@ describe.skipIf(!contentTestUrl)(
             update(
               { id: page.id, type, actor },
               { title: "Invalid", expectedVersion: 1 },
-              [category.id],
+              { tagIds: [category.id] },
             ),
           ).rejects.toThrow("Invalid tag IDs");
           await expect(
-            create({ ...input, slug: `${slug}-invalid` }, ["missing"], actor),
+            create(
+              { ...input, slug: `${slug}-invalid` },
+              { tagIds: ["missing"], categoryIds: [] },
+              actor,
+            ),
           ).rejects.toThrow("Invalid tag IDs");
           await withInjectedLinkFailure(async () => {
             await expect(
               update(
                 { id: page.id, type, actor },
                 { title: "Should roll back", expectedVersion: 1 },
-                [tag.id],
+                { tagIds: [tag.id] },
               ),
             ).rejects.toThrow();
             await expect(
-              create({ ...input, slug: `${slug}-failed` }, [tag.id], actor),
+              create(
+                { ...input, slug: `${slug}-failed` },
+                { tagIds: [tag.id], categoryIds: [] },
+                actor,
+              ),
             ).rejects.toThrow();
           });
 
@@ -281,13 +293,13 @@ describe.skipIf(!contentTestUrl)(
             { authorId: user.id, title: "Before" },
             { authorId: actor.id, title: "Committed" },
           ]);
-          await expect(create(input, [tag.id], actor)).rejects.toThrow(
-            "Slug already exists",
-          );
+          await expect(
+            create(input, { tagIds: [tag.id], categoryIds: [] }, actor),
+          ).rejects.toThrow("Slug already exists");
           await update(
             { id: page.id, type, actor },
             { title: "With tags", expectedVersion: 1 },
-            [tag.id],
+            { tagIds: [tag.id] },
           );
           await update(
             { id: page.id, type, actor },
@@ -302,5 +314,76 @@ describe.skipIf(!contentTestUrl)(
         }
       },
     );
+
+    it("saves tag and category links as separate sets", async () => {
+      const slug = `taxonomy-${suffix}-separate-sets`;
+      const { tag, category, user, input } = await seedLinkedDraft(
+        "POST",
+        slug,
+      );
+
+      const linkedIds = async (pageId: string) =>
+        (await db.pageOnTaxonomy.findMany({ where: { pageId } }))
+          .map(({ taxonomyId }) => taxonomyId)
+          .sort();
+
+      try {
+        const page = await create(
+          input,
+          { tagIds: [tag.id], categoryIds: [category.id] },
+          actor,
+        );
+        const target = { id: page.id, type: "POST" as const, actor };
+        expect(await linkedIds(page.id)).toEqual([tag.id, category.id].sort());
+
+        await update(
+          target,
+          { expectedVersion: 0, title: "Tags only" },
+          {
+            tagIds: [],
+          },
+        );
+        expect(await linkedIds(page.id)).toEqual([category.id]);
+
+        await update(
+          target,
+          { expectedVersion: 1, title: "Categories only" },
+          {
+            categoryIds: [],
+          },
+        );
+        expect(await linkedIds(page.id)).toEqual([]);
+
+        await update(
+          target,
+          { expectedVersion: 2, title: "Tag again" },
+          {
+            tagIds: [tag.id],
+          },
+        );
+        await update(
+          target,
+          { expectedVersion: 3, title: "Category again" },
+          {
+            categoryIds: [category.id],
+          },
+        );
+        expect(await linkedIds(page.id)).toEqual([tag.id, category.id].sort());
+
+        await expect(
+          update(
+            target,
+            { expectedVersion: 4, title: "Wrong type" },
+            {
+              categoryIds: [tag.id],
+            },
+          ),
+        ).rejects.toThrow("Invalid category IDs");
+        expect(await linkedIds(page.id)).toEqual([tag.id, category.id].sort());
+      } finally {
+        await db.page.deleteMany({ where: { slug: { startsWith: slug } } });
+        await db.user.delete({ where: { id: user.id } });
+      }
+    });
   },
 );

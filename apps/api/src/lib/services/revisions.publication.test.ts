@@ -17,6 +17,7 @@ const { tx } = vi.hoisted(() => ({
     },
     pageRevision: { findFirst: vi.fn(), create: vi.fn() },
     taxonomy: { findMany: vi.fn() },
+    pageOnTaxonomy: { findMany: vi.fn(async () => []) },
   },
 }));
 vi.mock("@nextpress/db/src/client", () => ({

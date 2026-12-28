@@ -190,7 +190,7 @@ describe.skipIf(!url)("Private aggregate database writer coordination", () => {
   });
 
   it("coordinates standalone tag writes and advances the legacy token", async () => {
-    const { setTagsForPage } = await import("../repos/tagRepo");
+    const { setTaxonomyLinks } = await import("../repos/tagRepo");
     const page = await seed();
     const input = await command(page.id);
     const client = new Client({ connectionString: url });
@@ -203,14 +203,14 @@ describe.skipIf(!url)("Private aggregate database writer coordination", () => {
         [page.id],
       );
       await expect(
-        setTagsForPage(page.id, [], undefined, actor),
+        setTaxonomyLinks(page.id, "TAG", [], undefined, actor),
       ).rejects.toThrow();
     } finally {
       await client.query("ROLLBACK");
       await client.end();
     }
 
-    await setTagsForPage(page.id, [], undefined, actor);
+    await setTaxonomyLinks(page.id, "TAG", [], undefined, actor);
     expect(
       (await db.page.findUniqueOrThrow({ where: { id: page.id } }))
         .workingVersion,
@@ -221,12 +221,13 @@ describe.skipIf(!url)("Private aggregate database writer coordination", () => {
   });
 
   it("admits one revision or live update from a shared base", async () => {
-    const { updatePageWithTags } = await import("../repos/page-aggregate");
+    const { updatePageWithTaxonomies } =
+      await import("../repos/page-aggregate");
     const { saveRevision } = await import("../services/revisions.server");
     const page = await seed();
 
     const results = await Promise.allSettled([
-      updatePageWithTags(
+      updatePageWithTaxonomies(
         { id: page.id, type: "PAGE", actor },
         { expectedVersion: 0, title: "Live edit" },
       ),
@@ -296,7 +297,7 @@ describe.skipIf(!url)("Private aggregate database writer coordination", () => {
   });
 
   it("holds taxonomy classification stable for standalone tag assignment", async () => {
-    const { setTagsForPage } = await import("../repos/tagRepo");
+    const { setTaxonomyLinks } = await import("../repos/tagRepo");
     const page = await seed();
 
     const tag = await db.taxonomy.create({
@@ -316,7 +317,7 @@ describe.skipIf(!url)("Private aggregate database writer coordination", () => {
         [tag.id],
       );
       await expect(
-        setTagsForPage(page.id, [tag.id], undefined, actor),
+        setTaxonomyLinks(page.id, "TAG", [tag.id], undefined, actor),
       ).rejects.toThrow();
       expect(
         await db.pageOnTaxonomy.count({ where: { pageId: page.id } }),
@@ -326,7 +327,7 @@ describe.skipIf(!url)("Private aggregate database writer coordination", () => {
       await client.end();
     }
 
-    await setTagsForPage(page.id, [tag.id], undefined, actor);
+    await setTaxonomyLinks(page.id, "TAG", [tag.id], undefined, actor);
     expect(
       await db.pageOnTaxonomy.count({
         where: { pageId: page.id, taxonomyId: tag.id },

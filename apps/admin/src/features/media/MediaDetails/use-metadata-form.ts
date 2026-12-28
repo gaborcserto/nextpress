@@ -71,9 +71,42 @@ async function removeRecord({
   }
 }
 
+/**
+ * Whether the form differs from the saved record. The fields are uncontrolled, so this reads the
+ * current values from the form; alt text is not compared for documents, which have none.
+ */
+export function metadataDirty(
+  form: HTMLFormElement,
+  asset: Asset,
+  documents: boolean,
+) {
+  const values = new FormData(form);
+
+  const read = (name: string) => String(values.get(name) ?? "").trim();
+  const changed =
+    read("title") !== (asset.title ?? "").trim() ||
+    read("caption") !== (asset.caption ?? "").trim() ||
+    read("description") !== (asset.description ?? "").trim();
+
+  if (documents) {
+    return changed;
+  }
+
+  const decorative =
+    form.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked ??
+    false;
+
+  return (
+    changed ||
+    decorative !== (asset.alt === "") ||
+    (!decorative && read("alt") !== (asset.alt ?? "").trim())
+  );
+}
+
 /** The form's fields, flags and feedback messages for one record. */
 export function useMetadataState(initial: Asset) {
   const [asset, setAsset] = useState(initial);
+  const [dirty, setDirty] = useState(false);
   const [decorative, setDecorative] = useState(initial.alt === "");
   const [altDraft, setAltDraft] = useState(initial.alt ?? "");
   const [showGif, setShowGif] = useState(false);
@@ -88,6 +121,8 @@ export function useMetadataState(initial: Asset) {
   return {
     asset,
     setAsset,
+    dirty,
+    setDirty,
     decorative,
     setDecorative,
     altDraft,
@@ -160,6 +195,8 @@ export function useMetadataActions({
     try {
       const saved = await requestSave(endpoint, changes.data);
       state.setAsset({ ...state.asset, ...saved });
+      // The saved values are the new baseline, so Save is disabled until the next change.
+      state.setDirty(false);
       state.setNotice(text("saved"));
       onChange();
     } catch {

@@ -197,9 +197,13 @@ describe("OpenAPI contract", () => {
         title: { maxLength: 300 },
         content: { type: "string", maxLength: 1000000 },
         tagIds: { type: "array", maxItems: 100 },
+        categoryIds: { type: "array", maxItems: 100 },
       },
     });
     expect(schemas?.PageUpdate).toHaveProperty("required", ["expectedVersion"]);
+    expect(schemas?.PageUpdate).toMatchObject({
+      properties: { categoryIds: { type: "array", maxItems: 100 } },
+    });
     expect(schemas?.PageDetail).toMatchObject({
       properties: { item: { properties: { content: { type: "array" } } } },
     });

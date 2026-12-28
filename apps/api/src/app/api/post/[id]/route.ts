@@ -8,7 +8,7 @@ import { getSessionWithRole, withAuth } from "@/lib/auth/auth-server";
 import { isEditor } from "@/lib/auth/content-access";
 import { PageNotFoundError } from "@/lib/services/content.shared";
 import {
-  getPostWithTagsService,
+  getPostWithTaxonomiesService,
   updatePostService,
   deletePostService,
 } from "@/lib/services/post.server";
@@ -27,8 +27,11 @@ type GetContext = {
  * Map DB entity + tags into PostFormValues used by the form.
  */
 function mapPostToFormValues(
-  page: Awaited<ReturnType<typeof getPostWithTagsService>>["item"],
-  tags: Awaited<ReturnType<typeof getPostWithTagsService>>["tags"],
+  page: Awaited<ReturnType<typeof getPostWithTaxonomiesService>>["item"],
+  tags: Awaited<ReturnType<typeof getPostWithTaxonomiesService>>["tags"],
+  categories: Awaited<
+    ReturnType<typeof getPostWithTaxonomiesService>
+  >["categories"],
   editable: boolean,
 ): EditorialPost {
   const document = page.pageDocument
@@ -53,6 +56,11 @@ function mapPostToFormValues(
       name: t.name,
       slug: t.slug,
     })),
+    categories: categories.map((c) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+    })),
     cover:
       page.cover &&
       (editable
@@ -76,13 +84,16 @@ async function get(_req: Request, { params }: GetContext) {
   try {
     const { id } = await params;
     const actor = (await getSessionWithRole())?.user;
-    const { item, tags } = await getPostWithTagsService(id, actor);
+    const { item, tags, categories } = await getPostWithTaxonomiesService(
+      id,
+      actor,
+    );
 
     const editable =
       isEditor(actor) ||
       (actor?.role === "AUTHOR" && item.authorId === actor.id);
 
-    const formItem = mapPostToFormValues(item, tags, editable);
+    const formItem = mapPostToFormValues(item, tags, categories, editable);
 
     return ok({ item: formItem });
   } catch (err) {

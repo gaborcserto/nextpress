@@ -13,6 +13,9 @@ vi.mock("./UsersScreen.hooks", () => ({
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/lib/auth/auth-client", () => ({
+  useSession: () => ({ data: { user: { id: "newer" } }, isPending: false }),
+}));
 
 describe("UsersScreen creation form", () => {
   beforeEach(() => {
@@ -62,6 +65,9 @@ describe("UsersScreen creation form", () => {
           roleName: "EDITOR",
           createdAt: "2026-02-01T00:00:00.000Z",
           updatedAt: "2026-02-01T00:00:00.000Z",
+          image: null,
+          avatar: null,
+          stats: { posts: 3, pages: 0, drafts: 1 },
         },
         {
           id: "older",
@@ -71,6 +77,9 @@ describe("UsersScreen creation form", () => {
           roleName: "AUTHOR",
           createdAt: "2026-01-01T00:00:00.000Z",
           updatedAt: "2026-01-01T00:00:00.000Z",
+          image: null,
+          avatar: null,
+          stats: { posts: 0, pages: 0, drafts: 0 },
         },
       ],
       loading: false,

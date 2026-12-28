@@ -20,6 +20,7 @@ import {
 import {
   recordPageRevision,
   revisionFieldsOf,
+  type RevisionTaxonomies,
 } from "@/lib/services/page-revisions.server";
 
 import type { Prisma } from "@nextpress/db/generated/prisma/client";
@@ -62,6 +63,7 @@ async function ensureUniqueSlug(
 export async function createPage(
   input: PageCreateInput & { authorId?: string | null },
   db: Prisma.TransactionClient = prisma,
+  taxonomies: RevisionTaxonomies = { tagIds: [], categoryIds: [] },
 ) {
   const cleanSlug = slugify(input.slug);
   await ensureUniqueSlug({ slug: cleanSlug }, db);
@@ -102,7 +104,7 @@ export async function createPage(
   await recordPageRevision(db, {
     pageId: page.id,
     actorId: input.authorId ?? null,
-    fields: revisionFieldsOf(page),
+    fields: revisionFieldsOf(page, taxonomies),
     status: page.status,
     publishedAt: page.publishedAt,
     workingVersion: page.workingVersion,
@@ -120,6 +122,7 @@ export async function updatePage(
   target: { id: string; type: PageTypeLiteral; actor: ContentActor },
   data: PageUpdateInput,
   db: Prisma.TransactionClient = prisma,
+  taxonomies: RevisionTaxonomies,
 ) {
   const { id, type, actor } = target;
   const {
@@ -180,7 +183,7 @@ export async function updatePage(
   await recordPageRevision(db, {
     pageId: id,
     actorId: actor.id,
-    fields: revisionFieldsOf(page),
+    fields: revisionFieldsOf(page, taxonomies),
     status: page.status,
     publishedAt: page.publishedAt,
     workingVersion: page.workingVersion,

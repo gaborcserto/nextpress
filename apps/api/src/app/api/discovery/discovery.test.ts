@@ -4,6 +4,10 @@ import {
 } from "@nextpress/shared/api-contracts";
 import { expect, it, vi } from "vitest";
 
+vi.mock("@/lib/services/profile.server", () => ({
+  sessionAvatarUrl: async (_id: string, image: string | null) => image,
+}));
+
 const { session, providers } = vi.hoisted(() => ({
   session: vi.fn(),
   providers: vi.fn(),
@@ -24,7 +28,7 @@ it.each([null, "SUBSCRIBER", "AUTHOR", "EDITOR", "ADMIN"])(
               id: "user",
               name: "Name",
               role,
-              email: "secret",
+              email: "person@example.test",
               token: "secret",
             },
             session: { token: "secret" },

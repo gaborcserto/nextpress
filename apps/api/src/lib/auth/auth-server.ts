@@ -323,7 +323,7 @@ type RawHandlerCtx<P extends Record<string, string> = Record<string, string>> =
     params: P | Promise<P>;
   };
 
-type Authed = {
+export type Authed = {
   session: NonNullable<Awaited<ReturnType<typeof getSessionWithRole>>>;
   roleName: RoleName;
 };

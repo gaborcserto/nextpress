@@ -23,14 +23,26 @@ it("forwards only auth cookies, validates the discovery contract and disables ca
         "theme=dark; better-auth.session_token=test; __Secure-better-auth.state=state",
     }),
   );
-  const fetcher = vi
-    .fn()
-    .mockResolvedValue(
-      Response.json({ user: { id: "user", name: "User", role: "AUTHOR" } }),
-    );
+  const fetcher = vi.fn().mockResolvedValue(
+    Response.json({
+      user: {
+        id: "user",
+        name: "User",
+        email: null,
+        image: null,
+        role: "AUTHOR",
+      },
+    }),
+  );
   vi.stubGlobal("fetch", fetcher);
   expect(await getSessionWithRole()).toEqual({
-    user: { id: "user", name: "User", role: "AUTHOR" },
+    user: {
+      id: "user",
+      name: "User",
+      email: null,
+      image: null,
+      role: "AUTHOR",
+    },
   });
   expect(fetcher).toHaveBeenCalledWith(
     "http://localhost:49102/api/discovery/session",

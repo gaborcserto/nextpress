@@ -59,3 +59,15 @@ it.each([
     );
   },
 );
+
+it("formats the time alone with the site time zone and format", () => {
+  const settings = {
+    ...DEFAULT_SITE_DATE_TIME,
+    timeZone: "Europe/Budapest",
+    timeFormat: "24h",
+  } as const;
+
+  expect(
+    formatSiteDateTime("2026-11-21T14:54:23Z", settings, "en-US", "time"),
+  ).toBe("15:54");
+});

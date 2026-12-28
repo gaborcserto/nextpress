@@ -9,6 +9,7 @@ export function TagMultiSelectChip({
   tag,
   disabled,
   onRemoveAction,
+  removeLabelKey,
 }: TagMultiSelectChipProps) {
   const translate = useTranslations();
 
@@ -20,7 +21,7 @@ export function TagMultiSelectChip({
       color="primary"
       disabled={disabled}
       onClick={() => onRemoveAction(tag)}
-      aria-label={translate("taxonomy.removeNamed", { name: tag.name })}
+      aria-label={translate(removeLabelKey, { name: tag.name })}
       title={translate("general.actions.remove")}
     >
       <span className="truncate max-w-56">{tag.name}</span>

@@ -52,7 +52,7 @@ export function UsersTable({
               />
             ))
           ) : (
-            <DataListEmptyRow colSpan={5}>
+            <DataListEmptyRow colSpan={6}>
               {translate("users.empty")}
             </DataListEmptyRow>
           )}

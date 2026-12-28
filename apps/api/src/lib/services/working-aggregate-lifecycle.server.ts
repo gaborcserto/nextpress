@@ -12,6 +12,10 @@ import {
 } from "@/lib/validation/working-aggregate";
 
 import {
+  availableTaxonomies,
+  recordedTaxonomies,
+} from "./page-revisions.server";
+import {
   restoreLegacyWorkingAggregate,
   assertWorkingAggregateBase,
   WorkingAggregateConflictError,
@@ -169,9 +173,18 @@ async function restoreDraftContent(
 
   // Restore content only. Historical base tokens and publication intent
   // must never replace the currently authorized baseline.
+  // Tags and categories that were deleted since the revision are dropped, never recreated.
+  const relationships = await availableTaxonomies(
+    tx,
+    restored.snapshot.relationships,
+  );
+
   return WorkingAggregateSchema.parse({
     ...input.aggregate,
-    snapshot: restored.snapshot,
+    snapshot: {
+      ...restored.snapshot,
+      relationships: { ...restored.snapshot.relationships, ...relationships },
+    },
     rawPageDocument: restored.rawPageDocument,
     publicationIntent: { action: "PRESERVE" },
   });
@@ -192,5 +205,11 @@ async function restoreLegacyDraft(
     throw new ContentNotFoundError();
   }
 
-  return restoreLegacyWorkingAggregate(input.aggregate, historical);
+  const recorded = recordedTaxonomies(historical.taxonomies);
+
+  return restoreLegacyWorkingAggregate(
+    input.aggregate,
+    historical,
+    recorded ? await availableTaxonomies(tx, recorded) : null,
+  );
 }

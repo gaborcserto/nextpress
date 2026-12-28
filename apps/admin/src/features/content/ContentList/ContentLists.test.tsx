@@ -33,7 +33,15 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/api", () => ({
   jsonFetcher: (url: string) =>
     url === "/api/discovery/session"
-      ? Promise.resolve({ user: { id: "user", name: "User", role: "ADMIN" } })
+      ? Promise.resolve({
+          user: {
+            id: "user",
+            name: "User",
+            email: null,
+            image: null,
+            role: "ADMIN",
+          },
+        })
       : url.startsWith("/api/admin/tags?")
         ? Promise.resolve({
             items: [],

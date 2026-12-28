@@ -14,8 +14,8 @@ import {
   findTagBySlug,
   createTagRecord,
   deleteTagRecord,
-  getTagsForPage,
-  setTagsForPage,
+  getTaxonomiesForPage,
+  setTaxonomyLinks,
   listTagsWithUsage,
 } from "@/lib/repos";
 import {
@@ -285,7 +285,7 @@ export async function getTagsForPageService(
   }
 
   return unwrapResult(
-    await tryCatch(getTagsForPage(pageId)),
+    await tryCatch(getTaxonomiesForPage(pageId, "TAG")),
     () => new Error("Failed to load tags for page"),
   );
 }
@@ -306,7 +306,7 @@ export async function setTagsForPageService(
     throw new ValidationError("Invalid tag IDs");
   }
 
-  await setTagsForPage(pageId, parsed.data, undefined, actor);
+  await setTaxonomyLinks(pageId, "TAG", parsed.data, undefined, actor);
 }
 
 /**

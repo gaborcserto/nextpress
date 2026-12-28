@@ -3,6 +3,7 @@
 import { resolvePageType } from "@nextpress/shared/content";
 import useSWR from "swr";
 
+import { AuthorFilterNotice } from "@/features/content/AuthorFilterNotice";
 import {
   ContentList,
   useBulkContentAction,
@@ -63,6 +64,7 @@ export default function PagesListScreen() {
 
   return (
     <>
+      <AuthorFilterNotice />
       <ContentList
         heading={translate("general.navigation.pages")}
         createHref="/admin/pages/new"

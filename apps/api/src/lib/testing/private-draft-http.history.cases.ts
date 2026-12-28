@@ -147,7 +147,7 @@ async function saveAndReplayPrivateEdit(kind: PageKind) {
   const page = await seed(kind);
   const initial = await load(page.id);
   expect(initial.version).toBe(0);
-  expect(initial.tagLabels).toEqual([
+  expect(initial.taxonomyLabels).toEqual([
     { id: tagId, name: "Rehearsal tag", slug: tagId },
   ]);
   const input = command(initial, { title: "Private HTTP title" });

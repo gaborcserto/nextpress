@@ -41,6 +41,10 @@ export default defineConfig({
     url: `http://localhost:${[49202, 49201, 49200][index]}${app === "api" ? "/api/health" : app === "admin" ? "/auth/sign-in" : app === "web" ? "/posts" : ""}`,
     env: {
       ...environment,
+      // Only the API connects as the restricted private-draft runtime role (see e2e/private-draft-runtime-fixtures.ts).
+      ...(app === "api" && process.env.NEXTPRESS_E2E_API_DATABASE_URL
+        ? { DATABASE_URL: process.env.NEXTPRESS_E2E_API_DATABASE_URL }
+        : {}),
       HOSTNAME: "localhost",
       PORT: String([49202, 49201, 49200][index]),
       NEXTPRESS_E2E: app === "web" && productionArtifact ? "0" : "1",

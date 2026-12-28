@@ -12,6 +12,8 @@ import {
   seed,
   signIn,
   startApp,
+  recoveryOffer,
+  restoreRecoveredDraft,
 } from "./private-draft-rehearsal-fixtures";
 
 import type { Locator, Page } from "@playwright/test";
@@ -146,14 +148,9 @@ async function runCombination(combination: Combination) {
 // The rehearsal's earlier Homepage preview leaves an unrecovered private revision; the editor asks
 // before it shows the panel, so the case takes the recovery the editor offers.
 async function recoverHomepageDraft(page: Page, locale: "en" | "hu") {
-  const label =
-    locale === "en"
-      ? "Recover private draft"
-      : "Privát piszkozat helyreállítása";
+  const offer = recoveryOffer(page, locale);
 
-  const recover = page.getByRole("button", { name: label, exact: true });
-
-  const offered = await recover
+  const offered = await offer
     .waitFor({ state: "visible", timeout: 5_000 })
     .then(
       () => true,
@@ -161,7 +158,7 @@ async function recoverHomepageDraft(page: Page, locale: "en" | "hu") {
     );
 
   if (offered) {
-    await recover.click();
+    await restoreRecoveredDraft(page, locale);
   }
 }
 

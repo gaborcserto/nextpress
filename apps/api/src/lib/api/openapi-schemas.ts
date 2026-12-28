@@ -28,6 +28,9 @@ import {
   PublicContentIndexSchema,
   BulkContentCommandSchema,
   BulkContentResultSchema,
+  AdminUserListItemSchema,
+  ProfileSchema,
+  ProfileUpdateSchema,
 } from "@nextpress/shared/api-contracts";
 import {
   emailSchema,
@@ -93,9 +96,7 @@ import { integer, parameter, schema } from "./openapi-builders";
 import type { OpenAPIV3 } from "openapi-types";
 
 export const string = { type: "string" } as const;
-const boolean = { type: "boolean" } as const;
 export const nullableString = { type: "string", nullable: true } as const;
-const date = { type: "string", format: "date-time" } as const;
 
 export const array = (
   items: OpenAPIV3.SchemaObject | OpenAPIV3.ReferenceObject,
@@ -237,14 +238,9 @@ export const schemas: Record<string, OpenAPIV3.SchemaObject> = {
     ["email"],
   ),
   CreatedUser: object(userProperties),
-  Users: array(
-    object({
-      ...userProperties,
-      emailVerified: boolean,
-      createdAt: date,
-      updatedAt: date,
-    }),
-  ),
+  Users: array(schema(AdminUserListItemSchema)),
+  Profile: schema(ProfileSchema),
+  ProfileUpdate: schema(ProfileUpdateSchema),
   RoleUpdate: object({ role }),
   UpdatedRole: object({ id: string, roleName: nullableString }),
   SettingsUpdate: schema(SettingsUpdateSchema),

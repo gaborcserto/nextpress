@@ -245,6 +245,10 @@ it("edits a tag name and slug in place and refreshes the list", async () => {
       .getByRole("button", { name: "Save changes" })
       .querySelector("svg"),
   ).toBeInTheDocument();
+  // An untouched tag has nothing to save, so Save stays disabled until a value changes.
+  expect(
+    within(dialog).getByRole("button", { name: "Save changes" }),
+  ).toBeDisabled();
   fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
     target: { value: "Latest News" },
   });

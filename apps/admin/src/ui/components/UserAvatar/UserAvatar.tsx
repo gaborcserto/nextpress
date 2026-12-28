@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
+import { libraryMediaUrl } from "@/lib/media/library-url";
 import { safeImageUrl } from "@/lib/security/image-url";
 
 import { avatarInitials, normalizeAvatarUrl } from "./UserAvatar.utils";
@@ -23,7 +24,7 @@ export function UserAvatar({
   const translate = useTranslations("general");
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const { pixels, className: sizeClass } = avatarSizes[size];
-  const safeImage = image ? safeImageUrl(image) : null;
+  const safeImage = image ? safeImageUrl(libraryMediaUrl(image)) : null;
   const src = safeImage ? normalizeAvatarUrl(safeImage, pixels) : null;
   const accessibleName =
     ariaLabel ??

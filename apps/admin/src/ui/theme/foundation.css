@@ -1159,18 +1159,6 @@ html:has(.admin-settings-workspace) {
   font-size: var(--text-ui-size);
 }
 
-.admin-private-draft {
-  display: grid;
-  gap: 0.625rem;
-  min-inline-size: 0;
-  padding: 1rem;
-  border: var(--border-width) solid var(--surface-border);
-  border-radius: var(--radius-surface);
-  background: var(--surface-bg);
-  font-size: var(--text-ui-size);
-  overflow-wrap: anywhere;
-}
-
 .admin-editor-disclosure {
   padding-block-start: 0.625rem;
   border-block-start: 1px solid var(--surface-border);

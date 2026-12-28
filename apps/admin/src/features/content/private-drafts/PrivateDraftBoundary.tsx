@@ -7,6 +7,7 @@ import { PageForm } from "@/features/pages/PageForm";
 import { PostForm } from "@/features/posts/PostForm";
 import {
   createTagAction,
+  loadCategoryOptionsAction,
   loadEntityTagsAction,
   loadTagOptionsAction,
   updateEntityTagsAction,
@@ -27,6 +28,7 @@ type PrivateAdmission = Extract<Admission, { phase: "private" }>;
 
 const tagActions = {
   createTagAction,
+  loadCategoryOptionsAction,
   loadEntityTagsAction,
   loadTagOptionsAction,
   updateEntityTagsAction,

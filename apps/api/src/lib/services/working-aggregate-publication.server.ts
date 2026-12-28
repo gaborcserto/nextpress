@@ -11,7 +11,7 @@ import {
   homepageCompositionJson,
   publicHomepageComposition,
 } from "./homepage-composition.server";
-import { recordPageRevision } from "./page-revisions.server";
+import { currentTaxonomies, recordPageRevision } from "./page-revisions.server";
 import { captureWorkingAggregate } from "./working-aggregate";
 
 import type { Prisma } from "@nextpress/db/generated/prisma/client";
@@ -62,10 +62,10 @@ export async function publishSourceAggregate(
   });
 
   if (!unpublish) {
-    await replaceTagLinks(
+    await replaceTaxonomyLinks(
       tx,
       source.id,
-      input.aggregate.snapshot.relationships.tagIds,
+      input.aggregate.snapshot.relationships,
     );
   }
 
@@ -81,6 +81,7 @@ export async function publishSourceAggregate(
       editorialLabel: updated.editorialLabel,
       homepageComposition: updated.homepageComposition,
       pageDocument: updated.pageDocument,
+      taxonomies: await currentTaxonomies(tx, source.id),
     },
     status: updated.status,
     publishedAt: updated.publishedAt,
@@ -166,16 +167,22 @@ async function publishedHomepageComposition(
   return { homepageComposition: composition, homepagePublication };
 }
 
-async function replaceTagLinks(
+/** The snapshot holds every tag and category of the story, so publication replaces both link types. */
+async function replaceTaxonomyLinks(
   tx: Prisma.TransactionClient,
   pageId: string,
-  tagIds: string[],
+  relationships: { tagIds: string[]; categoryIds: string[] },
 ) {
   await tx.pageOnTaxonomy.deleteMany({
-    where: { pageId, taxonomy: { type: "TAG" } },
+    where: { pageId, taxonomy: { type: { in: ["TAG", "CATEGORY"] } } },
   });
   await tx.pageOnTaxonomy.createMany({
-    data: tagIds.map((taxonomyId) => ({ pageId, taxonomyId })),
+    data: [...relationships.tagIds, ...relationships.categoryIds].map(
+      (taxonomyId) => ({
+        pageId,
+        taxonomyId,
+      }),
+    ),
   });
 }
 

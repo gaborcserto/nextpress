@@ -148,18 +148,20 @@ describe("SettingsScreen", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
-    expect(
-      await screen.findByRole("button", { name: "Save changes" }),
-    ).toBeEnabled();
+    const save = await screen.findByRole("button", { name: "Save changes" });
+    // Loaded values that match the saved baseline do not enable Save.
+    expect(save).toBeDisabled();
     const siteName = screen.getByLabelText("Site name");
     expect(siteName).toHaveValue("NextPress");
     expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
 
     fireEvent.change(siteName, { target: { value: "Edited name" } });
     expect(screen.getByText("Unsaved changes")).toBeVisible();
+    expect(save).toBeEnabled();
 
     fireEvent.change(siteName, { target: { value: "NextPress" } });
     expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+    expect(save).toBeDisabled();
   });
 
   it("keeps the legacy section anchors on panels of the single page", () => {

@@ -1065,6 +1065,8 @@ test("Editor action headers fit every viewport for Homepage, Page and Post in En
         await page.goto(editor.url);
         const save = page.locator(".admin-editor-submit");
         await expect(save).toBeVisible({ timeout: 30_000 });
+        // With no pending change, Save of an existing record stays disabled.
+        await expect(save).toBeDisabled();
 
         const normal = await readEditorHeader(page, `${context} normal`);
         expectEditorHeader(normal, `${context} normal`, width);
@@ -1075,6 +1077,15 @@ test("Editor action headers fit every viewport for Homepage, Page and Post in En
             `${editor.name}-${locale}-${width}px-normal`,
           );
         }
+
+        // A real title edit makes the form dirty, which enables Save.
+        await page
+          .getByRole("textbox", {
+            name: locale === "hu" ? "Cím" : "Title",
+            exact: true,
+          })
+          .fill(`${editor.name} header ${locale} ${width}`);
+        await expect(save).toBeEnabled();
 
         // Pending: the save request is held open so the loading state stays on screen.
         let release: () => void = () => {};
@@ -1098,6 +1109,8 @@ test("Editor action headers fit every viewport for Homepage, Page and Post in En
         await expect(save).not.toHaveAttribute("aria-busy", "true", {
           timeout: 30_000,
         });
+        // The saved values are the form's new baseline, so Save is disabled again.
+        await expect(save).toBeDisabled();
       }
     }
   }

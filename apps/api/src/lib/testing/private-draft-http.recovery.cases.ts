@@ -10,6 +10,9 @@ import {
   signIn,
   configureBrowserPage,
   observePreviewSnapshots,
+  chooseCurrentVersion,
+  recoveryOffer,
+  restoreRecoveredDraft,
 } from "./private-draft-rehearsal-fixtures";
 
 import type { Page } from "@playwright/test";
@@ -102,27 +105,17 @@ async function recoverAndDiscardDraft(
   source: SeededPage,
 ) {
   await page.reload();
-  const recovery = page.getByRole("region", {
-    name: "Recover private draft",
-  });
-  await browserExpect(recovery.locator("time")).toBeVisible();
-  await recovery.getByRole("button", { name: "Recover private draft" }).click();
+  await browserExpect(recoveryOffer(page)).toBeVisible();
+  await restoreRecoveredDraft(page);
   await browserExpect(page.getByLabel("Title", { exact: true })).toHaveValue(
     `Browser private ${kind}`,
   );
   await page.reload();
-  await recovery
-    .getByRole("button", { name: "Discard recovery draft" })
-    .click();
-  await browserExpect(page.getByRole("dialog")).toContainText(
-    "immutable historical storage",
-  );
-  await page
-    .getByRole("dialog")
-    .getByRole("button", {
-      name: "Discard recovery draft",
-      exact: true,
-    })
+  await browserExpect(recoveryOffer(page)).toBeVisible();
+  const confirmation = await chooseCurrentVersion(page);
+  await browserExpect(confirmation).toContainText("stays in the draft history");
+  await confirmation
+    .getByRole("button", { name: "Discard draft", exact: true })
     .click();
   await browserExpect(page.getByLabel("Title", { exact: true })).toHaveValue(
     "Public original",

@@ -59,6 +59,7 @@ describe("legacy revision audit", () => {
         update: vi.fn().mockResolvedValue({ id: revisionPageId }),
       },
       media: { count: vi.fn().mockResolvedValue(0) },
+      pageOnTaxonomy: { findMany: vi.fn().mockResolvedValue([]) },
       pageRevision: {
         findFirst: vi
           .fn()

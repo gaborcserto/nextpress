@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
-import { PrivateDraftController } from "./private-draft-controller";
+import {
+  PrivateDraftController,
+  sourceChangedSince,
+} from "./private-draft-controller";
 import { homepagePublicationMessage } from "../editor/homepage-notice";
 
 import type {
@@ -60,6 +63,7 @@ export function usePrivateDraft<T extends FormValues>(
     contentKey,
     recovering,
     recover: () => setRecovering(false),
+    sourceChanged: sourceChangedSince(editing.draft),
     savedPreview,
     publicState: acknowledged.publicState,
     pendingPrivateChanges:
@@ -225,11 +229,21 @@ function savedPreviewOf(
     author: authorName ? { name: authorName } : null,
     taxonomies:
       acknowledgedValues && "tags" in acknowledgedValues
-        ? acknowledgedValues.tags.map(({ slug, name }) => ({
-            type: "TAG" as const,
-            slug,
-            name,
-          }))
+        ? [
+            ...acknowledgedValues.tags.map(({ slug, name }) => ({
+              type: "TAG" as const,
+              slug,
+              name,
+            })),
+            ...("categories" in acknowledgedValues
+              ? (acknowledgedValues.categories ?? [])
+              : []
+            ).map(({ slug, name }) => ({
+              type: "CATEGORY" as const,
+              slug,
+              name,
+            })),
+          ]
         : undefined,
   };
 }

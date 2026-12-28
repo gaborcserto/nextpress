@@ -26,6 +26,9 @@ export function UsersTableHead({ sort, translate }: UsersTableHeadProps) {
         <SortableHeader column="verified" sort={sort}>
           {translate("users.verified")}
         </SortableHeader>
+        <th role="columnheader" scope="col" className="whitespace-nowrap">
+          {translate("users.posts")}
+        </th>
         <SortableHeader column="created" sort={sort}>
           {translate("general.createdAt")}
         </SortableHeader>

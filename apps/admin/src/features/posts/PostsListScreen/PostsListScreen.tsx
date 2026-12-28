@@ -1,5 +1,6 @@
 "use client";
 
+import { AuthorFilterNotice } from "@/features/content/AuthorFilterNotice";
 import {
   ContentList,
   useBulkContentAction,
@@ -33,22 +34,25 @@ export default function PostsListScreen() {
   }));
 
   return (
-    <ContentList
-      heading={translate("general.navigation.posts")}
-      createHref="/admin/posts/new"
-      createLabel={translate("posts.createTitle")}
-      editHrefAction={(id) => `/admin/posts/${id}`}
-      items={mapped}
-      isLoading={isLoading}
-      error={error ? translate("posts.listLoadError") : undefined}
-      pagination={pagination}
-      query={query}
-      onRetryAction={() => void mutate()}
-      deletingId={deletingId}
-      onDeleteAction={deletePost}
-      onBulkAction={runBulkAction}
-      onDuplicateAction={duplicatePost}
-      supportsTags
-    />
+    <>
+      <AuthorFilterNotice />
+      <ContentList
+        heading={translate("general.navigation.posts")}
+        createHref="/admin/posts/new"
+        createLabel={translate("posts.createTitle")}
+        editHrefAction={(id) => `/admin/posts/${id}`}
+        items={mapped}
+        isLoading={isLoading}
+        error={error ? translate("posts.listLoadError") : undefined}
+        pagination={pagination}
+        query={query}
+        onRetryAction={() => void mutate()}
+        deletingId={deletingId}
+        onDeleteAction={deletePost}
+        onBulkAction={runBulkAction}
+        onDuplicateAction={duplicatePost}
+        supportsTags
+      />
+    </>
   );
 }

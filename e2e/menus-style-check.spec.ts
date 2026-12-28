@@ -38,6 +38,11 @@ test("renders menu toggle colors, alignment, and rounded page option hover", asy
     page.getByRole("heading", { name: "Menus", exact: true }),
   ).toBeVisible();
 
+  // The picker renders only after the saved menus load, so wait for it before looking for the option.
+  await expect(
+    page.getByRole("region", { name: "Add menu items", exact: true }),
+  ).toBeVisible();
+
   const pageOption = page.locator("label").filter({ hasText: title });
   await expect(pageOption).toBeVisible();
   await pageOption.hover();
@@ -139,10 +144,12 @@ test("renders menu toggle colors, alignment, and rounded page option hover", asy
       return pixelFor(cssColor);
     }
 
+    // The off track uses the non-text contrast token (3:1 against its surface, WCAG 1.4.11), and the
+    // thumb is the light control thumb in both states (form-controls.css, tokens.css).
     const primaryPixel = await tokenPixel("--accent-solid");
-    const neutralPixel = await tokenPixel("--surface-rail");
-    const checkedThumb = await tokenPixel("--accent-foreground");
-    const uncheckedThumb = await tokenPixel("--text-secondary");
+    const neutralPixel = await tokenPixel("--control-track");
+    const checkedThumb = await tokenPixel("--control-thumb");
+    const uncheckedThumb = await tokenPixel("--control-thumb");
 
     await toggle.check();
 

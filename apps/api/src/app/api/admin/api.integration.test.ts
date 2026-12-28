@@ -18,6 +18,7 @@ const { authState, prisma, bcryptHash, getDefaultUserRole, authHandler } =
         update: vi.fn(),
         delete: vi.fn(),
       },
+      page: { groupBy: vi.fn() },
       $transaction: vi.fn(),
       $executeRaw: vi.fn(),
     },
@@ -224,6 +225,8 @@ describe("admin API route integration", () => {
           emailVerified: true,
           createdAt: new Date("2026-01-01"),
           updatedAt: new Date("2026-01-02"),
+          image: null,
+          avatarMedia: null,
           role: { name: "EDITOR" },
         },
         {
@@ -233,15 +236,22 @@ describe("admin API route integration", () => {
           emailVerified: false,
           createdAt: new Date("2025-01-01"),
           updatedAt: new Date("2025-01-02"),
+          image: null,
+          avatarMedia: null,
           role: null,
         },
       ]);
+      prisma.page.groupBy.mockResolvedValue([]);
 
       const response = await getUsers(request("GET"), { params: {} });
 
       expect(response.status).toBe(200);
       expect(await json(response)).toEqual([
-        expect.objectContaining({ id: "user-1", roleName: "EDITOR" }),
+        expect.objectContaining({
+          id: "user-1",
+          roleName: "EDITOR",
+          stats: { posts: 0, pages: 0, drafts: 0 },
+        }),
         expect.objectContaining({ id: "user-2", roleName: null }),
       ]);
     });

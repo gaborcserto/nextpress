@@ -17,6 +17,10 @@ async function readToolbar(toolbar: Locator) {
     const visibleControls = controls
       .map((control) => control.getBoundingClientRect())
       .filter((control) => control.width > 0);
+    const filterControls = Array.from(form.querySelectorAll("select"))
+      .filter((select) => !sort?.contains(select))
+      .map((select) => select.getBoundingClientRect())
+      .filter((control) => control.width > 0);
     const padding = getComputedStyle(form);
 
     return {
@@ -36,12 +40,17 @@ async function readToolbar(toolbar: Locator) {
         (searchBounds?.width ?? 0) > 0 &&
         (searchBounds?.left ?? 0) >= bounds.left &&
         (searchBounds?.right ?? 0) <= bounds.right,
-      searchAboveControls: visibleControls.every(
+      searchAndSortShareRow: Boolean(
+        sortField &&
+        searchBounds &&
+        Math.abs(sortField.getBoundingClientRect().top - searchBounds.top) <= 1,
+      ),
+      filtersBelowSearch: filterControls.every(
         (control) => control.top >= (searchBounds?.bottom ?? 0),
       ),
-      secondaryRows: new Set(
-        visibleControls.map((control) => Math.round(control.top)),
-      ).size,
+      filterWidthsEqual: filterControls.every(
+        (control) => Math.abs(control.width - filterControls[0].width) <= 1,
+      ),
       sortGrouped: Boolean(
         sortField &&
         direction &&
@@ -94,11 +103,13 @@ test("Posts and Pages share one compact toolbar at tablet widths", async ({
       expect(layout.searchVisible).toBe(true);
       expect(layout.hasToolbarSeparator).toBe(true);
 
+      // The tablet band shares the first row between search and sort, and the filters fill the rows
+      // below at equal widths (ContentList.module.css). Search is not full-row at this width.
       if (width === 768 || width === 820) {
         expect(layout).toMatchObject({
-          searchFillsRow: true,
-          searchAboveControls: true,
-          secondaryRows: 1,
+          searchAndSortShareRow: true,
+          filtersBelowSearch: true,
+          filterWidthsEqual: true,
           sortGrouped: true,
           sortIsCompact: true,
           internalBorder: "0px",
@@ -159,8 +170,9 @@ test("Posts and Pages share one compact toolbar at tablet widths", async ({
     await expect(localizedSort.locator("option:checked")).toHaveText("Szerző");
     expect(await readToolbar(toolbar)).toMatchObject({
       controlsFit: true,
-      searchFillsRow: true,
-      secondaryRows: 1,
+      searchAndSortShareRow: true,
+      filtersBelowSearch: true,
+      filterWidthsEqual: true,
       sortGrouped: true,
     });
     await toolbar.screenshot({

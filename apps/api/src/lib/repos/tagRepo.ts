@@ -12,29 +12,33 @@ import type { z } from "zod";
 
 export type TaxonomyListFilters = z.infer<typeof TaxonomyListFiltersSchema>;
 
+export type TaxonomyType = "TAG" | "CATEGORY";
+
 export class TaxonomyScopeError extends Error {
-  constructor() {
-    super("Invalid tag IDs");
+  constructor(type: TaxonomyType = "TAG") {
+    super(type === "CATEGORY" ? "Invalid category IDs" : "Invalid tag IDs");
   }
 }
 
-export async function validateTagIds(
-  tagIds: string[],
+/** Every ID must name an existing taxonomy of the given type; a tag ID is never accepted as a category. */
+export async function validateTaxonomyIds(
+  ids: string[],
+  type: TaxonomyType,
   db: Pick<Prisma.TransactionClient, "taxonomy"> = prisma,
 ) {
-  const ids = [...new Set(tagIds)];
+  const unique = [...new Set(ids)];
 
-  if (!ids.length) {
+  if (!unique.length) {
     return;
   }
 
-  const tags = await db.taxonomy.findMany({
-    where: { id: { in: ids }, type: "TAG" },
+  const found = await db.taxonomy.findMany({
+    where: { id: { in: unique }, type },
     select: { id: true },
   });
 
-  if (tags.length !== ids.length) {
-    throw new TaxonomyScopeError();
+  if (found.length !== unique.length) {
+    throw new TaxonomyScopeError(type);
   }
 }
 
@@ -156,36 +160,39 @@ export async function deleteTagRecord(id: string): Promise<TagDto | null> {
 }
 
 /**
- * Fetch tags already linked to a Page (via PageOnTaxonomy).
+ * Fetch the linked taxonomies of one type for a Page (via PageOnTaxonomy).
  */
-export async function getTagsForPage(pageId: string): Promise<TagDto[]> {
+export async function getTaxonomiesForPage(
+  pageId: string,
+  type: TaxonomyType,
+): Promise<TagDto[]> {
   const links = await prisma.pageOnTaxonomy.findMany({
-    where: { pageId },
+    where: { pageId, taxonomy: { type } },
     include: { taxonomy: true },
   });
 
-  return links
-    .filter((l) => l.taxonomy.type === "TAG")
-    .map((l) => mapTaxonomyToTagDto(l.taxonomy));
+  return links.map((l) => mapTaxonomyToTagDto(l.taxonomy));
 }
 
 /**
- * Replace all tags for a Page.
+ * Replace the Page's links of one taxonomy type. Links of the other type are left as they are, so a
+ * tag edit never clears the categories and the reverse.
  */
-export async function setTagsForPage(
+export async function setTaxonomyLinks(
   pageId: string,
-  tagIds: string[],
+  type: TaxonomyType,
+  ids: string[],
   transaction?: Prisma.TransactionClient,
   actor?: ContentActor,
 ): Promise<void> {
   const replace = async (tx: Prisma.TransactionClient) => {
     // Keep classification stable through assignment as well as checking existence.
     // NOWAIT is compatible with legacy deletes holding a target before a Page lock.
-    for (const id of [...new Set(tagIds)].sort()) {
+    for (const id of [...new Set(ids)].sort()) {
       await tx.$queryRaw`SELECT id FROM "Taxonomy" WHERE id = ${id} FOR SHARE NOWAIT`;
     }
 
-    await validateTagIds(tagIds, tx);
+    await validateTaxonomyIds(ids, type, tx);
 
     if (!transaction) {
       // Recheck ownership atomically and advance the token for standalone writers.
@@ -201,12 +208,12 @@ export async function setTagsForPage(
       select: { id: true },
     });
     await tx.pageOnTaxonomy.deleteMany({
-      where: { pageId, taxonomy: { type: "TAG" } },
+      where: { pageId, taxonomy: { type } },
     });
 
-    if (tagIds.length) {
+    if (ids.length) {
       await tx.pageOnTaxonomy.createMany({
-        data: tagIds.map((taxonomyId) => ({ pageId, taxonomyId })),
+        data: ids.map((taxonomyId) => ({ pageId, taxonomyId })),
         skipDuplicates: true,
       });
     }

@@ -30,6 +30,7 @@ export default function PageForm({
   return (
     <EditorScaffold
       kind="pages"
+      contentType="page"
       title={sidebarTitle ?? translate("pages.page")}
       entityId={state.entityId}
       initial={initial}

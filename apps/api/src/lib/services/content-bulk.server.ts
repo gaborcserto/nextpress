@@ -5,10 +5,10 @@ import {
   type ContentActor,
 } from "@/lib/auth/content-access";
 import {
-  getTagsForPage,
+  getTaxonomiesForPage,
   MediaSelectionError,
   TaxonomyScopeError,
-  validateTagIds,
+  validateTaxonomyIds,
 } from "@/lib/repos";
 
 import { updateContentService } from "./content-mutations.server";
@@ -52,7 +52,7 @@ export async function applyBulkContentService(
       ]);
     }
 
-    await validateTagIds([command.tagId]);
+    await validateTaxonomyIds([command.tagId], "TAG");
   }
 
   const results: BulkContentResult["results"] = [];
@@ -140,7 +140,9 @@ async function addTagToBulkItem(
   command: Extract<BulkContentCommand, { action: "addTag" }>,
   actor: ContentActor,
 ): Promise<BulkOutcome> {
-  const tagIds = (await getTagsForPage(item.id)).map(({ id }) => id);
+  const tagIds = (await getTaxonomiesForPage(item.id, "TAG")).map(
+    ({ id }) => id,
+  );
 
   if (tagIds.includes(command.tagId)) {
     return "unchanged";

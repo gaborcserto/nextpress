@@ -59,6 +59,40 @@ describe("TagMultiSelect", () => {
     },
   );
 
+  it.each([
+    {
+      locale: "en",
+      removeLabelKey: "taxonomy.removeCategoryNamed",
+      name: "Remove category Editing",
+    },
+    {
+      locale: "hu",
+      removeLabelKey: "taxonomy.removeCategoryNamed",
+      name: "Editing kategória eltávolítása",
+    },
+    {
+      locale: "en",
+      removeLabelKey: undefined,
+      name: "Remove tag Editing",
+    },
+  ] as const)(
+    "names a selected category's remove button as a category, and a tag's as a tag ($locale)",
+    ({ locale, removeLabelKey, name }) => {
+      render(
+        <AdminLocaleProvider locale={locale}>
+          <TagMultiSelect
+            value={[{ id: "category-1", name: "Editing", slug: "editing" }]}
+            onChangeAction={vi.fn()}
+            loadOptionsAction={async () => []}
+            removeLabelKey={removeLabelKey}
+          />
+        </AdminLocaleProvider>,
+      );
+
+      expect(screen.getByRole("button", { name })).toBeVisible();
+    },
+  );
+
   it("reports search failures instead of offering creation from incomplete results", async () => {
     const createTag = vi.fn();
     render(

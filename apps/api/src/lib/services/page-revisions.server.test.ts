@@ -1,3 +1,4 @@
+import { Prisma } from "@nextpress/db/generated/prisma/client";
 import { DEFAULT_HOMEPAGE_SETTINGS } from "@nextpress/shared/homepage-settings";
 import { describe, expect, it, vi } from "vitest";
 
@@ -5,6 +6,7 @@ vi.mock("@nextpress/db/src/client", () => ({ prisma: {} }));
 
 import {
   createPageRevision,
+  recordedTaxonomies,
   recordPageRevision,
   type RecordPageRevisionInput,
 } from "./page-revisions.server";
@@ -26,6 +28,7 @@ function input(
       editorialLabel: null,
       homepageComposition: null,
       pageDocument: null,
+      taxonomies: null,
     },
     status: "DRAFT",
     publishedAt: null,
@@ -71,6 +74,53 @@ describe("recordPageRevision", () => {
     const revision = await recordPageRevision(tx, input());
 
     expect(revision).toMatchObject({ id: "rev-new", title: "Field notes" });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds a revision when only a category assignment changes", async () => {
+    const base = input();
+    const { tx, create } = transaction(stored(base));
+    const request = input({
+      fields: {
+        ...base.fields,
+        taxonomies: { tagIds: [], categoryIds: ["category-news"] },
+      },
+    });
+
+    await expect(recordPageRevision(tx, request)).resolves.not.toBeNull();
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats the same assignments listed in a different order as unchanged", async () => {
+    const request = input({
+      fields: {
+        ...input().fields,
+        taxonomies: { tagIds: ["tag-b", "tag-a"], categoryIds: [] },
+      },
+    });
+    const { tx, create } = transaction(stored(request));
+    const sameInOtherOrder = input({
+      fields: {
+        ...request.fields,
+        taxonomies: { tagIds: ["tag-a", "tag-b"], categoryIds: [] },
+      },
+    });
+
+    await expect(recordPageRevision(tx, sameInOtherOrder)).resolves.toBeNull();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("records explicitly empty assignments as a revision even when the latest one has none recorded", async () => {
+    const base = input();
+    const { tx, create } = transaction(stored(base));
+    const request = input({
+      fields: {
+        ...base.fields,
+        taxonomies: { tagIds: [], categoryIds: [] },
+      },
+    });
+
+    await expect(recordPageRevision(tx, request)).resolves.not.toBeNull();
     expect(create).toHaveBeenCalledTimes(1);
   });
 
@@ -157,6 +207,36 @@ describe("recordPageRevision", () => {
       workingVersion: 7,
       note: "SAVE",
     });
+  });
+});
+
+describe("recorded taxonomy assignments", () => {
+  it("reads a missing or malformed record as unknown, so a restore keeps the current assignments", () => {
+    expect(recordedTaxonomies(null)).toBeNull();
+    expect(recordedTaxonomies(undefined)).toBeNull();
+    expect(recordedTaxonomies({ tagIds: "tag-a" })).toBeNull();
+    expect(
+      recordedTaxonomies({ tagIds: [], categoryIds: [], extra: true }),
+    ).toBeNull();
+  });
+
+  it("reads an explicit empty record as empty, which is different from unknown", () => {
+    expect(recordedTaxonomies({ tagIds: [], categoryIds: [] })).toEqual({
+      tagIds: [],
+      categoryIds: [],
+    });
+  });
+
+  it("stores unknown assignments as SQL NULL rather than a JSON null", async () => {
+    const { tx, create } = transaction(null);
+
+    await recordPageRevision(tx, input());
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ taxonomies: Prisma.DbNull }),
+      }),
+    );
   });
 });
 

@@ -26,6 +26,9 @@ export type PostFormProps = {
   /** Async tag search (Taxonomy type = TAG) */
   loadTagOptionsAction: TagLoadOptionsFn;
 
+  /** Async category search (Taxonomy type = CATEGORY); categories are chosen, never created, here. */
+  loadCategoryOptionsAction: TagLoadOptionsFn;
+
   /** Create a new tag (Taxonomy type = TAG) */
   createTagAction: TagCreateFn;
   loadEntityTagsAction: TagLoadEntityFn;

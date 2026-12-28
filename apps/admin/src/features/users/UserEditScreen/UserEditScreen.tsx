@@ -1,69 +1,74 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
 import useSWR from "swr";
 
-import { jsonFetcher } from "@/lib/api";
+import {
+  canOpenContent,
+  UserProfileEditor,
+} from "@/features/profile/UserProfileEditor";
+import { ApiRequestError, jsonFetcher } from "@/lib/api";
 import { useSession } from "@/lib/auth/auth-client";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { AdminPageLayout } from "@/ui/shell/AdminPageLayout";
 
-import { useUserRoleSave } from "./use-user-role-save";
-import { UserAccountSection } from "./UserAccountSection";
-import { UserEditActions } from "./UserEditActions";
 import { UserEditStatus } from "./UserEditStatus";
 
-import type { UserRow } from "../UsersScreen/UsersScreen.types";
+import type { Profile } from "@nextpress/shared/api-contracts";
 
-const endpoint = "/api/admin/users";
-
-// One account: its identity and role, plus the profile name when it is the signed-in user.
+// An administrator's view of an account. Another account gets the account-management view (its role and
+// personal details). The signed-in user's own row opens the same editor as My profile, and keeps the role
+// control that an administrator already had here; the server still enforces the last-administrator rule.
 export function UserEditScreen({ id }: { id: string }) {
   const translate = useTranslations();
-  const { data: session } = useSession();
-  const [savingProfile, setSavingProfile] = useState(false);
-  const { data, error, mutate } = useSWR(endpoint, jsonFetcher<UserRow[]>);
-  const user = data?.find((entry) => entry.id === id);
-  const roles = useUserRoleSave({ id, user, mutate });
+  const router = useRouter();
+  const { data: session, isPending } = useSession();
+  const isSelf = session?.user.id === id;
+  const encodedId = encodeURIComponent(id);
+  const profileEndpoint = isSelf
+    ? "/api/profile"
+    : `/api/admin/users/${encodedId}/profile`;
+
+  const { data, error } = useSWR(
+    isPending || !session ? null : profileEndpoint,
+    jsonFetcher<Profile>,
+  );
+
+  if (!data) {
+    const notFound = error instanceof ApiRequestError && error.status === 404;
+
+    return (
+      <AdminPageLayout title={translate("users.editUser")} workspace="focused">
+        {notFound ? (
+          <UserEditStatus
+            loaded
+            found={false}
+            loadFailed={false}
+            translate={translate}
+          />
+        ) : (
+          <UserEditStatus
+            loaded={!!error}
+            loadFailed={!!error}
+            found
+            translate={translate}
+          />
+        )}
+      </AdminPageLayout>
+    );
+  }
 
   return (
-    <AdminPageLayout
-      title={translate("users.editUser")}
-      actions={
-        <UserEditActions
-          canSave={!!user && roles.role !== roles.currentRole}
-          saving={roles.saving}
-          translate={translate}
-        />
-      }
-    >
-      <UserEditStatus
-        loaded={!!data}
-        loadFailed={!!error}
-        found={!!user}
-        translate={translate}
-      />
-      {user && (
-        <UserAccountSection
-          user={user}
-          roles={roles}
-          isSelf={session?.user.id === user.id}
-          savingProfile={savingProfile}
-          onSavingProfileChange={setSavingProfile}
-          onNameSaved={(name) => {
-            void mutate(
-              (users) =>
-                users?.map((entry) =>
-                  entry.id === id ? { ...entry, name } : entry,
-                ),
-              {
-                revalidate: false,
-              },
-            );
-          }}
-          translate={translate}
-        />
-      )}
-    </AdminPageLayout>
+    <UserProfileEditor
+      key={data.id}
+      title={isSelf ? translate("profile.title") : translate("users.editUser")}
+      mode={isSelf ? "self" : "managed"}
+      initial={data}
+      profileEndpoint={profileEndpoint}
+      roleEndpoint={`/api/admin/users/${encodedId}/role`}
+      canViewContent={canOpenContent(data.role) || !isSelf}
+      backHref="/admin/users"
+      onSaved={() => router.refresh()}
+    />
   );
 }

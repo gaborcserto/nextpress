@@ -10,6 +10,8 @@ import {
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AdminLocaleProvider } from "@/lib/i18n/admin-locale";
+
 import { privatePageValues, privatePostValues } from "./private-draft.client";
 import { privateDraftFixture } from "./private-draft.fixtures";
 import { PrivateDraftBoundary } from "./PrivateDraftBoundary";
@@ -126,6 +128,16 @@ function readSingleDraftPutBody(): unknown {
   return JSON.parse(init.body);
 }
 
+/** A saved private revision that differs from the live page, with a known save time and title. */
+function recoverableDraft(kind: DraftKind) {
+  const draft = privateDraftFixture(kind, 2);
+  draft.pendingPrivateChanges = true;
+  draft.aggregate.savedAt = "2026-11-20T10:00:00Z";
+  draft.aggregate.snapshot.fields.title = "Recovered title";
+
+  return draft;
+}
+
 function openDraftRecoveryDialog(action: string, title: string) {
   fireEvent.click(
     screen.getByText("Draft recovery and history", { exact: true }),
@@ -146,12 +158,66 @@ describe("private editor values", () => {
   it("uses current tag labels while retaining canonical relationship identities", () => {
     const draft = privateDraftFixture();
     draft.aggregate.snapshot.relationships.tagIds = ["tag"];
-    draft.tagLabels = [
+    draft.taxonomyLabels = [
       { id: "tag", name: "Readable tag", slug: "readable-tag" },
     ];
 
-    expect(privatePageValues(draft).tags).toEqual(draft.tagLabels);
-    expect(privatePostValues(draft).tags).toEqual(draft.tagLabels);
+    expect(privatePageValues(draft).tags).toEqual(draft.taxonomyLabels);
+    expect(privatePostValues(draft).tags).toEqual(draft.taxonomyLabels);
+  });
+
+  it("keeps the author name that the draft envelope carries", () => {
+    const draft = privateDraftFixture("POST");
+    draft.authorName = "Ada Editor";
+
+    expect(privatePostValues(draft).authorName).toBe("Ada Editor");
+    expect(privatePageValues(draft).authorName).toBe("Ada Editor");
+  });
+
+  it("shows post categories by name, as well as tags", () => {
+    const draft = privateDraftFixture("POST");
+    draft.aggregate.snapshot.relationships.categoryIds = ["category"];
+    draft.taxonomyLabels = [
+      { id: "category", name: "Analysis", slug: "analysis" },
+    ];
+
+    expect(privatePostValues(draft).categories).toEqual([
+      { id: "category", name: "Analysis", slug: "analysis" },
+    ]);
+  });
+
+  it("shows the file name of the cover and gallery media, not only their identifiers", () => {
+    const draft = privateDraftFixture("PAGE");
+    draft.aggregate.snapshot.relationships.coverId = "cover";
+    draft.aggregate.snapshot.relationships.gallery = [
+      { mediaId: "photo", sort: 0 },
+    ];
+    draft.mediaLabels = [
+      {
+        id: "cover",
+        url: "/media/cover",
+        filename: "cover.webp",
+        alt: "Cover alt",
+      },
+      {
+        id: "photo",
+        url: "/media/photo",
+        filename: "lighthouse.jpg",
+        alt: "Lighthouse",
+      },
+    ];
+
+    const values = privatePageValues(draft);
+
+    expect(values.gallery).toEqual([
+      {
+        id: "photo",
+        url: "/media/photo",
+        filename: "lighthouse.jpg",
+        alt: "Lighthouse",
+      },
+    ]);
+    expect(values.cover).toMatchObject({ id: "cover", filename: "cover.webp" });
   });
 });
 
@@ -199,34 +265,270 @@ describe("private editor admission", () => {
 });
 
 describe.each<DraftKind>(["PAGE", "POST"])("%s private editor", (kind) => {
-  it("offers the saved recovery revision before mounting editable content", async () => {
-    const draft = privateDraftFixture(kind, 2);
-    draft.pendingPrivateChanges = true;
-    draft.aggregate.savedAt = "2026-11-20T10:00:00Z";
-    draft.aggregate.snapshot.fields.title = "Recovered title";
-    mockDraftRequests({ get: () => Response.json(draft) });
+  it("offers the saved draft in a dialog over the inert editor, without saving", async () => {
+    mockDraftRequests({ get: () => Response.json(recoverableDraft(kind)) });
 
     renderDraftBoundary(kind);
-    const recovery = await screen.findByRole("region", {
-      name: "Recover private draft",
+    const dialog = await screen.findByRole("dialog", {
+      name: "Unsaved changes found",
     });
 
-    expect(within(recovery).getByText(/Private revision 2/)).toBeVisible();
-    expect(recovery.querySelector("time")).toHaveAttribute(
-      "datetime",
-      draft.aggregate.savedAt,
+    expect(dialog).toHaveAccessibleDescription(
+      /You have a saved draft from .* at /,
     );
     expect(
-      screen.queryByRole("textbox", { name: "Title" }),
-    ).not.toBeInTheDocument();
-    fireEvent.click(
-      within(recovery).getByRole("button", { name: "Recover private draft" }),
+      within(dialog).getByRole("button", { name: "Restore my draft" }),
+    ).toHaveFocus();
+    expect(document.getElementById("admin-content-editor")).toHaveAttribute(
+      "inert",
+    );
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue(
+      "Recovered title",
     );
 
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(draftRequests("PUT")).toHaveLength(0);
+  });
+
+  it("restores the saved draft into the editor without publishing or saving it", async () => {
+    mockDraftRequests({ get: () => Response.json(recoverableDraft(kind)) });
+    renderDraftBoundary(kind);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Restore my draft" }),
+    );
+
+    expect(
+      screen.queryByRole("dialog", { name: "Unsaved changes found" }),
+    ).not.toBeInTheDocument();
+    expect(document.getElementById("admin-content-editor")).not.toHaveAttribute(
+      "inert",
+    );
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue(
       "Recovered title",
     );
     expect(draftRequests("PUT")).toHaveLength(0);
+  });
+
+  it("treats Escape and backdrop clicks as no decision, neither restoring nor discarding", async () => {
+    mockDraftRequests({ get: () => Response.json(recoverableDraft(kind)) });
+    renderDraftBoundary(kind);
+    const dialog = await screen.findByRole("dialog", {
+      name: "Unsaved changes found",
+    });
+
+    expect(fireEvent(dialog, new Event("cancel", { cancelable: true }))).toBe(
+      false,
+    );
+    fireEvent.click(dialog);
+
+    expect(
+      screen.getByRole("dialog", { name: "Unsaved changes found" }),
+    ).toBeVisible();
+    expect(draftRequests("PUT")).toHaveLength(0);
+  });
+
+  it("asks for confirmation before using the current version, and cancelling keeps the draft", async () => {
+    mockDraftRequests({ get: () => Response.json(recoverableDraft(kind)) });
+    renderDraftBoundary(kind);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Use current version" }),
+    );
+
+    const confirmation = screen.getByRole("dialog", {
+      name: "Discard saved draft?",
+    });
+    expect(confirmation).toHaveAccessibleDescription(
+      /replaced by the current version/,
+    );
+    expect(
+      within(confirmation).getByRole("button", { name: "Cancel" }),
+    ).toHaveFocus();
+
+    fireEvent.click(
+      within(confirmation).getByRole("button", { name: "Cancel" }),
+    );
+
+    expect(
+      screen.queryByRole("dialog", { name: "Discard saved draft?" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: "Unsaved changes found" }),
+    ).toBeVisible();
+    expect(draftRequests("PUT")).toHaveLength(0);
+  });
+
+  it("discards the saved draft after confirmation and reloads the current version", async () => {
+    const liveDraft = privateDraftFixture(kind, 3);
+    liveDraft.aggregate.snapshot.fields.title = "Live title";
+    const getDraft = vi.fn(() => Response.json(liveDraft));
+    getDraft.mockImplementationOnce(() =>
+      Response.json(recoverableDraft(kind)),
+    );
+    mockDraftRequests({
+      get: getDraft,
+      put: () => Response.json(privateDraftFixture(kind, 3)),
+    });
+    renderDraftBoundary(kind);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Use current version" }),
+    );
+    fireEvent.click(
+      within(
+        screen.getByRole("dialog", { name: "Discard saved draft?" }),
+      ).getByRole("button", { name: "Discard draft" }),
+    );
+
+    expect(await screen.findByDisplayValue("Live title")).toBeVisible();
+    expect(
+      screen.queryByRole("dialog", { name: "Unsaved changes found" }),
+    ).not.toBeInTheDocument();
+    expect(readSingleDraftPutBody()).toMatchObject({ operation: "RESET" });
+    expect(fetchMock.mock.calls.map(([, init]) => requestMethod(init))).toEqual(
+      ["GET", "PUT", "GET"],
+    );
+  });
+
+  it("keeps the recovery choices available when the discard is refused", async () => {
+    mockDraftRequests({
+      get: () => Response.json(recoverableDraft(kind)),
+      put: () => Response.json({}, { status: 403 }),
+    });
+    renderDraftBoundary(kind);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Use current version" }),
+    );
+    const confirmation = screen.getByRole("dialog", {
+      name: "Discard saved draft?",
+    });
+
+    await act(async () =>
+      fireEvent.click(
+        within(confirmation).getByRole("button", { name: "Discard draft" }),
+      ),
+    );
+
+    expect(
+      await within(confirmation).findByText(/Discard could not be confirmed/),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Restore my draft" }),
+    ).toBeEnabled();
+  });
+
+  it("keeps technical details collapsed until the editor opens them", async () => {
+    mockDraftRequests({ get: () => Response.json(recoverableDraft(kind)) });
+    renderDraftBoundary(kind);
+    const dialog = await screen.findByRole("dialog", {
+      name: "Unsaved changes found",
+    });
+
+    const details = within(dialog).getByText("Details").closest("details");
+
+    expect(details).not.toHaveAttribute("open");
+
+    fireEvent.click(within(dialog).getByText("Details"));
+
+    expect(details).toHaveAttribute("open");
+    expect(
+      within(dialog).getByText("Draft revision").nextElementSibling,
+    ).toHaveTextContent("2");
+  });
+
+  it("explains an older-version draft and warns inside the editor once it is restored", async () => {
+    const draft = recoverableDraft(kind);
+    draft.currentSourceVersion = 3;
+    mockDraftRequests({ get: () => Response.json(draft) });
+    renderDraftBoundary(kind);
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Your draft is based on an older version",
+    });
+
+    const contentType = kind === "PAGE" ? "page" : "post";
+
+    expect(dialog).toHaveAccessibleDescription(
+      new RegExp(`The ${contentType} has been updated since then`),
+    );
+    expect(dialog).toHaveTextContent(
+      "Which version would you like to continue editing?",
+    );
+    expect(
+      screen.queryByText(/saving is blocked until the conflict is resolved/),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Restore my draft" }),
+    );
+
+    // The warning names the blocked save, the next action and its consequence.
+    const warning = await screen.findByRole("alert");
+    expect(warning).toHaveTextContent(
+      `This draft is based on an older version of the ${contentType}, so saving is blocked until the conflict is resolved.`,
+    );
+    expect(warning).toHaveTextContent("Reset private draft to live source");
+    expect(warning).toHaveTextContent("Draft recovery and history");
+    expect(warning).toHaveTextContent(
+      "earlier revisions stay in the draft history",
+    );
+    expect(
+      screen.getByRole("button", { name: "Save private draft" }),
+    ).toBeDisabled();
+    expect(draftRequests("PUT")).toHaveLength(0);
+  });
+
+  it("keeps Save private draft disabled after an edit while the older version blocks saving", async () => {
+    const draft = recoverableDraft(kind);
+    draft.currentSourceVersion = 3;
+    mockDraftRequests({ get: () => Response.json(draft) });
+    renderDraftBoundary(kind);
+    const dialog = await screen.findByRole("dialog", {
+      name: "Your draft is based on an older version",
+    });
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Restore my draft" }),
+    );
+    await screen.findByRole("alert");
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
+      target: { value: "Edited while blocked" },
+    });
+
+    expect(
+      screen.getByRole("button", { name: "Save private draft" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "saving is blocked until the conflict is resolved",
+    );
+    expect(draftRequests("PUT")).toHaveLength(0);
+  });
+
+  it("shows the Hungarian recovery wording and actions", async () => {
+    mockDraftRequests({ get: () => Response.json(recoverableDraft(kind)) });
+    render(
+      <AdminLocaleProvider locale="hu">
+        <PrivateDraftBoundary id="page" kind={kind}>
+          <button>Legacy Save</button>
+        </PrivateDraftBoundary>
+      </AdminLocaleProvider>,
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Nem véglegesített módosítások",
+    });
+
+    expect(dialog).toHaveAccessibleDescription(
+      /Van egy korábban mentett piszkozatod/,
+    );
+    expect(
+      within(dialog).getByRole("button", { name: "Piszkozat visszaállítása" }),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByRole("button", {
+        name: "Aktuális verzió használata",
+      }),
+    ).toBeVisible();
   });
 
   it("renders the admitted draft with accessible publication guidance", async () => {

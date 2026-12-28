@@ -16,6 +16,7 @@ export default function TagsField({
   updateEntityTagsAction,
   label: providedLabel,
   placeholder: providedPlaceholder,
+  removeLabelKey,
   persist = true,
 }: TagsFieldProps) {
   const translate = useTranslations();
@@ -42,6 +43,7 @@ export default function TagsField({
           loadOptionsAction={loadOptionsAction}
           createTagAction={createTagAction}
           placeholder={placeholder}
+          removeLabelKey={removeLabelKey}
         />
       </fieldset>
       {error && (

@@ -2,7 +2,7 @@ import {
   requireContentWrite,
   type ContentActor,
 } from "@/lib/auth/content-access";
-import { deletePage, getPageById, getTagsForPage } from "@/lib/repos";
+import { deletePage, getPageById, getTaxonomiesForPage } from "@/lib/repos";
 
 import { listAdministrativeContent } from "./content-list.server";
 import {
@@ -59,7 +59,7 @@ export function listPostsService(
  * Get post with tags for edit screen.
  * Note: returns the raw Page + tags, mapping to form values is done in the route.
  */
-export async function getPostWithTagsService(
+export async function getPostWithTaxonomiesService(
   id: string,
   actor?: ContentActor | null,
 ) {
@@ -69,7 +69,8 @@ export async function getPostWithTagsService(
     throw new PageNotFoundError();
   }
 
-  const tags = await getTagsForPage(item.id);
+  const tags = await getTaxonomiesForPage(item.id, "TAG");
+  const categories = await getTaxonomiesForPage(item.id, "CATEGORY");
 
-  return { item, tags };
+  return { item, tags, categories };
 }

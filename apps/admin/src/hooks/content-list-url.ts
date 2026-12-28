@@ -9,6 +9,7 @@ export const defaultFilterKeys = [
   "pageType",
   "tag",
   "category",
+  "authorId",
 ] as const;
 
 // Accepts one canonical positive integer page; anything else falls back to page 1.

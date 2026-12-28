@@ -5,6 +5,7 @@ import type {
   TagUpdateEntityFn,
   TagValue,
 } from "../tag.types";
+import type { TagRemoveLabelKey } from "../TagMultiSelect/TagMultiSelect.types";
 
 export type TagsFieldProps = {
   /**
@@ -33,12 +34,15 @@ export type TagsFieldProps = {
   onChangeAction?: (tags: TagValue[]) => void;
 
   loadOptionsAction: TagLoadOptionsFn;
-  createTagAction: TagCreateFn;
+  createTagAction?: TagCreateFn;
   loadEntityTagsAction?: TagLoadEntityFn;
   updateEntityTagsAction?: TagUpdateEntityFn;
 
   label?: string;
   placeholder?: string;
+
+  /** Remove-button wording for selected items; defaults to the tag wording. */
+  removeLabelKey?: TagRemoveLabelKey;
 
   /**
    * If true and entityId is provided, automatically persists on change.

@@ -67,6 +67,8 @@ export type PostFormValues = {
   homepageReferences?: AdminHomepageSettings["references"] | null;
   content: Descendant[];
   tags: TagValue[];
+  /** Post categories; pages have none, so the field is absent there. */
+  categories?: TagValue[];
   cover: EditorImage | null;
   publishedAt?: string | null;
 };

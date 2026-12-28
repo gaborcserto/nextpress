@@ -43,7 +43,9 @@ export function TaxonomyEditDialog({
           <Alert status="error" message={edit.error} className="mt-3" />
           <TaxonomyDialogActions
             label={translate("general.actions.saveChanges")}
-            disabled={!edit.editName.trim() || !edit.editSlug.trim()}
+            disabled={
+              !edit.dirty || !edit.editName.trim() || !edit.editSlug.trim()
+            }
             loading={edit.saving}
             onCancel={edit.close}
             translate={translate}

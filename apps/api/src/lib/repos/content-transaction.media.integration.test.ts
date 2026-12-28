@@ -17,14 +17,14 @@ import {
 const identity = createContentTestIdentity();
 const { slug, actor } = identity;
 let db: ContentTestDatabase;
-let update: typeof import("./page-aggregate").updatePageWithTags;
+let update: typeof import("./page-aggregate").updatePageWithTaxonomies;
 
 describe.skipIf(!contentTestUrl)(
   "isolated content transactions: media references",
   () => {
     beforeAll(async () => {
       db = await openContentTestDatabase(identity);
-      update = (await import("./page-aggregate")).updatePageWithTags;
+      update = (await import("./page-aggregate")).updatePageWithTaxonomies;
     });
     afterAll(async () => {
       if (!db) {

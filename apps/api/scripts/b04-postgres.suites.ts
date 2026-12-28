@@ -1,4 +1,5 @@
 import { npm, sql } from "./b04-postgres.processes";
+import { privateDraftRuntimeRoleSql } from "../src/lib/testing/private-draft-runtime-role";
 
 type PrismaClient = typeof import("@nextpress/db/src/client").prisma;
 
@@ -20,6 +21,7 @@ const workingAggregateSuites = [
   "working-aggregate-persistence.readiness",
   "working-aggregate-persistence.scheduling",
   "working-aggregate-persistence.writers",
+  "revision-taxonomies.integration",
 ].map((name) => `src/lib/testing/${name}.integration.test.ts`);
 // The Homepage suites create the singleton Homepage when the cluster has none. Suites that expect an
 // empty Homepage slot therefore run first, and these run as a separate batch afterwards.
@@ -120,6 +122,8 @@ async function runContentSuites(context: SuiteContext) {
     "--",
     "src/lib/auth/user-administration.integration.test.ts",
     "src/lib/repos/content-transaction.integration.test.ts",
+    "src/lib/repos/content-transaction.aggregate.integration.test.ts",
+    "src/lib/repos/content-transaction.media.integration.test.ts",
     "src/app/api/admin/navigation.integration.test.ts",
     "src/lib/services/content-editorial-actions.integration.test.ts",
     "src/lib/public/settings.integration.test.ts",
@@ -136,33 +140,7 @@ function grantPrivateAppRole(context: SuiteContext) {
   sql(
     context.container,
     context.database,
-    `
-          CREATE ROLE np_private_app LOGIN PASSWORD '${context.password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-          GRANT CONNECT ON DATABASE ${context.database} TO np_private_app;
-          GRANT USAGE ON SCHEMA public TO np_private_app;
-          GRANT EXECUTE ON FUNCTION pg_control_system() TO np_private_app;
-          GRANT SELECT ON "User","Role","Account","Session","OAuthProvider","SiteSettings",
-            "Page","PageRevision","PageOnTaxonomy","PageMedia","Taxonomy","Media",
-            "MediaVariant","MediaVariantLease",
-            "NavigationMenu","NavigationItem","NavigationAssignment",
-            "NPContentFence","NPWorkingRevision",
-            "NPWorkingMedia","NPWorkingTaxonomy","NPWorkingPage" TO np_private_app;
-          GRANT INSERT, DELETE ON "Session" TO np_private_app;
-          GRANT INSERT ON "NPContentFence","NPWorkingRevision","NPWorkingMedia","NPWorkingTaxonomy","NPWorkingPage" TO np_private_app;
-          GRANT UPDATE ON "NPContentFence" TO np_private_app;
-          GRANT UPDATE (id) ON "Media","Taxonomy" TO np_private_app;
-          -- Disposable cluster only, verified above and destroyed in finally.
-          -- Narrow locked-read function avoids granting auth-table UPDATE.
-          GRANT EXECUTE ON FUNCTION public.np_lock_publication_actor(text) TO np_private_app;
-          -- Allow only the publication mapper's columns, never identity/ownership,
-          -- specialized historical data, counters, Page DELETE or history UPDATE.
-          GRANT UPDATE ("title","slug","content","readingMinutes","excerpt","editorialLabel","homepageComposition","layout","listingTaxonomyId","pageDocument",
-            "inHeaderMenu","inFooterMenu","status","publishedAt","workingVersion","updatedAt") ON "Page" TO np_private_app;
-          GRANT INSERT ON "PageRevision","PageOnTaxonomy" TO np_private_app;
-          GRANT DELETE ON "PageOnTaxonomy" TO np_private_app;
-          GRANT DELETE ON "Media","MediaVariant","MediaVariantLease" TO np_private_app;
-
-        `,
+    privateDraftRuntimeRoleSql(context.database, context.password),
   );
 }
 

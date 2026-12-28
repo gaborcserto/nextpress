@@ -9,6 +9,7 @@ import {
   seed,
   signIn,
   configureBrowserPage,
+  restoreRecoveredDraft,
 } from "./private-draft-rehearsal-fixtures";
 
 import type { BrowserContext, Page } from "@playwright/test";
@@ -171,7 +172,7 @@ async function expectStaleTabConflict(
     .getByRole("dialog")
     .getByRole("button", { name: "Confirm", exact: true })
     .click();
-  await staleTab.getByRole("button", { name: "Recover private draft" }).click();
+  await restoreRecoveredDraft(staleTab);
   await browserExpect(staleTitle).toHaveValue("Winning tab");
   await staleTab.close();
 }

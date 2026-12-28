@@ -68,6 +68,7 @@ export function HomepageEditor({
   return (
     <EditorScaffold
       kind="pages"
+      contentType="homepage"
       revisionsHref="/admin/homepage/revisions"
       title={translate("general.navigation.homepage")}
       entityId={state.entityId}

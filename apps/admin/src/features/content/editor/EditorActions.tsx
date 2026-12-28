@@ -27,6 +27,8 @@ type EditorActionsProps = {
   publication: PublicationFields;
   saveStatus: string;
   submitLabel: string;
+  /** Save of an existing record is disabled until it differs from the saved version; Create is never gated. */
+  saveDisabled: boolean;
   saving: boolean;
   revisionsHref?: string;
   privateDraft: PrivateDraftControls | null;
@@ -71,6 +73,7 @@ function EditorActionsLayout({
   publication,
   saveStatus,
   submitLabel,
+  saveDisabled,
   saving,
   revisionsHref,
   privateDraft,
@@ -94,7 +97,11 @@ function EditorActionsLayout({
           <AdminButton variant="ghost" onClick={onCancelAction}>
             <CancelLabel />
           </AdminButton>
-          <SubmitButton saving={saving} submitLabel={submitLabel} />
+          <SubmitButton
+            saving={saving}
+            submitLabel={submitLabel}
+            disabled={saveDisabled}
+          />
         </div>
       </div>
     </div>
@@ -171,9 +178,11 @@ function CancelLabel() {
 function SubmitButton({
   saving,
   submitLabel,
+  disabled,
 }: {
   saving: boolean;
   submitLabel: string;
+  disabled: boolean;
 }) {
   const translate = useTranslations();
 
@@ -185,6 +194,7 @@ function SubmitButton({
       className="admin-editor-submit"
       aria-label={saving ? translate("content.saving") : submitLabel}
       loading={saving}
+      disabled={disabled}
       loadingLabel={translate("content.saving")}
       icon={FaSave}
     >

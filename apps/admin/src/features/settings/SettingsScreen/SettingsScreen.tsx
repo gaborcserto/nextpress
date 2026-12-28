@@ -43,7 +43,13 @@ export default function SettingsScreen({
           form="admin-settings-form"
           color="primary"
           loading={settings.saving}
-          disabled={settings.loading || !!settings.loadError || !panelsLoaded}
+          // Save stays disabled until a loaded value differs from the saved baseline, across every panel.
+          disabled={
+            settings.loading ||
+            !!settings.loadError ||
+            !panelsLoaded ||
+            !(page.dirty.unsavedChanges || page.dateTimeDirty)
+          }
           icon={FaSave}
         >
           <span className="min-w-0">{text("save")}</span>

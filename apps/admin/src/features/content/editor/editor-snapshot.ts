@@ -2,12 +2,15 @@
  * Serializes editor values into a comparable string. Equal content serializes equally even when
  * object key order, empty formatting marks or adjacent identical text runs differ.
  */
-export function editorSnapshot(
-  { tags, ...fields }: { tags: unknown },
-  persistedTags: boolean,
-  cache: WeakMap<object, string>,
-): string {
-  return stableValue(persistedTags ? fields : { ...fields, tags }, cache);
+export function editorSnapshot<
+  T extends { tags?: unknown; categories?: unknown },
+>(values: T, persistedTags: boolean, cache: WeakMap<object, string>): string {
+  const { tags, categories, ...fields } = values;
+
+  return stableValue(
+    persistedTags ? fields : { ...fields, tags, categories },
+    cache,
+  );
 }
 
 /** Cache immutable subtrees so typing a title does not serialize the document again. */

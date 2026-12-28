@@ -42,6 +42,7 @@ export function MetadataFooter({
         form={formId}
         color="primary"
         loading={state.saving}
+        disabled={!state.dirty || state.saving}
         icon={FaSave}
       >
         {text("save")}

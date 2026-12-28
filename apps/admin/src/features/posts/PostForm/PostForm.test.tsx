@@ -35,6 +35,7 @@ describe("PostForm", () => {
         contentId={recordId}
         onSubmitAction={vi.fn()}
         loadTagOptionsAction={async () => []}
+        loadCategoryOptionsAction={async () => []}
         createTagAction={vi.fn()}
         loadEntityTagsAction={async () => []}
         updateEntityTagsAction={vi.fn()}
@@ -79,6 +80,7 @@ describe("PostForm", () => {
         }}
         onSubmitAction={vi.fn()}
         loadTagOptionsAction={async () => []}
+        loadCategoryOptionsAction={async () => []}
         createTagAction={vi.fn()}
         loadEntityTagsAction={async () => []}
         updateEntityTagsAction={vi.fn()}
@@ -111,6 +113,7 @@ describe("PostForm", () => {
         submitting
         onSubmitAction={vi.fn()}
         loadTagOptionsAction={async () => []}
+        loadCategoryOptionsAction={async () => []}
         createTagAction={vi.fn()}
         loadEntityTagsAction={async () => []}
         updateEntityTagsAction={vi.fn()}
@@ -143,6 +146,7 @@ describe("PostForm", () => {
           }}
           onSubmitAction={submit}
           loadTagOptionsAction={async () => []}
+          loadCategoryOptionsAction={async () => []}
           createTagAction={vi.fn()}
           loadEntityTagsAction={async () => []}
           updateEntityTagsAction={vi.fn()}

@@ -15,6 +15,8 @@ type ExpandablePanelProps = {
   /** Initial state only: the panel opens expanded, and later toggles are not reset by re-renders. */
   defaultOpen?: boolean;
   detailsRef?: Ref<HTMLDetailsElement>;
+  /** Reports each open or close, so a panel can load its data only when it is first opened. */
+  onToggle?: (open: boolean) => void;
   className?: string;
   children: ReactNode;
 };
@@ -31,12 +33,14 @@ export function ExpandablePanel({
   variant = "surface",
   defaultOpen = false,
   detailsRef,
+  onToggle,
   className,
   children,
 }: ExpandablePanelProps) {
   return (
     <details
       ref={detailsRef}
+      onToggle={(event) => onToggle?.(event.currentTarget.open)}
       open={defaultOpen}
       className={[
         styles.panel,

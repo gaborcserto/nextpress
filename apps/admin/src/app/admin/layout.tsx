@@ -43,7 +43,16 @@ export default async function AdminLayout({
 
   return (
     <AdminDateTimeProvider settings={dateTime}>
-      <AppShell role={role} accountName={session.user.name}>
+      <AppShell
+        role={role}
+        account={{
+          id: session.user.id,
+          name: session.user.name,
+          email: session.user.email,
+          image: session.user.image,
+          role,
+        }}
+      >
         {children}
       </AppShell>
     </AdminDateTimeProvider>

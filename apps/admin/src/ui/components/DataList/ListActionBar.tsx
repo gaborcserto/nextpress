@@ -18,6 +18,8 @@ type ListActionBarProps = {
   /** Whole-collection status totals, when the list response provides them. */
   counts?: ListStatusCounts;
   itemLabel: string;
+  /** Localized count text; the default names the item with one label, which does not pluralize. */
+  formatCount?: (count: number) => string;
   selectedCount: number;
   onClearAction: () => void;
   onPublishAction?: () => void;
@@ -59,13 +61,16 @@ function ListCounts({
   total,
   counts,
   itemLabel,
-}: Pick<ListActionBarProps, "total" | "counts" | "itemLabel">) {
+  formatCount,
+}: Pick<ListActionBarProps, "total" | "counts" | "itemLabel" | "formatCount">) {
   const translate = useTranslations();
 
   return (
     <p className={styles.counts}>
       <strong>
-        {translate("content.itemCount", { count: total, label: itemLabel })}
+        {formatCount
+          ? formatCount(total)
+          : translate("content.itemCount", { count: total, label: itemLabel })}
       </strong>
       {counts && (
         <>

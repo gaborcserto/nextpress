@@ -20,6 +20,7 @@ export function TagMultiSelect({
   createTagAction,
   disabled,
   placeholder: providedPlaceholder,
+  removeLabelKey = "taxonomy.removeNamed",
 }: TagMultiSelectProps) {
   const translate = useTranslations();
   const placeholder = providedPlaceholder ?? translate("taxonomy.addTag");
@@ -67,6 +68,7 @@ export function TagMultiSelect({
         tags={combobox.selectedTags}
         disabled={Boolean(disabled) || combobox.creation.creating}
         onRemoveAction={combobox.removeTag}
+        removeLabelKey={removeLabelKey}
       />
     </div>
   );

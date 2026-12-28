@@ -84,6 +84,28 @@ export async function requestPrivateDraft(
   return draft;
 }
 
+/** The snapshot stores taxonomy IDs; the server sends their names with the envelope. */
+function taxonomyValues(draft: WorkingAggregateEnvelope, ids: string[]) {
+  return ids.map(
+    (id) =>
+      draft.taxonomyLabels?.find((taxonomy) => taxonomy.id === id) ?? {
+        id,
+        name: id,
+        slug: id,
+      },
+  );
+}
+
+/** The snapshot stores media IDs; the server sends their metadata with the envelope. */
+function mediaValue(draft: WorkingAggregateEnvelope, id: string) {
+  return (
+    draft.mediaLabels?.find((media) => media.id === id) ?? {
+      id,
+      url: `/media/${id}`,
+    }
+  );
+}
+
 function commonValues(draft: WorkingAggregateEnvelope) {
   const { fields, relationships } = draft.aggregate.snapshot;
 
@@ -94,14 +116,8 @@ function commonValues(draft: WorkingAggregateEnvelope) {
     content: normalizeSlateValue(fields.content),
     status: draft.aggregate.publicState.status,
     publishedAt: draft.aggregate.publicState.publishedAt,
-    tags: relationships.tagIds.map(
-      (id) =>
-        draft.tagLabels?.find((tag) => tag.id === id) ?? {
-          id,
-          name: id,
-          slug: id,
-        },
-    ),
+    authorName: draft.authorName ?? null,
+    tags: taxonomyValues(draft, relationships.tagIds),
   };
 }
 
@@ -116,18 +132,17 @@ export function privatePageValues(
     excerpt: normalizeSlateValue(fields.excerpt),
     homepageComposition: fields.homepageComposition,
     cover: relationships.coverId
-      ? { id: relationships.coverId, url: `/media/${relationships.coverId}` }
+      ? mediaValue(draft, relationships.coverId)
       : null,
-    gallery: relationships.gallery.map(({ mediaId: id }) => ({
-      id,
-      url: `/media/${id}`,
-    })),
+    gallery: relationships.gallery.map(({ mediaId }) =>
+      mediaValue(draft, mediaId),
+    ),
     parentId: fields.parentId,
     inHeaderMenu: fields.inHeaderMenu,
     inFooterMenu: fields.inFooterMenu,
     listingKind: fields.listingKind,
     listingTaxonomyId: fields.listingTaxonomyId,
-    listingTag: draft.tagLabels?.find(
+    listingTag: draft.taxonomyLabels?.find(
       (tag) => tag.id === fields.listingTaxonomyId,
     ),
     eventStart: fields.eventStart,
@@ -144,11 +159,12 @@ export function privatePostValues(
   return {
     ...commonValues(draft),
     excerpt: normalizeSlateValue(draft.aggregate.snapshot.fields.excerpt),
+    categories: taxonomyValues(
+      draft,
+      draft.aggregate.snapshot.relationships.categoryIds,
+    ),
     cover: draft.aggregate.snapshot.relationships.coverId
-      ? {
-          id: draft.aggregate.snapshot.relationships.coverId,
-          url: `/api/media/${encodeURIComponent(draft.aggregate.snapshot.relationships.coverId)}`,
-        }
+      ? mediaValue(draft, draft.aggregate.snapshot.relationships.coverId)
       : null,
   };
 }

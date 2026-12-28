@@ -114,8 +114,7 @@ test("publishes nested Page links through the managed header", async ({
   await page.goto("/admin/settings/menus");
   await page.getByRole("checkbox", { name: new RegExp(child.title) }).check();
   await page
-    .getByRole("heading", { name: "Pages", exact: true })
-    .locator("xpath=..")
+    .getByRole("region", { name: "Add menu items", exact: true })
     .getByRole("button", { name: "Add selected", exact: true })
     .click();
   const pageItem = page.locator("li[data-sortable-id]").filter({

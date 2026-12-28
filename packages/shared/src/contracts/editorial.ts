@@ -34,6 +34,7 @@ const editorialFields = {
 };
 export const EditorialPostSchema = z.object({
   ...editorialFields,
+  categories: z.array(TagSchema).optional(),
   excerpt: RichBlocksSchema,
   publishedAt: date.nullable(),
   cover: EditorImageSchema.nullable(),

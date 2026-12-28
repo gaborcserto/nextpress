@@ -7,3 +7,4 @@ export * from "./contracts/public-content";
 export * from "./contracts/public-site";
 export * from "./contracts/navigation";
 export * from "./contracts/homepage";
+export * from "./contracts/profile";

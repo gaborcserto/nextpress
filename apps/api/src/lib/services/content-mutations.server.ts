@@ -11,10 +11,10 @@ import {
   type ContentActor,
 } from "@/lib/auth/content-access";
 import {
-  createPageWithTags,
-  updatePageWithTags,
+  createPageWithTaxonomies,
+  updatePageWithTaxonomies,
 } from "@/lib/repos/page-aggregate";
-import { validateTagIds } from "@/lib/repos/tagRepo";
+import { validateTaxonomyIds } from "@/lib/repos/tagRepo";
 import { isHomepageBaseSelected } from "@/lib/settings/homepage-settings.server";
 
 import {
@@ -45,7 +45,7 @@ async function validateListingFilter(
   }
 
   if (id !== null) {
-    await validateTagIds([id]);
+    await validateTaxonomyIds([id], "TAG");
   }
 }
 
@@ -69,17 +69,18 @@ export async function createContentService(
   assertHomepageLayoutAssignable(kind, undefined, parsed.layout);
   await validateListingFilter(kind, parsed.layout, parsed.listingTaxonomyId);
   validateGallery(kind, parsed.layout, parsed.galleryIds);
-  await validateTagIds(parsed.tagIds);
-  const { tagIds, ...pageData } = parsed;
+  await validateTaxonomyIds(parsed.tagIds, "TAG");
+  await validateTaxonomyIds(parsed.categoryIds, "CATEGORY");
+  const { tagIds, categoryIds, ...pageData } = parsed;
 
   const created = await runWithContentConflictHandling(() =>
-    createPageWithTags(
+    createPageWithTaxonomies(
       {
         ...pageData,
         type: kind,
         authorId: actor.id,
       },
-      tagIds,
+      { tagIds, categoryIds },
       actor,
     ),
   );
@@ -156,13 +157,20 @@ export async function updateContentService(
   validateGallery(kind, parsed.layout ?? current.layout, parsed.galleryIds);
 
   if (parsed.tagIds) {
-    await validateTagIds(parsed.tagIds);
+    await validateTaxonomyIds(parsed.tagIds, "TAG");
   }
 
-  const { tagIds, ...pageData } = parsed;
+  if (parsed.categoryIds) {
+    await validateTaxonomyIds(parsed.categoryIds, "CATEGORY");
+  }
+
+  const { tagIds, categoryIds, ...pageData } = parsed;
 
   const updated = await runWithContentConflictHandling(() =>
-    updatePageWithTags({ id, type: kind, actor }, pageData, tagIds),
+    updatePageWithTaxonomies({ id, type: kind, actor }, pageData, {
+      tagIds,
+      categoryIds,
+    }),
   );
 
   return updated;

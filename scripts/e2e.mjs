@@ -4,6 +4,11 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { tsImport } from "tsx/esm/api";
 
+// Private draft recovery needs the guarded rehearsal runtime (a restricted runtime role plus the
+// rehearsal flag). It is opt-in: without it the API keeps private-draft admission closed.
+const privateDraftRuntime =
+  process.env.NEXTPRESS_E2E_PRIVATE_DRAFT_RUNTIME === "1";
+
 // Test groups select Playwright tags, projects and spec files. Group membership lives in
 // the spec titles (@smoke, @critical, @visual, @cross-browser) so each run is explicit.
 // Keep this table and the README tag documentation in agreement (docs/development.md).
@@ -406,6 +411,29 @@ try {
     "apps/api/scripts/e2e-identities.ts",
     ...identitySlugs,
   ]);
+
+  if (privateDraftRuntime) {
+    // A fresh random password per run; it reaches only the disposable database and the API process.
+    const runtimePassword = randomUUID();
+
+    await runTestStep(
+      process.execPath,
+      [
+        "node_modules/tsx/dist/cli.mjs",
+        "e2e/private-draft-runtime-fixtures.ts",
+      ],
+      {
+        env: {
+          ...environment,
+          NEXTPRESS_E2E_PRIVATE_DRAFT_PASSWORD: runtimePassword,
+        },
+      },
+    );
+
+    // Only the API process connects as the restricted role; the owner keeps the other setup steps.
+    environment.NEXTPRESS_PRIVATE_DRAFT_REHEARSAL = "enabled";
+    environment.NEXTPRESS_E2E_API_DATABASE_URL = `postgresql://np_private_app:${runtimePassword}@localhost:${port}/nextpress_e2e`;
+  }
 
   if (process.env.NEXTPRESS_E2E_WEB_PRODUCTION === "1") {
     const artifact = path.resolve(".notes", "e2e-builds", name);

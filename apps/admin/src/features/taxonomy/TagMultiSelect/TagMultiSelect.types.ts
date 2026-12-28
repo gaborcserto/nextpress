@@ -4,6 +4,11 @@ import type { TagCreateFn, TagLoadOptionsFn, TagValue } from "../tag.types";
 
 export type { TagLoadOptionsFn, TagValue } from "../tag.types";
 
+/** Accessible name of a selected item's remove button; categories and tags use different wording. */
+export type TagRemoveLabelKey =
+  | "taxonomy.removeNamed"
+  | "taxonomy.removeCategoryNamed";
+
 export type TagMultiSelectProps = {
   className?: string;
   label?: string;
@@ -15,12 +20,14 @@ export type TagMultiSelectProps = {
   createTagAction?: TagCreateFn;
   placeholder?: string;
   disabled?: boolean;
+  removeLabelKey?: TagRemoveLabelKey;
 };
 
 export type TagMultiSelectChipProps = {
   tag: TagValue;
   disabled?: boolean;
   onRemoveAction: (tag: TagValue) => void;
+  removeLabelKey: TagRemoveLabelKey;
 };
 
 /**

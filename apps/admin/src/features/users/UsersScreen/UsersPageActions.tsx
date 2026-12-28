@@ -1,7 +1,10 @@
 import { FaPlus } from "react-icons/fa";
 
+import { useAdminLocale } from "@/lib/i18n/admin-locale";
 import { ListActionBar } from "@/ui/components/DataList/ListActionBar";
 import { AdminButton } from "@/ui/primitives";
+
+import { formatUserCount } from "./user-count";
 
 import type { AdminTranslate } from "@/lib/i18n/messages";
 
@@ -19,12 +22,15 @@ export function UsersPageActions({
   onAdd,
   translate,
 }: UsersPageActionsProps) {
+  const locale = useAdminLocale();
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       {showTotal && (
         <ListActionBar
           total={total}
           itemLabel={translate("users.title").toLowerCase()}
+          formatCount={(count) => formatUserCount(locale, translate, count)}
           selectedCount={0}
           onClearAction={() => {}}
         />

@@ -66,7 +66,7 @@ export function formatSiteDateTime(
   value: string,
   settings: SiteDateTime,
   locale: string,
-  precision: "date" | "date-time" = "date-time",
+  precision: "date" | "time" | "date-time" = "date-time",
 ): string {
   const instant = new Date(value);
 
@@ -110,6 +110,10 @@ export function formatSiteDateTime(
     minute: "2-digit",
     second: timeFormat.endsWith("-seconds") ? "2-digit" : undefined,
   }).format(instant);
+
+  if (precision === "time") {
+    return time;
+  }
 
   return `${date}, ${time}`;
 }

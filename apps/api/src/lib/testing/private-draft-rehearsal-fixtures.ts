@@ -459,3 +459,82 @@ export {
   captureBrowserErrors,
   browserDiagnostics,
 };
+
+export type RecoveryLocale = "en" | "hu";
+
+// The Admin editor offers a saved private draft in a modal dialog. The title depends on whether the live record
+// changed since the draft was saved; the buttons and the discard confirmation share the same wording.
+const recoveryCopy = {
+  en: {
+    titles: [
+      "Unsaved changes found",
+      "Your draft is based on an older version",
+    ],
+    restore: "Restore my draft",
+    useCurrent: "Use current version",
+    discardTitle: "Discard saved draft?",
+    discardConfirm: "Discard draft",
+  },
+  hu: {
+    titles: [
+      "Nem véglegesített módosítások",
+      "A piszkozat egy korábbi verzión alapul",
+    ],
+    restore: "Piszkozat visszaállítása",
+    useCurrent: "Aktuális verzió használata",
+    discardTitle: "Elveti a mentett piszkozatot?",
+    discardConfirm: "Piszkozat elvetése",
+  },
+} as const satisfies Record<RecoveryLocale, Record<string, unknown>>;
+
+export function recoveryCopyFor(locale: RecoveryLocale) {
+  return recoveryCopy[locale];
+}
+
+/** The recovery offer shown over the editor when a saved private draft is open. */
+export function recoveryOffer(page: Page, locale: RecoveryLocale = "en") {
+  const { titles } = recoveryCopyFor(locale);
+
+  return page.getByRole("dialog", {
+    name: new RegExp(`^(${titles.join("|")})$`),
+  });
+}
+
+/** Restores the saved draft from the offer; the draft stays private and is not published. */
+export async function restoreRecoveredDraft(
+  page: Page,
+  locale: RecoveryLocale = "en",
+) {
+  await recoveryOffer(page, locale)
+    .getByRole("button", { name: recoveryCopyFor(locale).restore, exact: true })
+    .click();
+}
+
+/** Chooses the current version from the offer and returns the discard confirmation for inspection. */
+export async function chooseCurrentVersion(
+  page: Page,
+  locale: RecoveryLocale = "en",
+) {
+  const copy = recoveryCopyFor(locale);
+
+  await recoveryOffer(page, locale)
+    .getByRole("button", { name: copy.useCurrent, exact: true })
+    .click();
+
+  return page.getByRole("dialog", { name: copy.discardTitle, exact: true });
+}
+
+/** Chooses the current version and confirms the discard, which resets the draft to the live record. */
+export async function discardRecoveredDraft(
+  page: Page,
+  locale: RecoveryLocale = "en",
+) {
+  const confirmation = await chooseCurrentVersion(page, locale);
+
+  await confirmation
+    .getByRole("button", {
+      name: recoveryCopyFor(locale).discardConfirm,
+      exact: true,
+    })
+    .click();
+}

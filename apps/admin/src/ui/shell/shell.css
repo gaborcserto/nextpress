@@ -115,8 +115,11 @@ html:has(.admin-topbar[data-tall]) {
 }
 
 .admin-account-trigger .admin-avatar {
-  inline-size: calc(var(--target-touch) - 8px);
-  block-size: calc(var(--target-touch) - 8px);
+  flex: none;
+  inline-size: 36px;
+  block-size: 36px;
+  aspect-ratio: 1;
+  border-radius: 9999px;
   font-size: min(0.75rem, 16px);
 }
 

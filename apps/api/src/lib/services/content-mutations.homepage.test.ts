@@ -1,22 +1,25 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireContentWrite, createPageWithTags, updatePageWithTags } =
-  vi.hoisted(() => ({
-    requireContentWrite: vi.fn(),
-    createPageWithTags: vi.fn(),
-    updatePageWithTags: vi.fn(),
-  }));
+const {
+  requireContentWrite,
+  createPageWithTaxonomies,
+  updatePageWithTaxonomies,
+} = vi.hoisted(() => ({
+  requireContentWrite: vi.fn(),
+  createPageWithTaxonomies: vi.fn(),
+  updatePageWithTaxonomies: vi.fn(),
+}));
 
 vi.mock("@/lib/auth/content-access", () => ({
   contentWriteWhere: vi.fn(() => ({})),
   requireContentWrite,
 }));
 vi.mock("@/lib/repos/page-aggregate", () => ({
-  createPageWithTags,
-  updatePageWithTags,
+  createPageWithTaxonomies,
+  updatePageWithTaxonomies,
 }));
-vi.mock("@/lib/repos/tagRepo", () => ({ validateTagIds: vi.fn() }));
+vi.mock("@/lib/repos/tagRepo", () => ({ validateTaxonomyIds: vi.fn() }));
 vi.mock("@/lib/settings/homepage-settings.server", () => ({
   isHomepageBaseSelected: vi.fn(async () => false),
 }));
@@ -61,8 +64,8 @@ const createBody = {
 beforeEach(() => {
   vi.resetAllMocks();
   requireContentWrite.mockResolvedValue(homepage);
-  createPageWithTags.mockResolvedValue({ id: "new-1" });
-  updatePageWithTags.mockResolvedValue({ id: "home-1" });
+  createPageWithTaxonomies.mockResolvedValue({ id: "new-1" });
+  updatePageWithTaxonomies.mockResolvedValue({ id: "home-1" });
 });
 
 describe("Homepage protection on the single-page update path", () => {
@@ -78,7 +81,7 @@ describe("Homepage protection on the single-page update path", () => {
       name: "PageConflictError",
       code: "PROTECTED_HOMEPAGE_STATUS",
     });
-    expect(updatePageWithTags).not.toHaveBeenCalled();
+    expect(updatePageWithTaxonomies).not.toHaveBeenCalled();
   });
 
   it("keeps draft editing of the Homepage content available", async () => {
@@ -88,7 +91,7 @@ describe("Homepage protection on the single-page update path", () => {
       { title: "Welcome", expectedVersion: 0 },
       actor,
     );
-    expect(updatePageWithTags).toHaveBeenCalledTimes(1);
+    expect(updatePageWithTaxonomies).toHaveBeenCalledTimes(1);
   });
 
   it("keeps publishing the Homepage available", async () => {
@@ -98,7 +101,7 @@ describe("Homepage protection on the single-page update path", () => {
       { status: "PUBLISHED", expectedVersion: 0 },
       actor,
     );
-    expect(updatePageWithTags).toHaveBeenCalledTimes(1);
+    expect(updatePageWithTaxonomies).toHaveBeenCalledTimes(1);
   });
 
   it("allows moving an ordinary page to draft", async () => {
@@ -109,7 +112,7 @@ describe("Homepage protection on the single-page update path", () => {
       { status: "DRAFT", expectedVersion: 0 },
       actor,
     );
-    expect(updatePageWithTags).toHaveBeenCalledTimes(1);
+    expect(updatePageWithTaxonomies).toHaveBeenCalledTimes(1);
   });
 
   it("refuses to convert an ordinary page into the Homepage even when no Homepage exists", async () => {
@@ -126,7 +129,7 @@ describe("Homepage protection on the single-page update path", () => {
       name: "PageConflictError",
       code: "PROTECTED_SYSTEM_PAGE_IDENTITY",
     });
-    expect(updatePageWithTags).not.toHaveBeenCalled();
+    expect(updatePageWithTaxonomies).not.toHaveBeenCalled();
   });
 });
 
@@ -138,7 +141,7 @@ describe("Homepage protection on the single-page create path", () => {
       name: "PageConflictError",
       code: "PROTECTED_SYSTEM_PAGE_IDENTITY",
     });
-    expect(createPageWithTags).not.toHaveBeenCalled();
+    expect(createPageWithTaxonomies).not.toHaveBeenCalled();
   });
 
   it("still creates an ordinary page", async () => {
@@ -147,6 +150,6 @@ describe("Homepage protection on the single-page create path", () => {
       { ...createBody, layout: "STANDARD" },
       actor,
     );
-    expect(createPageWithTags).toHaveBeenCalledTimes(1);
+    expect(createPageWithTaxonomies).toHaveBeenCalledTimes(1);
   });
 });

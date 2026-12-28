@@ -1,6 +1,5 @@
 import { useRef } from "react";
 
-import { useSession } from "@/lib/auth/auth-client";
 import { useTranslations } from "@/lib/i18n/use-translations";
 import { ThemeToggle } from "@/ui/components/ThemeToggle";
 import { useStickyScrolled } from "@/ui/hooks/useStickyScrolled";
@@ -12,26 +11,22 @@ import { LanguageMenu } from "./LanguageMenu";
 import { NavigationTrigger } from "./NavigationTrigger";
 import { useTopbarSize } from "./Topbar.hooks";
 
-import type { UserWithRole } from "./Topbar.types";
+import type { ShellAccount } from "./Topbar.types";
 
 export default function Topbar({
   mobileNavOpen,
-  accountName,
-  accountRole,
+  account,
   onMobileNavOpenAction,
   onEditorActionsSlotAction,
 }: {
   mobileNavOpen: boolean;
-  accountName?: string | null;
-  accountRole?: string | null;
+  account?: ShellAccount | null;
   onMobileNavOpenAction: () => void;
   onEditorActionsSlotAction?: (slot: HTMLElement | null) => void;
 }) {
   const translate = useTranslations();
 
-  const { data } = useSession();
   const scrolled = useStickyScrolled();
-  const user = data?.user as UserWithRole | undefined;
 
   const headerRef = useRef<HTMLElement>(null);
   useTopbarSize(headerRef);
@@ -48,14 +43,10 @@ export default function Topbar({
         />
         <Breadcrumbs />
         <div className="admin-topbar-controls">
-          <CommandPalette role={accountRole} />
+          <CommandPalette role={account?.role ?? null} />
           <LanguageMenu />
           <ThemeToggle />
-          <UserMenu
-            name={user?.name || user?.email || accountName || "Account"}
-            image={user?.image ?? undefined}
-            role={user?.role ?? accountRole ?? undefined}
-          />
+          <UserMenu account={account} />
         </div>
       </div>
       <div

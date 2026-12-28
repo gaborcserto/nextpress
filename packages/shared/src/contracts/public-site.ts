@@ -53,6 +53,9 @@ export const SessionDiscoverySchema = z.strictObject({
     .strictObject({
       id: z.string(),
       name: z.string().nullable(),
+      email: z.string().nullable(),
+      // The resolved avatar: a local Media Library image when chosen, otherwise the provider image.
+      image: z.string().nullable(),
       role: z.enum(["ADMIN", "EDITOR", "AUTHOR", "SUBSCRIBER"]).nullable(),
     })
     .nullable(),

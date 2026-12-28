@@ -1,13 +1,19 @@
+import { useTranslations } from "@/lib/i18n/use-translations";
+import { Alert } from "@/ui/primitives/Alert";
 import { AdminPageColumns, AdminPageLayout } from "@/ui/shell/AdminPageLayout";
 
 import { EditorActions } from "./EditorActions";
 import LivePreview from "../LivePreview/LivePreview";
-import { PrivateDraftRecovery } from "../private-drafts/PrivateDraftStatus";
+import {
+  contentTypeLabels,
+  PrivateDraftRecovery,
+} from "../private-drafts/PrivateDraftRecovery";
 
-import type { ReactNode } from "react";
+import type { FormEvent, ReactNode } from "react";
 
 import type { FormValues, useEditorSubmission } from "./useEditorSubmission";
 import type { LivePreviewProps } from "../LivePreview/LivePreview";
+import type { RecoveryContentType } from "../private-drafts/PrivateDraftRecovery";
 
 type EditorSubmission<T extends FormValues> = ReturnType<
   typeof useEditorSubmission<T>
@@ -20,11 +26,14 @@ type EditorInitial = Parameters<typeof EditorActions>[0]["publication"] &
   NonNullable<LivePreviewProps["savedContent"]>;
 
 /**
- * The page shell shared by the Page and Post editors: a recovery screen while a private draft is
- * restored, otherwise the form with live preview, the action header and the two columns.
+ * The page shell shared by the Homepage, Page and Post editors. While a saved private draft awaits
+ * a decision, the recovery dialog sits over the editor, which stays inert and renders nothing that
+ * can save.
  */
 export type EditorScaffoldProps<T extends FormValues> = {
   kind: NonNullable<LivePreviewProps["kind"]>;
+  /** Names the content in the recovery dialog's wording. */
+  contentType: RecoveryContentType;
   title: string;
   entityId: string | undefined;
   initial: EditorInitial;
@@ -42,6 +51,7 @@ export type EditorScaffoldProps<T extends FormValues> = {
 
 export function EditorScaffold<T extends FormValues>({
   kind,
+  contentType,
   title,
   entityId,
   initial,
@@ -55,48 +65,69 @@ export function EditorScaffold<T extends FormValues>({
   aside,
   revisionsHref,
 }: EditorScaffoldProps<T>) {
+  const translate = useTranslations();
   const { privateDraft, unsaved, handleSubmit } = submission;
-
-  if (privateDraft?.recovering) {
-    return (
-      <AdminPageLayout title={title} workspace="editor">
-        <PrivateDraftRecovery draft={privateDraft} />
-      </AdminPageLayout>
-    );
-  }
+  const recovering = privateDraft?.recovering === true;
 
   return (
-    <form id="admin-content-editor" onSubmit={handleSubmit}>
-      {unsaved.dialog}
-      <AdminPageLayout title={title} workspace="editor">
-        <LivePreview
-          kind={kind}
-          id={entityId}
-          savedContent={initial}
-          privateSnapshot={privateDraft?.savedPreview}
-          homepageDraft={homepageDraft}
-          values={values}
-          renderHeader={(preview) => (
-            <EditorHeaderActions
-              kind={kind}
-              entityId={entityId}
-              revisionsHref={revisionsHref}
-              initial={initial}
-              submission={submission}
-              privateEditing={privateEditing}
-              submitting={submitting}
-              submitLabel={submitLabel}
-              preview={preview}
+    <>
+      {privateDraft?.recovering && (
+        <PrivateDraftRecovery draft={privateDraft} contentType={contentType} />
+      )}
+      <form
+        id="admin-content-editor"
+        onSubmit={recovering ? preventSubmit : handleSubmit}
+        inert={recovering}
+      >
+        {unsaved.dialog}
+        <AdminPageLayout title={title} workspace="editor">
+          {privateDraft?.sourceChanged && !recovering && (
+            <Alert
+              message={translate("drafts.recovery.olderVersion.warning", {
+                contentType: translate(contentTypeLabels[contentType]),
+                action: translate("drafts.resetToLive"),
+                history: translate("drafts.history"),
+              })}
+              status="warning"
             />
           )}
-        >
-          <fieldset inert={submitting && !privateEditing} className="contents">
-            <AdminPageColumns main={main} aside={aside} />
-          </fieldset>
-        </LivePreview>
-      </AdminPageLayout>
-    </form>
+          <LivePreview
+            kind={kind}
+            id={entityId}
+            savedContent={initial}
+            privateSnapshot={privateDraft?.savedPreview}
+            homepageDraft={homepageDraft}
+            values={values}
+            renderHeader={(preview) => (
+              <EditorHeaderActions
+                kind={kind}
+                entityId={entityId}
+                revisionsHref={revisionsHref}
+                initial={initial}
+                submission={submission}
+                privateEditing={privateEditing}
+                submitting={submitting}
+                submitLabel={submitLabel}
+                preview={preview}
+              />
+            )}
+          >
+            <fieldset
+              inert={submitting && !privateEditing}
+              className="contents"
+            >
+              <AdminPageColumns main={main} aside={aside} />
+            </fieldset>
+          </LivePreview>
+        </AdminPageLayout>
+      </form>
+    </>
   );
+}
+
+// The form cannot submit while the recovery decision is open, whichever control triggers it.
+function preventSubmit(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault();
 }
 
 /** Save, publish and cancel controls, with the revisions link for saved content. */
@@ -128,6 +159,12 @@ function EditorHeaderActions<T extends FormValues>({
       publication={privateDraft?.publicState ?? savedPublication ?? initial}
       saveStatus={saveStatus}
       submitLabel={submitLabel}
+      // Only an existing record gates Save on pending changes. An older-version draft is also blocked
+      // by the controller until it is reset or restored, so its Save stays disabled while the warning shows.
+      saveDisabled={
+        (Boolean(entityId) && !unsaved.dirty) ||
+        privateDraft?.sourceChanged === true
+      }
       saving={privateDraft ? privateDraft.phase === "saving" : submitting}
       revisionsHref={
         revisionsHref ??

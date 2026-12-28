@@ -9,12 +9,14 @@ import {
   contentWriteWhere,
   type ContentActor,
 } from "@/lib/auth/content-access";
+import { editorImageSelect } from "@/lib/repos/page-queries";
 import {
   WorkingAggregateSaveSchema,
   type WorkingAggregate,
 } from "@/lib/validation/working-aggregate";
 
 import { mapEditorialReferenceEdges } from "./editorial-mapping";
+import { recordedTaxonomies } from "./page-revisions.server";
 import {
   assertWorkingAggregateBase,
   captureWorkingAggregate,
@@ -112,14 +114,27 @@ async function loadSourceMetadata(
   const { fields, relationships } = draft.aggregate.snapshot;
   const taxonomyIds = [
     ...relationships.tagIds,
+    ...relationships.categoryIds,
     ...(fields.layout === pageLayouts.posts && fields.listingTaxonomyId
       ? [fields.listingTaxonomyId]
       : []),
   ];
-  const tagLabels = await tx.taxonomy.findMany({
-    where: { id: { in: taxonomyIds }, type: "TAG" },
+  const taxonomyLabels = await tx.taxonomy.findMany({
+    where: { id: { in: taxonomyIds }, type: { in: ["TAG", "CATEGORY"] } },
     select: { id: true, name: true, slug: true },
     orderBy: { id: "asc" },
+  });
+
+  const mediaLabels = await tx.media.findMany({
+    where: {
+      id: {
+        in: [
+          ...(relationships.coverId ? [relationships.coverId] : []),
+          ...relationships.gallery.map(({ mediaId }) => mediaId),
+        ],
+      },
+    },
+    select: editorImageSelect,
   });
 
   const history = await tx.$queryRaw<{ version: number; title: string }[]>`
@@ -143,7 +158,8 @@ async function loadSourceMetadata(
   return {
     currentSourceVersion: input.sourceVersion,
     pendingPrivateChanges: hasPendingPrivateChanges(draft.aggregate, source),
-    tagLabels,
+    taxonomyLabels,
+    mediaLabels,
     authorName: author?.name ?? null,
     history: history.map((revision) => ({
       version: revision.version,
@@ -187,7 +203,11 @@ function isRestorableLegacyRevision(
   revision: PageRevision,
 ): boolean {
   try {
-    restoreLegacyWorkingAggregate(aggregate, revision);
+    restoreLegacyWorkingAggregate(
+      aggregate,
+      revision,
+      recordedTaxonomies(revision.taxonomies),
+    );
 
     return true;
   } catch (error) {

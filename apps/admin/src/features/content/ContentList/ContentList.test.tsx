@@ -33,7 +33,15 @@ vi.mock("@/lib/api", () => ({
           total: 1,
           pages: 1,
         }
-      : { user: { id: "user", name: "User", role: auth.role } },
+      : {
+          user: {
+            id: "user",
+            name: "User",
+            email: null,
+            image: null,
+            role: auth.role,
+          },
+        },
 }));
 
 const props = {

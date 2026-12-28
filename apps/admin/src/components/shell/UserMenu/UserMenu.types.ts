@@ -1,5 +1,5 @@
+import type { ShellAccount } from "../Topbar/Topbar.types";
+
 export type UserMenuProps = {
-  name: string;
-  image?: string | null;
-  role?: string | null;
+  account: ShellAccount | null | undefined;
 };

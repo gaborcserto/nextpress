@@ -93,6 +93,45 @@ export async function loadTagOptionsAction(
   return [];
 }
 
+/* ---------- Category option loading ---------- */
+
+/**
+ * Load category options for a post's category field. The admin list is used rather than the tag search,
+ * because a category has to be selectable before any post uses it. Categories are never created here.
+ */
+export async function loadCategoryOptionsAction(
+  query: string,
+  signal?: AbortSignal,
+): Promise<TagValue[]> {
+  const params = new URLSearchParams({
+    type: "CATEGORY",
+    sort: "name",
+    direction: "asc",
+    limit: "50",
+  });
+  const trimmed = query.trim();
+
+  if (trimmed) {
+    params.set("q", trimmed);
+  }
+
+  const raw = await jsonFetcher<unknown>(`/api/admin/tags?${params}`, {
+    cache: "no-store",
+    ...(signal ? { signal } : {}),
+  });
+
+  const unwrapped = unwrapOkData(raw);
+  const page = (
+    typeof unwrapped === "object" && unwrapped !== null ? unwrapped : {}
+  ) as Record<string, unknown>;
+
+  if (isTagValueArray(page.items)) {
+    return page.items;
+  }
+
+  throw new Error("Invalid category response");
+}
+
 /* ---------- Tag creation ---------- */
 
 /**

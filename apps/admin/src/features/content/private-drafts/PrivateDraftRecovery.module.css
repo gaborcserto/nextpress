@@ -1,0 +1,80 @@
+/*
+ * The recovery prompt is a compact centred dialog on the shared admin-dialog surface. Its actions
+ * sit with the secondary choice on the left and the primary on the right, and stack at phone width.
+ */
+:global(.admin-dialog).dialog {
+  inline-size: min(35rem, calc(100% - 2rem));
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-inline-size: 0;
+}
+
+.icon {
+  flex: none;
+  color: var(--status-warning-text);
+}
+
+.copy {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-start: 0.875rem;
+  min-inline-size: 0;
+}
+
+.copy p {
+  margin: 0;
+}
+
+.details {
+  margin-block-start: 1rem;
+  padding-block-start: 0.75rem;
+  border-block-start: var(--border-width) solid var(--surface-border);
+}
+
+.details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.375rem 0.875rem;
+  margin: 0.75rem 0 0;
+  font-size: var(--text-ui-size);
+}
+
+.facts dt {
+  color: var(--text-muted);
+}
+
+.facts dd {
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-start: 1.25rem;
+}
+
+@media (max-width: 40rem) {
+  .actions {
+    flex-direction: column;
+  }
+
+  .actions > * {
+    inline-size: 100%;
+    justify-content: center;
+  }
+}

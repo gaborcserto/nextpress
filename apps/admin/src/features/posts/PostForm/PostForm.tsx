@@ -14,6 +14,7 @@ export default function PostForm({
   submitting = false,
   submitLabel: providedSubmitLabel,
   loadTagOptionsAction,
+  loadCategoryOptionsAction,
   createTagAction,
   sidebarTitle,
 }: PostFormProps) {
@@ -31,6 +32,7 @@ export default function PostForm({
   return (
     <EditorScaffold
       kind="posts"
+      contentType="post"
       title={sidebarTitle ?? translate("dashboard.post")}
       entityId={entityId}
       initial={initial}
@@ -58,6 +60,7 @@ export default function PostForm({
           privateEditing={editing}
           privateDraft={submission.privateDraft}
           loadTagOptionsAction={loadTagOptionsAction}
+          loadCategoryOptionsAction={loadCategoryOptionsAction}
           createTagAction={createTagAction}
         />
       }

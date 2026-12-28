@@ -11,14 +11,23 @@ import { EditorialLabelSchema } from "../editorial-label";
 import { HomepageSettingsSchema } from "../homepage-settings";
 import { GalleryIdsSchema, MediaIdSchema } from "../media";
 
-export const TagIdsSchema = z
-  .array(z.string().trim().min(1).max(64))
-  .max(100, "At most 100 tags may be assigned")
-  .refine(
-    (ids) => new Set(ids).size === ids.length,
-    "Duplicate tag IDs are not allowed",
-  )
-  .default([]);
+/** A list of taxonomy IDs of one type. Tags and categories share the same rules and limits. */
+function taxonomyIdList(noun: "tag" | "category") {
+  return z
+    .array(z.string().trim().min(1).max(64))
+    .max(100, `At most 100 ${noun}s may be assigned`)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      `Duplicate ${noun} IDs are not allowed`,
+    )
+    .default([]);
+}
+
+export const TagIdsSchema = taxonomyIdList("tag");
+/** Replaces only the category links of the record; an omitted list leaves them unchanged on update. */
+export const CategoryIdsSchema = taxonomyIdList("category").describe(
+  "Category IDs, each referring to a CATEGORY taxonomy. Replaces the category links of the record and leaves its tags unchanged.",
+);
 
 export const TagCreateSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(120),
@@ -63,9 +72,13 @@ export const PageSchema = z.object({
   galleryIds: GalleryIdsSchema.optional(),
 
   tagIds: TagIdsSchema,
+  categoryIds: CategoryIdsSchema,
 });
 
-export type PageCreateInput = Omit<z.infer<typeof PageSchema>, "tagIds">;
+export type PageCreateInput = Omit<
+  z.infer<typeof PageSchema>,
+  "tagIds" | "categoryIds"
+>;
 
 /** Update PAGE / POST */
 export const PageUpdateSchema = z.object({
@@ -88,9 +101,13 @@ export const PageUpdateSchema = z.object({
   homepageComposition: HomepageSettingsSchema.nullable().optional(),
 
   tagIds: TagIdsSchema.removeDefault().optional(),
+  categoryIds: CategoryIdsSchema.removeDefault().optional(),
 });
 
-export type PageUpdateInput = Omit<z.infer<typeof PageUpdateSchema>, "tagIds">;
+export type PageUpdateInput = Omit<
+  z.infer<typeof PageUpdateSchema>,
+  "tagIds" | "categoryIds"
+>;
 
 /** Bulk Publish, Move to draft and Add tag over the selected rows of one list. */
 const bulkContentItems = z

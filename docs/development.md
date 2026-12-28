@@ -61,7 +61,7 @@ To run administrator bootstrap as the installation identity, pass the migration 
 
 The media migrations are incremental and apply through the normal `npm run prisma:deploy` workflow. They add folder metadata, a nullable media association and an optional editorial title; existing media rows remain at root with no title. Verify runtime and migrator targets before applying them to an existing database.
 
-The media privilege migration grants the local `nextpress_dev_api` role only the operations required for folders, variants, attempt records and the `Media.folderId` and `Media.title` columns. It grants no sequence privileges because these records use text identifiers. If the role is not present at migration time, provision equivalent table and column privileges through the deployment's restricted provisioning workflow. The runtime role never owns the schema or accesses `_prisma_migrations`.
+The media privilege migration grants the local `nextpress_dev_api` role only the operations required for folders, variants, attempt records and the `Media.folderId` and `Media.title` columns. The media metadata migration (`20261227100000_media_metadata_grants`) adds column-level `UPDATE` on `Media.alt`, `Media.caption`, `Media.description` and `Media.updatedAt`, because Prisma sets `updatedAt` on every update. Both migrations skip their grants when the role is absent. The privilege migrations grant no sequence privileges because these records use text identifiers. If the role is not present at migration time, provision equivalent table and column privileges through the deployment's restricted provisioning workflow. The runtime role never owns the schema or accesses `_prisma_migrations`.
 
 ### Local runtime role provisioning
 
@@ -84,9 +84,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON "Taxonomy" TO nextpress_dev_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "NavigationMenu", "NavigationItem" TO nextpress_dev_api;
 GRANT SELECT, INSERT, DELETE ON "NavigationAssignment" TO nextpress_dev_api;
 
--- Media: the v1 media grants stay in place; these add the reads, uploads, deletions and metadata edits
+-- Media: the v1 media grants stay in place; these add the reads, uploads and deletions.
+-- Metadata edits (title, alt, caption, description and updatedAt) come from the media metadata migration.
 GRANT SELECT, INSERT, DELETE ON "Media" TO nextpress_dev_api;
-GRANT UPDATE ("alt", "caption", "description") ON "Media" TO nextpress_dev_api;
 
 -- Private working drafts (the admission gate requires these privileges)
 GRANT SELECT, INSERT ON "NPWorkingRevision", "NPWorkingMedia", "NPWorkingTaxonomy", "NPWorkingPage" TO nextpress_dev_api;

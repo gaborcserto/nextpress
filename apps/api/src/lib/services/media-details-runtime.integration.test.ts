@@ -12,10 +12,13 @@ describe.skipIf(!restrictedRuntime)(
     let mediaDetails:
       | typeof import("./media-library.server").mediaDetails
       | undefined;
+    let editMedia:
+      | typeof import("./media-library.server").editMedia
+      | undefined;
 
     beforeAll(async () => {
       ({ prisma } = await import("@nextpress/db/src/client"));
-      ({ mediaDetails } = await import("./media-library.server"));
+      ({ mediaDetails, editMedia } = await import("./media-library.server"));
     });
 
     afterAll(async () => {
@@ -68,6 +71,30 @@ describe.skipIf(!restrictedRuntime)(
         variants: [],
         inUse: false,
         references: [],
+      });
+    });
+
+    it("saves media metadata edits, including updatedAt, under the restricted role", async () => {
+      if (!editMedia) {
+        throw new Error("Restricted runtime dependencies were not initialized");
+      }
+
+      const edited = await editMedia(
+        mediaId,
+        {
+          title: "Restricted runtime title",
+          alt: "Restricted runtime alt text",
+          caption: "Restricted runtime caption",
+          description: "Restricted runtime description",
+        },
+        { id: "restricted-media-details-admin", role: "ADMIN" },
+      );
+
+      expect(edited).toMatchObject({
+        title: "Restricted runtime title",
+        alt: "Restricted runtime alt text",
+        caption: "Restricted runtime caption",
+        description: "Restricted runtime description",
       });
     });
   },

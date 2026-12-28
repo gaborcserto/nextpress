@@ -18,6 +18,9 @@ const user: UserRow = {
   roleName: "SUBSCRIBER",
   createdAt: "",
   updatedAt: "",
+  image: null,
+  avatar: null,
+  stats: { posts: 0, pages: 0, drafts: 0 },
 };
 
 it("ignores responses from obsolete user loads and aborts reads on unmount", async () => {

@@ -217,7 +217,9 @@ describe.each(routes)(
         ).toBe(true);
         expect(body).toMatchObject({ item: { title: `${prefix}-live` } });
         expect(prisma.pageOnTaxonomy.findMany).toHaveBeenCalledWith(
-          expect.objectContaining({ where: { pageId: `${prefix}-live` } }),
+          expect.objectContaining({
+            where: expect.objectContaining({ pageId: `${prefix}-live` }),
+          }),
         );
       },
     );

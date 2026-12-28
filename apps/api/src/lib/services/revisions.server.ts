@@ -1,5 +1,6 @@
 import "server-only";
 
+import { Prisma } from "@nextpress/db/generated/prisma/client";
 import { prisma } from "@nextpress/db/src/client";
 import {
   protectedHomepageStatusConflict,
@@ -42,15 +43,15 @@ import {
   publicHomepageComposition,
 } from "./homepage-composition.server";
 import {
+  currentTaxonomies,
+  recordedTaxonomies,
   recordPageRevision,
+  restoreRecordedTaxonomies,
   revisionFieldsOf,
   type PageRevisionFields,
 } from "./page-revisions.server";
 
-import type {
-  PageRevision,
-  Prisma,
-} from "@nextpress/db/generated/prisma/client";
+import type { PageRevision } from "@nextpress/db/generated/prisma/client";
 import type { z } from "zod";
 
 export class RevisionConflictError extends Error {}
@@ -181,7 +182,10 @@ export async function saveRevision(
     const recorded = await recordPageRevision(tx, {
       pageId,
       actorId: actor.id,
-      fields: workingCopyFields(parsed, current),
+      fields: {
+        ...workingCopyFields(parsed, current),
+        taxonomies: await currentTaxonomies(tx, pageId),
+      },
       status: "DRAFT",
       publishedAt: null,
       workingVersion: parsed.expectedVersion + 1,
@@ -201,7 +205,7 @@ export async function saveRevision(
 function workingCopyFields(
   input: RevisionInput,
   current: Pick<PageRevision, "editorialLabel" | "homepageComposition">,
-): PageRevisionFields {
+): Omit<PageRevisionFields, "taxonomies"> {
   return {
     title: input.title,
     slug: input.slug,
@@ -428,6 +432,8 @@ async function restoreRevisionCopy(
   const restored = await tx.pageRevision.create({
     data: {
       ...revisionSnapshot(input.revision),
+      // A copy keeps what the source recorded; a source without a record stays without one.
+      taxonomies: input.revision.taxonomies ?? Prisma.DbNull,
       pageId: input.pageId,
       authorId: input.actorId,
       workingVersion: input.expectedVersion + 1,
@@ -478,11 +484,20 @@ async function applyRevisionState(
           },
   });
 
+  // Publishing a revision applies the assignments it recorded; unpublishing leaves them as they are.
+  if (input.action === "publish") {
+    await restoreRecordedTaxonomies(
+      tx,
+      input.pageId,
+      recordedTaxonomies(input.revision.taxonomies),
+    );
+  }
+
   // Publishing and unpublishing are history events in the same transaction as the change.
   await recordPageRevision(tx, {
     pageId: input.pageId,
     actorId: input.actorId,
-    fields: revisionFieldsOf(page),
+    fields: revisionFieldsOf(page, await currentTaxonomies(tx, input.pageId)),
     status: page.status,
     publishedAt: page.publishedAt,
     workingVersion: page.workingVersion,

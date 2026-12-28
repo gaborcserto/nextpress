@@ -9,6 +9,7 @@ import {
   editorialPublicationState,
   editorialPublicationWhere,
 } from "@/lib/publication";
+import { resolveAvatarUrl } from "@/lib/services/profile.server";
 
 import type { Prisma } from "@nextpress/db/generated/prisma/client";
 import type { DashboardSummary } from "@nextpress/shared/api-contracts";
@@ -19,7 +20,9 @@ const recentSelect = {
   updatedAt: true,
   publishedAt: true,
   status: true,
-  author: { select: { name: true, image: true } },
+  author: {
+    select: { name: true, image: true, avatarMedia: { select: { url: true } } },
+  },
 } as const;
 const listLimit = 5;
 const draftListLimit = 3;
@@ -31,7 +34,11 @@ type RecentContentRow = {
   updatedAt: Date;
   status: "DRAFT" | "PUBLISHED";
   publishedAt: Date | null;
-  author: { name: string | null; image: string | null } | null;
+  author: {
+    name: string | null;
+    image: string | null;
+    avatarMedia: { url: string } | null;
+  } | null;
 };
 
 function toRecentContent(row: RecentContentRow, now: Date) {
@@ -42,7 +49,10 @@ function toRecentContent(row: RecentContentRow, now: Date) {
     updatedAt: updatedAt.toISOString(),
     publicationState: editorialPublicationState(status, publishedAt, now),
     authorName: author?.name ?? null,
-    authorImage: author?.image ?? null,
+    authorImage: resolveAvatarUrl({
+      image: author?.image ?? null,
+      avatarMedia: author?.avatarMedia ?? null,
+    }),
   };
 }
 

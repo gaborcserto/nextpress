@@ -27,6 +27,11 @@ export function useTaxonomyEdit({
   const [editSlug, setEditSlug] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Save is enabled only when the normalized name or slug differs from the tag being edited.
+  const dirty =
+    editingTag !== null &&
+    (editName.trim() !== editingTag.name ||
+      slugify(editSlug) !== editingTag.slug);
 
   function startEdit(tag: TagUsageRow) {
     setEditingTag(tag);
@@ -38,7 +43,13 @@ export function useTaxonomyEdit({
   async function saveTagEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!editingTag || !editName.trim() || !editSlug.trim() || saving) {
+    if (
+      !editingTag ||
+      !dirty ||
+      !editName.trim() ||
+      !editSlug.trim() ||
+      saving
+    ) {
       return;
     }
 
@@ -74,6 +85,7 @@ export function useTaxonomyEdit({
     setEditName,
     editSlug,
     setEditSlug,
+    dirty,
     saving,
     error,
     saveTagEdit,

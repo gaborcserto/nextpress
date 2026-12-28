@@ -66,6 +66,7 @@ describe("content validation", () => {
       excerpt: EMPTY_RICH_CONTENT,
       content: EMPTY_RICH_CONTENT,
       tagIds: [],
+      categoryIds: [],
     });
   });
 

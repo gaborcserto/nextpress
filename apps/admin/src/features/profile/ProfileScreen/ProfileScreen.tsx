@@ -1,66 +1,53 @@
 "use client";
 
-import { useState } from "react";
-import { FaSave } from "react-icons/fa";
+import { useRouter } from "next/navigation";
+import useSWR from "swr";
 
-import { useSession } from "@/lib/auth/auth-client";
+import {
+  canOpenContent,
+  UserProfileEditor,
+} from "@/features/profile/UserProfileEditor";
+import { jsonFetcher } from "@/lib/api";
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { AdminAsyncButton, Alert, Section } from "@/ui/primitives";
+import { Alert } from "@/ui/primitives";
 import { AdminPageLayout } from "@/ui/shell";
 
-import { DisplayNameForm } from "../DisplayNameForm";
-import { ProfileIdentity } from "./ProfileIdentity";
 import { ProfileSkeleton } from "./ProfileSkeleton";
 
-// The signed-in user's own account: identity and display name.
+import type { Profile } from "@nextpress/shared/api-contracts";
+
+// The signed-in user's own profile. It never offers a role control, and it needs no access to the Users list.
 export default function ProfileScreen() {
   const translate = useTranslations();
-  const { data, isPending } = useSession();
-  const [saving, setSaving] = useState(false);
+  const router = useRouter();
+  const { data, error } = useSWR("/api/profile", jsonFetcher<Profile>);
 
-  if (isPending) {
+  if (!data) {
+    if (error) {
+      return (
+        <AdminPageLayout
+          title={translate("general.navigation.profile")}
+          workspace="focused"
+        >
+          <Alert status="error" message={translate("profile.loadError")} />
+        </AdminPageLayout>
+      );
+    }
+
     return <ProfileSkeleton translate={translate} />;
   }
 
-  const user = data?.user;
-
   return (
-    <AdminPageLayout
-      title={translate("general.navigation.profile")}
-      workspace="focused"
-      description={translate("profile.description")}
-      actions={
-        user ? (
-          <AdminAsyncButton
-            type="submit"
-            form="admin-profile-form"
-            color="primary"
-            loading={saving}
-            icon={FaSave}
-          >
-            {translate("profile.save")}
-          </AdminAsyncButton>
-        ) : undefined
-      }
-    >
-      <Section
-        title={translate("users.account")}
-        desc={translate("profile.updateHint")}
-        className="shadow-(--shadow-rail) [&>header]:bg-(--surface-toolbar)"
-      >
-        {user ? (
-          <div className="flex flex-wrap items-start gap-6">
-            <ProfileIdentity user={user} translate={translate} />
-            <DisplayNameForm
-              key={user.id}
-              initialName={user.name ?? ""}
-              onSavingChangeAction={setSaving}
-            />
-          </div>
-        ) : (
-          <Alert status="error" message={translate("profile.loadError")} />
-        )}
-      </Section>
-    </AdminPageLayout>
+    <UserProfileEditor
+      key={data.id}
+      title={translate("profile.title")}
+      mode="self"
+      initial={data}
+      profileEndpoint="/api/profile"
+      roleEndpoint={null}
+      canViewContent={canOpenContent(data.role)}
+      // The header identity comes from the server layout, so refresh it after a save.
+      onSaved={() => router.refresh()}
+    />
   );
 }

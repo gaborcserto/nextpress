@@ -133,6 +133,7 @@ it("returns each recent item with its author name and profile image, or null whe
       author: {
         name: "Ada Lovelace",
         image: "https://images.example.test/ada.png",
+        avatarMedia: null,
       },
     },
     {
@@ -144,6 +145,19 @@ it("returns each recent item with its author name and profile image, or null whe
       status: "DRAFT",
       author: null,
     },
+    {
+      id: "local-avatar",
+      type: "POST",
+      title: "Chosen",
+      updatedAt: now,
+      publishedAt: null,
+      status: "DRAFT",
+      author: {
+        name: "Grace Hopper",
+        image: "https://images.example.test/grace.png",
+        avatarMedia: { url: "/uploads/grace.webp" },
+      },
+    },
   ]);
 
   const summary = await getDashboardSummary(
@@ -152,7 +166,11 @@ it("returns each recent item with its author name and profile image, or null whe
   );
 
   expect(prisma.page.findMany.mock.calls[0][0].select.author).toEqual({
-    select: { name: true, image: true },
+    select: {
+      name: true,
+      image: true,
+      avatarMedia: { select: { url: true } },
+    },
   });
   expect(summary.recentContent).toMatchObject([
     {
@@ -161,5 +179,10 @@ it("returns each recent item with its author name and profile image, or null whe
       authorImage: "https://images.example.test/ada.png",
     },
     { id: "no-author", authorName: null, authorImage: null },
+    {
+      id: "local-avatar",
+      authorName: "Grace Hopper",
+      authorImage: "/uploads/grace.webp",
+    },
   ]);
 });

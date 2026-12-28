@@ -17,6 +17,8 @@ import {
   observePreviewSnapshots,
   captureBrowserErrors,
   browserDiagnostics,
+  recoveryOffer,
+  restoreRecoveredDraft,
 } from "./private-draft-rehearsal-fixtures";
 
 import type { FrameLocator, Page } from "@playwright/test";
@@ -158,17 +160,15 @@ async function openPresetEditor(
       : { width: 1440, height: 900 },
   );
   await page.goto(editorUrl);
-  const recover = page.getByRole("button", {
-    name: "Recover private draft",
-  });
+  const offer = recoveryOffer(page);
   await browserExpect(
     page.getByRole("region", {
       name: /Private draft|Recover private draft/i,
     }),
   ).toBeVisible();
 
-  if (await recover.isVisible()) {
-    await recover.click();
+  if (await offer.isVisible()) {
+    await restoreRecoveredDraft(page);
   }
 
   await page.getByRole("button", { name: "Live Preview", exact: true }).click();

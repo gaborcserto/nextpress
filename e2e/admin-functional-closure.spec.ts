@@ -128,15 +128,18 @@ test("a signed-in user can save their display name and reload it", async ({
   await page.goto("/admin/profile");
   const name = page.getByRole("textbox", { name: "Display name" });
   await name.fill("   ");
-  await page.getByRole("button", { name: "Save profile" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Enter a display name.",
   );
   await name.fill("Disposable profile name");
-  await page.getByRole("button", { name: "Save profile" }).click();
-  await expect(page.getByRole("main").getByRole("status")).toHaveText(
-    "Profile saved.",
-  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page
+      .getByRole("main")
+      .getByRole("status")
+      .filter({ hasText: "Changes saved." }),
+  ).toHaveText("Changes saved.");
   await page.getByRole("button", { name: "Open user menu" }).click();
   await expect(page.getByRole("menu", { name: "User menu" })).toContainText(
     "Disposable profile name",

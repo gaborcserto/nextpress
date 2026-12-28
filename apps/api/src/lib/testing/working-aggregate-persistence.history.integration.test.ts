@@ -39,6 +39,7 @@ describe.skipIf(!url)("Private aggregate restore and reset history", () => {
         data: {
           ...historical,
           homepageComposition: historical.homepageComposition ?? Prisma.DbNull,
+          taxonomies: historical.taxonomies ?? Prisma.DbNull,
           id: randomUUID(),
           pageDocument: '{"version":99,"blocks":[]}',
         },

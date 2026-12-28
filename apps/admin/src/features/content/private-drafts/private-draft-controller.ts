@@ -65,6 +65,17 @@ const AUTOSAVE_DELAY_MS = 1000;
 const RETRY_DELAY_MS = 2000;
 const MAX_RETRIES = 2;
 
+/**
+ * True when the live source has moved on since the draft was based on it. The draft must then be
+ * reviewed or reset before it can be saved, so the editor blocks saves until that happens.
+ */
+export function sourceChangedSince(draft: WorkingAggregateEnvelope): boolean {
+  return (
+    draft.currentSourceVersion !== undefined &&
+    draft.currentSourceVersion !== draft.sourceVersion
+  );
+}
+
 function isPublicationOperation(operation: string | undefined): boolean {
   return PUBLICATION_OPERATIONS.includes(operation ?? "");
 }
@@ -142,10 +153,7 @@ export class PrivateDraftController<T> {
       homepagePublication: draft.homepagePublication ?? null,
     };
 
-    if (
-      draft.currentSourceVersion !== undefined &&
-      draft.currentSourceVersion !== draft.sourceVersion
-    ) {
+    if (sourceChangedSince(draft)) {
       this.blocked = true;
       this.state = {
         ...this.state,

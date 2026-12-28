@@ -15,8 +15,6 @@ import styles from "./PrivateDraftStatus.module.css";
 import type { PrivateDraftActions } from "./private-draft-actions";
 import type { PrivateDraftControls } from "./usePrivateDraft";
 
-export { PrivateDraftRecovery } from "./PrivateDraftRecovery";
-
 /** Publication, scheduled release, saved history and recovery actions for a private draft. */
 export function PrivateDraftStatus({ draft }: { draft: PrivateDraftControls }) {
   const translate = useTranslations();

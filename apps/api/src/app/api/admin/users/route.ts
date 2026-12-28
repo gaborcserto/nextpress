@@ -1,32 +1,18 @@
 export const runtime = "nodejs";
 
-import { prisma } from "@nextpress/db/src/client";
-
 import { ok, internalError } from "@/lib/api";
 import { withAuth } from "@/lib/auth/auth-server";
+import { listAdminUsers } from "@/lib/services/profile.server";
 
-export const GET = withAuth(["ADMIN"], async () => {
+// The Users list. Content counts follow the viewer's read scope, so every count links to a list that agrees with it.
+export const GET = withAuth(["ADMIN"], async (_req, _ctx, auth) => {
   try {
-    const users = await prisma.user.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 500,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        emailVerified: true,
-        createdAt: true,
-        updatedAt: true,
-        role: { select: { name: true } },
-      },
-    });
-
-    return ok(
-      users.map((u) => ({
-        ...u,
-        roleName: u.role?.name ?? null,
-      })),
+    const users = await listAdminUsers(
+      { id: auth.session.user.id, role: auth.roleName },
+      500,
     );
+
+    return ok(users);
   } catch (error) {
     return internalError(error);
   }

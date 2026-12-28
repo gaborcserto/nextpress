@@ -1,0 +1,214 @@
+/* The summary: a light tint from the admin accent, one decorative curve set on the right, and the panel radius. */
+.banner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 32px;
+  padding: 24px 32px;
+  border: var(--border-width) solid var(--surface-border);
+  border-radius: var(--radius-surface);
+  background: color-mix(in oklab, var(--accent-soft) 55%, var(--surface-bg));
+  box-shadow: var(--shadow-rail);
+}
+
+.curves {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: min(46%, 26rem);
+  block-size: 100%;
+  color: var(--accent-solid);
+  opacity: 0.14;
+  pointer-events: none;
+}
+
+.identityGroup {
+  position: relative;
+  display: flex;
+  flex: 1 1 18rem;
+  align-items: center;
+  gap: 20px;
+  min-inline-size: 0;
+}
+
+.avatarWrap {
+  position: relative;
+  flex: none;
+}
+
+.avatarWrap :global(.admin-avatar) {
+  flex: none;
+  inline-size: 96px;
+  block-size: 96px;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  font-size: 2rem;
+}
+
+.cameraButton {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border: var(--border-width) solid var(--surface-border);
+  border-radius: 9999px;
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+}
+
+.cameraButton:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.cameraButton:disabled {
+  opacity: 0.6;
+}
+
+.identity {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.name {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.email {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-ui-size);
+  overflow-wrap: anywhere;
+}
+
+.roleLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.avatarActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Statistics sit on the tinted background, grouped at the right, with the number above its label. */
+.stats {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding: 0 20px;
+  min-inline-size: 0;
+}
+
+.stat + .stat {
+  border-inline-start: 1px solid var(--surface-border);
+}
+
+.statValue {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.statLabel {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-help-size);
+}
+
+.statLink {
+  display: inline-block;
+  padding-block: 2px;
+  border-radius: var(--radius-tight);
+  color: inherit;
+  text-decoration: none;
+  transition: color 120ms ease;
+}
+
+.statLink:hover,
+.statLink:focus-visible {
+  color: var(--accent-solid);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 1023px) {
+  .banner {
+    padding: 20px;
+  }
+}
+
+@media (max-width: 640px) {
+  .banner {
+    padding: 16px;
+  }
+
+  .identityGroup {
+    flex-basis: 100%;
+  }
+
+  .avatarWrap :global(.admin-avatar) {
+    inline-size: 88px;
+    block-size: 88px;
+    font-size: 1.75rem;
+  }
+
+  .stats {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .stat {
+    flex: 1 1 0;
+    align-items: flex-start;
+    padding: 0 12px;
+  }
+
+  .stat:first-child {
+    padding-inline-start: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statLink {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .banner,
+  .stat,
+  .cameraButton {
+    border-color: CanvasText;
+  }
+
+  .curves {
+    display: none;
+  }
+}

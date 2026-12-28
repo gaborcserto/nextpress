@@ -30,6 +30,7 @@ export function addAdminPaths(paths: OpenAPIV3.PathsObject) {
   addTaxonomyPaths(paths);
   addUserPaths(paths);
   addUserRecordPaths(paths);
+  addProfilePaths(paths);
   addSettingsPaths(paths);
   addHomepagePreviewPaths(paths);
   addAppearancePaths(paths);
@@ -444,6 +445,63 @@ function addUserRecordPaths(paths: OpenAPIV3.PathsObject) {
         "ADMIN only. Requires trusted Origin and application/json. The final administrator cannot be demoted.",
       access: "protected",
       body: "RoleUpdate",
+    }),
+  };
+}
+
+function addProfilePaths(paths: OpenAPIV3.PathsObject) {
+  paths["/api/profile"] = {
+    get: operation({
+      operationId: "getProfile",
+      tag: "Users",
+      summary: "Read the signed-in account profile",
+      result: ref("Profile"),
+      codes: [401, 403, 404, 500],
+      description:
+        "Any signed-in role. Returns only the caller's own account: personal fields, avatar reference and content counts. Roles and credentials are never returned.",
+      access: "protected",
+    }),
+    patch: operation({
+      operationId: "updateProfile",
+      tag: "Users",
+      summary: "Update the signed-in account profile",
+      result: ref("Profile"),
+      codes: [400, ...mutationCodes, 401, 403, 404, 500],
+      description:
+        "Any signed-in role, own account only. Accepts the display name, first and last name, website (http or https), biography (plain text) and a local avatar from the Media Library (an image that is not part of private work), or null to clear it. Unknown fields are rejected. Requires trusted Origin and application/json.",
+      access: "protected",
+      body: "ProfileUpdate",
+    }),
+  };
+  paths["/api/admin/users/{id}/profile"] = {
+    parameters: [
+      parameter({
+        name: "id",
+        location: "path",
+        value: { ...string, minLength: 1, maxLength: 64 },
+        description: "User ID.",
+      }),
+    ],
+    get: operation({
+      operationId: "getUserProfile",
+      tag: "Users",
+      summary: "Read another account profile",
+      result: ref("Profile"),
+      codes: [401, 403, 404, 500],
+      description:
+        "ADMIN only. Personal fields, avatar reference and content counts of the account. Roles are read from the Users list.",
+      access: "protected",
+    }),
+    patch: operation({
+      operationId: "updateUserProfile",
+      tag: "Users",
+      summary: "Update another account profile",
+      result: ref("Profile"),
+      codes: [400, ...mutationCodes, 401, 403, 404, 500],
+      description:
+        "ADMIN only. Same fields and rules as the signed-in profile. Roles change only through the role route. Requires trusted Origin and application/json.",
+      access: "protected",
+      body: "ProfileUpdate",
     }),
   };
 }

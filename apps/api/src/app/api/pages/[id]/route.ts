@@ -7,7 +7,7 @@ import { contentMutationError } from "@/lib/api/content-mutation-error";
 import { withRequestLogging } from "@/lib/api/request-logging.server";
 import { getSessionWithRole, withAuth } from "@/lib/auth/auth-server";
 import { isEditor } from "@/lib/auth/content-access";
-import { getPageById, getTagsForPage } from "@/lib/repos";
+import { getPageById, getTaxonomiesForPage } from "@/lib/repos";
 import {
   deletePageService,
   updatePageService,
@@ -22,7 +22,7 @@ type RouteParams = { id: string };
 
 function mapPageToFormValues(
   page: NonNullable<Awaited<ReturnType<typeof getPageById>>>,
-  tags: Awaited<ReturnType<typeof getTagsForPage>>,
+  tags: Awaited<ReturnType<typeof getTaxonomiesForPage>>,
   editable: boolean,
 ): EditorialPage {
   return {
@@ -104,7 +104,7 @@ async function get(_req: Request, { params }: GetContext) {
       return notfound();
     }
 
-    const tags = await getTagsForPage(page.id);
+    const tags = await getTaxonomiesForPage(page.id, "TAG");
 
     const editable =
       isEditor(actor) ||

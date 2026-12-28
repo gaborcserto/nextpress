@@ -15,13 +15,13 @@ import { useInitialThemePreference } from "./ThemePreferenceContext";
 
 import type { ThemeToggleProps } from "./ThemeToggle.types";
 
-const modes = [
+export const themeModes = [
   { value: "light", label: "settings.light", icon: FiSun },
   { value: "dark", label: "settings.dark", icon: FiMoon },
   { value: "system", label: "settings.system", icon: FiMonitor },
 ] as const;
 
-function subscribeToTheme(onChange: () => void) {
+export function subscribeToTheme(onChange: () => void) {
   const observer = new MutationObserver(onChange);
   observer.observe(document.documentElement, {
     attributes: true,
@@ -31,11 +31,11 @@ function subscribeToTheme(onChange: () => void) {
   return () => observer.disconnect();
 }
 
-function themePreference() {
+export function themePreference() {
   return document.documentElement.getAttribute("data-theme") ?? "system";
 }
 
-function changePreference(value: (typeof modes)[number]["value"]) {
+export function changePreference(value: (typeof themeModes)[number]["value"]) {
   if (value === "system") {
     document.documentElement.removeAttribute("data-theme");
     document.cookie = "theme=; path=/; max-age=0; SameSite=Lax";
@@ -56,7 +56,8 @@ export default function ThemeToggle({ className = "" }: ThemeToggleProps) {
     themePreference,
     () => initialPreference,
   );
-  const mode = modes.find(({ value }) => value === preference) ?? modes[2];
+  const mode =
+    themeModes.find(({ value }) => value === preference) ?? themeModes[2];
   const Icon = mode.icon;
 
   return (
@@ -70,7 +71,7 @@ export default function ThemeToggle({ className = "" }: ThemeToggleProps) {
         <Icon size={19} aria-hidden="true" />
       </DropdownTrigger>
       <DropdownMenu aria-label={translate("general.theme")}>
-        {modes.map(({ value, label, icon: ModeIcon }) => (
+        {themeModes.map(({ value, label, icon: ModeIcon }) => (
           <DropdownItem
             itemKey={value}
             key={value}

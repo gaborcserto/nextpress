@@ -7,6 +7,7 @@ import {
 import { PrivateDraftBoundary } from "@/features/content/private-drafts/PrivateDraftBoundary";
 import {
   createTagAction,
+  loadCategoryOptionsAction,
   loadEntityTagsAction,
   loadTagOptionsAction,
   updateEntityTagsAction,
@@ -73,6 +74,7 @@ function PostEditorContent({ postId }: PostEditorScreenProps) {
       submitLabel={submitLabel}
       onSubmitAction={handleSubmit}
       loadTagOptionsAction={loadTagOptionsAction}
+      loadCategoryOptionsAction={loadCategoryOptionsAction}
       createTagAction={createTagAction}
       loadEntityTagsAction={loadEntityTagsAction}
       updateEntityTagsAction={updateEntityTagsAction}

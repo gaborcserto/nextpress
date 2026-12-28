@@ -2,12 +2,11 @@ import { Topbar } from "../Topbar";
 
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 
-import type { RoleName } from "@/lib/auth/roles";
+import type { ShellAccount } from "../Topbar/Topbar.types";
 
 type AdminWorkspaceProps = {
   children: ReactNode;
-  role: RoleName | null;
-  accountName?: string | null;
+  account?: ShellAccount | null;
   navigationOpen: boolean;
   onOpenNavigation: () => void;
   onEditorHeaderSlot: Dispatch<SetStateAction<HTMLElement | null>>;
@@ -16,8 +15,7 @@ type AdminWorkspaceProps = {
 // The topbar above the page content. The content region is the skip target for keyboard users.
 export function AdminWorkspace({
   children,
-  role,
-  accountName,
+  account,
   navigationOpen,
   onOpenNavigation,
   onEditorHeaderSlot,
@@ -26,8 +24,7 @@ export function AdminWorkspace({
     <div className="admin-workspace">
       <Topbar
         mobileNavOpen={navigationOpen}
-        accountName={accountName}
-        accountRole={role}
+        account={account}
         onMobileNavOpenAction={onOpenNavigation}
         onEditorActionsSlotAction={onEditorHeaderSlot}
       />

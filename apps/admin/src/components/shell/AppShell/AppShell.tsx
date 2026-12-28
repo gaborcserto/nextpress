@@ -20,15 +20,17 @@ import type { ReactNode } from "react";
 
 import type { RoleName } from "@/lib/auth/roles";
 
+import type { ShellAccount } from "../Topbar/Topbar.types";
+
 // The admin frame: the desktop rail, the topbar and content, and the mobile navigation dialog.
 export default function AppShell({
   children,
   role,
-  accountName,
+  account,
 }: {
   children: ReactNode;
   role: RoleName | null;
-  accountName?: string | null;
+  account?: ShellAccount | null;
 }) {
   const translate = useTranslations();
   const pathname = usePathname();
@@ -57,8 +59,7 @@ export default function AppShell({
           railRef={desktopNavRef}
         />
         <AdminWorkspace
-          role={role}
-          accountName={accountName}
+          account={account}
           navigationOpen={navigation.navigationOpen}
           onOpenNavigation={navigation.open}
           onEditorHeaderSlot={setEditorHeaderSlot}

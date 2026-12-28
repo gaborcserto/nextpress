@@ -13,6 +13,8 @@ export const ContentListFiltersSchema = z.object({
   sort: z
     .enum(["title", "author", "createdAt", "updatedAt", "publishedAt"])
     .optional(),
+  // Author-filtered listings: the profile and Users links use the same definitions as their counts.
+  authorId: z.string().min(1).max(64).optional(),
 });
 const taxonomySlug = z.string().trim().min(1).max(200);
 export const PostListFiltersSchema = ContentListFiltersSchema.extend({

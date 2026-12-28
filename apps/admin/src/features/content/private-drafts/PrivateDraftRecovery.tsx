@@ -1,49 +1,104 @@
-import { useState } from "react";
+import { formatSiteDateTime } from "@nextpress/shared/site-date-time";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { FaExclamationTriangle, FaHistory } from "react-icons/fa";
 
 import { useTranslations } from "@/lib/i18n/use-translations";
-import { AdminTimestamp } from "@/lib/settings/admin-date-time";
+import {
+  AdminTimestamp,
+  useAdminDateLocale,
+  useAdminSiteDateTime,
+} from "@/lib/settings/admin-date-time";
+import { useModalDialog } from "@/ui/hooks/useModalDialog";
 import { AdminButton } from "@/ui/primitives/Buttons";
 import { ConfirmDialog } from "@/ui/primitives/ConfirmDialog";
 
-import { recoveryConfirmation } from "./private-draft-confirmations";
+import styles from "./PrivateDraftRecovery.module.css";
+
+import type { AdminMessageKey } from "@/lib/i18n/messages";
 
 import type { PrivateDraftControls } from "./usePrivateDraft";
 
-/** Shown when the editor opens over a private draft that differs from the live page. */
+export type RecoveryContentType = "homepage" | "page" | "post";
+
+export const contentTypeLabels = {
+  homepage: "drafts.recovery.contentType.homepage",
+  page: "drafts.recovery.contentType.page",
+  post: "drafts.recovery.contentType.post",
+} as const satisfies Record<RecoveryContentType, AdminMessageKey>;
+
+/**
+ * Recovery prompt over the editor when a saved private draft is open. Only the two explicit
+ * choices settle it: Escape and backdrop clicks are ignored, so nothing is restored or discarded
+ * by accident. Restoring keeps the draft and never publishes it; the other choice discards it
+ * after a confirmation.
+ */
 export function PrivateDraftRecovery({
   draft,
+  contentType,
 }: {
   draft: PrivateDraftControls;
+  contentType: RecoveryContentType;
 }) {
   const translate = useTranslations();
+  const dialog = useModalDialog(true);
+  const restoreRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  const copy = useRecoveryCopy(draft, contentType);
   const discard = useDiscardRecovery(draft);
 
+  // The non-destructive choice takes focus; the discard action is never focused on open.
+  useLayoutEffect(() => {
+    restoreRef.current?.focus();
+  }, []);
+
   return (
-    <section
-      className="admin-private-draft"
-      aria-label={translate("drafts.recover")}
-    >
-      <RecoverySummary draft={draft} />
-      <div className="flex flex-wrap gap-2 mt-2">
-        <AdminButton
-          type="button"
-          disabled={discard.busy}
-          onClick={draft.recover}
-        >
-          {translate("drafts.recover")}
-        </AdminButton>
-        <AdminButton
-          type="button"
-          disabled={discard.busy || draft.pending}
-          onClick={() => discard.setOpen(true)}
-        >
-          {translate("drafts.discardRecovery")}
-        </AdminButton>
-      </div>
+    <>
+      <dialog
+        ref={dialog}
+        className={`admin-dialog ${styles.dialog}`}
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+        onCancel={(event) => event.preventDefault()}
+      >
+        <div className={styles.heading}>
+          <FaExclamationTriangle aria-hidden="true" className={styles.icon} />
+          <h2 id={titleId} className="text-lg font-semibold wrap-anywhere">
+            {copy.title}
+          </h2>
+        </div>
+        <div id={descriptionId} className={styles.copy}>
+          {copy.paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </div>
+        <RecoveryDetails draft={draft} />
+        <div className={styles.actions}>
+          <AdminButton
+            ref={restoreRef}
+            type="button"
+            color="primary"
+            icon={FaHistory}
+            disabled={discard.busy}
+            onClick={draft.recover}
+          >
+            {translate("drafts.recovery.restore")}
+          </AdminButton>
+          <AdminButton
+            type="button"
+            variant="outline"
+            disabled={discard.busy}
+            onClick={() => discard.setOpen(true)}
+          >
+            {translate("drafts.recovery.useCurrent")}
+          </AdminButton>
+        </div>
+      </dialog>
       <ConfirmDialog
         open={discard.open}
-        title={translate("drafts.discardRecoveryTitle")}
-        confirmLabel={translate("drafts.discardRecovery")}
+        title={translate("drafts.recovery.discardTitle")}
+        confirmLabel={translate("drafts.recovery.discardConfirm")}
+        confirmColor="error"
         onCancelAction={() => discard.setOpen(false)}
         onConfirmAction={() => {
           void discard.run();
@@ -51,9 +106,88 @@ export function PrivateDraftRecovery({
         loading={discard.busy}
         error={discard.error}
       >
-        {translate(recoveryConfirmation.reset.description)}
+        {translate("drafts.recovery.discardDescription")}
       </ConfirmDialog>
-    </section>
+    </>
+  );
+}
+
+/**
+ * The heading and paragraphs for the two recovery states. A draft based on an older version asks
+ * which version to continue; the saved time is shown only when the server recorded one.
+ */
+function useRecoveryCopy(
+  draft: PrivateDraftControls,
+  contentType: RecoveryContentType,
+) {
+  const translate = useTranslations();
+  const settings = useAdminSiteDateTime();
+  const locale = useAdminDateLocale();
+  const savedAt = draft.savedAt;
+  const when = savedAt
+    ? {
+        date: formatSiteDateTime(savedAt, settings, locale, "date"),
+        time: formatSiteDateTime(savedAt, settings, locale, "time"),
+      }
+    : null;
+
+  if (draft.sourceChanged) {
+    const label = translate(contentTypeLabels[contentType]);
+
+    return {
+      title: translate("drafts.recovery.olderVersion.title"),
+      paragraphs: [
+        when
+          ? translate("drafts.recovery.olderVersion.dated", {
+              ...when,
+              contentType: label,
+            })
+          : translate("drafts.recovery.olderVersion.undated", {
+              contentType: label,
+            }),
+        translate("drafts.recovery.olderVersion.question"),
+      ],
+    };
+  }
+
+  return {
+    title: translate("drafts.recovery.unsaved.title"),
+    paragraphs: [
+      when
+        ? translate("drafts.recovery.unsaved.dated", when)
+        : translate("drafts.recovery.unsaved.undated"),
+    ],
+  };
+}
+
+/** Technical facts for the editor who wants them, collapsed by default. */
+function RecoveryDetails({ draft }: { draft: PrivateDraftControls }) {
+  const translate = useTranslations();
+
+  return (
+    <details className={styles.details}>
+      <summary>{translate("drafts.recovery.details")}</summary>
+      <dl className={styles.facts}>
+        <dt>{translate("drafts.recovery.revision")}</dt>
+        <dd>{draft.version}</dd>
+        <dt>{translate("drafts.recovery.savedAt")}</dt>
+        <dd>
+          {draft.savedAt ? (
+            <AdminTimestamp value={draft.savedAt} />
+          ) : (
+            translate("drafts.saveTimeUnavailable")
+          )}
+        </dd>
+        <dt>{translate("drafts.recovery.contentTitle")}</dt>
+        <dd>{draft.savedPreview.title}</dd>
+        {draft.sourceChanged && (
+          <>
+            <dt>{translate("drafts.recovery.currentVersion")}</dt>
+            <dd>{translate("drafts.recovery.currentChanged")}</dd>
+          </>
+        )}
+      </dl>
+    </details>
   );
 }
 
@@ -79,25 +213,4 @@ function useDiscardRecovery(draft: PrivateDraftControls) {
   }
 
   return { open, setOpen, busy, error, run };
-}
-
-function RecoverySummary({ draft }: { draft: PrivateDraftControls }) {
-  const translate = useTranslations();
-
-  return (
-    <>
-      <h2 className="font-semibold">{translate("drafts.recover")}</h2>
-      <p>{translate("drafts.recoveryDiffers", { version: draft.version })}</p>
-      <p>
-        {draft.savedAt ? (
-          <>
-            {translate("drafts.saved")} <AdminTimestamp value={draft.savedAt} />
-          </>
-        ) : (
-          translate("drafts.saveTimeUnavailable")
-        )}
-      </p>
-      <p role="status">{draft.message ? translate(draft.message) : null}</p>
-    </>
-  );
 }

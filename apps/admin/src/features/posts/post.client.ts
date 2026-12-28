@@ -22,7 +22,7 @@ export type PostDto = z.input<typeof PageSchema>;
  * Convert PostFormValues coming from the UI into a PostDto
  * suitable for API submission.
  *
- * - Extracts tag IDs
+ * - Extracts tag and category IDs
  * - Serializes validated rich-content documents
  */
 function postValuesToDto(values: PostFormValues): PostDto {
@@ -37,6 +37,7 @@ export function postWorkingPatch(values: PostFormValues): WorkingPatch {
     slug: dto.slug,
     content: dto.content,
     tagIds: dto.tagIds,
+    categoryIds: dto.categoryIds,
     excerpt: dto.excerpt,
     editorialLabel: values.editorialLabel ?? null,
   };
@@ -45,8 +46,8 @@ export function postWorkingPatch(values: PostFormValues): WorkingPatch {
 function postContentFields(
   values: RecordUpdate<PostFormValues>,
 ): Omit<PostDto, "status"> {
-  const tagIds =
-    values.tags?.map((tag) => tag.id).filter((id): id is string => !!id) ?? [];
+  const tagIds = taxonomyIdsOf(values.tags);
+  const categoryIds = taxonomyIdsOf(values.categories);
 
   return {
     type: "POST",
@@ -59,10 +60,17 @@ function postContentFields(
       values.cover === undefined ? undefined : (values.cover?.id ?? null),
     pageDocument: values.pageDocument ?? undefined,
     tagIds,
+    categoryIds,
     ...(values.publishedAt !== undefined
       ? { publishedAt: values.publishedAt }
       : {}),
   };
+}
+
+function taxonomyIdsOf(values: { id?: string }[] | undefined): string[] {
+  return (
+    values?.map((item) => item.id).filter((id): id is string => !!id) ?? []
+  );
 }
 
 /**

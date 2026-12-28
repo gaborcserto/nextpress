@@ -29,7 +29,9 @@ export type ContentListFilters = z.infer<typeof PageListFiltersSchema> &
  * The Homepage is edited on its own screen, so the ordinary Pages list, its counts,
  * search and filters never include it. Posts are unaffected.
  */
-function administrativeListScope(type: PageTypeLiteral): Prisma.PageWhereInput {
+export function administrativeListScope(
+  type: PageTypeLiteral,
+): Prisma.PageWhereInput {
   return type === "PAGE" ? { layout: { not: pageLayouts.home } } : {};
 }
 
@@ -235,7 +237,7 @@ function pageListConditions(
   filters: ContentListFilters,
   now: Date,
 ): Prisma.PageWhereInput[] {
-  const { q, status, pageType, tag, category } = filters;
+  const { q, status, pageType, tag, category, authorId } = filters;
   const conditions: Prisma.PageWhereInput[] = [];
 
   if (q) {
@@ -248,6 +250,10 @@ function pageListConditions(
 
   if (status) {
     conditions.push(editorialPublicationWhere(status, now));
+  }
+
+  if (authorId) {
+    conditions.push({ authorId });
   }
 
   if (pageType) {

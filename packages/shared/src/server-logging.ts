@@ -55,6 +55,12 @@ const events = {
     outcome: "failure",
   },
   "user.role.changed": { category: "audit", level: "info", outcome: "success" },
+  "profile.updated": { category: "audit", level: "info", outcome: "success" },
+  "user.profile.updated": {
+    category: "audit",
+    level: "info",
+    outcome: "success",
+  },
   "navigation.menu.created": {
     category: "audit",
     level: "info",
@@ -136,6 +142,8 @@ type AuditTarget = {
 
 type AuditFields = {
   "user.role.changed": AuditTarget & { role: RoleName };
+  "profile.updated": AuditTarget;
+  "user.profile.updated": AuditTarget;
   "navigation.menu.created": AuditTarget;
   "navigation.menu.updated": AuditTarget;
   "navigation.menu.deleted": AuditTarget;

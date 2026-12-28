@@ -199,6 +199,7 @@ export function PostAsideFields({
   privateEditing,
   privateDraft,
   loadTagOptionsAction,
+  loadCategoryOptionsAction,
   createTagAction,
 }: {
   form: PostFormValues;
@@ -211,6 +212,9 @@ export function PostAsideFields({
   privateEditing: boolean;
   privateDraft: EditorPrivateDraft;
   loadTagOptionsAction: Parameters<typeof TagsField>[0]["loadOptionsAction"];
+  loadCategoryOptionsAction: Parameters<
+    typeof TagsField
+  >[0]["loadOptionsAction"];
   createTagAction: Parameters<typeof TagsField>[0]["createTagAction"];
 }) {
   const translate = useTranslations();
@@ -237,6 +241,17 @@ export function PostAsideFields({
           onChangeAction={(tags) => setField("tags", tags)}
           loadOptionsAction={loadTagOptionsAction}
           createTagAction={createTagAction}
+          persist={false}
+        />
+      </Section>
+      <Section title={translate("taxonomy.categories")} titleHidden>
+        <TagsField
+          label={translate("taxonomy.categories")}
+          placeholder={translate("taxonomy.addCategory")}
+          removeLabelKey="taxonomy.removeCategoryNamed"
+          value={form.categories}
+          onChangeAction={(categories) => setField("categories", categories)}
+          loadOptionsAction={loadCategoryOptionsAction}
           persist={false}
         />
       </Section>

@@ -75,6 +75,7 @@ export async function createSystemHomepage(): Promise<string> {
         layout: pageLayouts.home,
         editorialLabel: null,
         pageDocument: null,
+        taxonomies: { tagIds: [], categoryIds: [] },
         workingVersion: homepage.workingVersion,
         status: "PUBLISHED",
         publishedAt,

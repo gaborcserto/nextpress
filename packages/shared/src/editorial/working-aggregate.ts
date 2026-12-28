@@ -7,6 +7,7 @@ import {
   EditorialSnapshotSchema,
   EditorialVersionSchema,
 } from "./editorial-contracts";
+import { EditorImageSchema } from "../media";
 import { readPageDocument } from "./page-document";
 import { HomepagePublicationNoticeSchema } from "./revisions";
 
@@ -102,6 +103,7 @@ export const WorkingAggregateEditSchema = z.strictObject({
     inHeaderMenu: true,
     inFooterMenu: true,
     tagIds: true,
+    categoryIds: true,
   }).strict(),
   publicationIntent: WorkingAggregateSchema.shape.publicationIntent.optional(),
 });
@@ -139,7 +141,9 @@ export const WorkingAggregateEnvelopeSchema = z.strictObject({
   homepagePublication: HomepagePublicationNoticeSchema.nullable().optional(),
   currentSourceVersion: z.number().int().nonnegative().optional(),
   pendingPrivateChanges: z.boolean().optional(),
-  tagLabels: z.array(TagSchema).optional(),
+  // Names for the tags and categories the snapshot references, and for its cover and gallery media.
+  taxonomyLabels: z.array(TagSchema).optional(),
+  mediaLabels: z.array(EditorImageSchema).optional(),
   // The published author's display name only; the owner identifier stays on the server.
   authorName: z.string().max(200).nullable().optional(),
   history: z

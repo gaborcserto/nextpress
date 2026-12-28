@@ -7,7 +7,7 @@ import {
   requireContentWrite,
   type ContentActor,
 } from "@/lib/auth/content-access";
-import { getPageById, getTagsForPage } from "@/lib/repos";
+import { getPageById, getTaxonomiesForPage } from "@/lib/repos";
 
 import { createContentService } from "./content-mutations.server";
 import { PageConflictError, isProtectedSystemPage } from "./content.shared";
@@ -51,12 +51,13 @@ export async function duplicateContentService(
     );
   }
 
-  const tags = await getTagsForPage(source.id);
+  const tags = await getTaxonomiesForPage(source.id, "TAG");
+  const categories = await getTaxonomiesForPage(source.id, "CATEGORY");
   const slug = await availableCopySlug(source.slug);
 
   return createContentService(
     kind,
-    copyInput({ kind, source, structuredContent, tags, slug }),
+    copyInput({ kind, source, structuredContent, tags, categories, slug }),
     actor,
   );
 }
@@ -66,10 +67,11 @@ function copyInput(input: {
   kind: "PAGE" | "POST";
   source: NonNullable<Awaited<ReturnType<typeof getPageById>>>;
   structuredContent: ReturnType<typeof readPageDocument> | null;
-  tags: Awaited<ReturnType<typeof getTagsForPage>>;
+  tags: Awaited<ReturnType<typeof getTaxonomiesForPage>>;
+  categories: Awaited<ReturnType<typeof getTaxonomiesForPage>>;
   slug: string;
 }): Parameters<typeof createContentService>[1] {
-  const { kind, source, structuredContent, tags, slug } = input;
+  const { kind, source, structuredContent, tags, categories, slug } = input;
 
   return {
     type: kind,
@@ -94,6 +96,7 @@ function copyInput(input: {
       pageDocument: structuredContent.document,
     }),
     tagIds: tags.map(({ id: tagId }) => tagId),
+    categoryIds: categories.map(({ id: categoryId }) => categoryId),
   };
 }
 
