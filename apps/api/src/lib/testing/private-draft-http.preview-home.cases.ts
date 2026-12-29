@@ -373,8 +373,16 @@ async function openCoverPreview(page: Page, mediaId: string) {
     "HOME",
   );
   await browserExpect(frame.locator("[data-home]")).toBeVisible();
-  // The cover is drawn when its card scrolls into view, so the preview brings the card into view.
-  await frame.getByText(storyTitle).first().scrollIntoViewIfNeeded();
+  // The cover is drawn when its card scrolls into view. Until the draft homepage snapshot is applied the
+  // frame shows the published homepage, whose cover request the bridge refuses because the draft has not
+  // yet authorized it, and the later relayout moves the card. So the card is scrolled only once the draft
+  // featured section is on screen, and the request is then made for media the bridge allows.
+  const featured = frame.getByRole("region", {
+    name: "Featured post",
+    exact: true,
+  });
+  await browserExpect(featured).toBeVisible();
+  await featured.scrollIntoViewIfNeeded();
 
   return { frame, thumbnailResponse };
 }
