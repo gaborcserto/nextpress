@@ -29,15 +29,15 @@ Set `NEXTPRESS_SEARCH_INDEXING=disabled` on a deployment that must not be indexe
 
 ## Database and release sequence
 
-The V1 initial migration creates `SiteSettings.discoverySettings`, a non-null JSON column defaulting to `{}`. Deployments that provision the runtime role with column-level privileges must also grant `SELECT` and `UPDATE` on `"SiteSettings" ("discoverySettings")` to that role. The migration adds no column grant, so a table-level grant covers the column automatically.
+The `initial_schema` migration creates `SiteSettings.discoverySettings`, a non-null JSON column defaulting to `{}`. Deployments that provision the runtime role with column-level privileges must also grant `SELECT` and `UPDATE` on `"SiteSettings" ("discoverySettings")` to that role. The migration adds no column grant, so a table-level grant covers the column automatically.
 
-Use the supported Prisma migration history. Verify a clean install and supported upgrade before release; back up and restore the database and media as a pair. Run migrations as a controlled release step with the migration identity, never the restricted runtime identity. Preserve custom PostgreSQL objects and retained editorial data. The database baseline work may propose a cutover but does not authorize destructive schema changes; see the [Roadmap](roadmap.md#remaining-work).
+Use the supported Prisma migration history and treat released migrations as immutable; later schema changes are incremental migrations ([migration policy](development.md#migration-policy)). Verify a clean install and supported upgrade before release; back up and restore the database and media as a pair. Run migrations as a controlled release step with the migration identity, never the restricted runtime identity. Preserve custom PostgreSQL objects and retained editorial data. The database baseline work may propose a cutover but does not authorize destructive schema changes; see the [Roadmap](roadmap.md#remaining-work).
 
 Provision runtime permissions for the operations used by the API. In particular, a role restricted to column-level `Page` updates must be allowed to update `readingMinutes`, `editorialLabel` and `homepageComposition` along with the other editable publication fields. Verify these grants on the deployment target before enabling writes; the disposable test role is not a production provisioning mechanism. Do not grant the runtime role schema ownership or access to `_prisma_migrations`.
 
 ### Fresh installation
 
-The V1 schema is a single initial migration. Pre-release development databases, including those created from earlier pre-release migration histories, cannot be upgraded in place and must be recreated. For a new installation:
+The schema is the `initial_schema` migration followed by `runtime_permissions`. Pre-release development databases created from earlier migration histories are recreated or reconciled as described in [Development](development.md#existing-databases-and-migration-recovery). No installation has been released yet, so no compatibility upgrade path exists. For a new installation:
 
 1. Deploy the schema with the migrator role: `npm run prisma:deploy`.
 2. Create the administrator and required system records with the API runtime configuration: `npm --workspace api run bootstrap:admin`. This creates the roles, site settings, the configured administrator, and the Homepage. It is safe to repeat; an existing password is never replaced.

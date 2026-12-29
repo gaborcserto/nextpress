@@ -8,7 +8,7 @@ Use Node.js 24.x, npm 12.2.2 and Docker Compose for the standard local PostgreSQ
 2. Copy the root `.env.example` to `.env` and fill in its values, as described in [Environment files](#environment-files). Set a strong `BETTER_AUTH_SECRET`, `ADMIN_EMAIL`, an `ADMIN_PASSWORD` of at least 15 characters and the local `DATABASE_URL`.
 3. For a fresh isolated local database, set a new `POSTGRES_VOLUME_NAME` in root `.env`, create that Docker volume, then run `npm run db:up`. Preserve the existing volume when returning to an installation.
 4. Check the selected target with `npm run db:target` before database writes.
-5. Run `npm run prisma:generate` and apply the committed migrations with `npm run prisma:deploy`. The history is a single V1 initial migration; a database created by earlier development migrations must be recreated (see [Existing databases and migration recovery](#existing-databases-and-migration-recovery)).
+5. Run `npm run prisma:generate` and apply the committed migrations with `npm run prisma:deploy`. The history is two migrations: `initial_schema` (the complete application schema) and `runtime_permissions` (the restricted runtime grants). A database created from earlier development migrations must be reconciled or recreated (see [Existing databases and migration recovery](#existing-databases-and-migration-recovery)).
 6. Create the administrator, the required site settings, default roles and the Homepage with `npm run admin:bootstrap`. Repeating it is safe; an existing password is never replaced.
 7. Start the applications with `npm run dev`.
 
@@ -45,7 +45,7 @@ The API runtime reads `DATABASE_URL` from the root `.env` and uses the restricte
 
 ### Runtime and installation permissions
 
-The v1 migration seeds the default navigation (the header holds only the Homepage, the footer starts empty) and grants the runtime role only the media privileges listed below. Administrator bootstrap creates the roles, site settings, OAuth provider records, the administrator and the Homepage; it runs as the migration identity, because the runtime role must not gain write access to installation-only records. Sign-in and the core Admin screens need the runtime role to hold read and write privileges on the core tables (users, accounts, sessions, pages, roles and site settings). The migrations do not grant those, so they must be provisioned through the deployment's restricted provisioning workflow, not by widening the runtime role for installation.
+The `initial_schema` migration seeds the default navigation (the header holds only the Homepage, the footer starts empty). The `runtime_permissions` migration grants the development runtime role only the media and user-profile privileges listed below. Administrator bootstrap creates the roles, site settings, OAuth provider records, the administrator and the Homepage; it runs as the migration identity, because the runtime role must not gain write access to installation-only records. Sign-in and the core Admin screens need the runtime role to hold read and write privileges on the core tables (users, accounts, sessions, pages, roles and site settings). The migrations do not grant those, so they must be provisioned through the deployment's restricted provisioning workflow, not by widening the runtime role for installation.
 
 Before local migration work, verify both targets:
 
@@ -59,13 +59,11 @@ npm run db:migration-ready
 
 To run administrator bootstrap as the installation identity, pass the migration URL as an explicit process `DATABASE_URL` for that single command, after verifying the target with `npm run db:migration-target`. A process override takes precedence over `.env`, so the value never needs to be written to the runtime file. Production and CI use their injected database URL. Never deploy migrations as the local provisioner. After changing `packages/db/prisma/schema.prisma`, run `npm run prisma:generate`; generation does not apply migrations. Do not run migration or bootstrap commands against data that must be preserved without an approved recovery plan.
 
-The media migrations are incremental and apply through the normal `npm run prisma:deploy` workflow. They add folder metadata, a nullable media association and an optional editorial title; existing media rows remain at root with no title. Verify runtime and migrator targets before applying them to an existing database.
-
-The media privilege migration grants the local `nextpress_dev_api` role only the operations required for folders, variants, attempt records and the `Media.folderId` and `Media.title` columns. The media metadata migration (`20261227100000_media_metadata_grants`) adds column-level `UPDATE` on `Media.alt`, `Media.caption`, `Media.description` and `Media.updatedAt`, because Prisma sets `updatedAt` on every update. Both migrations skip their grants when the role is absent. The privilege migrations grant no sequence privileges because these records use text identifiers. If the role is not present at migration time, provision equivalent table and column privileges through the deployment's restricted provisioning workflow. The runtime role never owns the schema or accesses `_prisma_migrations`.
+Folder metadata, the nullable `Media.folderId` association and the optional `Media.title` are part of the `initial_schema` migration. The `runtime_permissions` migration grants the local `nextpress_dev_api` role only the operations required for folders, variants, attempt records and the `Media.folderId`, `Media.title`, `Media.alt`, `Media.caption`, `Media.description` and `Media.updatedAt` columns, because Prisma sets `updatedAt` on every update. It also grants the profile columns of `User`. The migration skips these grants when the role is absent. It grants no sequence privileges because these records use text identifiers. If the role is not present at migration time, provision equivalent table and column privileges through the deployment's restricted provisioning workflow. The runtime role never owns the schema or accesses `_prisma_migrations`.
 
 ### Local runtime role provisioning
 
-The v1 migration grants `nextpress_dev_api` only the media privileges above. Every other table the API uses must be granted explicitly, and the migrator role applies these grants once to the local development database. Re-running the block is safe, because `GRANT` is idempotent. The block covers all 24 application tables, the publication lock function and the private-draft tables required by the admission gate. It grants no schema ownership, no `CREATE` on the schema, no sequence privileges (every identifier is text or UUID), and no access to `_prisma_migrations`. The `Page` update grant is column-restricted: `authorId`, `createdAt`, the view and like counters and the event and redirect fields are not writable by the runtime role.
+The `runtime_permissions` migration grants `nextpress_dev_api` only the media and profile privileges above. Every other table the API uses must be granted explicitly, and the migrator role applies these grants once to the local development database. Re-running the block is safe, because `GRANT` is idempotent. The block covers the application tables that the migrations do not grant (the four media tables are granted by `runtime_permissions`, so the database has 25 application tables in total), the publication lock function and the private-draft tables required by the admission gate. It grants no schema ownership, no `CREATE` on the schema, no sequence privileges (every identifier is text or UUID), and no access to `_prisma_migrations`. The `Page` update grant is column-restricted: `authorId`, `createdAt`, the view and like counters and the event and redirect fields are not writable by the runtime role.
 
 ```sql
 -- Identity, sessions and settings
@@ -84,8 +82,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON "Taxonomy" TO nextpress_dev_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "NavigationMenu", "NavigationItem" TO nextpress_dev_api;
 GRANT SELECT, INSERT, DELETE ON "NavigationAssignment" TO nextpress_dev_api;
 
--- Media: the v1 media grants stay in place; these add the reads, uploads and deletions.
--- Metadata edits (title, alt, caption, description and updatedAt) come from the media metadata migration.
+-- Media: the runtime_permissions migration keeps its media grants; these add the reads, uploads and deletions.
+-- Metadata edits (title, alt, caption, description and updatedAt) come from the runtime_permissions migration.
 GRANT SELECT, INSERT, DELETE ON "Media" TO nextpress_dev_api;
 
 -- Private working drafts (the admission gate requires these privileges)
@@ -102,11 +100,34 @@ If Prisma reports denied access to `_prisma_migrations`, verify the runtime and 
 
 ### Existing databases and migration recovery
 
-Databases created from any earlier pre-release migration history (before the V1 initial migration) cannot take the consolidated history in place. This includes databases that applied the intermediate `20261225100000_site_discovery_settings` migration, which has been folded into V1. Their `_prisma_migrations` records name migrations that no longer exist, and they may still contain the removed shadow tables or lack the V1 `discoverySettings` column. NextPress is still in pre-release development and does not preserve backward compatibility with those histories. Recreate such a development database (a new volume or a dropped database) and run the steps above, or keep the old checkout for that database. Do not drop or reset a database that holds data you need without a verified backup.
+Databases created from earlier pre-release migration histories have `_prisma_migrations` records for migrations that no longer exist, so `prisma migrate deploy` cannot apply the baseline to them. NextPress is pre-release and keeps no compatibility path for those histories. Such a database has two supported outcomes: recreate it (a new volume or a dropped database, then the steps above), or reconcile it when its schema has been verified to match the baseline, as described in [Development database reconciliation](#development-database-reconciliation). Do not drop or reset a database that holds data you need without a verified backup.
 
 Keep the existing root `.env`, `packages/db/.env.migrator` and PostgreSQL volume when returning to an installation. Before database writes, inspect the runtime target with `npm run db:target`; before migrations, inspect both the runtime and migration targets with `npm run db:target` and `npm run db:migration-target`. Do not run setup or migration commands against data that must be preserved until you have a verified recovery plan.
 
 If migration reports an unexpected state or permission error, stop and inspect the target and migration status with `npm run db:migration-ready`. Confirm the intended migrator role and credentials, then follow the guarded recovery procedure in [AGENTS.md](../AGENTS.md). Do not reset the database, edit migration history, deploy as the local provisioner, or grant the runtime role access to `_prisma_migrations` to clear an error.
+
+### Migration policy
+
+- The `initial_schema` and `runtime_permissions` migrations are the baseline for the first release. Consolidating the pre-release history was a one-time cleanup and is not repeated after release.
+- Released migrations are immutable. Never edit, rename or delete a migration that has been applied to a shared or released database; correct the schema with a new migration.
+- Future schema changes are incremental migrations, created with `npm run prisma:migrate` against a development database and committed with the code that uses them.
+- Every upgrade must preserve existing application data. A destructive change needs an approved plan and a verified backup first.
+- The local development runtime grants are split between `runtime_permissions` and the local provisioning block above. That block is applied by the migrator outside the migration history.
+
+### Development database reconciliation
+
+This procedure applies to the local `nextpress_dev_editorial` database. Its history records `20261223120000_v1_initial`, `20261225100000_site_discovery_settings`, `20261226100000_user_profile_fields`, `20261227100000_media_metadata_grants` and `20261228100000_revision_taxonomies`, none of which is in the repository now. Its schema and runtime grants already match the baseline, so the procedure only records the two baseline migrations as applied. It runs no migration SQL, changes no data and does not change roles. It was verified on a restored copy of the database before being proposed for the persistent database.
+
+Run the steps in order from the repository root, using the migrator target only. Stop at the first failure.
+
+1. Confirm the targets with `npm run db:target` and `npm run db:migration-target`. Both must name `127.0.0.1:55434/nextpress_dev_editorial`, and the migration target must use the `nextpress_dev_migrator` role.
+2. Confirm the divergence with `npm run db:migration-ready`. It reports the two baseline migrations as not applied and the five retired records as missing from the repository.
+3. Take a plain SQL backup, with owners and privileges, outside tracked files: `pg_dump --format=plain --serializable-deferrable` for `nextpress_dev_editorial`, written under the ignored `.notes/db-backups/` folder. Confirm that the file is not empty and that it restores into a disposable database with the expected row counts.
+4. Verify that the schema and runtime grants match the baseline before recording anything. The Prisma comparison of the database with `prisma/schema.prisma` (`npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`) must be empty. The PostgreSQL catalogue (tables, columns, constraints, indexes, enums, functions and triggers) must match a database created by `npm run prisma:deploy` on an empty database. Every privilege that `runtime_permissions` grants must be present. Any difference stops the procedure.
+5. From `packages/db`, record each baseline migration as applied: `npx prisma migrate resolve --applied 20261229120000_initial_schema`, then `npx prisma migrate resolve --applied 20261229120100_runtime_permissions`.
+6. Verify with `npm run db:migration-ready`, which must report that the schema is up to date. Then `npm --workspace @nextpress/db run prisma:deploy` must report no pending migrations, the drift comparison from step 4 must still be empty, and the row counts must match the backup. Start the API with `npm run dev:api` as a smoke test.
+
+The five retired records stay in `_prisma_migrations` as the record of what was applied. They are not deleted or edited by hand. If a step fails, stop, keep the backup, and restore it into a new database rather than resetting the existing one.
 
 ### Local Docker volume
 
@@ -138,7 +159,7 @@ The API limits record creation to 30 per user every ten minutes, and the seed wa
 
 Licences and attribution for the photographs are listed in `scripts/showcase/assets/SOURCES.md`. Each photograph's caption carries its creator and licence.
 
-If a media metadata edit fails with a database error under the restricted runtime role, check that the media metadata migration has been applied. Its column grants are part of the migration history, so a database provisioned from migrations receives them automatically. Verify with `has_column_privilege('nextpress_dev_api', 'public."Media"', 'updatedAt', 'UPDATE')`, which must be true. Do not apply the grant by hand as a substitute for the migration.
+If a media metadata edit fails with a database error under the restricted runtime role, check that the `runtime_permissions` migration has been applied. Its column grants are part of the migration history, so a database provisioned from migrations receives them automatically. Verify with `has_column_privilege('nextpress_dev_api', 'public."Media"', 'updatedAt', 'UPDATE')`, which must be true. Do not apply the grant by hand as a substitute for the migration.
 
 Known limits of the showcase:
 

@@ -1,5 +1,6 @@
--- V1 initial schema. Pre-release development migrations were consolidated into this
--- single migration. Existing development databases cannot be upgraded in place.
+-- Initial NextPress database schema for a fresh installation. The pre-release development migrations were
+-- consolidated into this baseline. Released migrations are immutable; later schema changes use incremental
+-- migrations that preserve existing application data.
 
 -- CreateEnum
 CREATE TYPE "PageType" AS ENUM ('PAGE', 'POST');
@@ -44,6 +45,11 @@ CREATE TABLE "User" (
     "emailVerified" BOOLEAN NOT NULL DEFAULT false,
     "image" TEXT,
     "roleId" TEXT,
+    "firstName" VARCHAR(100),
+    "lastName" VARCHAR(100),
+    "website" VARCHAR(2048),
+    "biography" VARCHAR(2000),
+    "avatarMediaId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -289,6 +295,7 @@ CREATE TABLE "PageRevision" (
     "publishedAt" TIMESTAMP(3),
     "editorialLabel" "EditorialLabel",
     "homepageComposition" JSONB,
+    "taxonomies" JSONB,
     "note" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -440,6 +447,9 @@ CREATE INDEX "NavigationItem_menuId_parentId_position_idx" ON "NavigationItem"("
 
 -- AddForeignKey
 ALTER TABLE "User" ADD CONSTRAINT "User_roleId_fkey" FOREIGN KEY ("roleId") REFERENCES "Role"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "User" ADD CONSTRAINT "User_avatarMediaId_fkey" FOREIGN KEY ("avatarMediaId") REFERENCES "Media"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Account" ADD CONSTRAINT "Account_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -675,26 +685,8 @@ CREATE TRIGGER private_fence_retained BEFORE DELETE OR TRUNCATE ON "NPContentFen
 FOR EACH STATEMENT EXECUTE FUNCTION public.reject_private_history_mutation();
 ALTER TABLE "NPContentFence" ENABLE ALWAYS TRIGGER private_fence_retained;
 
-REVOKE ALL ON FUNCTION public.np_lock_publication_actor(text) FROM PUBLIC;
-
 -- Default navigation: the header holds only the Homepage, and the footer starts empty. The Posts listing is an optional page type that installation does not create, so no link to it is seeded.
 INSERT INTO "NavigationMenu" ("id", "name") VALUES ('initial-header', 'Header'), ('initial-footer', 'Footer');
 INSERT INTO "NavigationAssignment" VALUES ('header', 'initial-header'), ('footer', 'initial-footer');
 INSERT INTO "NavigationItem" ("menuId", "id", "position", "kind", "value", "label")
 VALUES ('initial-header', 'home', 0, 'internal', '/', '');
-
--- Runtime grants for the development API role. Skipped when that role is absent, so a
--- fresh installation does not depend on it. Other runtime roles are provisioned separately.
-DO $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nextpress_dev_api') THEN
-    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "MediaFolder" TO nextpress_dev_api;
-    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "MediaVariant", "MediaVariantLease" TO nextpress_dev_api;
-    GRANT SELECT, INSERT ON TABLE "MediaVariantAttemptFile" TO nextpress_dev_api;
-    GRANT UPDATE ("title") ON TABLE "Media" TO nextpress_dev_api;
-    GRANT UPDATE ("folderId") ON TABLE "Media" TO nextpress_dev_api;
-    GRANT SELECT ("targetId") ON TABLE "NPWorkingMedia" TO nextpress_dev_api;
-    GRANT SELECT ("aggregate") ON TABLE "NPWorkingRevision" TO nextpress_dev_api;
-  END IF;
-END
-$$;

@@ -21,7 +21,7 @@ const workingAggregateSuites = [
   "working-aggregate-persistence.readiness",
   "working-aggregate-persistence.scheduling",
   "working-aggregate-persistence.writers",
-  "revision-taxonomies.integration",
+  "revision-taxonomies",
 ].map((name) => `src/lib/testing/${name}.integration.test.ts`);
 // The Homepage suites create the singleton Homepage when the cluster has none. Suites that expect an
 // empty Homepage slot therefore run first, and these run as a separate batch afterwards.
